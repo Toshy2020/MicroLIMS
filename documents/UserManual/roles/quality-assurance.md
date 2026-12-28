@@ -30,6 +30,34 @@ status unchanged.
 
 **More detail:** [46. Quality events](../reference/46-quality-events.md)
 
+### Sign or refuse a change request
+<!-- requirements: URS-SIG-005 -->
+
+**When:** A change to a decided SAP-linked sample is waiting
+for QA.
+
+**Before you start:** Use your own account. Check the sample
+and any SAP message already sent.
+
+1. Open **My Work** and, under **Signature requests**, open
+   the request.
+
+2. Check what will change, who asked and the reason.
+
+3. Select **Sign and apply**, enter your reason and password
+   and sign. To decline, select **Refuse** and enter a
+   reason.
+
+**The system checks:** You cannot sign your own request or a
+change to a sample you approved. If the record changed after
+the request was made, nothing is applied.
+
+**What happens next:** The change is applied only after your
+signature. A SAP manual correction task then stays open for
+you to close.
+
+**More detail:** [45. My Work](../reference/45-my-work.md)
+
 ### Review and sign an audit trail
 <!-- requirements: URS-AUD-009, URS-AUD-010 -->
 
@@ -42,11 +70,14 @@ independent reviewer.
 
 2. Start a review for the record or period.
 
-3. Inspect the selected entries and record findings.
+3. Select an entry number to see its old and new values.
+   Use **Mark as finding** there or in the table.
 
-4. Write the conclusion.
+4. Select **Sign review**. Check the review details and
+   the notice about findings that are still open.
 
-5. Sign from the same account that started the review.
+5. Write the conclusion and sign from the same account
+   that started the review.
 
 **The system checks:** `Audit.View` controls reading and
 `Audit.Review` controls review actions. The service can
@@ -210,13 +241,23 @@ the quality record and may open the next step.
 **Before you start:** Check the request, samples and
 independent approver eligibility.
 
-1. Open the disposal request in **Disposal**.
+1. In **Disposal**, open the **Requests** tab and select the
+   request number.
 
-2. Check the samples and linked quality work.
+2. Check item, batch, quantity, retention end and location
+   of every sample, and linked quality work.
 
-3. Select the approval action and sign if eligible.
+3. To keep a sample, select **Remove** in its row and enter
+   the removal reason.
 
-4. Check the request status before handing it back for
+4. Enter the approval reason and select **Approve disposal**.
+   The number on the button is the number of samples that
+   will be disposed of.
+
+5. Check the request, the numbers and all reasons in the
+   signature window, then sign.
+
+6. Check the request status before handing it back for
    physical disposal.
 
 **The system checks:** `Retention.ApproveDisposal` is

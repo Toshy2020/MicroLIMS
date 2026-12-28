@@ -26,6 +26,8 @@ const auth = vi.hoisted(() => ({ canConfigureProfiles: true }));
 
 vi.mock("../../../contexts/AuthContext", () => ({
   useAuth: () => ({ fullName: "Sam Head" }),
+  // Signed out for saved table views: the workload table keeps its default columns.
+  useOptionalAuth: () => undefined,
   useHasPermission: () => auth.canConfigureProfiles
 }));
 vi.mock("./WorkflowProfilesDialog", async () => {
@@ -78,25 +80,25 @@ describe("KpiPerformanceTab", () => {
   it("renders the eight headline tiles, the sections and the workload table", async () => {
     renderTab();
     for (const name of ["Sample TAT", "On time, all stages", "Right first time", "Retest rate", "OOS rate", "WIP backlog", "Incubation reads on time", "EM excursion rate"]) {
-      expect(await screen.findByRole("button", { name: new RegExp(`^${name}: `) })).toBeTruthy();
+      expect(await screen.findByRole("button", { name: new RegExp(`^${name}`) })).toBeTruthy();
     }
     for (const title of ["Flow", "Quality", "Micro", "Workload"]) {
       expect(screen.getByRole("heading", { name: title })).toBeTruthy();
     }
     expect(screen.getByRole("heading", { name: "Stage turnaround" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Show tests for Amy Analyst" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Amy Analyst: show tests" })).toBeTruthy();
   });
 
   it("opens the records behind a tile", async () => {
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: /^Sample TAT: / }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Sample TAT/ }));
     expect(await screen.findByText("FP-0007")).toBeTruthy();
     expect(kpiDashboardService.records).toHaveBeenCalledWith("sample-tat", expect.objectContaining({ page: 1, pageSize: 50 }));
   });
 
   it("opens the tests behind a workload row for that analyst", async () => {
     renderTab();
-    await userEvent.click(await screen.findByRole("button", { name: "Show tests for Amy Analyst" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Amy Analyst: show tests" }));
     expect(await screen.findByText("FP-0007")).toBeTruthy();
     expect(kpiWorkloadService.workloadTests).toHaveBeenCalledWith(expect.objectContaining({ analystId: 1, page: 1, pageSize: 50 }));
   });
@@ -104,7 +106,7 @@ describe("KpiPerformanceTab", () => {
   it("a workload failure leaves the tiles on screen", async () => {
     vi.mocked(kpiWorkloadService.workload).mockRejectedValue({ response: { data: { message: "Workload refused" } } });
     renderTab();
-    expect(await screen.findByRole("button", { name: /^Sample TAT: / })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Sample TAT/ })).toBeTruthy();
     expect(await screen.findByText("Workload refused")).toBeTruthy();
     expect(screen.queryByText("Could not be calculated")).toBeNull();
   });
@@ -116,7 +118,7 @@ describe("KpiPerformanceTab", () => {
     renderTab();
     expect(await screen.findByText("Could not be calculated")).toBeTruthy();
     expect(screen.getByText("Query timed out")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Right first time: / })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Right first time/ })).toBeTruthy();
   });
 
   it("shows a dashboard failure with a retry that recovers", async () => {
@@ -125,15 +127,15 @@ describe("KpiPerformanceTab", () => {
       .mockResolvedValue(dashboard(allEntries()));
     renderTab();
     expect(await screen.findByText("Dashboard unavailable")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Sample TAT: / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Sample TAT/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("button", { name: /^Sample TAT: / })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Sample TAT/ })).toBeTruthy();
     expect(kpiDashboardService.dashboard).toHaveBeenCalledTimes(2);
   });
 
   it("fetches again when the period changes", async () => {
     renderTab();
-    await screen.findByRole("button", { name: /^Sample TAT: / });
+    await screen.findByRole("button", { name: /^Sample TAT/ });
     changeDateField("From", "01/01/2020");
     await waitFor(() => expect(kpiDashboardService.dashboard).toHaveBeenCalledTimes(2));
     expect(vi.mocked(kpiDashboardService.dashboard).mock.calls[1][0]).toEqual(expect.objectContaining({ from: "2020-01-01" }));
@@ -142,7 +144,7 @@ describe("KpiPerformanceTab", () => {
 
   it("opens the definitions drawer and the workflow profiles dialog", async () => {
     renderTab();
-    await screen.findByRole("button", { name: /^Sample TAT: / });
+    await screen.findByRole("button", { name: /^Sample TAT/ });
     await userEvent.click(screen.getByRole("button", { name: "Definitions" }));
     expect(await screen.findByRole("button", { name: "Close definitions" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Close definitions" }));
@@ -153,7 +155,7 @@ describe("KpiPerformanceTab", () => {
   it("hides the Workflow Profiles button for users without Kpi.ConfigureProfiles", async () => {
     auth.canConfigureProfiles = false;
     renderTab();
-    await screen.findByRole("button", { name: /^Sample TAT: / });
+    await screen.findByRole("button", { name: /^Sample TAT/ });
     expect(screen.queryByRole("button", { name: "Workflow Profiles" })).toBeNull();
   });
 

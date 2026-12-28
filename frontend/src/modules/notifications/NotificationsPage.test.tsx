@@ -318,7 +318,7 @@ describe("NotificationsPage", () => {
     });
   });
 
-  it("renders loading, empty, and error states with toast.error and retry", async () => {
+  it("renders loading, empty, and error states with one alert and retry", async () => {
     const user = userEvent.setup();
 
     // 1. Loading state
@@ -335,7 +335,7 @@ describe("NotificationsPage", () => {
     });
     emptyView.unmount();
 
-    // 3. Error state + toast.error + retry
+    // 3. Error state, one persistent report + retry
     vi.mocked(notificationService.list)
       .mockRejectedValueOnce(new Error("Server error"))
       .mockResolvedValueOnce(makePage([makeNotification({ id: 9, message: "Recovered row" })]));
@@ -343,11 +343,11 @@ describe("NotificationsPage", () => {
     renderPage();
 
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith("Could not load notifications.");
-      expect(screen.getByRole("alert")).toBeTruthy();
+      expect(screen.getByRole("alert").textContent).toContain("Could not load notifications.");
     });
 
-    await user.click(screen.getAllByRole("button", { name: "Retry" })[0]!);
+    expect(toast.error).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
 
     await waitFor(() => {
       expect(screen.getByText("Recovered row")).toBeTruthy();

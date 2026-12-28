@@ -48,7 +48,7 @@ public sealed class IdentificationReportPostgresTests(PostgresTestFixture fixtur
             var attempt = await Attempts(recording).RecordKitAsync(isolate.Id,
                 new("Recorded kit", "Recorded lot", "Recorded profile", names[key], 90, null), scenario.Actor);
             await using var acceptance = setup.Act(scenario.Actor);
-            await setup.Acceptance(acceptance).AcceptAsync(attempt.Id, isolate.Version, scenario.Actor, null);
+            await setup.Acceptance(acceptance).AcceptAsync(attempt.Id, isolate.Version, scenario.Actor);
         }
 
         async Task ConfirmChoiceAsync(IsolateDto isolate, IdentificationChoice choice)

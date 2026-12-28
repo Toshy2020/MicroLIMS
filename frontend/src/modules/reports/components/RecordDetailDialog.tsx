@@ -1,26 +1,22 @@
 import {
-  Alert,
   Box,
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Divider,
   Grid,
-  Stack,
   TextField,
   Typography,
   useTheme
 } from "@mui/material";
 import { toast } from "sonner";
 import { ResultRecordItem } from "../types/reportingTypes";
-import { StatusBadge, CategoryBadge } from "../../../components/StatusBadge";
+import { StatusBadge, CategoryBadge, categoryLabel } from "../../../components/StatusBadge";
 import { useState } from "react";
+import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
+import { FormDialog } from "../../../components/lab/FormDialog";
 import { AuditHistoryDialog } from "../../../components/AuditHistoryDialog";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { withUnit } from "../../../utils/reportedValue";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatUtcDateTime } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 import { useOptionalAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
@@ -37,6 +33,7 @@ interface RecordDetailDialogProps {
 
 export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialogProps) {
   const { t } = useTranslation("reports");
+  const { t: tCommon } = useTranslation("common");
   const theme = useTheme();
   const auth = useOptionalAuth();
   const canOpenExcursion = Boolean(
@@ -52,8 +49,11 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
   const [excursionReason, setExcursionReason] = useState("");
   const [excursionError, setExcursionError] = useState<string | null>(null);
   const [openingExcursion, setOpeningExcursion] = useState(false);
+  const [discardAsked, setDiscardAsked] = useState(false);
 
   if (!record) return null;
+
+  const closeExcursion = () => (excursionReason.trim() ? setDiscardAsked(true) : setExcursionOpen(false));
 
   const handleOpenExcursion = async () => {
     const trimmed = excursionReason.trim();
@@ -190,7 +190,7 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
                 sm: 4
               }}>
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("recordDetail.category")}</Typography>
-              <Typography sx={{ fontSize: 13 }}>{record.category}</Typography>
+              <Typography sx={{ fontSize: 13 }}>{categoryLabel(record.category, tCommon)}</Typography>
             </Grid>
 
             <Grid size={12}>
@@ -237,7 +237,7 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
                 sm: 4
               }}>
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("recordDetail.specificationLimit")}</Typography>
-              <Typography sx={{ fontSize: 13 }}>{record.specLimit ?? "—"}</Typography>
+              <Typography sx={{ fontSize: 13 }}>{record.specLimit != null ? withUnit(record.specLimit, record.unit) : "—"}</Typography>
             </Grid>
 
             <Grid
@@ -247,7 +247,10 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
               }}>
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("recordDetail.alertActionLimits")}</Typography>
               <Typography sx={{ fontSize: 13 }}>
-                {t("recordDetail.alertActionValue", { alert: record.alertLimit ?? "—", action: record.actionLimit ?? "—" })}
+                {t("recordDetail.alertActionValue", {
+                  alert: record.alertLimit != null ? withUnit(record.alertLimit, record.unit) : "—",
+                  action: record.actionLimit != null ? withUnit(record.actionLimit, record.unit) : "—"
+                })}
               </Typography>
             </Grid>
 
@@ -277,7 +280,7 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("recordDetail.enteredByAnalyst")}</Typography>
               <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{record.resultEnteredByName}</Typography>
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                {formatDateTimeWithTimeZone(record.resultEnteredAt)}
+                {formatUtcDateTime(record.resultEnteredAt)}
               </Typography>
             </Grid>
 
@@ -289,7 +292,7 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("recordDetail.approvedBySectionHead")}</Typography>
               <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{record.approvedByName ?? t("recordDetail.pendingApproval")}</Typography>
               <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                {record.approvedAt ? formatDateTimeWithTimeZone(record.approvedAt) : "—"}
+                {formatUtcDateTime(record.approvedAt)}
               </Typography>
             </Grid>
           </Grid>
@@ -302,50 +305,36 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
         entityId={record.id}
       />
 
-      <Dialog
+      <FormDialog
         open={excursionOpen}
-        onClose={() => setExcursionOpen(false)}
-        maxWidth="sm"
-        fullWidth
+        title={t("recordDetail.openExcursionReview", { defaultValue: "Open excursion review" })}
+        onClose={closeExcursion}
+        onSubmit={handleOpenExcursion}
+        submitLabel={t("recordDetail.confirmExcursionReview", { defaultValue: "Confirm Excursion Review" })}
+        submitting={openingExcursion}
+        submitDisabled={!excursionReason.trim()}
+        error={excursionError}
       >
-        <DialogTitle component="div">
-          <Typography component="span" variant="h6">
-            {t("recordDetail.openExcursionReview", { defaultValue: "Open excursion review" })}
-          </Typography>
-        </DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            {excursionError && (
-              <Alert severity="error" role="alert">
-                {excursionError}
-              </Alert>
-            )}
-            <TextField
-              fullWidth
-              required
-              multiline
-              rows={3}
-              size="small"
-              label={t("recordDetail.excursionReason", { defaultValue: "Reason" })}
-              value={excursionReason}
-              onChange={(e) => setExcursionReason(e.target.value)}
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setExcursionOpen(false)}>
-            {t("recordDetail.close")}
-          </Button>
-          <Button
-            variant="contained"
-            color="warning"
-            disabled={openingExcursion || !excursionReason.trim()}
-            onClick={() => void handleOpenExcursion()}
-          >
-            {t("recordDetail.confirmExcursionReview", { defaultValue: "Confirm Excursion Review" })}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        <TextField
+          fullWidth
+          required
+          multiline
+          rows={3}
+          size="small"
+          label={t("recordDetail.excursionReason", { defaultValue: "Reason" })}
+          value={excursionReason}
+          onChange={(e) => setExcursionReason(e.target.value)}
+        />
+      </FormDialog>
+      <ConfirmationDialog
+        open={discardAsked}
+        destructive
+        title={t("recordDetail.discardTitle")}
+        message={t("recordDetail.discardMessage")}
+        confirmText={t("recordDetail.discard")}
+        onConfirm={() => { setDiscardAsked(false); setExcursionReason(""); setExcursionOpen(false); }}
+        onCancel={() => setDiscardAsked(false)}
+      />
     </>
   );
 }

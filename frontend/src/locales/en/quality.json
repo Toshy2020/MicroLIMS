@@ -282,6 +282,7 @@
     "reason": "Reason",
     "submitRequest": "Send request",
     "requestedBy": "Requested by: {{name}}",
+    "requestedByLabel": "Requested by",
     "requestedDate": "Requested due date: {{date}}",
     "requestedReason": "Reason given: {{reason}}",
     "decision": "Decision",
@@ -289,23 +290,14 @@
     "refuse": "Refuse the extension",
     "comment": "Comment (optional)",
     "signAndDecide": "Sign and decide",
-    "signatureStatement": "Due-date extension decided",
-    "requestFailed": "The extension request could not be sent."
+    "requestFailed": "The extension request could not be sent.",
+    "appliesTo": "Applies to",
+    "wholeRecord": "Whole record",
+    "currentDueLabel": "Current due date"
   },
-  "signatureMeanings": {
-    "DeviationAssessed": "Deviation assessed",
-    "DeviationRejected": "Deviation rejected",
-    "QualityLabConclusion": "Laboratory conclusion signed",
-    "QualityApproved": "Quality record approved",
-    "QualityClosed": "Quality record closed",
-    "QualityCancelled": "Quality record cancelled",
-    "CapaPlanApproved": "CAPA plan approved",
-    "CapaCompletionVerified": "CAPA completion verified",
-    "CapaEffectivenessChecked": "CAPA effectiveness checked",
-    "ChangeImpactAssessed": "Change impact assessed",
-    "ChangeApproved": "Change control approved",
-    "ChangeRejected": "Change control rejected",
-    "ComplaintConcluded": "Complaint concluded"
+  "signature": {
+    "recordNumber": "Record number",
+    "recordTitle": "Title"
   },
   "steps": {
     "common": {
@@ -318,7 +310,8 @@
       "cancelRecord": "Cancel record",
       "cancelConfirmTitle": "Cancel this record?",
       "cancelConfirmMessage": "{{number}} stays visible as cancelled. This cannot be undone.",
-      "cancelReason": "Reason for cancelling"
+      "cancelReason": "Reason for cancelling",
+      "cancelRecordConfirm": "Sign and cancel record"
     },
     "deviation": {
       "assess": {
@@ -334,7 +327,9 @@
         "reject": "Reject as not a deviation",
         "rejectConfirmTitle": "Reject this deviation?",
         "rejectConfirmMessage": "{{number}} will be rejected as not a deviation. This cannot be undone.",
-        "rejectReason": "Reason for rejecting"
+        "rejectReason": "Reason for rejecting",
+        "acceptConfirm": "Sign and accept",
+        "rejectConfirm": "Sign and reject"
       },
       "investigation": {
         "title": "Investigation",
@@ -349,7 +344,8 @@
         "sign": "Sign laboratory conclusion",
         "ownerCannotConclude": "The owner cannot sign the laboratory conclusion.",
         "saveFirst": "Save the complete investigation before signing the laboratory conclusion.",
-        "withOwner": "The investigation is with the owner."
+        "withOwner": "The investigation is with the owner.",
+        "signConfirm": "Sign conclusion"
       },
       "decision": {
         "title": "QA approval",
@@ -360,7 +356,8 @@
         "approve": "Approve and sign",
         "return": "Return to investigation",
         "returnNeedsComment": "Write a comment to return the conclusion.",
-        "returnFailed": "The conclusion could not be returned."
+        "returnFailed": "The conclusion could not be returned.",
+        "approveConfirm": "Sign and approve"
       },
       "close": {
         "title": "Closure",
@@ -368,7 +365,8 @@
         "capaRequired": "A CAPA is required. Its plan must be approved before this deviation can be closed.",
         "noCapa": "No CAPA is required.",
         "createCapa": "Create CAPA",
-        "close": "Close and sign"
+        "close": "Close and sign",
+        "closeConfirm": "Sign and close"
       }
     },
     "capa": {
@@ -402,13 +400,15 @@
         "returnNeedsComment": "Write a comment to return the plan.",
         "returnFailed": "The plan could not be returned.",
         "comment": "Comment",
-        "commentHelp": "Required to return the plan."
+        "commentHelp": "Required to return the plan.",
+        "approveConfirm": "Sign and approve plan"
       },
       "verify": {
         "title": "Completion verification",
         "intro": "Confirm that every action is done and its evidence is acceptable. Responsible people complete their actions in the actions list.",
         "verify": "Verify completion and sign",
-        "unfinished": "Complete every action first. Unfinished: {{description}}"
+        "unfinished": "Complete every action first. Unfinished: {{description}}",
+        "verifyConfirm": "Sign and verify completion"
       },
       "implementation": {
         "title": "Implementation",
@@ -430,7 +430,8 @@
         "sign": "Sign effectiveness check",
         "chooseResult": "Choose whether the CAPA was effective.",
         "needsFindings": "Write the findings first.",
-        "needsSuccessor": "A not-effective CAPA needs a new CAPA created from this one. Create it first."
+        "needsSuccessor": "A not-effective CAPA needs a new CAPA created from this one. Create it first.",
+        "signConfirm": "Sign and record check"
       }
     },
     "rows": {
@@ -516,7 +517,8 @@
         },
         "itemComment": "Comment",
         "itemCommentFor": "Comment for: {{item}}",
-        "tasks": "Implementation tasks"
+        "tasks": "Implementation tasks",
+        "signConfirm": "Sign and submit assessment"
       },
       "decision": {
         "title": "Approval",
@@ -527,7 +529,9 @@
         "rejectConfirmTitle": "Reject this change control?",
         "rejectConfirmMessage": "{{number}} will be rejected. This cannot be undone.",
         "rejectReason": "Reason for rejecting",
-        "waitingForQa": "Waiting for QA to approve or reject the change."
+        "waitingForQa": "Waiting for QA to approve or reject the change.",
+        "approveConfirm": "Sign and approve",
+        "rejectConfirm": "Sign and reject"
       },
       "implementation": {
         "title": "Implementation",
@@ -545,7 +549,8 @@
         "needsJustification": "Explain why the listed affected records were not changed first.",
         "close": "Close and sign",
         "unfinished": "Complete every task first. Unfinished: {{description}}",
-        "needsReview": "Write the post-change review first."
+        "needsReview": "Write the post-change review first.",
+        "closeConfirm": "Sign and close"
       }
     },
     "complaint": {
@@ -596,7 +601,8 @@
         "sign": "Sign laboratory report",
         "ownerCannotSign": "The owner cannot sign the laboratory conclusion.",
         "saveFirst": "Save the findings before signing the laboratory report.",
-        "withOwner": "The investigation is with the owner."
+        "withOwner": "The investigation is with the owner.",
+        "signConfirm": "Sign and record report"
       },
       "conclude": {
         "title": "Conclusion",
@@ -613,13 +619,15 @@
         "followUpNone": "None",
         "needsFollowUp": "A justified complaint needs a linked deviation or CAPA.",
         "sign": "Conclude and sign",
-        "needsFields": "Choose an outcome and write the summary."
+        "needsFields": "Choose an outcome and write the summary.",
+        "signConfirm": "Sign and conclude"
       },
       "close": {
         "title": "Closure",
         "intro": "Close the complaint once the conclusion is recorded and every action is done.",
         "close": "Close and sign",
-        "waitingForQa": "Waiting for QA to close the complaint."
+        "waitingForQa": "Waiting for QA to close the complaint.",
+        "closeConfirm": "Sign and close"
       }
     },
     "create": {

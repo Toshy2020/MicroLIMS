@@ -619,7 +619,7 @@ public static class ReportDocumentMapper
     {
         if (t.ReportableRetest is not { } r) return;
         card.MetaLines.Add(
-            $"Reportable retest {r.ReferenceNumber} (retest {r.RetestNumber}, plan revision {r.PlanRevision}) · {r.MeaningText} by {r.SignerFullName} · {Dt(r.SignedAtUtc, labZone)}");
+            $"Reportable retest {r.ReferenceNumber} (retest {r.RetestNumber}, plan revision {r.PlanRevision}) · Signed by {r.SignerFullName}: {r.MeaningText} · {Dt(r.SignedAtUtc, labZone)}");
     }
 
     // One row per incubation, every value in full. The stage is named only

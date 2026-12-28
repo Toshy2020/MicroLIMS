@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
@@ -174,4 +174,41 @@ describe("RecordDetailDialog excursion review", () => {
       expect(oosInvestigationService.openManualExcursion).not.toHaveBeenCalled();
     }
   );
+
+  const openExcursion = async () => {
+    const user = userEvent.setup();
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.OOS_CONTRIBUTE]));
+    render(
+      <AuthProvider><PinnedLightTheme><MemoryRouter>
+        <RecordDetailDialog open record={sampleRecord} onClose={vi.fn()} />
+      </MemoryRouter></PinnedLightTheme></AuthProvider>
+    );
+    await user.click(screen.getByRole("button", { name: /Open excursion review/i }));
+    await user.type(screen.getByLabelText(/Reason/i), "Trend shift");
+    return user;
+  };
+
+  it("cannot be closed while the excursion review is being saved", async () => {
+    vi.mocked(oosInvestigationService.openManualExcursion).mockReturnValue(new Promise(() => {}));
+    const user = await openExcursion();
+    await user.click(screen.getByRole("button", { name: /Confirm Excursion Review/i }));
+    expect(screen.getByRole("button", { name: "Cancel" }).hasAttribute("disabled")).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(screen.getByLabelText(/Reason/i)).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("asks before discarding a typed reason", async () => {
+    const user = await openExcursion();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const ask = await screen.findByRole("alertdialog");
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect((screen.getByLabelText(/Reason/i) as HTMLTextAreaElement).value).toBe("Trend shift");
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(screen.queryByLabelText(/Reason/i)).toBeNull());
+    expect(oosInvestigationService.openManualExcursion).not.toHaveBeenCalled();
+  });
 });

@@ -30,6 +30,8 @@ const row = (overrides: Partial<WorkflowProfileVersion>): WorkflowProfileVersion
   createdByName: "Jane Head",
   createdAt: "2026-01-01T00:00:00Z",
   signedAt: "2026-01-01T00:00:00Z",
+  signedByName: "Sam Signer",
+  signatureMeaningText: "Master data changed",
   version: 1,
   ...overrides
 });
@@ -37,6 +39,7 @@ const row = (overrides: Partial<WorkflowProfileVersion>): WorkflowProfileVersion
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
   auth.canConfigure = false;
 });
 
@@ -49,6 +52,7 @@ const renderDrawer = (testCode: string | null) =>
 
 describe("ProfileHistoryDrawer", () => {
   it("lists the type defaults with who, when and why", async () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
     vi.mocked(workflowProfileService.list).mockResolvedValue([
       row({ id: 2, status: "Draft", reasonForChange: "Imported from legacy workload weight", createdByName: "System (legacy import)", signedAt: null }),
       row({ id: 1 })
@@ -61,6 +65,8 @@ describe("ProfileHistoryDrawer", () => {
     expect(screen.getByText("Imported from legacy workload weight")).toBeTruthy();
     expect(screen.getByText("Jane Head")).toBeTruthy();
     expect(screen.getByText("Draft")).toBeTruthy();
+    expect(screen.getAllByText("01 Jan 2026").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("2026-01-01")).toBeNull();
   });
 
   it("asks for one test's rows by test code only", async () => {

@@ -851,18 +851,6 @@
     "filters": []
   },
   {
-    "key": "stability.trend",
-    "title": "Stability trend readings",
-    "idColumn": "batch",
-    "columns": [
-      { "key": "batch", "label": "Batch", "defaultVisible": true },
-      { "key": "months", "label": "Months", "defaultVisible": true },
-      { "key": "value", "label": "Value", "defaultVisible": true },
-      { "key": "unit", "label": "Unit", "defaultVisible": true }
-    ],
-    "filters": []
-  },
-  {
     "key": "erp.messages",
     "title": "ERP Messages",
     "idColumn": "id",
@@ -1065,8 +1053,12 @@
     "title": "Disposal Request Items",
     "idColumn": "number",
     "columns": [
-      { "key": "removeCheck", "label": "Remove", "defaultVisible": true },
       { "key": "number", "label": "Retained sample", "defaultVisible": true },
+      { "key": "removeCheck", "label": "Remove", "defaultVisible": true },
+      { "key": "itemName", "label": "Item", "defaultVisible": true },
+      { "key": "remainingQuantity", "label": "Quantity", "defaultVisible": true },
+      { "key": "retentionEndDate", "label": "Retention end", "defaultVisible": true },
+      { "key": "locationCode", "label": "Storage location", "defaultVisible": true },
       { "key": "itemStatus", "label": "Status", "defaultVisible": true },
       { "key": "method", "label": "Method", "defaultVisible": true },
       { "key": "disposedAtUtc", "label": "Disposed (UTC)", "defaultVisible": true },
@@ -1077,14 +1069,13 @@
   {
     "key": "identification.open",
     "title": "Open identifications",
-    "idColumn": "sampleId",
+    "idColumn": "sample",
     "columns": [
-      { "key": "sampleId", "label": "Sample ID", "defaultVisible": true },
-      { "key": "testOrderId", "label": "Test order ID", "defaultVisible": true },
-      { "key": "source", "label": "Source", "defaultVisible": true },
-      { "key": "sourceRef", "label": "Source reference", "defaultVisible": true },
-      { "key": "requiredCount", "label": "Required", "defaultVisible": true },
-      { "key": "identifiedCount", "label": "Identified", "defaultVisible": true }
+      { "key": "sample", "label": "Sample", "defaultVisible": true },
+      { "key": "test", "label": "Test", "defaultVisible": true },
+      { "key": "where", "label": "Where", "defaultVisible": true },
+      { "key": "progress", "label": "Progress", "defaultVisible": true },
+      { "key": "open", "label": "Open", "defaultVisible": true }
     ],
     "filters": []
   },
@@ -1101,25 +1092,6 @@
       { "key": "pickedAtUtc", "label": "Picked at", "defaultVisible": true },
       { "key": "finalAttemptId", "label": "Final identity", "defaultVisible": true },
       { "key": "voidReason", "label": "Void reason", "defaultVisible": true }
-    ],
-    "filters": []
-  },
-  {
-    "key": "identification.attempts",
-    "title": "Identification attempts",
-    "idColumn": "method",
-    "columns": [
-      { "key": "method", "label": "Method", "defaultVisible": true },
-      { "key": "reportedName", "label": "Reported organism name", "defaultVisible": true },
-      { "key": "organismId", "label": "Mapped identity", "defaultVisible": true },
-      { "key": "confidence", "label": "Confidence (%)", "defaultVisible": true },
-      { "key": "appliedMinConfidence", "label": "Applied confidence threshold", "defaultVisible": true },
-      { "key": "status", "label": "Status", "defaultVisible": true },
-      { "key": "analystChoice", "label": "Analyst choice", "defaultVisible": true },
-      { "key": "choiceReason", "label": "Choice reason", "defaultVisible": true },
-      { "key": "chosenByName", "label": "Chosen by", "defaultVisible": true },
-      { "key": "confirmedAtUtc", "label": "Signature meaning", "defaultVisible": true },
-      { "key": "finalIdentity", "label": "Final identity", "defaultVisible": true }
     ],
     "filters": []
   },
@@ -1155,6 +1127,21 @@
       { "key": "reportedName", "label": "Reported organism name", "defaultVisible": true },
       { "key": "organismName", "label": "Organism", "defaultVisible": true },
       { "key": "genusOnly", "label": "Genus", "defaultVisible": true }
+    ],
+    "filters": []
+  },
+  {
+    "key": "signatureRequests.list",
+    "title": "Signature requests",
+    "idColumn": "id",
+    "columns": [
+      { "key": "id", "label": "Request", "defaultVisible": true },
+      { "key": "kind", "label": "Change", "defaultVisible": true },
+      { "key": "subjectSummary", "label": "Record", "defaultVisible": true },
+      { "key": "status", "label": "Status", "defaultVisible": true },
+      { "key": "requestedBy", "label": "Requested by", "defaultVisible": true },
+      { "key": "requestedAtUtc", "label": "Requested at", "defaultVisible": true },
+      { "key": "waitingFor", "label": "Waiting for", "defaultVisible": true }
     ],
     "filters": []
   }

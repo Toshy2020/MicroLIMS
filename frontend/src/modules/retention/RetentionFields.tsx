@@ -1,36 +1,22 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Alert, Box, Button, Chip, Skeleton, TextField, Tooltip } from "@mui/material";
+import { Alert, Box, Button, Skeleton, TextField, Tooltip } from "@mui/material";
 import { FormDialog } from "../../components/lab/FormDialog";
+import { StatusBadge } from "../../components/StatusBadge";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useTranslation } from "../../i18n";
 import { monospaceFontFamily } from "../../theme/palette";
-import { statusTone } from "../../theme/statusTokens";
 import { serverMessage } from "../../utils/errorMessage";
+import { formatUtcDateTime } from "../../utils/formatDate";
 
 export const idStyle = { fontFamily: monospaceFontFamily, fontVariantNumeric: "tabular-nums" };
 export const numericStyle = { fontVariantNumeric: "tabular-nums" };
 
-export function formatUtcTimestamp(iso: string): string {
-  const trimmed = iso.trim();
-  const normalized = trimmed.replace("T", " ").replace(/(\.\d+)?(Z|\+00:00)$/u, "");
-  return `${normalized} UTC`;
-}
+export const formatUtcTimestamp = (iso: string) => formatUtcDateTime(iso, { seconds: true });
 
 export function RetentionStatus({ value }: { value: string }) {
   const { t } = useTranslation("retention");
-  const tone = statusTone(value);
-  return (
-    <Chip
-      size="small"
-      label={t(`status.${value}`, { defaultValue: value })}
-      sx={(theme) => ({
-        bgcolor: theme.custom.status[tone].bg,
-        color: theme.custom.status[tone].text,
-        border: 1,
-        borderColor: theme.custom.status[tone].border
-      })}
-    />
-  );
+  return <StatusBadge status={value} label={t(`status.${value}`, { defaultValue: value })} />;
 }
 
 export function ReadState({ error, retry }: { error?: unknown; retry?: () => void }) {
@@ -47,17 +33,18 @@ export function ReadState({ error, retry }: { error?: unknown; retry?: () => voi
   );
 }
 
-export function Ellipsis({ value }: { value: string }) {
+export function Ellipsis({ value, maxWidth = 260 }: { value: string; maxWidth?: number }) {
   return (
     <Tooltip title={value}>
       <Box
         component="span"
         sx={{
           display: "block",
-          maxWidth: 260,
+          maxWidth,
           overflow: "hidden",
           textOverflow: "ellipsis",
-          whiteSpace: "nowrap"
+          // A phone has no hover for the tooltip: the whole value wraps there.
+          whiteSpace: { xs: "normal", sm: "nowrap" }
         }}
       >
         {value}
@@ -74,7 +61,8 @@ export function Choice({
   optional = false,
   disabled = false,
   error,
-  helperText
+  helperText,
+  emptyLabel
 }: {
   label: string;
   value: string;
@@ -84,6 +72,8 @@ export function Choice({
   disabled?: boolean;
   error?: boolean;
   helperText?: string;
+  /** What the empty choice of a filter means, e.g. "All statuses". */
+  emptyLabel?: string;
 }) {
   const { t } = useTranslation("retention");
   return (
@@ -98,7 +88,7 @@ export function Choice({
       helperText={helperText}
       slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
     >
-      <option value="">{t("select")}</option>
+      <option value="">{emptyLabel ?? t("select")}</option>
       {items.map((item) => (
         <option key={item.value} value={item.value}>
           {item.label}
@@ -116,7 +106,8 @@ export function RetentionForm({
   close,
   disabled,
   maxWidth = "sm",
-  destructive = false
+  destructive = false,
+  dirty
 }: {
   title: string;
   submitLabel: string;
@@ -126,10 +117,13 @@ export function RetentionForm({
   disabled?: boolean;
   maxWidth?: "xs" | "sm" | "md" | "lg";
   destructive?: boolean;
+  /** Typed or chosen entries differ from what the window opened with. */
+  dirty: boolean;
 }) {
   const { t } = useTranslation("retention");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const guard = useDiscardGuard(dirty, close);
   async function save() {
     setBusy(true);
     setError(undefined);
@@ -142,11 +136,12 @@ export function RetentionForm({
     }
   }
   return (
+    <>
     <FormDialog
       open
       title={title}
       maxWidth={maxWidth}
-      onClose={close}
+      onClose={guard.requestClose}
       onSubmit={save}
       submitLabel={submitLabel}
       submitting={busy}
@@ -156,5 +151,7 @@ export function RetentionForm({
     >
       {children}
     </FormDialog>
+    {guard.confirmation}
+    </>
   );
 }

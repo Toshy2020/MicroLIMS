@@ -125,17 +125,17 @@ it("create rule validates 1..600 months boundary, sends exact POST without If-Ma
 
   await user.clear(dlg.getByRole("spinbutton", { name: /Months/i }));
   await user.type(dlg.getByRole("spinbutton", { name: /Months/i }), "0");
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Create rule" })).toHaveProperty("disabled", true);
   await user.clear(dlg.getByRole("spinbutton", { name: /Months/i }));
   await user.type(dlg.getByRole("spinbutton", { name: /Months/i }), "601");
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Create rule" })).toHaveProperty("disabled", true);
   await user.clear(dlg.getByRole("spinbutton", { name: /Months/i }));
   await user.type(dlg.getByRole("spinbutton", { name: /Months/i }), "36");
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false);
+  expect(dlg.getByRole("button", { name: "Create rule" })).toHaveProperty("disabled", false);
 
   await user.selectOptions(dlg.getByRole("combobox", { name: /Sample category/i }), "RawMaterial");
   await user.selectOptions(dlg.getByRole("combobox", { name: /Retention basis/i }), "MonthsAfterExpiry");
-  await user.click(dlg.getByRole("button", { name: "Save" }));
+  await user.click(dlg.getByRole("button", { name: "Create rule" }));
 
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
@@ -152,7 +152,7 @@ it("create rule validates 1..600 months boundary, sends exact POST without If-Ma
     headers: stdHeaders
   });
   expect(net.requests[0].headers["If-Match"]).toBeUndefined();
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Create rule" })).toHaveProperty("disabled", true);
   expect(dlg.getByRole("progressbar")).toBeTruthy();
 
   net.pending[0].resolve(400, { message: "Duplicate retention rule for category." });
@@ -163,10 +163,10 @@ it("create rule validates 1..600 months boundary, sends exact POST without If-Ma
   expect(isInaccessible(dlg.getByText("Duplicate retention rule for category."))).toBe(false);
   expect(dlg.getByRole("spinbutton", { name: /Months/i })).toHaveProperty("value", "36");
 
-  await user.click(dlg.getByRole("button", { name: "Save" }));
+  await user.click(dlg.getByRole("button", { name: "Create rule" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual(net.requests[0]);
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Create rule" })).toHaveProperty("disabled", true);
   // Non-derivable server response differs from client inputs (MonthsAfterReceipt / 99 / Inactive)
   const created: RetentionRuleDto = {
     ...baseRule,
@@ -180,7 +180,7 @@ it("create rule validates 1..600 months boundary, sends exact POST without If-Ma
   net.pending[1].resolve(200, { data: created });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(await screen.findByText("Months after receipt")).toBeTruthy();
-  expect(screen.getByText("99")).toBeTruthy();
+  expect(screen.getByText("99 months")).toBeTruthy();
   expect(screen.getByText("Inactive")).toBeTruthy();
 });
 
@@ -194,7 +194,7 @@ it("update rule sends exact PUT with If-Match, enforces pending, keeps 60s refus
   const dlg = within(await screen.findByRole("dialog", { name: "Edit retention rule" }));
   await user.clear(dlg.getByRole("spinbutton", { name: /Months/i }));
   await user.type(dlg.getByRole("spinbutton", { name: /Months/i }), "48");
-  await user.click(dlg.getByRole("button", { name: "Save" }));
+  await user.click(dlg.getByRole("button", { name: "Update rule" }));
 
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
@@ -203,7 +203,7 @@ it("update rule sends exact PUT with If-Match, enforces pending, keeps 60s refus
     body: { basis: "MonthsAfterReceipt", months: 48, isActive: true },
     headers: { ...stdHeaders, "If-Match": '"2"' }
   });
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Update rule" })).toHaveProperty("disabled", true);
   expect(dlg.getByRole("progressbar")).toBeTruthy();
 
   net.pending[0].resolve(409, { message: "Retention rule changed on server." });
@@ -214,10 +214,10 @@ it("update rule sends exact PUT with If-Match, enforces pending, keeps 60s refus
   expect(isInaccessible(dlg.getByText("Retention rule changed on server."))).toBe(false);
   expect(dlg.getByRole("spinbutton", { name: /Months/i })).toHaveProperty("value", "48");
 
-  await user.click(dlg.getByRole("button", { name: "Save" }));
+  await user.click(dlg.getByRole("button", { name: "Update rule" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual(net.requests[0]);
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Update rule" })).toHaveProperty("disabled", true);
   const updated: RetentionRuleDto = {
     ...baseRule,
     basis: "MonthsAfterExpiry",
@@ -229,7 +229,7 @@ it("update rule sends exact PUT with If-Match, enforces pending, keeps 60s refus
   net.pending[1].resolve(200, { data: updated });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(await screen.findByText("Months after expiry")).toBeTruthy();
-  expect(screen.getByText("77")).toBeTruthy();
+  expect(screen.getByText("77 months")).toBeTruthy();
   expect(screen.getByText("Inactive")).toBeTruthy();
 });
 

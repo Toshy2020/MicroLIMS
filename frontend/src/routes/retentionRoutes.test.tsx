@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, useLocation } from "react-router-dom";
 import { AuthProvider } from "../contexts/AuthContext";
 import { PinnedLightTheme } from "../theme/PinnedLightTheme";
@@ -89,6 +89,25 @@ describe("retention route guards match menu permissions", () => {
     renderRealRetentionRoutes("/retention/disposal", [PERMISSIONS.RETENTION_VIEW]);
     expect(await screen.findByRole("heading", { level: 1, name: "Retained sample disposal" })).toBeTruthy();
     cleanup();
+
+    // The record pages carry the same guard as their lists
+    vi.spyOn(retentionService, "getSample").mockReturnValue(new Promise(() => {}));
+    vi.spyOn(retentionService, "getDisposalRequest").mockReturnValue(new Promise(() => {}));
+    for (const [path, name] of [["/retention/samples/12", "Retained sample"], ["/retention/disposal/30", "Disposal request"]]) {
+      renderRealRetentionRoutes(path, [PERMISSIONS.RETENTION_VIEW]);
+      expect(await screen.findByRole("heading", { level: 1, name })).toBeTruthy();
+      cleanup();
+
+      renderRealRetentionRoutes(path, [PERMISSIONS.RETENTION_MANAGE]);
+      expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();
+      cleanup();
+    }
+
+    for (const [from, to] of [["/retention/samples?id=12", "/retention/samples/12"], ["/retention/disposal?requestId=30", "/retention/disposal/30"]]) {
+      renderRealRetentionRoutes(from, [PERMISSIONS.RETENTION_VIEW]);
+      await waitFor(() => expect(screen.getByTestId("where").textContent).toBe(to));
+      cleanup();
+    }
 
     renderRealRetentionRoutes("/retention/rules", [PERMISSIONS.RETENTION_VIEW]);
     expect(await screen.findByRole("heading", { level: 1, name: "Access not available" })).toBeTruthy();

@@ -15,7 +15,7 @@ vi.mock("./services/AccessReviewService", async (importOriginal) => {
   };
 });
 vi.mock("../../services/signatureMeaningService", () => ({ getSignatureMeanings: vi.fn() }));
-vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ fullName: "Quinn QA", username: "qa", role: "Reviewer" }) }));
+vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => ({ fullName: "Quinn QA", username: "qa", role: "Reviewer" }), useOptionalAuth: () => undefined }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 beforeEach(() => {
@@ -137,12 +137,18 @@ describe("AccessReviewPage", () => {
     await openReview();
     vi.mocked(AccessReviewService.sign).mockResolvedValue(detail({ status: "Signed", reviewerName: "Quinn QA", signedAt: "2026-10-28T11:00:00Z", conclusion: "Appropriate" }));
     await u.click(screen.getByRole("button", { name: "Sign review" }));
-    expect((await screen.findByText("Access review signed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I have reviewed this access review report and its findings and attest to the conclusion below.")).toBeTruthy();
-    await u.type(screen.getByLabelText("Conclusion"), "Appropriate");
-    await u.type(screen.getByLabelText(/Password/), "Secret#1");
-    await u.click(screen.getByRole("button", { name: /^Sign$/ }));
+    const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Sign review$/ });
+    // Detailed layout shows the server meaning in the Signature meaning card, and structured record facts.
+    expect(await within(dialog).findByText("Access review signed")).toBeTruthy();
+    expect(within(dialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningAccess review signed");
+    expect(within(dialog).getByText("2026 Q4")).toBeTruthy();
+    expect(within(dialog).getByText("1 dormant, 0 never signed in, 1 SoD")).toBeTruthy();
+    expect(within(dialog).queryByText("I have reviewed this access review report and its findings and attest to the conclusion below.")).toBeNull();
+    await u.type(within(dialog).getByLabelText("Conclusion"), "Appropriate");
+    await u.type(within(dialog).getByLabelText(/^Password/), "Secret#1");
+    await u.click(within(dialog).getByRole("button", { name: "Sign review" }));
     await waitFor(() => expect(AccessReviewService.sign).toHaveBeenCalledWith(7, "Secret#1", "Appropriate"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await screen.findByText(/Signed by Quinn QA/)).toBeTruthy();
     // A signed review offers neither signing nor findings.
     expect(screen.queryByRole("button", { name: "Sign review" })).toBeNull();
@@ -231,5 +237,76 @@ describe("AccessReviewPage", () => {
     const table = screen.getByRole("table", { name: "Accounts in the report" });
     expect(within(table).getByText("Company login, emergency account")).toBeTruthy();
     expect(within(table).getByText("Laboratory login")).toBeTruthy();
+  });
+
+  it("shows Not signed for unsigned reviews, em dash for missing finding fields, and StatusBadge for account status", async () => {
+    await openReview(detail({
+      findings: [{ id: 1, reviewId: 7, userId: 2, username: null as unknown as string, kind: "Other", detail: "Check", action: "NoChange", note: null, recordedByUserId: 1, recordedAt: "2026-10-28T10:00:00Z" }]
+    }));
+    const reviewsTable = screen.getByRole("table", { name: "Access reviews" });
+    expect(within(reviewsTable).getByText("Not signed")).toBeTruthy();
+
+    const accountsTable = screen.getByRole("table", { name: "Accounts in the report" });
+    const inactivePill = within(accountsTable).getByText("Inactive").closest("[data-status-tone]") as HTMLElement;
+    expect(inactivePill.getAttribute("data-status-tone")).toBe("pending");
+    expect(inactivePill.querySelector("svg")?.getAttribute("data-status-shape")).toBe("ended");
+
+    const findingsTable = screen.getByRole("table", { name: "Findings" });
+    expect(within(findingsTable).getAllByText("—").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("shows LoadErrorAlert with Retry and clears stale review when opening another review fails", async () => {
+    const u = userEvent.setup();
+    const second = { ...listItem, id: 8, periodLabel: "2026 Q3" };
+    vi.mocked(AccessReviewService.list).mockResolvedValue([listItem, second]);
+    vi.mocked(AccessReviewService.get)
+      .mockResolvedValueOnce(detail())
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValueOnce(detail({ id: 8, periodLabel: "2026 Q3" }));
+
+    render(<PinnedLightTheme><AccessReviewPage /></PinnedLightTheme>);
+    await u.click(await screen.findByRole("button", { name: "Open 2026 Q4" }));
+    await screen.findByRole("table", { name: "Accounts in the report" });
+
+    await u.click(screen.getByRole("button", { name: "Open 2026 Q3" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("Could not open the review.");
+    expect(screen.queryByRole("table", { name: "Accounts in the report" })).toBeNull();
+
+    await u.click(within(alert).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("heading", { name: "2026 Q3" })).toBeTruthy();
+  });
+
+  it("shows warning/error ToneBadge with warning icon for non-zero problem counts and plain text for zero", async () => {
+    await openReview(detail());
+    const dormant = screen.getByText("1 dormant").closest("[data-status-tone]") as HTMLElement;
+    expect(dormant.getAttribute("data-status-tone")).toBe("inconclusive");
+    expect(dormant.querySelector("svg")?.getAttribute("data-status-shape")).toBe("warning");
+
+    const sod = screen.getByText("1 SoD conflicts").closest("[data-status-tone]") as HTMLElement;
+    expect(sod.getAttribute("data-status-tone")).toBe("detected");
+    expect(sod.querySelector("svg")?.getAttribute("data-status-shape")).toBe("warning");
+
+    const never = screen.getByText("0 never signed in");
+    expect(never.closest("[data-status-tone]")).toBeNull();
+    expect(never.querySelector("svg")).toBeNull();
+  });
+
+  it("shows warning ToneBadge when neverLoggedInUsers is above zero and plain text when dormant and SoD are zero", async () => {
+    const d = detail();
+    await openReview({
+      ...d,
+      snapshot: {
+        ...d.snapshot,
+        summary: { ...summary, dormantUsers: 0, neverLoggedInUsers: 2, sodConflictUsers: 0 }
+      }
+    });
+
+    const never = screen.getByText("2 never signed in").closest("[data-status-tone]") as HTMLElement;
+    expect(never.getAttribute("data-status-tone")).toBe("inconclusive");
+    expect(never.querySelector("svg")?.getAttribute("data-status-shape")).toBe("warning");
+
+    expect(screen.getByText("0 dormant").closest("[data-status-tone]")).toBeNull();
+    expect(screen.getByText("0 SoD conflicts").closest("[data-status-tone]")).toBeNull();
   });
 });

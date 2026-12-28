@@ -4,9 +4,19 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
+import { AuthProvider } from "../../../contexts/AuthContext";
 import { startNewLabsSession } from "../../../hooks/myLabsCache";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { ElectronicSignatureDialog } from "./ElectronicSignatureDialog";
+
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn(async () => ({
+    Reviewed: "I have reviewed the test data and confirm it is complete and accurate.",
+    "Approved:WorkingStandardQualification": "I approve this working standard qualification and release the standard for analytical testing.",
+    "Rejected:WorkingStandardQualification": "I reject this working standard qualification.",
+    "Approved:DocumentRevision": "I approve this document revision."
+  }))
+}));
 
 afterEach(() => {
   cleanup();
@@ -17,63 +27,56 @@ afterEach(() => {
 
 const modal = () => screen.getByRole("dialog");
 const fields = () => within(modal());
-const password = () => fields().getByLabelText(/^Re-enter Your Password to Authenticate/);
+const password = () => fields().getByLabelText(/^Password/);
 const sign = () => fields().getByRole("button", { name: "Sign & Approve" });
 const cancel = () => fields().getByRole("button", { name: "Cancel" });
 const opener = () => screen.getByRole("button", { name: "Open document signature" });
 
-function mount(confirm: (value: string) => Promise<void>, close: () => void, meaning?: string) {
+function mount(confirm: (value: string) => Promise<void>, close: () => void) {
   function Host() {
     const [open, setOpen] = useState(false);
     return <>
       <button onClick={() => setOpen(true)}>Open document signature</button>
       <ElectronicSignatureDialog open={open} onClose={() => { close(); setOpen(false); }} onConfirm={confirm}
-        documentCode="SOP-INV" documentTitle="Controlled revision" revisionNumber="07"
-        signerFullName="Assigned Approver" signerUsername="assigned" meaning={meaning} />
+        documentCode="SOP-INV" documentTitle="Controlled revision" revisionNumber="07" />
     </>;
   }
-  render(<PinnedLightTheme><MemoryRouter><Host /></MemoryRouter></PinnedLightTheme>);
+  render(<PinnedLightTheme><MemoryRouter><AuthProvider><Host /></AuthProvider></MemoryRouter></PinnedLightTheme>);
 }
 
-it.each([
-  { label: "omitted", meaning: undefined, displayed: "Approved" },
-  { label: "explicitly blank", meaning: "", displayed: "" },
-])("GMP QUESTION: document signature accepts an $label meaning", async row => {
+const sentence = () => fields().findByText("I approve this document revision.");
+
+it("shows the legal notice, the revision and the server sentence, and signs with the password as typed", async () => {
   const user = userEvent.setup();
   const close = vi.fn();
   const confirm = vi.fn().mockResolvedValue(undefined);
-  mount(confirm, close, row.meaning);
+  mount(confirm, close);
   await user.click(opener());
-  expect(screen.getByRole("dialog", { name: "21 CFR Part 11 Electronic Signature" })).toBe(modal());
-  expect(fields().getByText("21 CFR Part 11 Electronic Signature")).toBeInstanceOf(HTMLElement);
-  expect(fields().getByText("Designated Approver")).toBeInstanceOf(HTMLElement);
+  expect(screen.getByRole("dialog", { name: /^Electronic signature\s*Approve document revision$/ })).toBe(modal());
+  expect(await sentence()).toBeInstanceOf(HTMLElement);
   expect(fields().getByText("SOP-INV")).toBeInstanceOf(HTMLElement);
   expect(fields().getByText("Controlled revision")).toBeInstanceOf(HTMLElement);
   expect(fields().getByText("Rev 07")).toBeInstanceOf(HTMLElement);
-  const notice = () => within(fields().getByText("21 CFR Part 11 Statutory Notice:").closest("[role=alert]")!);
+  const notice = () => within(fields().getByText("21 CFR Part 11 Statutory Notice:").closest("[role=alert]") as HTMLElement);
   expect(notice().getByText("By executing this digital signature ceremony with your authenticated credentials, you certify under 21 CFR Part 11 that you have reviewed and approve this controlled document revision. This electronic signature carries the full legal weight and binding effect of a handwritten signature.")).toBeInstanceOf(HTMLElement);
-  const meaning = fields().getByText("Signature Meaning:").nextElementSibling;
-  expect(meaning?.textContent).toBe(row.displayed);
   expect(fields().queryByRole("textbox")).toBeNull();
-  expect(fields().queryByRole("button", { name: "Close dialog" })).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(password()));
   expect(password()).toHaveProperty("required", true);
   await user.paste("   ");
   expect(sign()).toHaveProperty("disabled", true);
   await user.paste("candidate");
   expect(sign()).toHaveProperty("disabled", false);
-  await user.click(fields().getByRole("button", { name: "toggle password visibility" }));
+  await user.click(fields().getByRole("button", { name: "Show password" }));
   await user.click(cancel());
   await waitFor(() => expect(document.activeElement).toBe(opener()));
   expect(close).toHaveBeenCalledOnce();
   await user.click(opener());
   expect(password()).toHaveProperty("value", "");
-  expect(password().getAttribute("type")).toBe("text");
-  if (row.label === "explicitly blank") {
-    await user.type(password(), " raw approval ");
-    await user.click(sign());
-    expect(confirm.mock.calls).toEqual([[" raw approval "]]);
-  }
+  expect(password().getAttribute("type")).toBe("password");
+  await sentence();
+  await user.type(password(), " raw approval ");
+  await user.click(sign());
+  expect(confirm.mock.calls).toEqual([[" raw approval "]]);
 });
 
 it("dismisses on idle Escape and clears a refused signature on Cancel", async () => {
@@ -92,6 +95,7 @@ it("dismisses on idle Escape and clears a refused signature on Cancel", async ()
   await waitFor(() => expect(document.activeElement).toBe(opener()));
 
   await user.click(opener());
+  await sentence();
   await user.type(password(), "refused");
   await user.click(sign());
   expect((await fields().findByText(refusal)).closest("[role=alert]")?.textContent).toBe(refusal);
@@ -102,7 +106,7 @@ it("dismisses on idle Escape and clears a refused signature on Cancel", async ()
   expect(password()).toHaveProperty("value", "");
 });
 
-it("GMP RISK (pinned): guards pending dismissal, preserves the raw password on refusal, and clears it after successful retry", async () => {
+it("guards pending dismissal, clears the password on refusal, and signs on retry", async () => {
   const user = userEvent.setup();
   let refuse!: (failure: unknown) => void;
   let succeed!: () => void;
@@ -112,10 +116,10 @@ it("GMP RISK (pinned): guards pending dismissal, preserves the raw password on r
   const close = vi.fn();
   mount(confirm, close);
   await user.click(opener());
+  await sentence();
   await user.type(password(), " raw ");
   await user.dblClick(sign());
-  expect(fields().getByRole("button", { name: "Authenticating & Signing..." })).toHaveProperty("disabled", true);
-  expect(password()).toHaveProperty("disabled", true);
+  expect(fields().getByRole("button", { name: "Signing..." })).toHaveProperty("disabled", true);
   expect(cancel()).toHaveProperty("disabled", true);
   await user.keyboard("{Enter}");
   await user.tab();
@@ -129,8 +133,9 @@ it("GMP RISK (pinned): guards pending dismissal, preserves the raw password on r
     data: { message }, status: 422, statusText: "422", headers: new AxiosHeaders(), config: { headers: new AxiosHeaders() },
   })));
   expect(fields().getByText(message).closest("[role=alert]")?.getAttribute("role")).toBe("alert");
-  expect(password()).toHaveProperty("value", " raw ");
+  expect(password()).toHaveProperty("value", "");
   expect(close).not.toHaveBeenCalled();
+  await user.type(password(), " raw ");
   await user.click(sign());
   expect(confirm.mock.calls).toEqual([[" raw "], [" raw "]]);
   expect(fields().queryByText(message)).toBeNull();

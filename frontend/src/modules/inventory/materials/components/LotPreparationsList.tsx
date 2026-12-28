@@ -20,22 +20,26 @@ import { SolutionPreparationService } from "../../../solutionPreparation/service
 import { PreparationStatusBadge } from "../../../solutionPreparation/components/PreparationStatusBadge";
 import { formatLabDate } from "../../../../utils/formatDate";
 import type { SolutionPreparationListItem } from "../../../solutionPreparation/types";
+import { LoadErrorAlert } from "../../../../components/LoadErrorAlert";
 
 interface Props {
   materialId: number;
-  onNavigate?: () => void;
 }
 
-export function LotPreparationsList({ materialId, onNavigate }: Props) {
+export function LotPreparationsList({ materialId }: Props) {
   const { t } = useTranslation("inventory");
   const navigate = useNavigate();
   const theme = useTheme();
   const [preparations, setPreparations] = useState<SolutionPreparationListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  // A failed read is never shown as "no preparations have consumed this lot".
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setFailed(false);
     SolutionPreparationService.getByLot(materialId)
       .then((data) => {
         if (!active) return;
@@ -43,7 +47,7 @@ export function LotPreparationsList({ materialId, onNavigate }: Props) {
       })
       .catch(() => {
         if (!active) return;
-        setPreparations([]);
+        setFailed(true);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -52,10 +56,9 @@ export function LotPreparationsList({ materialId, onNavigate }: Props) {
     return () => {
       active = false;
     };
-  }, [materialId]);
+  }, [materialId, retry]);
 
   const handleClick = (id: number) => {
-    if (onNavigate) onNavigate();
     navigate(`/preparation/${id}`);
   };
 
@@ -72,6 +75,8 @@ export function LotPreparationsList({ materialId, onNavigate }: Props) {
             {t("materials.preps.checking")}
           </Typography>
         </Box>
+      ) : failed ? (
+        <LoadErrorAlert message={t("materials.preps.loadFailed")} onRetry={() => setRetry((n) => n + 1)} />
       ) : preparations.length === 0 ? (
         <Typography sx={{ fontSize: 12, color: "text.secondary", fontStyle: "italic" }}>
           {t("materials.preps.none")}

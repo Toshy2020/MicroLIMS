@@ -225,7 +225,7 @@ describe("SampleSummaryDialog review exceptions", () => {
     expect(await screen.findByText("Mark every exception as seen: 3 left")).toBeTruthy();
     expect(button.getAttribute("aria-disabled")).toBe("true");
     await user.click(button);
-    expect(screen.queryByRole("button", { name: "Sign" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign review" })).toBeNull();
 
     for (const name of ["Seen: TAMC, Value entered by hand", "Seen: TAMC, Change with a reason", "Seen: TYMC, Read outside the incubation window"]) {
       await user.click(screen.getByRole("checkbox", { name }));
@@ -235,7 +235,7 @@ describe("SampleSummaryDialog review exceptions", () => {
     await waitFor(() => expect(button.getAttribute("aria-disabled")).toBeNull());
     expect(screen.queryByText(/Mark every exception as seen/)).toBeNull();
     await user.click(button);
-    expect(await screen.findByRole("button", { name: "Sign" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Sign review" })).toBeTruthy();
   });
 
   it("on a refusal at signing marks the unseen items, moves focus to the first and never shows the raw sentence", async () => {
@@ -253,14 +253,14 @@ describe("SampleSummaryDialog review exceptions", () => {
     await waitFor(async () => expect((await completeReview()).getAttribute("aria-disabled")).toBeNull());
     await user.click(await completeReview());
     await user.type(await screen.findByLabelText(/^Password/i), "secret123");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign review" }));
 
     // The new item is on the list, marked in words, and holds focus; the signature dialog is gone.
     const late = await screen.findByRole("checkbox", { name: "Seen: TAMC, Competency override used" });
     await waitFor(() => expect(document.activeElement).toBe(late));
     const row = screen.getByTestId("review-exception-b");
     expect(within(row).getByText("Not yet seen")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Sign" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign review" })).toBeNull();
 
     expect(panel().getByRole("alert").textContent).toContain("Exceptions not yet marked as seen: 1");
     expect(screen.queryByText(/Items:/)).toBeNull();

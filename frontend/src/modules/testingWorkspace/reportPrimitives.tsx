@@ -1,7 +1,7 @@
 import { printTokens } from "../../theme/printTokens";
 import { useTranslation } from "../../i18n";
 // Shared building blocks for every printable record (sample, media lot,
-import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../utils/formatDate";
+import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatUtcDateTime } from "../../utils/formatDate";
 // cryovial batch) so the three reports stay one visual language rather
 // than drifting apart. Styling lives in reportStyles.ts.
 
@@ -82,7 +82,7 @@ export function SignatureSection({ signatures }: { signatures: SignatureLike[] }
                 <div className="sig-role">{humanize(sig.role)}</div>
               </div>
             </div>
-            <div className="sig-time">{dt(sig.signedAt)}</div>
+            <div className="sig-time">{formatUtcDateTime(sig.signedAt)}</div>
             <div className="sig-meaning">Meaning: {sig.meaningText}</div>
             {sig.comment && <div className="sig-comment">“{sig.comment}”</div>}
           </div>

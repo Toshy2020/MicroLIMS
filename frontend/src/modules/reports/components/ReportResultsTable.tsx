@@ -1,7 +1,8 @@
 import { useReportDownload } from "../services/useReportDownload";
+import { SectionTitle } from "../../../components/SectionTitle";
 import { useMemo, useState } from "react";
 import {
-  Box, Paper, Typography, Chip, Checkbox, Tooltip, IconButton, Menu, MenuItem, Button, Alert, Link, Stack, CircularProgress, useTheme
+  Box, Paper, Typography, Checkbox, Tooltip, IconButton, Menu, MenuItem, Button, Alert, Link, Stack, CircularProgress, useTheme
 } from "@mui/material";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import ViewColumnIcon from "@mui/icons-material/ViewColumn";
@@ -10,7 +11,6 @@ import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import ShowChartIcon from "@mui/icons-material/ShowChart";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import { brandColors } from "../../../theme";
 import { StatusBadge, CategoryBadge } from "../../../components/StatusBadge";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { RecordDetailDialog } from "./RecordDetailDialog";
@@ -18,7 +18,9 @@ import { ReportingService } from "../services/ReportingService";
 import { ResultRecordItem, ResultRecordSearchParams, ResultRecordSearchResponse, SampleCategory } from "../types/reportingTypes";
 import { RegisterTable, type RegisterColumn } from "../../../components/lab/RegisterTable";
 import { useRowSelection } from "../../../components/lab/table/useRowSelection";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { monospaceFontFamily } from "../../../theme/palette";
+import { withUnit } from "../../../utils/reportedValue";
+import { formatUtcDateTime } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 
 const ROWS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
@@ -41,18 +43,6 @@ const COLUMN_LABELS: Record<ColumnKey, string> = {
   approvalDate: "Approval Date"
 };
 const ALL_COLUMNS = Object.keys(COLUMN_LABELS) as ColumnKey[];
-
-function formatDateTime(iso: string): { date: string; time: string } {
-  const d = new Date(iso);
-  return {
-    date: d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
-    time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short" })
-  };
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-}
 
 interface ReportResultsTableProps {
   results: ResultRecordSearchResponse | null;
@@ -138,72 +128,142 @@ export function ReportResultsTable({
     download(signal => ReportingService.exportPdf(exportFilters, selection.allMatching ? null : selectedRecords.map(row => row.id),
       selection.allMatching ? "all" : "selected", signal), "selectedPdf");
 
-  // Maps each toggleable ColumnKey to its real RegisterTable column definition -
-  // visibleColumns (driven by the Columns menu) filters this list before
-  // it's handed to RegisterTable; the trailing Actions column is appended
-  // unconditionally since it isn't part of the toggle set.
-  const columnDefs: { colKey: ColumnKey; column: RegisterColumn<ResultRecordItem> }[] = [
-    { colKey: "dateTime", column: { key: "resultEnteredAt", label: t("search.table.columns.dateTime"), render: (row) => {
-      const dt = formatDateTime(row.resultEnteredAt);
-      return (
-        <>
-          <Typography sx={{ fontSize: 13 }}>{dt.date}</Typography>
-          <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{dt.time}</Typography>
-        </>
-      );
-    } } },
-    { colKey: "reference", column: { key: "referenceNumber", label: t("search.table.columns.reference"), render: (row) => (
-      <Link
-        component="button"
-        type="button"
-        onClick={() => setDetailRecord(row)}
-        sx={{ fontSize: 13, fontWeight: 600, color: theme.palette.primary.main }}
-        underline="hover"
-      >
-        {row.referenceNumber}
-      </Link>
-    ) } },
-    { colKey: "subject", column: { key: "subjectName", label: t("search.table.columns.subject"), render: (row) => (
-      <>
-        <Typography sx={{ fontSize: 13 }}>{row.subjectName}</Typography>
-        {row.subjectDetail && <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{row.subjectDetail}</Typography>}
-      </>
-    ) } },
-    { colKey: "type", column: { key: "category", label: t("search.table.columns.type"), render: (row) => <CategoryBadge category={row.category} /> } },
-    { colKey: "test", column: { key: "testCode", label: t("search.table.columns.test"), render: (row) => row.testCode } },
-    { colKey: "result", column: { key: "reportedValue", label: t("search.table.columns.result"), render: (row) => <Box sx={{ fontWeight: 600 }}>{row.reportedValue}</Box> } },
-    { colKey: "unit", column: { key: "unit", label: t("search.table.columns.unit"), render: (row) => row.unit ?? "—" } },
-    { colKey: "resultLevel", column: { key: "resultLevel", label: t("search.table.columns.resultLevel"), render: (row) => (
-      row.resultLevel === "NotApplicable" ? "—" : <StatusBadge status={row.resultLevel} />
-    ) } },
-    { colKey: "status", column: { key: "approvalStatus", label: t("search.table.columns.status"), render: (row) => <StatusBadge status={row.approvalStatus} /> } },
-    { colKey: "approvedBy", column: { key: "approvedByName", label: t("search.table.columns.approvedBy"), render: (row) => row.approvedByName ?? "—" } },
-    { colKey: "approvalDate", column: { key: "approvedAt", label: t("search.table.columns.approvalDate"), render: (row) => row.approvedAt ? formatDateTimeWithTimeZone(row.approvedAt) : "—" } }
-  ];
-
-  const tableColumns: RegisterColumn<ResultRecordItem>[] = [
-    ...columnDefs.filter((d) => visibleColumns[d.colKey]).map((d) => d.column),
-    {
-      key: "id",
-      label: "",
-      align: "center",
+  // Related fields share a cell (at most 2 lines per row) so all data fits cleanly
+  // at 1440 px while preserving individual visibility toggles for all 11 keys.
+  const tableColumns: RegisterColumn<ResultRecordItem>[] = [];
+  const showRef = visibleColumns.reference;
+  const showDate = visibleColumns.dateTime;
+  if (showRef || showDate) {
+    tableColumns.push({
+      key: showRef ? "referenceNumber" : "resultEnteredAt",
+      label: showRef && showDate
+        ? t("search.table.columns.sampleDate")
+        : t(showRef ? "search.table.columns.reference" : "search.table.columns.dateTime"),
       render: (row) => (
-        <IconButton aria-label={t("search.table.rowActionsAria", { reference: row.referenceNumber })} size="small" onClick={(e) => { e.stopPropagation(); setRowMenu({ anchor: e.currentTarget, row }); }}>
-          <MoreVertIcon fontSize="small" />
-        </IconButton>
+        <Box>
+          {showRef && (
+            <Link
+              component="button"
+              type="button"
+              onClick={() => setDetailRecord(row)}
+              sx={{ fontSize: 13, fontWeight: 600, color: theme.palette.primary.main, fontFamily: monospaceFontFamily, whiteSpace: "nowrap", display: "block" }}
+              underline="hover"
+            >
+              {row.referenceNumber}
+            </Link>
+          )}
+          {showDate && (
+            <Typography component="span" sx={{ fontSize: 12, color: showRef ? "text.secondary" : "text.primary", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", display: "block" }}>
+              {formatUtcDateTime(row.resultEnteredAt)}
+            </Typography>
+          )}
+        </Box>
       )
-    }
-  ];
+    });
+  }
+  if (visibleColumns.subject) {
+    tableColumns.push({
+      key: "subjectName",
+      label: t("search.table.columns.subject"),
+      render: (row) => (
+        <>
+          <Typography sx={{ fontSize: 13 }}>{row.subjectName}</Typography>
+          {row.subjectDetail && <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{row.subjectDetail}</Typography>}
+        </>
+      )
+    });
+  }
+  const showType = visibleColumns.type;
+  const showTest = visibleColumns.test;
+  if (showType || showTest) {
+    tableColumns.push({
+      key: showTest ? "testCode" : "category",
+      label: showType && showTest
+        ? t("search.table.columns.typeTest")
+        : t(showType ? "search.table.columns.type" : "search.table.columns.test"),
+      render: (row) => (
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: "center", flexWrap: "nowrap" }}>
+          {showType && <CategoryBadge category={row.category} />}
+          {showTest && <Box component="span" sx={{ fontFamily: monospaceFontFamily, whiteSpace: "nowrap", fontSize: 12.5 }}>{row.testCode}</Box>}
+        </Stack>
+      )
+    });
+  }
+  const showResult = visibleColumns.result;
+  const showUnit = visibleColumns.unit;
+  if (showResult || showUnit) {
+    tableColumns.push({
+      key: showResult ? "reportedValue" : "unit",
+      label: showResult && showUnit
+        ? t("search.table.columns.resultUnit")
+        : t(showResult ? "search.table.columns.result" : "search.table.columns.unit"),
+      render: (row) => (
+        <Box sx={{ fontWeight: showResult ? 600 : undefined, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+          {showResult && showUnit ? withUnit(row.reportedValue, row.unit) : showResult ? row.reportedValue : (row.unit ?? "—")}
+        </Box>
+      )
+    });
+  }
+  const showLevel = visibleColumns.resultLevel;
+  const showStatus = visibleColumns.status;
+  if (showLevel || showStatus) {
+    tableColumns.push({
+      key: showLevel ? "resultLevel" : "approvalStatus",
+      label: showLevel && showStatus
+        ? t("search.table.columns.levelStatus")
+        : t(showLevel ? "search.table.columns.resultLevel" : "search.table.columns.status"),
+      render: (row) => (
+        <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
+          {showLevel && (row.resultLevel === "NotApplicable" ? <Typography component="span" sx={{ fontSize: 12 }}>—</Typography> : <StatusBadge status={row.resultLevel} />)}
+          {showStatus && <StatusBadge status={row.approvalStatus} />}
+        </Stack>
+      )
+    });
+  }
+  const showApprovedBy = visibleColumns.approvedBy;
+  const showApprovalDate = visibleColumns.approvalDate;
+  if (showApprovedBy || showApprovalDate) {
+    tableColumns.push({
+      key: showApprovedBy ? "approvedByName" : "approvedAt",
+      label: showApprovedBy && showApprovalDate
+        ? t("search.table.columns.approvedByDate")
+        : t(showApprovedBy ? "search.table.columns.approvedBy" : "search.table.columns.approvalDate"),
+      render: (row) => (
+        <Box>
+          {showApprovedBy && <Typography component="span" sx={{ fontSize: 12.5, display: "block" }}>{row.approvedByName ?? "—"}</Typography>}
+          {showApprovalDate && (
+            <Typography component="span" sx={{ fontSize: 12, color: showApprovedBy ? "text.secondary" : "text.primary", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", display: "block" }}>
+              {formatUtcDateTime(row.approvedAt)}
+            </Typography>
+          )}
+        </Box>
+      )
+    });
+  }
+  tableColumns.push({
+    key: "id",
+    label: "",
+    align: "center",
+    render: (row) => (
+      <IconButton aria-label={t("search.table.rowActionsAria", { reference: row.referenceNumber })} size="small" onClick={(e) => { e.stopPropagation(); setRowMenu({ anchor: e.currentTarget, row }); }}>
+        <MoreVertIcon fontSize="small" />
+      </IconButton>
+    )
+  });
 
   return (
-    <Paper sx={{ p: 2.5 }}>
+    <Paper sx={{ p: 2.5, minWidth: 0 }}>
       {/* Top Title & Mode A Export Toolbar (When No Rows Selected) */}
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, mb: 1.5 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-          <Typography sx={{ fontSize: 16, fontWeight: 700, color: theme.palette.primary.main }}>{t("search.table.title")}</Typography>
-          <Chip size="small" label={t("search.table.recordsFound", { count: totalCount })} sx={{ bgcolor: brandColors.causeBadgeBg, color: brandColors.causeBadgeText, fontWeight: 700 }} />
+          <SectionTitle flush>{t("search.table.title")}</SectionTitle>
+          {results && (
+            <Typography component="span" sx={{ fontSize: 13, color: "text.secondary", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+              {t("search.table.recordsFound", { count: totalCount })}
+            </Typography>
+          )}
         </Box>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
           <Button size="small" startIcon={<ViewColumnIcon />} onClick={(e) => setColumnsMenuAnchor(e.currentTarget)}>
             {t("search.table.columnsButton")}
           </Button>
@@ -240,61 +300,63 @@ export function ReportResultsTable({
       {exportError && <Alert severity="error" sx={{ mb: 1.5 }} onClose={() => setExportError(null)}>{exportError}</Alert>}
 
       {/* Multi-Select Toolbar & Mode B Export Actions (When Rows Selected) */}
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.5, flexWrap: "wrap", gap: 1, bgcolor: selectionCount > 0 ? theme.custom.status.purple.bg : "transparent", p: selectionCount > 0 ? 1 : 0, borderRadius: 1 }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-          <Tooltip title={t("search.table.selectAllTooltip")}>
-            <Link component="button" type="button" onClick={() => selection.selectAllMatching(totalCount)} sx={{ fontSize: 13 }} underline="hover">
-              {t("search.table.selectAllMatching", { count: totalCount })}
-            </Link>
-          </Tooltip>
+      {results && (
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 1.5, flexWrap: "wrap", gap: 1, bgcolor: selectionCount > 0 ? theme.custom.status.purple.bg : "transparent", p: selectionCount > 0 ? 1 : 0, borderRadius: 1 }}>
+          <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+            <Tooltip describeChild title={t("search.table.selectAllTooltip")}>
+              <Link component="button" type="button" onClick={() => selection.selectAllMatching(totalCount)} sx={{ fontSize: 13 }} underline="hover">
+                {t("search.table.selectAllMatching", { count: totalCount })}
+              </Link>
+            </Tooltip>
+
+            {selectionCount > 0 && (
+              <Typography sx={{ fontSize: 13, color: "text.secondary", fontWeight: 600 }}>
+                {selection.allMatching ? t("search.table.allSelected", { count: totalCount }) : t("search.table.someSelected", { count: selectionCount })}
+                {" · "}
+                <Link component="button" type="button" onClick={selection.clear} sx={{ fontSize: 13 }} underline="hover">
+                  {t("search.table.clear")}
+                </Link>
+              </Typography>
+            )}
+          </Box>
 
           {selectionCount > 0 && (
-            <Typography sx={{ fontSize: 13, color: "text.secondary", fontWeight: 600 }}>
-              {selection.allMatching ? t("search.table.allSelected", { count: totalCount }) : t("search.table.someSelected", { count: selectionCount })}
-              {" · "}
-              <Link component="button" type="button" onClick={selection.clear} sx={{ fontSize: 13 }} underline="hover">
-                {t("search.table.clear")}
-              </Link>
-            </Typography>
-          )}
-        </Box>
-
-        {selectionCount > 0 && (
-          <Stack direction="row" spacing={1}>
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={activeKey === "selectedPdf" ? <CircularProgress size={16} color="inherit" /> : <PictureAsPdfIcon />}
-              disabled={downloading}
-              onClick={handleExportSelectedPdf}
-            >
-              {t("search.table.exportSelectedPdf")}
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              startIcon={activeKey === "selectedCsv" || (selection.allMatching && exporting) ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon />}
-              disabled={downloading || exporting}
-              onClick={handleExportSelectedCsv}
-            >
-              {t("search.table.exportSelectedCsv")}
-            </Button>
-            {onAnalyzeTrend && (
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
+              <Button
+                size="small"
+                variant="contained"
+                startIcon={activeKey === "selectedPdf" ? <CircularProgress size={16} color="inherit" /> : <PictureAsPdfIcon />}
+                disabled={downloading}
+                onClick={handleExportSelectedPdf}
+              >
+                {t("search.table.exportSelectedPdf")}
+              </Button>
               <Button
                 size="small"
                 variant="outlined"
-                startIcon={<ShowChartIcon />}
-                onClick={() => {
-                  const target = selectedRecords[0] ?? items[0];
-                  if (target && onAnalyzeTrend) onAnalyzeTrend(target.testCode, target.subjectName, target.category);
-                }}
+                startIcon={activeKey === "selectedCsv" || (selection.allMatching && exporting) ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon />}
+                disabled={downloading || exporting}
+                onClick={handleExportSelectedCsv}
               >
-                {t("search.table.analyzeSelected")}
+                {t("search.table.exportSelectedCsv")}
               </Button>
-            )}
-          </Stack>
-        )}
-      </Box>
+              {onAnalyzeTrend && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<ShowChartIcon />}
+                  onClick={() => {
+                    const target = selectedRecords[0] ?? items[0];
+                    if (target && onAnalyzeTrend) onAnalyzeTrend(target.testCode, target.subjectName, target.category);
+                  }}
+                >
+                  {t("search.table.analyzeSelected")}
+                </Button>
+              )}
+            </Stack>
+          )}
+        </Box>
+      )}
 
       {error && <Alert severity="error">{error}</Alert>}
 
@@ -313,6 +375,7 @@ export function ReportResultsTable({
           <Box sx={{ opacity: loading ? 0.6 : 1 }}>
             <RegisterTable
               columns={tableColumns}
+              scrollableRegionLabel={t("search.table.title")}
               rows={items}
               getRowId={(row) => row.id}
               loading={loading}

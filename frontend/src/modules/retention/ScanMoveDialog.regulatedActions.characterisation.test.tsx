@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 import { act, cleanup, isInaccessible, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { startNewLabsSession } from "../../hooks/myLabsCache";
@@ -14,7 +14,7 @@ import type {
   StorageLocationDto
 } from "../../services/retentionService";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
-import { RetainedSamplesPage } from "./RetainedSamplesPage";
+import { RetainedSamplePage } from "./RetainedSamplePage";
 import { type CustodyMoveKind, ScanMoveDialog } from "./ScanMoveDialog";
 
 const originalAdapter = apiClient.defaults.adapter;
@@ -216,8 +216,10 @@ function renderConsumingPage() {
   return render(
     <PinnedLightTheme>
       <AuthProvider>
-        <MemoryRouter initialEntries={["/retention/samples?id=10"]}>
-          <RetainedSamplesPage />
+        <MemoryRouter initialEntries={["/retention/samples/10"]}>
+          <Routes>
+            <Route path="/retention/samples/:id" element={<RetainedSamplePage />} />
+          </Routes>
         </MemoryRouter>
       </AuthProvider>
     </PinnedLightTheme>
@@ -254,8 +256,9 @@ it("put-away via RetainedSamplesPage sends exact POST with If-Match, keeps 60s r
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderConsumingPage();
   const history = within(await screen.findByRole("region", { name: "Custody history" }));
-  await user.click(history.getByRole("button", { name: "Move" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Move retained sample" }));
+  expect(history.queryByRole("button", { name: "Move" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Move" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Move retained sample · RS-2026-00010" }));
   await waitFor(() =>
     expect((dialog.getByLabelText(/Or select destination location/i) as HTMLSelectElement).options.length).toBeGreaterThan(1)
   );
@@ -304,8 +307,9 @@ it("take-out via RetainedSamplesPage sends exact POST with If-Match, keeps 60s r
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderConsumingPage();
   const history = within(await screen.findByRole("region", { name: "Custody history" }));
-  await user.click(history.getByRole("button", { name: "Move" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Move retained sample" }));
+  expect(history.queryByRole("button", { name: "Move" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Move" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Move retained sample · RS-2026-00010" }));
   await waitFor(() => {
     expect(net.gets).toContain("/retention/locations");
     expect(net.gets).toContain("/org/my-sections");
@@ -353,8 +357,9 @@ it("return via RetainedSamplesPage sends exact POST with If-Match, checks retry 
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   const { unmount } = renderConsumingPage();
   const history = within(await screen.findByRole("region", { name: "Custody history" }));
-  await user.click(history.getByRole("button", { name: "Move" }));
-  const returnDlg = within(await screen.findByRole("dialog", { name: "Move retained sample" }));
+  expect(history.queryByRole("button", { name: "Move" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Move" }));
+  const returnDlg = within(await screen.findByRole("dialog", { name: "Move retained sample · RS-2026-00010" }));
   await waitFor(() => {
     expect(net.gets).toContain("/retention/locations");
     expect(net.gets).toContain("/org/my-sections");
@@ -433,8 +438,9 @@ it("transfer via RetainedSamplesPage sends exact POST with If-Match, checks retr
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderConsumingPage();
   const history = within(await screen.findByRole("region", { name: "Custody history" }));
-  await user.click(history.getByRole("button", { name: "Move" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Move retained sample" }));
+  expect(history.queryByRole("button", { name: "Move" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Move" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Move retained sample · RS-2026-00010" }));
   await user.selectOptions(dialog.getByLabelText(/Custody movement/i), "Transferred");
   await waitFor(() => expect((dialog.getByLabelText(/Destination laboratory/i) as HTMLSelectElement).options.length).toBeGreaterThan(1));
   await user.selectOptions(dialog.getByLabelText(/Destination laboratory/i), "3");

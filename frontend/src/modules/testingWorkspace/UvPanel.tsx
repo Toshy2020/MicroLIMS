@@ -24,6 +24,7 @@ import {
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { Ltr } from "../../components/Ltr";
+import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import { useTranslation } from "../../i18n";
 import { CriteriaCard, ResultSection, VerdictBanner } from "../../components/lab";
 import type { CriteriaRow, Verdict } from "../../components/lab";
@@ -50,6 +51,7 @@ import type { CapturedValueInput, InstrumentEquipmentOption } from "../../servic
 interface Props {
   testOrderId: number;
   displayName: string;
+  sampleReferenceNumber?: string | null;
   testCode?: string;
   itemId?: number | null;
   sampleId?: number | null;
@@ -58,6 +60,7 @@ interface Props {
     testName?: string;
     sampleContext?: {
       sampleName?: string;
+      systemReferenceNumber?: string | null;
       [key: string]: unknown;
     };
     allStepsComplete?: boolean;
@@ -94,6 +97,7 @@ const getLocalIsoString = (date: Date = new Date()): string => {
 export function UvPanel({
   testOrderId,
   displayName,
+  sampleReferenceNumber,
   testCode,
   sampleId,
   current,
@@ -925,8 +929,68 @@ export function UvPanel({
 
       <SignatureDialog
         open={signing}
+        stepName={t("signature.uvStep")}
+        confirmLabel={t("signature.signAndRecord")}
+        details={{
+          facts: (() => {
+            const sampleRef = sampleReferenceNumber || current.sampleContext?.systemReferenceNumber || undefined;
+            const testLabel = testDef?.displayName || effectiveTestCode;
+            const selectedEq = equipmentList.find((eq) => eq.id === selectedEquipmentId);
+            const selectedLot = standardLots.find((l) => l.id === standardMaterialId);
+            const parsedTime = analysedAt ? new Date(analysedAt) : null;
+            const singleSpec = specs.length === 1 ? specs[0] : null;
+            const singleParam = singleSpec ? paramStates[singleSpec.id!] : undefined;
+            return [
+              ...(sampleRef ? [{ label: t("signature.sample"), value: sampleRef }] : []),
+              ...(displayName ? [{ label: t("signature.item"), value: displayName }] : []),
+              ...(testLabel ? [{ label: t("signature.test"), value: testLabel }] : []),
+              {
+                label: t("signature.parameters"),
+                value: singleSpec ? (singleSpec.parameterName || singleSpec.testCode) : String(specs.length)
+              },
+              ...(singleParam?.wavelengthNm ? [{ label: t("signature.wavelength"), value: `${singleParam.wavelengthNm} nm` }] : []),
+              ...(isLimitMode && singleParam?.referenceAbsorbance.trim()
+                ? [{ label: t("signature.referenceAbsorbance"), value: singleParam.referenceAbsorbance.trim() }]
+                : []),
+              ...(specs.length > 1 && specs.length <= 4
+                ? specs.map((s, idx) => {
+                    const p = paramStates[s.id!];
+                    const parts = [
+                      p?.wavelengthNm ? `${p.wavelengthNm} nm` : null,
+                      isLimitMode && p?.referenceAbsorbance.trim() ? `Ref ${p.referenceAbsorbance.trim()}` : null
+                    ].filter(Boolean);
+                    return parts.length > 0
+                      ? { label: s.parameterName || t("signature.parameterNumber", { index: idx + 1 }), value: parts.join(" · ") }
+                      : null;
+                  }).filter((x): x is { label: string; value: string } => x !== null)
+                : []),
+              { label: t("signature.replicates"), value: String(replicateCount) },
+              ...(singleParam && singleParam.replicates.length <= 4
+                ? [{
+                    label: t("signature.readings"),
+                    value: singleParam.replicates
+                      .map((r) => isLimitMode ? (r.absorbance || "—") : `${r.weightG || "—"} g / ${r.absorbance || "—"}`)
+                      .join(", ")
+                  }]
+                : []),
+              ...(isStandardMode && selectedLot
+                ? [{ label: t("signature.standardLot"), value: `${selectedLot.materialName} (${selectedLot.lotLabel ?? selectedLot.batchNumber})` }]
+                : []),
+              ...(isStandardMode && standardWeightG.trim()
+                ? [{ label: t("signature.standardWeight"), value: `${standardWeightG.trim()} g` }]
+                : []),
+              ...(isStandardMode && standardAbsorbance.trim()
+                ? [{ label: t("signature.standardAbsorbance"), value: standardAbsorbance.trim() }]
+                : []),
+              ...(selectedEq ? [{ label: t("signature.equipment"), value: `${selectedEq.code}: ${selectedEq.name}` }] : []),
+              ...(parsedTime && !isNaN(parsedTime.getTime())
+                ? [{ label: t("signature.analysisTime"), value: formatDateTimeWithTimeZone(parsedTime) }]
+                : []),
+              ...(comment.trim() ? [{ label: t("signature.comment"), value: comment.trim() }] : [])
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("uv.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={submit}
       />

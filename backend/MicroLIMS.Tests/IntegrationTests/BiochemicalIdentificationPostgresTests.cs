@@ -272,7 +272,7 @@ public sealed class BiochemicalIdentificationPostgresTests(PostgresTestFixture f
             Task Change(MicroLIMS.Persistence.DbContext.MicroLimsDbContext db) => replacement is null
                 ? Isolates(db).VoidAsync(isolate.Id, "Invalid plate isolate", version, mutator, deadline.Token)
                 : _setup.Acceptance(db).ConfirmAsync(replacement.Id, version,
-                    new(true, Password, null, replacement.Version, null), mutator, deadline.Token);
+                    new(true, Password, "Replacing the earlier identity", replacement.Version, null), mutator, deadline.Token);
 
             await (scenario.MutationFirst ? Change(first) : Submit(first));
             var waiting = scenario.MutationFirst ? Submit(second) : Change(second);
@@ -350,7 +350,7 @@ public sealed class BiochemicalIdentificationPostgresTests(PostgresTestFixture f
             await using (var act = _setup.Act(s.Actor))
             {
                 var attempt = await Attempts(act).RecordKitAsync(isolate.Id, new("Kit", "Lot", "Profile", name, 99, null), s.Actor);
-                await _setup.Acceptance(act).AcceptAsync(attempt.Id, isolate.Version, s.Actor, null);
+                await _setup.Acceptance(act).AcceptAsync(attempt.Id, isolate.Version, s.Actor);
             }
 
             await RefusedAsync(s, "Biochemical 2", !match, match

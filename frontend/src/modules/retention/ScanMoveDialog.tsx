@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
-import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
 import { FormDialog } from "../../components/lab";
 import { useTranslation } from "../../i18n";
 import { laboratorySectionService } from "../../services/laboratorySectionService";
 import type { LaboratorySection } from "../../services/laboratorySectionService";
 import { retentionService } from "../../services/retentionService";
 import type { RetainedSampleSummaryDto, RetentionScanMatchDto, StorageLocationDto } from "../../services/retentionService";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { serverMessage } from "../../utils/errorMessage";
+import { RecordFacts } from "../stability/recordContext";
+import { retainedFacts } from "./recordFacts";
 import { Choice, idStyle, numericStyle, RetentionStatus } from "./RetentionFields";
 import { RetentionScanInput } from "./RetentionScanInput";
 
@@ -48,6 +51,24 @@ export function ScanMoveDialog({
   const [scanWarning, setScanWarning] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [destinationFocus, setDestinationFocus] = useState(0);
+  // Every choice made by hand drops a scan answer still on its way, so it cannot replace that choice.
+  const [picks, setPicks] = useState(0);
+  const picked = () => setPicks((count) => count + 1);
+  const sampleScanRef = useRef<HTMLInputElement | null>(null);
+  const destinationScanRef = useRef<HTMLInputElement | null>(null);
+
+  // Only what was typed or chosen counts: the values the window opened with do not.
+  const openingKind = initialKind ?? (initialSample?.status === "Out" ? "Returned" : "PutAway");
+  const dirty =
+    (selectedSample?.id ?? null) !== (initialSample?.id ?? null) ||
+    sampleSearch !== "" ||
+    reason !== "" ||
+    toSectionId !== "" ||
+    kind !== openingKind ||
+    toLocationId !== (initialSample?.locationId != null ? String(initialSample.locationId) : "") ||
+    toPosition !== (initialSample?.position ?? "");
+  const guard = useDiscardGuard(dirty, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -63,6 +84,7 @@ export function ScanMoveDialog({
     setScanWarning(null);
     setSubmitError(null);
     setFailedLists([]);
+    setDestinationFocus(0);
 
     const controller = new AbortController();
     const recordFailedList = (name: string) => {
@@ -160,6 +182,8 @@ export function ScanMoveDialog({
     clearDestinationState();
     if (next) {
       setKind(next.status === "Out" ? "Returned" : "PutAway");
+    } else {
+      setKind(openingKind);
     }
   }
 
@@ -171,6 +195,7 @@ export function ScanMoveDialog({
     const detail = await retentionService.getSample(match.id, signal);
     if (signal.aborted) return;
     applySelectedSample(detail.summary);
+    setDestinationFocus((value) => value + 1);
     if (!match.usable && match.blockedReason) {
       setScanWarning(match.blockedReason);
     }
@@ -249,12 +274,14 @@ export function ScanMoveDialog({
   }, [sampleOptions, selectedSample]);
 
   return (
+    <>
     <FormDialog
       open={open}
-      title={t("move.title")}
-      onClose={onClose}
+      title={selectedSample ? t("move.titleNamed", { number: selectedSample.number }) : t("move.title")}
+      onClose={guard.requestClose}
       onSubmit={handleSubmit}
       submitLabel={t("move.submit")}
+      initialFocusRef={!initialSample ? sampleScanRef : needsDestination ? destinationScanRef : undefined}
       submitting={submitting}
       submitDisabled={!canSubmit}
       error={submitError}
@@ -271,6 +298,9 @@ export function ScanMoveDialog({
           <>
             <RetentionScanInput
               label={t("scan.sampleLabel")}
+              autoFocus
+              inputRef={sampleScanRef}
+              resetKey={picks}
               helperText={t("scan.sampleHelp")}
               onResolveMatch={handleSampleScan}
             />
@@ -295,6 +325,7 @@ export function ScanMoveDialog({
               value={selectedSample ? String(selectedSample.id) : ""}
               onChange={(val) => {
                 const found = sampleOptions.find((s) => String(s.id) === val) ?? null;
+                picked();
                 applySelectedSample(found);
               }}
               items={samplePickerItems}
@@ -334,15 +365,10 @@ export function ScanMoveDialog({
         )}
 
         {selectedSample && (
-          <Box sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 1 }}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-              <Typography sx={{ ...idStyle, fontWeight: 700 }}>{selectedSample.number}</Typography>
-              <RetentionStatus value={selectedSample.status} />
-              <Typography variant="body2" color="text.secondary">
-                {selectedSample.itemName ?? selectedSample.sampleReferenceNumber}
-              </Typography>
-            </Stack>
-          </Box>
+          <Stack spacing={1} sx={{ p: 1.5, border: 1, borderColor: "divider", borderRadius: 1, alignItems: "flex-start" }}>
+            <RetentionStatus value={selectedSample.status} />
+            <RecordFacts facts={retainedFacts(t, selectedSample)} />
+          </Stack>
         )}
 
         {scanWarning && <Alert severity="warning">{scanWarning}</Alert>}
@@ -353,6 +379,7 @@ export function ScanMoveDialog({
           value={kind}
           onChange={(val) => {
             if (val === "PutAway" || val === "TakenOut" || val === "Returned" || val === "Transferred") {
+              picked();
               setKind(val);
               clearDestinationState();
             }
@@ -370,6 +397,7 @@ export function ScanMoveDialog({
             label={t("move.destinationSection")}
             value={toSectionId}
             onChange={(val) => {
+              picked();
               setToSectionId(val);
               setToLocationId("");
               setToPosition("");
@@ -385,8 +413,11 @@ export function ScanMoveDialog({
           <>
             <RetentionScanInput
               label={t("scan.destinationLabel")}
+              autoFocus={Boolean(initialSample)}
+              inputRef={destinationScanRef}
+              focusToken={destinationFocus}
               helperText={t("scan.destinationHelp")}
-              resetKey={`${selectedSample?.id ?? "none"}-${kind}`}
+              resetKey={`${selectedSample?.id ?? "none"}-${kind}-${picks}`}
               onResolveMatch={handleDestinationScan}
             />
             <Choice
@@ -394,6 +425,7 @@ export function ScanMoveDialog({
               label={t("move.pickLocationFallback")}
               value={toLocationId}
               onChange={(val) => {
+                picked();
                 setToLocationId(val);
                 setToPosition("");
                 setSubmitError(null);
@@ -428,5 +460,7 @@ export function ScanMoveDialog({
         />
       </Stack>
     </FormDialog>
+    {guard.confirmation}
+    </>
   );
 }

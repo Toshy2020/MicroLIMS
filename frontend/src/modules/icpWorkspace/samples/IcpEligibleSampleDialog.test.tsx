@@ -20,11 +20,16 @@ it("shows the recorded meaning and the details of the action", async () => {
   const user = userEvent.setup();
   render(
     <MemoryRouter><AuthProvider><PinnedLightTheme>
-      <IcpEligibleSampleDialog open runId={1} onClose={vi.fn()} onAssigned={vi.fn()} />
+      <IcpEligibleSampleDialog open runId={1} runCode="ICP-RUN-7" onClose={vi.fn()} onAssigned={vi.fn()} />
     </PinnedLightTheme></AuthProvider></MemoryRouter>
   );
   await user.click(await screen.findByRole("checkbox", { name: /S-3/ }));
   await user.click(screen.getByRole("button", { name: /assign.*1/i }));
-  expect((await screen.findByText("Recorded SampleAssignedToRun")).closest('[role="alert"]')).toBeTruthy();
-  expect(screen.getByText("I am assigning 1 sample(s) to this ICP run.").closest('[role="alert"]')).toBeNull();
+  const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Assign samples to ICP run$/ });
+  expect(dialog.textContent).toContain("Recorded SampleAssignedToRun");
+  expect(dialog.textContent).toContain("ICP-RUN-7");
+  expect(dialog.textContent).toContain("S-3");
+  expect(dialog.textContent).toContain("ICP");
+  expect(dialog.textContent).not.toContain("I am assigning 1 sample(s)");
+  expect(screen.getByRole("button", { name: "Sign and assign" })).toBeTruthy();
 });

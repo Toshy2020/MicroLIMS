@@ -4,7 +4,7 @@
 |---|---|
 | Document number | RA-MON |
 | Title | Monitoring Plan and Deviations Risk Assessment |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | AI coding agent |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-14 | AI coding agent | Initial risk assessment for URS-MON. |
+| 0.2 | 2026-12-26 | AI coding agent | URS-MON-011 controls updated: the second person signs on their own screen. Scores unchanged, pending QA review. |
 
 ## Risk assessment
 
@@ -33,6 +34,6 @@ Scores proposed — pending QA review. Severity (S), probability (P) and detecta
 | URS-MON-008 | A wrong derived status can conceal a late or incomplete sampling task. | 3 | 2 | 2 | 12 | High | Status is calculated from time, exceptions and linked test progress, while underlying dates and tests must be reconciled to catch misclassification. | OQ-MON-02 — Verify monitoring checklist scope, links and current status. |
 | URS-MON-009 | A missed occurrence can go uninvestigated when its deviation is not opened. | 3 | 2 | 3 | 18 | High | Detection checks the window and grace period, while a missing deviation is visible only when compared with the occurrence population. | OQ-MON-03 — Verify missed and excursion deviation detection, follow-up and repeatability. |
 | URS-MON-010 | An approved excursion can go uninvestigated and unsampled if deviation or follow-up creation fails. | 3 | 2 | 3 | 18 | High | Detection qualifies approved results and links the follow-up to the original target, while missing records require independent reconciliation. | OQ-MON-03 — Verify missed and excursion deviation detection, follow-up and repeatability. |
-| URS-MON-011 | Improper closure can remove an unresolved deviation from oversight. | 3 | 2 | 3 | 18 | High | Closure checks reason, kind and two distinct signers with approval permission, while invalid closure may look legitimate without inspecting signature evidence. | OQ-MON-04 — Verify dual signature and reason for a single deviation closure. |
+| URS-MON-011 | Improper closure can remove an unresolved deviation from oversight. | 3 | 2 | 3 | 18 | High | Closure checks reason and kind; the requester signs a request and a second approver signs it in their own session before anything closes, with both signatures bound to the request that lists every deviation. | OQ-MON-04 — Verify dual signature and reason for a single deviation closure. |
 | URS-MON-012 | A stopped or duplicate scan can leave uninvestigated sampling gaps or conflicting deviation records. | 3 | 2 | 3 | 18 | High | Scheduled and manual paths use the same detector and deduplication, while incomplete processing needs comparison with source occurrences. | OQ-MON-03 — Verify missed and excursion deviation detection, follow-up and repeatability. |
 | URS-MON-013 | Not GxP — not assessed | | | | | | | |

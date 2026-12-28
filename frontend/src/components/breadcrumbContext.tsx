@@ -11,21 +11,24 @@ export type PageCrumb = string | null | undefined;
 interface BreadcrumbSetter {
   setLabel: (label: PageCrumb) => void;
   setStandalone: (standalone: boolean) => void;
+  setOwnTrail: (ownTrail: boolean) => void;
 }
 
 const BreadcrumbLabelContext = createContext<PageCrumb>(undefined);
 const BreadcrumbStandaloneContext = createContext<boolean>(false);
+const BreadcrumbOwnTrailContext = createContext<boolean>(false);
 const BreadcrumbSetterContext = createContext<BreadcrumbSetter | null>(null);
 
 export function BreadcrumbProvider({ children }: { children: ReactNode }) {
   const [label, setLabel] = useState<PageCrumb>(undefined);
   const [standalone, setStandalone] = useState<boolean>(false);
-  const setter = useMemo(() => ({ setLabel, setStandalone }), []);
+  const [ownTrail, setOwnTrail] = useState<boolean>(false);
+  const setter = useMemo(() => ({ setLabel, setStandalone, setOwnTrail }), []);
   return (
     <BreadcrumbSetterContext.Provider value={setter}>
       <BreadcrumbLabelContext.Provider value={label}>
         <BreadcrumbStandaloneContext.Provider value={standalone}>
-          {children}
+          <BreadcrumbOwnTrailContext.Provider value={ownTrail}>{children}</BreadcrumbOwnTrailContext.Provider>
         </BreadcrumbStandaloneContext.Provider>
       </BreadcrumbLabelContext.Provider>
     </BreadcrumbSetterContext.Provider>
@@ -40,22 +43,30 @@ export function useBreadcrumbStandalone(): boolean {
   return useContext(BreadcrumbStandaloneContext);
 }
 
+// True while the page draws its own way back, so the layout shows no second trail.
+export function useBreadcrumbOwnTrail(): boolean {
+  return useContext(BreadcrumbOwnTrailContext);
+}
+
 // Sets the last crumb for the lifetime of the calling page. Pass null while the
 // record loads (never the raw id) and the human identifier once it has. The
 // crumb is removed when the page unmounts. Outside a layout (isolated tests)
 // it does nothing. When standalone is true, the active navigation trail is
 // suppressed so only this label appears in the breadcrumb and document title.
-export function useBreadcrumb(label: string | null, standalone = false): void {
+// When ownTrail is true the page draws the trail itself; only the document title is set here.
+export function useBreadcrumb(label: string | null, standalone = false, ownTrail = false): void {
   const setter = useContext(BreadcrumbSetterContext);
   useEffect(() => {
     if (!setter) return undefined;
     setter.setLabel(label);
     setter.setStandalone(standalone);
+    setter.setOwnTrail(ownTrail);
     return () => {
       setter.setLabel(undefined);
       setter.setStandalone(false);
+      setter.setOwnTrail(false);
     };
-  }, [setter, label, standalone]);
+  }, [setter, label, standalone, ownTrail]);
 }
 
 // Memo helper for pages that build a label from several fields.

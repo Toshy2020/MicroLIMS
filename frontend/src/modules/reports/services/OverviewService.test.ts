@@ -49,11 +49,9 @@ const SAMPLE_RESPONSE = {
 };
 
 describe("OverviewService.getOverviewData characterization", () => {
-  it("maps KPI values, captions, tones, tooltip, distributions, recent results, and quality signals", async () => {
+  it("maps KPI values, captions, tones, tooltip, distributions, and recent results", async () => {
     vi.mocked(ReportingService.getOverview).mockResolvedValue(SAMPLE_RESPONSE);
-    const palette = ["#111111", "#222222", "#333333", "#444444", "#555555", "#666666", "#777777"];
-
-    const data = await OverviewService.getOverviewData("2026-01-01", "2026-01-31", palette);
+    const data = await OverviewService.getOverviewData("2026-01-01", "2026-01-31");
 
     expect(data.totalTests.value).toBe("42");
     expect(data.totalTests.caption).toEqual({ key: "liveRecords" });
@@ -72,15 +70,14 @@ describe("OverviewService.getOverviewData characterization", () => {
     expect(data.alertActionLevel.caption).toEqual({ key: "exceeded" });
 
     expect(data.categoryDistribution).toEqual([
-      { category: "FinishedProduct", label: "Finished Product", count: 25, percentage: 60, color: "#111111" },
-      { category: "Water", label: "Water", count: 17, percentage: 40, color: "#444444" }
+      { category: "FinishedProduct", label: "Finished Product", count: 25, percentage: 60 },
+      { category: "Water", label: "Water", count: 17, percentage: 40 }
     ]);
     expect(data.testDistribution).toEqual([
       { testCode: "TAMC", testName: "Total Aerobic Microbial Count", count: 20 },
       { testCode: "PH", testName: "PH", count: 22 }
     ]);
-    expect(data.locationDistribution.map((l) => l.color)).toHaveLength(2);
-    expect(data.locationDistribution[0].color).not.toBe(data.locationDistribution[1].color);
+    expect(data.locationDistribution.map((l) => l.location)).toEqual(["Loop A", "Loop B"]);
 
     expect(data.recentResults).toEqual([
       {
@@ -92,17 +89,11 @@ describe("OverviewService.getOverviewData characterization", () => {
         testCode: "TAMC",
         testDisplayName: "TAMC",
         dateEntered: "—",
-        enteredBy: "Analyst",
+        enteredBy: null,
         sampleStatus: "Approved",
         approvalStatus: "Approved"
       }
     ]);
-    expect(data.qualitySignals).toEqual({
-      outOfSpecCount: 2,
-      alertActionCount: 3,
-      pendingReviewCount: 7,
-      pendingApprovalCount: 5
-    });
   });
 
   it("uses default variant for outOfSpec and alertActionLevel when counts are zero", async () => {
@@ -150,7 +141,7 @@ describe("OverviewService.getOverviewData characterization", () => {
     vi.mocked(ReportingService.getOverview).mockResolvedValue(SAMPLE_RESPONSE);
     const controller = new AbortController();
 
-    await OverviewService.getOverviewData("2026-01-01", "2026-01-31", undefined, controller.signal);
+    await OverviewService.getOverviewData("2026-01-01", "2026-01-31", controller.signal);
 
     expect(ReportingService.getOverview).toHaveBeenCalledWith("2026-01-01", "2026-01-31", controller.signal);
   });
@@ -170,5 +161,22 @@ describe("OverviewService.getOverviewData characterization", () => {
       outOfSpecCount: Number.NaN
     });
     await expect(OverviewService.getOverviewData()).rejects.toThrow();
+  });
+
+  it("formats recent result entered time in UTC", async () => {
+    vi.mocked(ReportingService.getOverview).mockResolvedValue({
+      ...SAMPLE_RESPONSE,
+      recentResults: [{
+        ...SAMPLE_RESPONSE.recentResults[0],
+        resultEnteredAt: "2026-11-17T20:30:00Z"
+      }]
+    });
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    try {
+      const data = await OverviewService.getOverviewData("2026-01-01", "2026-01-31");
+      expect(data.recentResults[0].dateEntered).toBe("17 Nov 2026, 20:30 UTC");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

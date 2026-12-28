@@ -1631,6 +1631,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
         open={Boolean(preparingSample)}
         sample={preparingSample ? {
           sampleId: preparingSample.sampleId,
+          referenceNumber: preparingSample.referenceNumber,
           category: preparingSample.category,
           itemId: preparingSample.itemId,
           itemName: preparingSample.displayName,
@@ -1662,6 +1663,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
         open={Boolean(voidingSample)}
         sample={voidingSample}
         onClose={() => setVoidingSample(null)}
+        onWaiting={() => { void loadRecords(); }}
         onSuccess={() => {
           setNotification({
             text: t("workspace.voidedNotification", {

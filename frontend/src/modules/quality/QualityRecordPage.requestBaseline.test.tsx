@@ -6,6 +6,7 @@ import { Toaster } from "sonner";
 import { afterEach, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { apiClient } from "../../services/apiClient";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
 import { signInForTest } from "../../services/drafts/draftTestUtils";
 import type { QualityRecordDetailDto } from "../../services/qualityService";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
@@ -17,7 +18,7 @@ const cases = [
   {
     type: "Deviation", detail: { status: "LabConcluded", deviation: { ...recordDetail().deviation!, status: "LabConcluded" } },
     cancelUrl: "/quality/deviations/1/cancel", stepUrl: "/quality/deviations/1/approve",
-    step: "Approve and sign", meaning: "Quality record approved", body: { capaRequired: false, comment: null, password: "test-pass" }
+    step: "Approve and sign", meaning: "I approve this quality record.", body: { capaRequired: false, comment: null, password: "test-pass" }
   },
   {
     type: "Capa", detail: { status: "Plan", actions: [actionDetail()], capa: {
@@ -26,7 +27,7 @@ const cases = [
       effectivenessFindings: null, successorCapaId: null, successorCapaNumber: null
     } },
     cancelUrl: "/quality/capas/1/cancel", stepUrl: "/quality/capas/1/approve-plan",
-    step: "Approve plan and sign", meaning: "CAPA plan approved", body: { password: "test-pass" }
+    step: "Approve plan and sign", meaning: "I approve this CAPA plan.", body: { password: "test-pass" }
   },
   {
     type: "ChangeControl", detail: { status: "Assessed", changeControl: {
@@ -34,7 +35,7 @@ const cases = [
       postChangeReview: null, unchangedJustification: null, affected: []
     } },
     cancelUrl: "/quality/change-controls/1/cancel", stepUrl: "/quality/change-controls/1/approve",
-    step: "Approve and sign", meaning: "Change control approved", body: { password: "test-pass" }
+    step: "Approve and sign", meaning: "I approve this change.", body: { password: "test-pass" }
   },
   {
     type: "Complaint", detail: { status: "Concluded", complaint: {
@@ -43,7 +44,7 @@ const cases = [
       findings: null, outcome: null, conclusionSummary: "Reviewed"
     } },
     cancelUrl: "/quality/complaints/1/cancel", stepUrl: "/quality/complaints/1/close",
-    step: "Close and sign", meaning: "Quality record closed", body: { password: "test-pass" }
+    step: "Close and sign", meaning: "I close this quality record.", body: { password: "test-pass" }
   }
 ] satisfies {
   type: QualityRecordDetailDto["type"]; detail: Partial<QualityRecordDetailDto>; cancelUrl: string; stepUrl: string;
@@ -53,6 +54,7 @@ const cases = [
 const adapter = apiClient.defaults.adapter;
 afterEach(() => {
   cleanup();
+  startNewLabsSession();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
@@ -70,7 +72,14 @@ function arrange(entry: (typeof cases)[number], actor: number) {
     let data: object;
     if (config.method === "get") {
       if (config.url === "/quality/records/1") detailReads++;
-      data = { data: config.url === "/quality/records/1" ? detail
+      data = { data: config.url === "/signature-meanings" ? {
+          QualityApproved: "I approve this quality record.",
+          CapaPlanApproved: "I approve this CAPA plan.",
+          ChangeApproved: "I approve this change.",
+          QualityClosed: "I close this quality record.",
+          QualityCancelled: "I cancel this quality record."
+        }
+        : config.url === "/quality/records/1" ? detail
         : config.url?.endsWith("/links") ? { items: [], totalCount: 0, page: 1, pageSize: 100 } : [] };
     } else {
       writes.push({ method: config.method, url: config.url, headers: { ...config.headers.toJSON() }, body: JSON.parse(config.data) });
@@ -143,17 +152,23 @@ it.each(cases.flatMap(entry => outcomes.flatMap(outcome => [true, false].map(des
   } else {
     await user.click(screen.getByRole("button", { name: entry.step }));
   }
-  const signature = () => within(screen.getByRole("dialog", { name: "Electronic Signature" }));
-  expect(signature().getByRole("alert").textContent).toBe(entry.destructive ? "Quality record cancelled" : entry.meaning);
+  const stepSignLabels: Record<string, string> = {
+    "Approve and sign": "Sign and approve",
+    "Approve plan and sign": "Sign and approve plan",
+    "Close and sign": "Sign and close"
+  };
+  const signLabel = entry.destructive ? "Sign and cancel record" : (stepSignLabels[entry.step] ?? entry.step);
+  const signature = () => within(screen.getByRole("dialog", { name: /Electronic signature/i }));
+  expect(await signature().findByText(entry.destructive ? "I cancel this quality record." : entry.meaning)).toBeTruthy();
   await user.type(signature().getByLabelText(/^Password/), "test-pass");
   if (entry.destructive) {
-    const reason = signature().getByRole("textbox", { name: "Reason for cancelling" });
+    const reason = signature().getByRole("textbox", { name: /^Reason for cancelling/ });
     await user.type(reason, "  ");
-    expect(signature().getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+    expect(signature().getByRole("button", { name: signLabel })).toHaveProperty("disabled", true);
     expect(writes).toHaveLength(0);
     await user.type(reason, "Duplicate record ");
   }
-  await user.click(signature().getByRole("button", { name: "Sign" }));
+  await user.click(signature().getByRole("button", { name: signLabel }));
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes).toStrictEqual([{
     method: "post", url: entry.destructive ? entry.cancelUrl : entry.stepUrl,
@@ -176,7 +191,7 @@ it.each(cases.flatMap(entry => outcomes.flatMap(outcome => [true, false].map(des
       isCancelled: entry.destructive, cancelReason: entry.destructive ? "Duplicate record" : null, version: 64 });
     replies[0](200, { data: {} });
     await waitFor(() => expect(isInaccessible(screen.getByText("Updated quality record"))).toBe(false));
-    expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull();
     expect(within(screen.getByRole("region", { name: "Record summary" })).getByText(nextStatus.display).textContent).toBe(nextStatus.display);
     expect(network.detailReads()).toBe(2);
   } else {
@@ -191,7 +206,7 @@ it.each(cases.flatMap(entry => outcomes.flatMap(outcome => [true, false].map(des
     expect(isInaccessible(signature().getByText(entry.message))).toBe(false);
     expect(signature().getByLabelText(/^Password/)).toHaveProperty("value", "");
     if (entry.destructive) {
-      expect(signature().getByRole("textbox", { name: "Reason for cancelling" })).toHaveProperty("value", "  Duplicate record ");
+      expect(signature().getByRole("textbox", { name: /^Reason for cancelling/ })).toHaveProperty("value", "  Duplicate record ");
     }
     expect(within(screen.getByRole("region", { name: "Record summary", hidden: true })).getByText(initialStatus[entry.type]).textContent).toBe(initialStatus[entry.type]);
     expect(screen.queryByText("Updated quality record")).toBeNull();

@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import PrintOutlinedIcon from "@mui/icons-material/PrintOutlined";
-import { Button, Tooltip } from "@mui/material";
+import { Button, IconButton, Tooltip } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTranslation } from "../../i18n";
@@ -10,6 +10,8 @@ import { PrintLabelsDialog } from "./PrintLabelsDialog";
 
 export interface PrintLabelButtonProps {
   target: LabelTarget;
+  /** For dense tables: an icon button named after the record. */
+  iconOnly?: boolean;
 }
 
 function hasCreatePermission(entityType: LabelEntityType, permissions: readonly string[]): boolean {
@@ -36,7 +38,7 @@ function hasCreatePermission(entityType: LabelEntityType, permissions: readonly 
   }
 }
 
-export function PrintLabelButton({ target }: PrintLabelButtonProps) {
+export function PrintLabelButton({ target, iconOnly = false }: PrintLabelButtonProps) {
   const { t } = useTranslation("common");
   const { permissions } = useAuth();
   const reasonId = useId();
@@ -100,18 +102,30 @@ export function PrintLabelButton({ target }: PrintLabelButtonProps) {
 
   return (
     <>
-      <Tooltip title={disabledReason ?? ""}>
+      <Tooltip title={disabledReason ?? (iconOnly ? label : "")}>
         <span style={{ display: "inline-flex" }}>
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<PrintOutlinedIcon />}
-            disabled={Boolean(disabledReason)}
-            aria-describedby={disabledReason ? reasonId : undefined}
-            onClick={() => setDialogOpen(true)}
-          >
-            {label}
-          </Button>
+          {iconOnly ? (
+            <IconButton
+              size="small"
+              aria-label={`${label} ${target.code}`}
+              disabled={Boolean(disabledReason)}
+              aria-describedby={disabledReason ? reasonId : undefined}
+              onClick={() => setDialogOpen(true)}
+            >
+              <PrintOutlinedIcon fontSize="small" />
+            </IconButton>
+          ) : (
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<PrintOutlinedIcon />}
+              disabled={Boolean(disabledReason)}
+              aria-describedby={disabledReason ? reasonId : undefined}
+              onClick={() => setDialogOpen(true)}
+            >
+              {label}
+            </Button>
+          )}
         </span>
       </Tooltip>
       {disabledReason && (

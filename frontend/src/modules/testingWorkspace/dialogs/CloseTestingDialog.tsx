@@ -10,6 +10,8 @@ import { SampleSummaryService } from "../services/SampleSummaryService";
 interface Props {
   open: boolean;
   sampleId: number | null;
+  sampleReference?: string | null;
+  sampleName?: string | null;
   // The laboratory whose still-open tests this closes - the Section
   // Head's own lab, resolved by the caller from the summary's sections.
   sectionId: number | null;
@@ -28,7 +30,7 @@ interface Props {
 // VoidSampleConfirmationDialog - a required reason here, then a
 // SignatureDialog that re-verifies the password server-side and surfaces
 // the server's error text on failure.
-export function CloseTestingDialog({ open, sampleId, sectionId, sectionName, rejectingLabName, onClose, onSuccess }: Props) {
+export function CloseTestingDialog({ open, sampleId, sampleReference, sampleName, sectionId, sectionName, rejectingLabName, onClose, onSuccess }: Props) {
   const { t } = useTranslation("testingWorkspace");
   const theme = useTheme();
   const [reason, setReason] = useState("");
@@ -137,8 +139,20 @@ export function CloseTestingDialog({ open, sampleId, sectionId, sectionName, rej
 
       <SignatureDialog
         open={open && signing}
+        stepName={t("signature.closeTestingStep")}
+        confirmLabel={t("signature.closeTestingConfirm")}
+        confirmColor="error"
+        details={{
+          facts: [
+            ...(sampleReference ? [{ label: t("signature.sample"), value: sampleReference }] : []),
+            ...(sampleName ? [{ label: t("signature.item"), value: sampleName }] : []),
+            ...(sectionName ? [{ label: t("signature.section"), value: sectionName }] : []),
+            ...(rejectingLabName ? [{ label: t("signature.rejectingLab"), value: rejectingLabName }] : [])
+          ],
+          reason: { label: t("closeTesting.reasonLabel"), value: reason.trim() },
+          warning: t("signature.closeTestingWarning")
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("closeTesting.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={handleSign}
       />

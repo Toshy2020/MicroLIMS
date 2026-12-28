@@ -1,7 +1,7 @@
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AddProfileVersionDialog } from "./AddProfileVersionDialog";
 import { workflowProfileService } from "../services/workflowProfileService";
@@ -33,6 +33,8 @@ const draft = (overrides: Partial<WorkflowProfileVersion> = {}): WorkflowProfile
   createdByName: "System (legacy import)",
   createdAt: "2026-10-01T00:00:00Z",
   signedAt: null,
+  signedByName: null,
+  signatureMeaningText: null,
   version: 4,
   ...overrides
 });
@@ -58,6 +60,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
 
@@ -96,12 +99,19 @@ describe("AddProfileVersionDialog", () => {
     await userEvent.type(screen.getByLabelText(/Target analyst days/i), "10");
     await userEvent.type(screen.getByLabelText(/Reason for change/i), "SOP time study");
     await userEvent.click(continueButton());
-    expect((await screen.findByText("Recorded MasterDataChanged")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText(/Count Test type default.*SOP time study/).closest('[role="alert"]')).toBeNull();
-    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Add version$/ });
+    expect(await within(sigDialog).findByText("Recorded MasterDataChanged")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningRecorded MasterDataChanged");
+    expect(within(sigDialog).getByText("Count Test type default")).toBeTruthy();
+    expect(within(sigDialog).getByText("2.5")).toBeTruthy();
+    expect(within(sigDialog).getByText("10")).toBeTruthy();
+    expect(within(sigDialog).getByText("11 Oct 2026")).toBeTruthy();
+    expect(within(sigDialog).getByText("SOP time study")).toBeTruthy();
+    await userEvent.type(within(sigDialog).getByLabelText(/^Password/), "pw-123");
+    await userEvent.click(within(sigDialog).getByRole("button", { name: "Sign and add version" }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(screen.queryByText("Discard entries?")).toBeNull();
     expect(workflowProfileService.create).toHaveBeenCalledWith({
       workflowType: "CountTest",
       testCode: null,
@@ -120,8 +130,13 @@ describe("AddProfileVersionDialog", () => {
 
     await userEvent.type(await screen.findByLabelText(/Reason for change/i), "Reviewed against the SOP");
     await userEvent.click(continueButton());
-    await userEvent.type(await screen.findByLabelText(/Password/), "pw-123");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Review and sign$/ });
+    expect(await within(sigDialog).findByText("Recorded MasterDataChanged")).toBeTruthy();
+    expect(within(sigDialog).getByText("test TAMC")).toBeTruthy();
+    expect(within(sigDialog).getByText("1.5")).toBeTruthy();
+    expect(within(sigDialog).getByText("Reviewed against the SOP")).toBeTruthy();
+    await userEvent.type(within(sigDialog).getByLabelText(/^Password/), "pw-123");
+    await userEvent.click(within(sigDialog).getByRole("button", { name: "Sign draft" }));
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(workflowProfileService.signDraft).toHaveBeenCalledWith(7, 4, {
@@ -132,5 +147,41 @@ describe("AddProfileVersionDialog", () => {
       password: "pw-123"
     });
     expect(workflowProfileService.create).not.toHaveBeenCalled();
+  });
+
+  it("formats effectiveFrom in the signature context and guards unsaved edits on close", async () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    const user = userEvent.setup();
+    const { onClose } = renderDialog({ draft: draft({ effectiveFrom: "2026-10-20" }), testCode: "TAMC" });
+
+    // Untouched closes directly
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Typed text asks before discarding
+    await user.type(screen.getByLabelText(/Reason for change/i), "SOP check");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const confirmDialog = within(await screen.findByRole("alertdialog"));
+    expect(confirmDialog.getByText("Discard entries?")).toBeTruthy();
+    await user.click(confirmDialog.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect((screen.getByLabelText(/Reason for change/i) as HTMLTextAreaElement).value).toBe("SOP check");
+
+    // Signature context shows formatted calendar date, not raw ISO
+    await user.click(continueButton());
+    expect(await screen.findByText(/20 Oct 2026/)).toBeTruthy();
+    expect(screen.queryByText(/2026-10-20/)).toBeNull();
+
+    // Cancel on signature step returns to kept form without discard question
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByLabelText(/Password/)).toBeNull());
+    expect((await screen.findByLabelText(/Reason for change/i) as HTMLTextAreaElement).value).toBe("SOP check");
+    expect(screen.queryByText("Discard entries?")).toBeNull();
+
+    // Confirming discard closes
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,57 +1,90 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import {
+  Alert,
   Box,
-  Paper,
   Button,
-  Typography,
   CircularProgress,
+  Paper,
+  Typography,
   useTheme,
-  useMediaQuery,
-  Alert
+  useMediaQuery
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutlined";
-import { PageHeader } from "../../components/PageHeader";
+import { LabPage } from "../../components/lab/LabPage";
+import { LoadErrorAlert } from "../../components/LoadErrorAlert";
 import { useAuth } from "../../contexts/AuthContext";
 import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { i18n, useTranslation } from "../../i18n";
-import { ConversationSummary } from "./types/messageTypes";
+import { serverMessage } from "../../utils/errorMessage";
+import { ConversationSummary, DirectMessage } from "./types/messageTypes";
 import { messageService } from "./services/messageService";
 import { ConversationList } from "./components/ConversationList";
 import { ChatWindow } from "./components/ChatWindow";
 import { NewConversationDialog } from "./components/NewConversationDialog";
 
+function without<T>(map: Record<number, T>, id: number): Record<number, T> {
+  const next = { ...map };
+  delete next[id];
+  return next;
+}
+
 export function MessagesPage() {
   const { t } = useTranslation("messages");
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  // noSsr: the first render must already know it is a phone, or the first load opens (and marks read) a thread nobody chose.
+  const isMobile = useMediaQuery(theme.breakpoints.down("md"), { noSsr: true });
   const { userId } = useAuth();
   const currentUserId = userId ?? undefined;
 
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [newDialogOpen, setNewDialogOpen] = useState<boolean>(false);
 
+  // Kept per conversation while the page is open: what was typed, what failed to send and
+  // what the server has confirmed. The thread itself is rebuilt for every conversation.
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const [sending, setSending] = useState<Record<number, boolean>>({});
+  const [sendErrors, setSendErrors] = useState<Record<number, string>>({});
+  const [sent, setSent] = useState<Record<number, DirectMessage[]>>({});
+  const inFlightRef = useRef(new Set<number>());
+
+  const requestSeqRef = useRef(0);
+  const appliedSeqRef = useRef(0);
+  const isMobileRef = useRef(isMobile);
+  const paneFocusRef = useRef(false);
+  const returnFocusRef = useRef<number | null>(null);
+  const listRef = useRef<HTMLElement>(null);
+
   const loadConversations = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     try {
       const data = await messageService.getConversations();
+      if (seq <= appliedSeqRef.current) return;
+      appliedSeqRef.current = seq;
       setConversations(data);
-      if (data.length > 0 && selectedId === null && !isMobile) {
-        setSelectedId(data[0].id);
+      setHasLoaded(true);
+      setLoadError(null);
+      if (data.length > 0 && !isMobileRef.current) {
+        setSelectedId((previous) => previous ?? data[0].id);
       }
     } catch (err: unknown) {
-      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
-      setError(apiErr.response?.data?.message || apiErr.message || i18n.t("page.loadError", { ns: "messages" }));
+      if (seq <= appliedSeqRef.current) return;
+      appliedSeqRef.current = seq;
+      const apiErr = err as { message?: string };
+      setLoadError(serverMessage(err) || apiErr.message || i18n.t("page.loadError", { ns: "messages" }));
     } finally {
       setLoading(false);
     }
-  }, [selectedId, isMobile]);
+  }, []);
 
   useEffect(() => {
+    isMobileRef.current = isMobile;
     void loadConversations();
-  }, [loadConversations]);
+  }, [loadConversations, isMobile]);
 
   useLiveRefresh({
     kind: "messages",
@@ -59,100 +92,139 @@ export function MessagesPage() {
     fallbackMs: 10_000
   });
 
+  // Back on a phone returns to the conversation that was open.
+  useEffect(() => {
+    if (selectedId !== null || returnFocusRef.current === null) return;
+    listRef.current?.querySelector<HTMLElement>(`[data-conversation-id="${returnFocusRef.current}"]`)?.focus();
+    returnFocusRef.current = null;
+  }, [selectedId]);
+
   const selectedConversation = conversations.find((c) => c.id === selectedId) || null;
 
   const handleSelectConversation = (conv: ConversationSummary) => {
+    paneFocusRef.current = isMobile;
     setSelectedId(conv.id);
-    // Mark as read in local state
-    setConversations((prev) =>
-      prev.map((c) => (c.id === conv.id ? { ...c, unreadCount: 0 } : c))
-    );
+  };
+
+  const handleBack = () => {
+    returnFocusRef.current = selectedId;
+    setSelectedId(null);
+  };
+
+  const handleSend = async (conversationId: number) => {
+    const content = (drafts[conversationId] ?? "").trim();
+    if (!content || inFlightRef.current.has(conversationId)) return;
+    inFlightRef.current.add(conversationId);
+    setSending((prev) => ({ ...prev, [conversationId]: true }));
+    setSendErrors((prev) => without(prev, conversationId));
+    try {
+      const msg = await messageService.sendMessage(conversationId, content);
+      setSent((prev) => ({ ...prev, [conversationId]: [...(prev[conversationId] ?? []), msg] }));
+      setDrafts((prev) => without(prev, conversationId));
+      void loadConversations();
+    } catch (err: unknown) {
+      setSendErrors((prev) => ({ ...prev, [conversationId]: serverMessage(err) ?? "" }));
+    } finally {
+      inFlightRef.current.delete(conversationId);
+      setSending((prev) => without(prev, conversationId));
+    }
   };
 
   const handleConversationCreated = (conv: ConversationSummary) => {
     setNewDialogOpen(false);
+    // A list answer asked for before the conversation existed must not remove it again.
+    appliedSeqRef.current = requestSeqRef.current;
     setConversations((prev) => [conv, ...prev.filter((c) => c.id !== conv.id)]);
+    paneFocusRef.current = isMobile;
     setSelectedId(conv.id);
+    void loadConversations();
   };
 
   return (
-    <Box sx={{ pb: 4, height: "calc(100vh - 120px)", display: "flex", flexDirection: "column" }}>
-      {/* Top Header */}
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2, flexWrap: "wrap", gap: 1.5, flexShrink: 0 }}>
-        <PageHeader
-          title={t("page.title")}
-          subtitle={t("page.subtitle")}
-        />
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<AddIcon />}
-          onClick={() => setNewDialogOpen(true)}
-          sx={{ fontWeight: 600, mt: 0.5 }}
-        >
+    <LabPage
+      title={t("page.title")}
+      subtitle={t("page.subtitle")}
+      actions={
+        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setNewDialogOpen(true)} sx={{ fontWeight: 600 }}>
           {t("page.newMessage")}
         </Button>
-      </Box>
-
-      {error && (
-        <Alert severity="error" sx={{ mb: 2, flexShrink: 0 }}>
-          {error}
+      }
+    >
+      {loadError !== null && !hasLoaded && <LoadErrorAlert message={loadError} onRetry={() => void loadConversations()} />}
+      {loadError !== null && hasLoaded && (
+        <Alert
+          severity="warning"
+          action={<Button color="inherit" size="small" onClick={() => void loadConversations()}>{t("actions.retry", { ns: "common" })}</Button>}
+        >
+          {t("page.stale")} {loadError}
         </Alert>
       )}
 
-      {/* Split-Pane Message Box */}
       <Paper
         variant="outlined"
         sx={{
-          flex: 1,
           display: "flex",
           overflow: "hidden",
           borderRadius: 2.5,
-          minHeight: 450
+          // Leaves room for the page heading and one banner above it. Never under 360px: on a short or zoomed screen the page scrolls and the input stays reachable.
+          height: "max(360px, calc(100vh - 290px))"
         }}
       >
-        {loading && conversations.length === 0 ? (
+        {loading && !hasLoaded ? (
           <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", width: "100%" }}>
-            <CircularProgress size={36} />
+            <CircularProgress size={36} aria-label={t("page.loading")} />
           </Box>
         ) : (
           <>
-            {/* Left Pane: Conversation List */}
             <Box
+              component="section"
+              ref={listRef}
+              aria-label={t("list.region")}
               sx={{
-                width: { xs: selectedId ? "0%" : "100%", md: 340 },
+                width: { xs: "100%", md: 340 },
                 display: { xs: selectedId ? "none" : "flex", md: "flex" },
-                borderRight: { md: "1px solid" },
+                borderInlineEnd: { md: "1px solid" },
                 borderColor: { md: "divider" },
                 flexShrink: 0,
                 flexDirection: "column",
-                height: "100%"
+                minHeight: 0
               }}
             >
               <ConversationList
                 conversations={conversations}
+                loaded={hasLoaded}
                 selectedId={selectedId}
                 onSelect={handleSelectConversation}
                 currentUserId={currentUserId}
+                unsentIds={Object.keys(sendErrors).map(Number)}
               />
             </Box>
 
-            {/* Right Pane: Chat Window or Empty State */}
             <Box
               sx={{
                 flex: 1,
                 display: { xs: selectedId ? "flex" : "none", md: "flex" },
                 flexDirection: "column",
-                height: "100%",
+                minHeight: 0,
                 minWidth: 0
               }}
             >
               {selectedConversation ? (
                 <ChatWindow
+                  // One thread per conversation: nothing loaded or typed for one can appear in another.
+                  key={selectedConversation.id}
                   conversation={selectedConversation}
                   currentUserId={currentUserId}
-                  onBack={isMobile ? () => setSelectedId(null) : undefined}
-                  onMessageSent={loadConversations}
+                  draft={drafts[selectedConversation.id] ?? ""}
+                  onDraftChange={(value) => setDrafts((prev) => ({ ...prev, [selectedConversation.id]: value }))}
+                  sending={Boolean(sending[selectedConversation.id])}
+                  sendError={sendErrors[selectedConversation.id]}
+                  onDismissSendError={() => setSendErrors((prev) => without(prev, selectedConversation.id))}
+                  sent={sent[selectedConversation.id]}
+                  onSend={() => void handleSend(selectedConversation.id)}
+                  onBack={isMobile ? handleBack : undefined}
+                  onRead={loadConversations}
+                  focusHeading={paneFocusRef}
                 />
               ) : (
                 <Box
@@ -166,8 +238,8 @@ export function MessagesPage() {
                     color: "text.secondary"
                   }}
                 >
-                  <ChatBubbleOutlineIcon sx={{ fontSize: 56, color: "text.disabled", mb: 1.5 }} />
-                  <Typography variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
+                  <ChatBubbleOutlineIcon aria-hidden="true" sx={{ fontSize: 56, mb: 1.5 }} />
+                  <Typography component="h2" variant="h6" sx={{ fontWeight: 600, mb: 0.5 }}>
                     {t("emptyPane.title")}
                   </Typography>
                   {/* No second New Message button here - the one in the page
@@ -182,13 +254,12 @@ export function MessagesPage() {
         )}
       </Paper>
 
-      {/* New Conversation Dialog */}
       <NewConversationDialog
         open={newDialogOpen}
         currentUserId={currentUserId}
         onClose={() => setNewDialogOpen(false)}
         onCreated={handleConversationCreated}
       />
-    </Box>
+    </LabPage>
   );
 }

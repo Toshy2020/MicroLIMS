@@ -15,7 +15,7 @@
       },
       "NewSampleRequest": {
         "Meaning": "NewSampleRequested",
-        "MeaningText": "New sample requested"
+        "MeaningText": "I request a new sample."
       },
       "RetestRetainedSample": {
         "Meaning": "RetestRequested",
@@ -99,7 +99,7 @@
       },
       "NewSampleRequest": {
         "Meaning": "NewSampleRequested",
-        "MeaningText": "New sample requested"
+        "MeaningText": "I request a new sample."
       },
       "RetestRetainedSample": {
         "Meaning": "RetestRequested",
@@ -183,7 +183,7 @@
       },
       "NewSampleRequest": {
         "Meaning": "NewSampleRequested",
-        "MeaningText": "New sample requested"
+        "MeaningText": "I request a new sample."
       },
       "RetestRetainedSample": {
         "Meaning": "RetestRequested",
@@ -445,7 +445,7 @@
       },
       "NewSampleRequest": {
         "Meaning": "NewSampleRequested",
-        "MeaningText": "New sample requested"
+        "MeaningText": "I request a new sample."
       },
       "RetestRetainedSample": {
         "Meaning": "RetestRequested",
@@ -529,7 +529,7 @@
       },
       "NewSampleRequest": {
         "Meaning": "NewSampleRequested",
-        "MeaningText": "New sample requested"
+        "MeaningText": "I request a new sample."
       },
       "RetestRetainedSample": {
         "Meaning": "RetestRequested",

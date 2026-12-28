@@ -1,7 +1,13 @@
 import { useReportDownload } from "../services/useReportDownload";
-import { useState } from "react";
+import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatUtcDateTime } from "../../../utils/formatDate";
+import { MetaBadge, StatusBadge } from "../../../components/StatusBadge";
+import { OutcomeBadge } from "./OutcomeBadge";
+import { monospaceFontFamily } from "../../../theme/palette";
+import { SectionTitle } from "../../../components/SectionTitle";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { useEffect, useRef, useState } from "react";
 import {
-  Box, Paper, Typography, Chip, IconButton, Tooltip, Button, Alert, Stack, CircularProgress, useTheme
+  Box, Paper, Typography, IconButton, Tooltip, Button, Alert, Stack, CircularProgress, useTheme
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import FileDownloadIcon from "@mui/icons-material/FileDownload";
@@ -15,15 +21,6 @@ import { useTranslation } from "../../../i18n";
 import { formatCount } from "../../../utils/formatCount";
 
 const ROWS_PER_PAGE_OPTIONS = [10, 25, 50, 100];
-
-function formatDate(iso?: string | null): string {
-  if (!iso) return "—";
-  try {
-    return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  } catch {
-    return iso;
-  }
-}
 
 interface MediaGptResultsTableProps {
   results: MediaGptSearchResponse | null;
@@ -57,23 +54,50 @@ export function MediaGptResultsTable({
     toDate: appliedParams.toDate
   });
   const selection = useRowSelection<string | number>(resetKey);
+  const queryKey = JSON.stringify({
+    resetKey,
+    page: appliedParams.page,
+    pageSize: appliedParams.pageSize,
+    sortBy: appliedParams.sortBy,
+    sortDescending: appliedParams.sortDescending
+  });
   const [detailLot, setDetailLot] = useState<MediaGptDetail | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [detailError, setDetailError] = useState<{ id: number; lotNumber: string } | null>(null);
+  const detailRequestRef = useRef(0);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  // Drop any in-flight detail request and clear stale errors when the query
+  // (search, filters, page, pageSize, sort) changes or the table unmounts.
+  useEffect(() => {
+    setDetailError(null);
+    return () => {
+      detailRequestRef.current += 1;
+    };
+  }, [queryKey]);
+
+  const closeDetail = () => {
+    detailRequestRef.current += 1;
+    setDetailOpen(false);
+  };
 
   const items = results?.items ?? [];
   const totalCount = results?.totalCount ?? 0;
   const page = results?.page ?? appliedParams.page ?? 1;
   const pageSize = results?.pageSize ?? appliedParams.pageSize ?? 25;
 
-  const handleViewDetail = async (id: number) => {
+  const handleViewDetail = async (id: number, lotNumber: string) => {
+    const requestId = ++detailRequestRef.current;
+    setDetailError(null);
     try {
       const detail = await MediaGptReportService.getById(id);
+      if (requestId !== detailRequestRef.current) return;
       setDetailLot(detail);
       setDetailOpen(true);
     } catch {
-      // Error fetching details
+      if (requestId !== detailRequestRef.current) return;
+      setDetailError({ id, lotNumber });
     }
   };
 
@@ -97,68 +121,64 @@ export function MediaGptResultsTable({
   ));
 
   const columns: RegisterColumn<MediaGptListItem>[] = [
-    { key: "lotNumber", label: t("mediaGpt.table.columns.lotNumber"), render: (r) => (
-      <Box sx={{ fontWeight: 700, color: theme.palette.primary.main }}>{r.lotNumber}</Box>
+    { key: "lotNumber", label: t("mediaGpt.table.columns.lotMedia"), render: (r) => (
+      <Box>
+        <Box sx={{ fontWeight: 700, color: theme.palette.primary.main, fontFamily: monospaceFontFamily, whiteSpace: "nowrap" }}>{r.lotNumber}</Box>
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>{r.mediaType}</Typography>
+      </Box>
     ) },
-    { key: "mediaType", label: t("mediaGpt.table.columns.mediaType"), render: (r) => <Box sx={{ fontWeight: 600 }}>{r.mediaType}</Box> },
-    { key: "preparedAt", label: t("mediaGpt.table.columns.prepDate"), render: (r) => formatDate(r.preparedAt) },
-    { key: "expiryDate", label: t("mediaGpt.table.columns.expiryDate"), render: (r) => formatDate(r.expiryDate) },
-    { key: "evaluationType", label: t("mediaGpt.table.columns.evaluation"), render: (r) => (
-      <Chip
-        size="small"
-        label={r.evaluationType === "GrowthPromotion" ? "GPT" : r.evaluationType}
-        sx={{ fontSize: 12, height: 20, bgcolor: theme.custom.status.purple.bg, color: theme.custom.status.purple.text, fontWeight: 700 }}
-      />
+    { key: "preparedAt", label: t("mediaGpt.table.columns.prepExpiry"), render: (r) => (
+      <Box>
+        <Box component="span" sx={{ display: "block", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", fontSize: 12.5 }}>
+          {r.preparedAt && !r.preparedAt.startsWith("0001") ? formatDateTimeWithTimeZone(r.preparedAt) : "—"}
+        </Box>
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
+          {t("mediaGpt.table.expPrefix")}
+          <Box component="span">{r.expiryDate && !r.expiryDate.startsWith("0001") ? formatLabCalendarDate(r.expiryDate) : "—"}</Box>
+        </Typography>
+      </Box>
     ) },
-    { key: "evaluationOutcome", label: t("mediaGpt.table.columns.outcome"), render: (r) => {
-      const isConform = r.evaluationOutcome === "Conform";
-      const isNonConform = r.evaluationOutcome === "NonConform";
-      return (
-        <>
-          <Chip
-            size="small"
-            label={r.evaluationOutcome || r.evaluationStatus}
-            color={isConform ? "success" : isNonConform ? "error" : "warning"}
-            sx={{ fontSize: 12, height: 20, fontWeight: 700 }}
-          />
-          {r.challengeCount > 0 && (
-            <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
-              {t("mediaGpt.table.challengesCount", { conformed: r.conformedChallengeCount, total: r.challengeCount })}
-            </Typography>
-          )}
-        </>
-      );
-    } },
+    { key: "evaluationOutcome", label: t("mediaGpt.table.columns.evalOutcome"), render: (r) => (
+      <Box>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", flexWrap: "nowrap" }}>
+          <MetaBadge label={r.evaluationType === "GrowthPromotion" ? "GPT" : r.evaluationType} />
+          <OutcomeBadge status={r.evaluationOutcome || r.evaluationStatus} />
+        </Stack>
+        {r.challengeCount > 0 && (
+          <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12, fontVariantNumeric: "tabular-nums" }}>
+            {t("mediaGpt.table.challengesCount", { conformed: r.conformedChallengeCount, total: r.challengeCount })}
+          </Typography>
+        )}
+      </Box>
+    ) },
     { key: "approvalStatus", label: t("mediaGpt.table.columns.approvalStatus"), render: (r) => (
       <>
-        <Chip
-          size="small"
-          label={r.approvalStatus}
-          color={r.approvalStatus === "Approved" ? "success" : r.approvalStatus === "Rejected" ? "error" : "default"}
-          sx={{ fontSize: 12, height: 20, fontWeight: 600 }}
-        />
+        <StatusBadge status={r.approvalStatus} />
         {r.isReleasedForUse && (
-          <Typography variant="caption" sx={{ display: "block", color: "success.main", fontWeight: 700, fontSize: 12 }}>
+          <Typography variant="caption" sx={{ display: "block", color: theme.custom.status.notDetected.text, fontWeight: 700, fontSize: 12 }}>
             {t("mediaGpt.table.released")}
           </Typography>
         )}
       </>
     ) },
-    { key: "preparedByName", label: t("mediaGpt.table.columns.preparedBy"), render: (r) => <Box sx={{ fontSize: 12 }}>{r.preparedByName}</Box> },
-    { key: "approvedByName", label: t("mediaGpt.table.columns.approvedBy"), render: (r) => (
+    { key: "approvedByName", label: t("mediaGpt.table.columns.preparedApproved"), render: (r) => (
       <Box sx={{ fontSize: 12 }}>
-        {r.approvedByName || "—"}
-        {r.approvedAt && (
-          <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
-            {formatDate(r.approvedAt)}
-          </Typography>
-        )}
+        <Box component="span" sx={{ display: "block" }}>{r.preparedByName}</Box>
+        <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12, whiteSpace: "nowrap" }}>
+          {r.approvedByName || "—"}
+          {r.approvedAt && (
+            <>
+              {" · "}
+              <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>{formatUtcDateTime(r.approvedAt)}</Box>
+            </>
+          )}
+        </Typography>
       </Box>
     ) },
     { key: "id", label: t("mediaGpt.table.columns.actions"), align: "center", render: (r) => (
       <Box onClick={(e) => e.stopPropagation()}>
         <Tooltip title={t("mediaGpt.table.viewTooltip")}>
-          <IconButton size="small" onClick={() => handleViewDetail(r.id)} color="primary">
+          <IconButton size="small" aria-label={`${t("mediaGpt.table.viewTooltip")}: ${r.lotNumber}`} onClick={() => void handleViewDetail(r.id, r.lotNumber)} color="primary">
             <VisibilityIcon fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -167,20 +187,20 @@ export function MediaGptResultsTable({
   ];
 
   return (
-    <Paper sx={{ p: 2 }}>
+    <Paper sx={{ p: 2, minWidth: 0 }}>
       {/* Header Controls */}
       <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2, flexWrap: "wrap", gap: 1 }}>
         <Box>
-          <Typography sx={{ fontSize: 16, fontWeight: 800, color: theme.palette.primary.main }}>
-            {t("mediaGpt.table.title")}
-          </Typography>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {t("mediaGpt.table.showing", {
-              from: totalCount === 0 ? 0 : (page - 1) * pageSize + 1,
-              to: Math.min(page * pageSize, totalCount),
-              total: formatCount(totalCount)
-            })}
-          </Typography>
+          <SectionTitle flush>{t("mediaGpt.table.title")}</SectionTitle>
+          {results && (
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              {t("mediaGpt.table.showing", {
+                from: totalCount === 0 ? 0 : (page - 1) * pageSize + 1,
+                to: Math.min(page * pageSize, totalCount),
+                total: formatCount(totalCount)
+              })}
+            </Typography>
+          )}
         </Box>
 
         <Stack direction="row" spacing={1} sx={{
@@ -216,6 +236,14 @@ export function MediaGptResultsTable({
         </Alert>
       )}
 
+      {detailError && (
+        <LoadErrorAlert
+          sx={{ mb: 2 }}
+          message={t("mediaGpt.errors.loadDetail", { lot: detailError.lotNumber })}
+          onRetry={() => void handleViewDetail(detailError.id, detailError.lotNumber)}
+        />
+      )}
+
       {error && (
         <Alert severity="error" sx={{ mb: 2 }}>
           {error}
@@ -223,35 +251,38 @@ export function MediaGptResultsTable({
       )}
 
       {/* Table */}
-      <RegisterTable
-        columns={columns}
-        rows={items}
-        getRowId={(r) => r.id}
-        onRowClick={(r) => void handleViewDetail(r.id)}
-        loading={loading}
-        empty={{
-          title: t("mediaGpt.table.emptyTitle"),
-          action: (
-            <Button size="small" variant="text" onClick={onClearFilters}>
-              {t("mediaGpt.table.clearFilters")}
-            </Button>
-          )
-        }}
-        selection={selection}
-        serverPaged={{
-          totalCount,
-          page: Math.max(0, page - 1),
-          onPageChange: (nextZeroBasedPage) => onPageChange(nextZeroBasedPage + 1),
-          pageSize,
-          onPageSizeChange,
-          pageSizeOptions: ROWS_PER_PAGE_OPTIONS
-        }}
-      />
+      {!error && (
+        <RegisterTable
+          scrollableRegionLabel={t("mediaGpt.table.title")}
+          columns={columns}
+          rows={items}
+          getRowId={(r) => r.id}
+          onRowClick={(r) => void handleViewDetail(r.id, r.lotNumber)}
+          loading={loading}
+          empty={{
+            title: t("mediaGpt.table.emptyTitle"),
+            action: (
+              <Button size="small" variant="text" onClick={onClearFilters}>
+                {t("mediaGpt.table.clearFilters")}
+              </Button>
+            )
+          }}
+          selection={selection}
+          serverPaged={{
+            totalCount,
+            page: Math.max(0, page - 1),
+            onPageChange: (nextZeroBasedPage) => onPageChange(nextZeroBasedPage + 1),
+            pageSize,
+            onPageSizeChange,
+            pageSizeOptions: ROWS_PER_PAGE_OPTIONS
+          }}
+        />
+      )}
 
       {/* Detail Dialog */}
       <MediaGptDetailDialog
         open={detailOpen}
-        onClose={() => setDetailOpen(false)}
+        onClose={closeDetail}
         detail={detailLot}
       />
     </Paper>

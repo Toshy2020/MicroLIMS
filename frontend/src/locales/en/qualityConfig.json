@@ -88,8 +88,14 @@
       "saveError": "Failed to update section settings.",
       "reload": "Reload setting",
       "readOnly": "Only QA can change the section change-control gate.",
-      "meaningStatement": "I am changing the change-control gate setting for this laboratory section.",
-      "meaningTranslation": "أغيّر إعداد بوابة التحكم في التغيير لهذا القسم المخبري."
+      "meaningTranslation": "أغيّر إعداد بوابة التحكم في التغيير لهذا القسم المخبري.",
+      "stepName": "Change control gate setting",
+      "confirmLabel": "Sign and save",
+      "settingLabel": "Setting",
+      "gateShortLabel": "Change-control gate",
+      "changeLabel": "Change",
+      "on": "Required",
+      "off": "Not required"
     }
   }
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { startNewLabsSession } from "../../hooks/myLabsCache";
 import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
@@ -47,11 +47,17 @@ describe("MaintenanceSection", () => {
     await user.type(screen.getAllByLabelText(/Reason for change/).slice(-1)[0], "Database upgrade");
     await user.click(next);
 
-    expect((await screen.findByText("System setting changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am turning maintenance mode on. Reason: Database upgrade")).toBeTruthy();
-    await user.type(screen.getByLabelText(/^Password/), "AdminP@ss1");
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Turn maintenance mode on$/ });
+    expect(await within(sigDialog).findByText("System setting changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningSystem setting changed");
+    expect(within(sigDialog).getByText("System.MaintenanceMode")).toBeTruthy();
+    expect(within(sigDialog).getByText("off → on")).toBeTruthy();
+    expect(within(sigDialog).getByText("Database upgrade")).toBeTruthy();
+    expect(within(sigDialog).getByRole("alert").textContent).toContain("every change made through the application is refused");
+    expect(within(sigDialog).queryByText(/I am turning maintenance mode/)).toBeNull();
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "AdminP@ss1");
     expect(SettingsService.update).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and turn maintenance mode on" }));
 
     await waitFor(() => expect(SettingsService.update).toHaveBeenCalledWith("System.MaintenanceMode", "true", "Database upgrade", "AdminP@ss1"));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());

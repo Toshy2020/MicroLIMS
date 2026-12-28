@@ -157,13 +157,13 @@ it("create location sends exact POST without If-Match, keeps 60s refusal + input
   await screen.findByText("RM-01");
   await user.click(screen.getByRole("button", { name: "New storage location" }));
   const dlg = within(await screen.findByRole("dialog", { name: "New storage location" }));
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Create location" })).toHaveProperty("disabled", true);
   await user.type(dlg.getByLabelText(/^Code/i), "  RM-02  ");
   await user.type(dlg.getByLabelText(/^Name/i), "  Second Room  ");
   await user.type(dlg.getByLabelText(/Storage condition/i), "  20 C  ");
   await user.type(dlg.getByLabelText(/Notes/i), "  main floor  ");
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false);
-  await user.click(dlg.getByRole("button", { name: "Save" }));
+  expect(dlg.getByRole("button", { name: "Create location" })).toHaveProperty("disabled", false);
+  await user.click(dlg.getByRole("button", { name: "Create location" }));
 
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
@@ -184,7 +184,7 @@ it("create location sends exact POST without If-Match, keeps 60s refusal + input
     headers: stdHeaders
   });
   expect(net.requests[0].headers["If-Match"]).toBeUndefined();
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Create location" })).toHaveProperty("disabled", true);
   expect(dlg.getByRole("progressbar")).toBeTruthy();
 
   net.pending[0].resolve(400, { message: "Duplicate location code." });
@@ -196,10 +196,10 @@ it("create location sends exact POST without If-Match, keeps 60s refusal + input
   expect(dlg.getByLabelText(/^Code/i)).toHaveProperty("value", "  RM-02  ");
   expect(dlg.getByLabelText(/^Name/i)).toHaveProperty("value", "  Second Room  ");
 
-  await user.click(dlg.getByRole("button", { name: "Save" }));
+  await user.click(dlg.getByRole("button", { name: "Create location" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual(net.requests[0]);
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Create location" })).toHaveProperty("disabled", true);
   const serverCreated: StorageLocationDto = { ...roomLoc, id: 12, code: "RM-SRV", name: "Server Named Room" };
   net.setLocations([roomLoc, serverCreated]);
   net.pending[1].resolve(200, { data: serverCreated });
@@ -218,7 +218,7 @@ it("update location sends exact PUT with If-Match, enforces pending, keeps 60s r
   const dlg = within(await screen.findByRole("dialog", { name: "Edit RM-01" }));
   await user.clear(dlg.getByLabelText(/^Name/i));
   await user.type(dlg.getByLabelText(/^Name/i), "Updated Room");
-  await user.click(dlg.getByRole("button", { name: "Save" }));
+  await user.click(dlg.getByRole("button", { name: "Update location" }));
 
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
@@ -235,7 +235,7 @@ it("update location sends exact PUT with If-Match, enforces pending, keeps 60s r
     },
     headers: { ...stdHeaders, "If-Match": '"3"' }
   });
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Update location" })).toHaveProperty("disabled", true);
   expect(dlg.getByRole("progressbar")).toBeTruthy();
 
   net.pending[0].resolve(409, { message: "Location changed on server." });
@@ -246,10 +246,10 @@ it("update location sends exact PUT with If-Match, enforces pending, keeps 60s r
   expect(isInaccessible(dlg.getByText("Location changed on server."))).toBe(false);
   expect(dlg.getByLabelText(/^Name/i)).toHaveProperty("value", "Updated Room");
 
-  await user.click(dlg.getByRole("button", { name: "Save" }));
+  await user.click(dlg.getByRole("button", { name: "Update location" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual(net.requests[0]);
-  expect(dlg.getByRole("button", { name: "Save" })).toHaveProperty("disabled", true);
+  expect(dlg.getByRole("button", { name: "Update location" })).toHaveProperty("disabled", true);
   const serverUpdated: StorageLocationDto = { ...roomLoc, name: "Server Updated Room", version: 4 };
   net.setLocations([serverUpdated]);
   net.pending[1].resolve(200, { data: serverUpdated });

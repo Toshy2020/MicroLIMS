@@ -51,7 +51,7 @@ public sealed record StabilityResultColumn(int TimePointId, int Months, int? Pul
 public sealed record StabilityResultGrid(int BatchId, string Batch, int StudyConditionId, string Condition,
     IReadOnlyList<StabilityResultColumn> Columns, IReadOnlyList<StabilityResultRow> Rows);
 public sealed record StabilityTrendPoint(string Batch, string Condition, int Months, int? LimitSetId,
-    string? Parameter, string? Unit, decimal Value);
+    string? Parameter, string? Unit, decimal Value, string? ResultStatus = null);
 public sealed record StabilityTrendLimit(int LimitSetId, int Sequence, string Parameter, string? Unit,
     string LimitText, LimitType LimitType, decimal? Lower, decimal? Upper);
 public sealed record StabilityTrend(IReadOnlyList<StabilityTrendPoint> Points, IReadOnlyList<StabilityTrendLimit> Limits);
@@ -96,7 +96,7 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
         where value.NumericValue.HasValue
         select (row.TestCode, new StabilityTrendPoint(grid.Batch, grid.Condition,
             grid.Columns.First(c => c.TimePointId == cell.TimePointId).Months, cell.LimitSetId,
-            value.Parameter, value.Unit, value.NumericValue.GetValueOrDefault()));
+            value.Parameter, value.Unit, value.NumericValue.GetValueOrDefault(), value.ResultStatus));
 
     public Task<byte[]> ExportCsvAsync(int protocolId, int actor, CancellationToken ct = default) =>
         access.ReadAsync(actor, async () =>
@@ -135,7 +135,7 @@ public sealed class StabilityResultsService(IMicroLimsDbContext db, StabilityAcc
                     cell.PullStatus?.ToString(), row.TestCode, cell.SampleId, cell.LimitSetId,
                     value?.Parameter, value?.Value, value?.Unit, value?.LimitText, value?.ResultStatus, cell.ResultStatus, cell.OosNumber,
                     cell.OosUnderInvestigation, signature?.Signer, signature?.SignedAtUtc,
-                    signature is null ? null : ReportVocabulary.SignatureMeaning(signature.Meaning.ToString())];
+                    signature is null ? null : ReportVocabulary.SignatureMeaning(signature.Meaning.ToString(), signature.EntityType)];
             }
         }
     }

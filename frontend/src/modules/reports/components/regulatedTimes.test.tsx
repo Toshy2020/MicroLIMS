@@ -4,7 +4,7 @@ import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import type { ResultRecordItem } from "../types/reportingTypes";
 import { RecordDetailDialog } from "./RecordDetailDialog";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 const record = {
   id: 1,
@@ -21,14 +21,15 @@ const record = {
   approvalStatus: "Approved"
 } as unknown as ResultRecordItem;
 
-describe("result record detail shows time zones", () => {
-  it("shows the zone beside the result entry time and the approval time", () => {
+describe("result record detail shows UTC times", () => {
+  it("shows UTC beside the result entry time and the approval time", () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
     render(
       <PinnedLightTheme>
         <RecordDetailDialog open onClose={vi.fn()} record={record} />
       </PinnedLightTheme>
     );
-    const zoned = /^17 Nov 2026, \d{2}:\d{2} [A-Za-z][A-Za-z0-9+:-]*$/;
-    expect(screen.getAllByText(zoned)).toHaveLength(2);
+    expect(screen.getByText("17 Nov 2026, 09:41 UTC")).toBeTruthy();
+    expect(screen.getByText("17 Nov 2026, 10:41 UTC")).toBeTruthy();
   });
 });

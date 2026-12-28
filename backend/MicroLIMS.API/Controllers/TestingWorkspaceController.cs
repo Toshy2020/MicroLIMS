@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Responses;
 
 namespace MicroLIMS.API.Controllers;
@@ -43,7 +44,9 @@ public class TestingWorkspaceController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetOne(int id, [FromQuery] int? labSectionId = null, [FromQuery] string? area = null)
     {
-        var sample = await _workspaceService.GetSampleAsync(id, CurrentUserId, labSectionId, area, HttpContext?.RequestAborted ?? CancellationToken.None);
+        var sample = await _workspaceService.GetSampleAsync(id, CurrentUserId, labSectionId, area, HttpContext?.RequestAborted ?? CancellationToken.None,
+            // The same permission the customer change itself requires (SampleCustomerController).
+            includeCustomer: User.HasClaim("permission", PermissionConstants.SamplesCorrect));
         return sample is null ? NotFound(ApiResponse<object>.Fail("Not found.")) : Ok(ApiResponse<object>.Ok(sample));
     }
 }

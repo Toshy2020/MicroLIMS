@@ -523,8 +523,11 @@ public class TestingWorkspaceService : ITestWorkspaceService
         var calibrationWarnings = await StabilitySampleWarning.ReadAffectedSampleIdsAsync(_db, samples, ct);
         var stability = await StabilitySampleContext.ReadAsync(_db, samples.Select(s => s.StabilityPullId), ct);
         var samplePulls = samples.ToDictionary(s => s.Id, s => s.StabilityPullId);
+        var waiting = await SignatureRequests.SignatureRequestNotices.BySampleAsync(
+            _db, samples.Select(s => s.Id).ToArray(), ct, scope);
         foreach (var dto in result)
         {
+            dto.WaitingRequests = waiting[dto.Id].ToList();
             if (samplePulls[dto.Id] is int pullId)
                 dto.Stability = stability.GetValueOrDefault(pullId);
             if (calibrationWarnings.Contains(dto.Id))
@@ -537,7 +540,7 @@ public class TestingWorkspaceService : ITestWorkspaceService
         return result;
     }
 
-    public async Task<SampleDto?> GetSampleAsync(int sampleId, int? currentUserId = null, int? labSectionId = null, string? area = null, CancellationToken cancellationToken = default)
+    public async Task<SampleDto?> GetSampleAsync(int sampleId, int? currentUserId = null, int? labSectionId = null, string? area = null, CancellationToken cancellationToken = default, bool includeCustomer = false)
     {
         var scope = currentUserId.HasValue
             ? await _scope.GetReadableSectionIdsAsync(currentUserId.Value)
@@ -576,7 +579,17 @@ public class TestingWorkspaceService : ITestWorkspaceService
         }
 
         var dtos = await MapSamplesToDtosAsync(new List<Sample> { sample }, scope, cancellationToken);
-        return dtos.FirstOrDefault();
+        var dto = dtos.FirstOrDefault();
+        // Whoever may change the customer sees who it is now, retired or not. The certificate setting
+        // governs certificates and reports, not this.
+        if (includeCustomer && dto is not null && sample.CustomerId is int customerId)
+        {
+            var customer = await _db.Customers.AsNoTracking().Where(c => c.Id == customerId)
+                .Select(c => new { c.Code, c.Name }).SingleOrDefaultAsync(cancellationToken);
+            dto.CustomerCode = customer?.Code;
+            dto.CustomerName = customer?.Name;
+        }
+        return dto;
     }
 
     private async Task<Dictionary<int, int>> GetLocationCountsAsync(List<int> testOrderIds)
@@ -695,6 +708,7 @@ public class TestingWorkspaceService : ITestWorkspaceService
         return new()
         {
             SampleId = s.Id,
+            Version = s.Version,
             CustomerId = s.CustomerId,
             ItemId = s.ItemId,
             ReferenceNumber = s.ReferenceNumber,

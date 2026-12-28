@@ -1,16 +1,26 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
+import { Alert, Box, Button, Link, Stack, TextField, Typography } from "@mui/material";
 import { i18n, useTranslation } from "../../../i18n";
 import { monospaceFontFamily } from "../../../theme/palette";
-import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
+import { getErrorMessage, hasServerCode, serverMessage } from "../../../utils/errorMessage";
 import type { EnrolmentStart } from "../services/mfaService";
 import { MfaCodeField } from "./MfaCodeField";
 import { RecoveryCodesPanel } from "./RecoveryCodesPanel";
+import { SIGN_IN_LINK_SX } from "./SignInFrame";
+
+// The setup session of a forced enrolment is over: nothing on this page can work any more.
+const SESSION_EXPIRED_CODE = "Auth.MfaEnrolSessionExpired";
 
 export interface EnrolmentStepsProps {
   start: () => Promise<EnrolmentStart>;
   confirm: (code: string) => Promise<{ recoveryCodes: string[] }>;
   onDone: () => void;
+  onCodesSavedChange?: (saved: boolean) => void;
+  // Told while the code is with the server, for a window that must not close before the codes can be shown.
+  onConfirmingChange?: (confirming: boolean) => void;
+  // Forced setup at sign-in only: offers the way back to the sign-in page until the codes are shown.
+  backToSignIn?: boolean;
 }
 
 function formatManualKey(key: string): string {
@@ -21,12 +31,13 @@ function formatManualKey(key: string): string {
 /**
  * Shared authenticator enrolment steps: fetch QR/manual key -> verify 6-digit code -> acknowledge recovery codes.
  */
-export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) {
+export function EnrolmentSteps({ start, confirm, onDone, onCodesSavedChange, onConfirmingChange, backToSignIn = false }: EnrolmentStepsProps) {
   const { t } = useTranslation("account");
   const [enrolmentStart, setEnrolmentStart] = useState<EnrolmentStart | null>(null);
   const [loadingStart, setLoadingStart] = useState(true);
   const [startError, setStartError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [expiredMessage, setExpiredMessage] = useState<string | null>(null);
 
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -36,11 +47,14 @@ export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) 
 
   const codeInputRef = useRef<HTMLInputElement>(null);
   const refocusCodeRef = useRef(false);
+  // The code form is gone when the session is over; the keyboard moves to the only thing left to do.
+  const expiredLinkRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     let active = true;
     setLoadingStart(true);
     setStartError(null);
+    setExpiredMessage(null);
     start()
       .then((data) => {
         if (!active) return;
@@ -49,7 +63,9 @@ export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) 
       })
       .catch((err: unknown) => {
         if (!active) return;
-        setStartError(serverMessage(err) ?? getErrorMessage(err, i18n.t("enrolment.startFailed", { ns: "account" })));
+        const message = serverMessage(err) ?? getErrorMessage(err, i18n.t("enrolment.startFailed", { ns: "account" }));
+        setStartError(message);
+        if (hasServerCode(err, SESSION_EXPIRED_CODE)) setExpiredMessage(message);
         setLoadingStart(false);
       });
 
@@ -67,6 +83,10 @@ export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) 
     }
   }, [submitting, codeError]);
 
+  useEffect(() => {
+    if (expiredMessage) expiredLinkRef.current?.focus();
+  }, [expiredMessage]);
+
   const handleCopyKey = async () => {
     if (!enrolmentStart) return;
     try {
@@ -81,6 +101,7 @@ export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) 
     e.preventDefault();
     if (submitting) return;
     setSubmitting(true);
+    onConfirmingChange?.(true);
     setCodeError(null);
     try {
       const result = await confirm(code);
@@ -89,9 +110,12 @@ export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) 
       setRecoveryCodes(result.recoveryCodes);
     } catch (err: unknown) {
       refocusCodeRef.current = true;
-      setCodeError(serverMessage(err) ?? getErrorMessage(err, t("enrolment.codeIncorrect")));
+      const message = serverMessage(err) ?? getErrorMessage(err, t("enrolment.codeIncorrect"));
+      setCodeError(message);
+      if (hasServerCode(err, SESSION_EXPIRED_CODE)) setExpiredMessage(message);
     } finally {
       setSubmitting(false);
+      onConfirmingChange?.(false);
     }
   };
 
@@ -99,6 +123,7 @@ export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) 
     return (
       <RecoveryCodesPanel
         codes={recoveryCodes}
+        onSavedChange={onCodesSavedChange}
         onDone={() => {
           setRecoveryCodes(null);
           onDone();
@@ -107,11 +132,36 @@ export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) 
     );
   }
 
+  // Not while a code is with the server: leaving then could lose codes that were never shown.
+  const wayBack = backToSignIn && !submitting && (
+    <Box sx={{ textAlign: "center" }}>
+      <Link component={RouterLink} to="/login" replace underline="hover" sx={SIGN_IN_LINK_SX}>
+        {t("login.backToSignIn")}
+      </Link>
+    </Box>
+  );
+
+  if (backToSignIn && expiredMessage) {
+    return (
+      <Stack spacing={2}>
+        <Alert severity="error" role="alert">
+          {expiredMessage}
+        </Alert>
+        <Button component={RouterLink} to="/login" replace variant="contained" size="large" ref={expiredLinkRef}>
+          {t("login.backToSignIn")}
+        </Button>
+      </Stack>
+    );
+  }
+
   if (loadingStart) {
     return (
-      <Typography variant="body2" color="text.secondary">
-        {t("enrolment.preparing")}
-      </Typography>
+      <Stack spacing={2}>
+        <Typography variant="body2" color="text.secondary">
+          {t("enrolment.preparing")}
+        </Typography>
+        {wayBack}
+      </Stack>
     );
   }
 
@@ -124,6 +174,7 @@ export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) 
         <Button type="button" variant="outlined" onClick={() => setReloadNonce((n) => n + 1)}>
           {t("enrolment.tryAgain")}
         </Button>
+        {wayBack}
       </Stack>
     );
   }
@@ -185,6 +236,7 @@ export function EnrolmentSteps({ start, confirm, onDone }: EnrolmentStepsProps) 
       <Button type="submit" variant="contained" size="large" disabled={submitting}>
         {submitting ? t("enrolment.confirming") : t("enrolment.confirm")}
       </Button>
+      {wayBack}
     </Box>
   );
 }
@@ -193,6 +245,8 @@ export interface AuthenticatedEnrolmentFlowProps {
   confirm: (code: string) => Promise<{ recoveryCodes: string[] }>;
   startWithPassword: (password: string) => Promise<EnrolmentStart>;
   onDone: () => void;
+  onCodesSavedChange?: (saved: boolean) => void;
+  onConfirmingChange?: (confirming: boolean) => void;
 }
 
 /**
@@ -201,7 +255,9 @@ export interface AuthenticatedEnrolmentFlowProps {
 export function AuthenticatedEnrolmentFlow({
   confirm,
   startWithPassword,
-  onDone
+  onDone,
+  onCodesSavedChange,
+  onConfirmingChange
 }: AuthenticatedEnrolmentFlowProps) {
   const { t } = useTranslation("account");
   const [password, setPassword] = useState("");
@@ -252,5 +308,13 @@ export function AuthenticatedEnrolmentFlow({
     );
   }
 
-  return <EnrolmentSteps start={initialStart} confirm={confirm} onDone={onDone} />;
+  return (
+    <EnrolmentSteps
+      start={initialStart}
+      confirm={confirm}
+      onDone={onDone}
+      onCodesSavedChange={onCodesSavedChange}
+      onConfirmingChange={onConfirmingChange}
+    />
+  );
 }

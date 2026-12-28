@@ -33,9 +33,25 @@ it("shows missed pulls, OOS investigation and confirmed results, the reportable 
     expect(screen.getByText(text)).toBeTruthy();
   }
   expect(screen.getByRole("link", { name: "OOS-001" }).getAttribute("href")).toBe("/oos-tracking/11");
+  expect(getComputedStyle(screen.getByRole("link", { name: "OOS-001" })).whiteSpace).toBe("nowrap");
+  const confirmedBadge = screen.getByText("OOS confirmed").closest("[data-status-tone]");
+  expect(confirmedBadge?.getAttribute("data-status-tone")).toBe("detected");
+  expect(confirmedBadge?.querySelector("[data-status-shape]")?.getAttribute("data-status-shape")).toBe("alarm");
   const pending = screen.getByText("Retest pending").closest("td");
   expect(pending).not.toBeNull();
   if (pending) expect(within(pending).queryByText(/mg/u)).toBeNull();
+});
+
+it("shows gap wording when a sample is linked without a status or reportable value", () => {
+  const columns: ResultGrid["columns"] = [{ timePointId: 1, months: 3, pullId: 51, pullStatus: "Pulled" }];
+  renderStability(<ResultsGrid grids={[{ batch: "LOT-01", batchId: 1, condition: "25/60", studyConditionId: 2,
+    columns, rows: [{ testCode: "ASSAY", testName: "Assay", cells: [{
+      timePointId: 1, pullId: 51, pullStatus: "Pulled", sampleId: 88, limitSetId: null, resultStatus: null,
+      oosId: null, oosNumber: null, oosConclusion: null, oosUnderInvestigation: false,
+      reportableRetestSignature: null, values: []
+    }] }] }]} />);
+  expect(screen.getByText("No reportable value")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open sample, month 3, batch LOT-01" })).toBeTruthy();
 });
 
 it("shows the empty state when there are no stability results", () => {

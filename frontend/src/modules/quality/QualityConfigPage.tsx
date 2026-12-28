@@ -745,8 +745,27 @@ export function QualityConfigPage() {
 
       <SignatureDialog
         open={gateSigOpen}
+        stepName={t("config.sectionSettings.stepName")}
+        confirmLabel={t("config.sectionSettings.confirmLabel")}
+        details={{
+          facts: [
+            ...(selectedSectionId !== ""
+              ? [{
+                  label: t("config.sectionSettings.sectionLabel"),
+                  value: sections.find((s) => s.sectionId === selectedSectionId)?.sectionName ?? String(selectedSectionId)
+                }]
+              : []),
+            { label: t("config.sectionSettings.settingLabel"), value: t("config.sectionSettings.gateShortLabel") },
+            ...(sectionSetting
+              ? [{
+                  label: t("config.sectionSettings.changeLabel"),
+                  value: `${sectionSetting.changeControlRequired ? t("config.sectionSettings.on") : t("config.sectionSettings.off")} → ${gateRequired ? t("config.sectionSettings.on") : t("config.sectionSettings.off")}`
+                }]
+              : [])
+          ],
+          ...(gateReason.trim() ? { reason: { label: t("config.sectionSettings.reasonLabel"), value: gateReason.trim() } } : {})
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("config.sectionSettings.meaningStatement")}
         onCancel={() => setGateSigOpen(false)}
         onConfirm={handleConfirmSectionGate}
       />

@@ -147,7 +147,8 @@ describe("NotificationPreferences", () => {
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith("Notification preferences saved.");
     });
-    expect((screen.getByRole("button", { name: "Save preferences" }) as HTMLButtonElement).disabled).toBe(false);
+    // Nothing differs from what is saved any more.
+    expect((screen.getByRole("button", { name: "Save preferences" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("displays server error and field error when saving fails", async () => {
@@ -168,7 +169,10 @@ describe("NotificationPreferences", () => {
 
     renderComponent();
 
-    await user.click(await screen.findByRole("button", { name: "Save preferences" }));
+    // Save needs a change.
+    await user.click(await screen.findByRole("combobox", { name: "Sample approved email delivery" }));
+    await user.click(await screen.findByRole("option", { name: "Off" }));
+    await user.click(screen.getByRole("button", { name: "Save preferences" }));
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("mandatory for QC Lab");

@@ -237,6 +237,10 @@ public class AuditTrailReviewEndpointsPostgresTests
                 new CloseAuditTrailReviewFindingRequest($"Verified OK {tag}")));
             Assert.Equal(AuditFindingStatus.Closed, closed.Status);
 
+            // Every request has its own context: forget what the earlier calls tracked.
+            actDb.ChangeTracker.Clear();
+            // The finding changed the version the form was opened with.
+            version = UnwrapOk<AuditTrailReviewDto>(await controller.Get(reviewId)).Version;
             var signed = UnwrapOk<AuditTrailReviewDto>(await controller.Sign(
                 reviewId,
                 new SignAuditTrailReviewRequest(TestPassword, $"Review complete {tag}"),
@@ -248,7 +252,7 @@ public class AuditTrailReviewEndpointsPostgresTests
             var fetched = UnwrapOk<AuditTrailReviewDto>(await controller.Get(reviewId));
             Assert.Equal($"Nadia QA {tag}", fetched.SignerFullName);
             Assert.Equal(t0.UtcDateTime, fetched.SignedAtUtc);
-            Assert.Equal("Audit trail review", fetched.SignatureMeaningText);
+            Assert.Equal("I have reviewed the audit trail entries in scope and attest to the conclusion.", fetched.SignatureMeaningText);
         }
 
         await using (var assertDb = _fixture.CreateDbContext(clock))
@@ -526,10 +530,12 @@ public class AuditTrailReviewEndpointsPostgresTests
                 recordId,
                 JsonSerializer.Serialize(new { Secret = $"NEWER_{hiddenPayload}" }));
 
+            // Every request has its own context: forget what the earlier calls tracked.
+            actDb.ChangeTracker.Clear();
             review = UnwrapOk<AuditTrailReviewDto>(await controller.Sign(
                 started.Id,
                 new SignAuditTrailReviewRequest(TestPassword, $"All entries verified {tag}"),
-                ifMatch: started.Version.ToString()));
+                ifMatch: UnwrapOk<AuditTrailReviewDto>(await controller.Get(started.Id)).Version.ToString()));
 
             var pdfResult = Assert.IsType<FileContentResult>(await controller.ExportPdf(review.Id));
             Assert.Equal("application/pdf", pdfResult.ContentType);
@@ -538,7 +544,7 @@ public class AuditTrailReviewEndpointsPostgresTests
 
             Assert.Contains($"Clara Quality {tag}", text);
             Assert.Contains("2026-06-09 10:00 UTC", text);
-            Assert.Contains("Audit trail review", text);
+            Assert.Contains("I have reviewed the audit trail entries in scope and attest to the conclusion.", text);
             Assert.Contains($"Monthly Audit Review {tag}", text);
             Assert.Contains(entityName, text);
             Assert.Contains(recordId, text);

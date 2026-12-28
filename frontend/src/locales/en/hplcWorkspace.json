@@ -401,7 +401,6 @@
       "saveSst": "Save System Suitability",
       "confirmTooltipFallback": "Standard report upload and valid criteria are required.",
       "confirmSst": "Confirm System Suitability...",
-      "signatureMeaning": "I confirm that the system suitability results meet the method acceptance criteria and the standard integration report has been verified.",
       "abandonDialogTitle": "Abandon {{label}} Run",
       "abandonConfirmText": "Abandon Run",
       "abandonLoadingText": "Abandoning...",
@@ -861,5 +860,30 @@
       "spec": "(Spec: <ltr>{{specLimit}}</ltr>)",
       "evidenceLink": "Chromatograms and raw evidence stored under HPLC Run <ltr><strong>{{runCode}}</strong></ltr>"
     }
+  },
+  "signature": {
+    "sample": "Sample",
+    "qualification": "Qualification",
+    "material": "Material",
+    "product": "Product",
+    "batch": "Batch",
+    "test": "Test",
+    "run": "Run",
+    "sst": "System suitability",
+    "method": "Method",
+    "equipment": "Equipment",
+    "column": "Column",
+    "analyte": "Analyte",
+    "analytes": "Analytes",
+    "standardLot": "Standard lot",
+    "standardWeight": "Standard weight",
+    "injections": "Injections",
+    "replicates": "Replicates",
+    "evidenceFiles": "Evidence files",
+    "submitQualStep": "Submit qualification for review",
+    "submitSampleStep": "Send sample for review",
+    "confirmSstStep": "Confirm system suitability",
+    "signAndSubmit": "Sign and submit",
+    "signAndConfirm": "Sign and confirm"
   }
 }

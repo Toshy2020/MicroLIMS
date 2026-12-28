@@ -289,23 +289,10 @@
     "refuse": "رفض التمديد",
     "comment": "تعليق (اختياري)",
     "signAndDecide": "التوقيع واتخاذ القرار",
-    "signatureStatement": "تم اتخاذ القرار بشأن تمديد تاريخ الاستحقاق",
-    "requestFailed": "تعذّر إرسال طلب التمديد."
-  },
-  "signatureMeanings": {
-    "DeviationAssessed": "تم تقييم الانحراف",
-    "DeviationRejected": "تم رفض الانحراف",
-    "QualityLabConclusion": "تم توقيع استنتاج المختبر",
-    "QualityApproved": "تم اعتماد سجل الجودة",
-    "QualityClosed": "تم إغلاق سجل الجودة",
-    "QualityCancelled": "تم إلغاء سجل الجودة",
-    "CapaPlanApproved": "تم اعتماد خطة الإجراء التصحيحي والوقائي",
-    "CapaCompletionVerified": "تم التحقق من اكتمال الإجراء التصحيحي والوقائي",
-    "CapaEffectivenessChecked": "تم فحص فعالية الإجراء التصحيحي والوقائي",
-    "ChangeImpactAssessed": "تم تقييم أثر التغيير",
-    "ChangeApproved": "تم اعتماد طلب التحكم في التغيير",
-    "ChangeRejected": "تم رفض طلب التحكم في التغيير",
-    "ComplaintConcluded": "تم البت في الشكوى"
+    "requestFailed": "تعذّر إرسال طلب التمديد.",
+    "appliesTo": "ينطبق على",
+    "wholeRecord": "السجل بأكمله",
+    "currentDueLabel": "تاريخ الاستحقاق الحالي"
   },
   "steps": {
     "common": {
@@ -318,7 +305,8 @@
       "cancelRecord": "إلغاء السجل",
       "cancelConfirmTitle": "إلغاء هذا السجل؟",
       "cancelConfirmMessage": "سيبقى {{number}} ظاهراً كسجل ملغى. لا يمكن التراجع عن ذلك.",
-      "cancelReason": "سبب الإلغاء"
+      "cancelReason": "سبب الإلغاء",
+      "cancelRecordConfirm": "توقيع وإلغاء السجل"
     },
     "deviation": {
       "assess": {
@@ -334,7 +322,9 @@
         "reject": "رفض لأنه ليس انحرافاً",
         "rejectConfirmTitle": "رفض هذا الانحراف؟",
         "rejectConfirmMessage": "سيتم رفض {{number}} لأنه ليس انحرافاً. لا يمكن التراجع عن ذلك.",
-        "rejectReason": "سبب الرفض"
+        "rejectReason": "سبب الرفض",
+        "acceptConfirm": "توقيع وقبول",
+        "rejectConfirm": "توقيع ورفض"
       },
       "investigation": {
         "title": "تحقيق",
@@ -349,7 +339,8 @@
         "sign": "توقيع استنتاج المختبر",
         "ownerCannotConclude": "لا يمكن للمالك توقيع استنتاج المختبر.",
         "saveFirst": "احفظ التحقيق كاملاً قبل توقيع استنتاج المختبر.",
-        "withOwner": "التحقيق لدى المالك."
+        "withOwner": "التحقيق لدى المالك.",
+        "signConfirm": "توقيع الخاتمة"
       },
       "decision": {
         "title": "اعتماد ضمان الجودة",
@@ -360,7 +351,8 @@
         "approve": "اعتماد وتوقيع",
         "return": "إعادة إلى التحقيق",
         "returnNeedsComment": "اكتب تعليقاً لإعادة الاستنتاج.",
-        "returnFailed": "تعذرت إعادة الاستنتاج."
+        "returnFailed": "تعذرت إعادة الاستنتاج.",
+        "approveConfirm": "توقيع واعتماد"
       },
       "close": {
         "title": "الإغلاق",
@@ -368,7 +360,8 @@
         "capaRequired": "مطلوب إجراء تصحيحي ووقائي. يجب اعتماد خطته قبل إغلاق هذا الانحراف.",
         "noCapa": "لا يلزم إجراء تصحيحي ووقائي.",
         "createCapa": "إنشاء إجراء تصحيحي ووقائي",
-        "close": "إغلاق وتوقيع"
+        "close": "إغلاق وتوقيع",
+        "closeConfirm": "توقيع وإغلاق"
       }
     },
     "capa": {
@@ -402,13 +395,15 @@
         "returnNeedsComment": "اكتب تعليقاً لإعادة الخطة.",
         "returnFailed": "تعذرت إعادة الخطة.",
         "comment": "تعليق",
-        "commentHelp": "مطلوب عند إعادة الخطة."
+        "commentHelp": "مطلوب عند إعادة الخطة.",
+        "approveConfirm": "توقيع واعتماد الخطة"
       },
       "verify": {
         "title": "التحقق من الاكتمال",
         "intro": "أكد أن كل إجراء قد أُنجز وأن دليله مقبول. يكمل المسؤولون إجراءاتهم في قائمة الإجراءات.",
         "verify": "التحقق من الاكتمال وتوقيع",
-        "unfinished": "أكمل كل الإجراءات أولاً. غير المكتمل: {{description}}"
+        "unfinished": "أكمل كل الإجراءات أولاً. غير المكتمل: {{description}}",
+        "verifyConfirm": "توقيع والتحقق من الإكمال"
       },
       "implementation": {
         "title": "التنفيذ",
@@ -430,7 +425,8 @@
         "sign": "توقيع فحص الفعالية",
         "chooseResult": "اختر ما إذا كان الإجراء فعالاً.",
         "needsFindings": "اكتب الملاحظات أولاً.",
-        "needsSuccessor": "الإجراء غير الفعال يحتاج إلى إجراء جديد يُنشأ منه. أنشئه أولاً."
+        "needsSuccessor": "الإجراء غير الفعال يحتاج إلى إجراء جديد يُنشأ منه. أنشئه أولاً.",
+        "signConfirm": "توقيع وتسجيل الفحص"
       }
     },
     "rows": {
@@ -516,7 +512,8 @@
         },
         "itemComment": "تعليق",
         "itemCommentFor": "تعليق على: {{item}}",
-        "tasks": "مهام التنفيذ"
+        "tasks": "مهام التنفيذ",
+        "signConfirm": "توقيع وإرسال التقييم"
       },
       "decision": {
         "title": "الاعتماد",
@@ -527,7 +524,9 @@
         "rejectConfirmTitle": "رفض طلب التحكم في التغيير هذا؟",
         "rejectConfirmMessage": "سيتم رفض {{number}}. لا يمكن التراجع عن ذلك.",
         "rejectReason": "سبب الرفض",
-        "waitingForQa": "بانتظار اعتماد ضمان الجودة للتغيير أو رفضه."
+        "waitingForQa": "بانتظار اعتماد ضمان الجودة للتغيير أو رفضه.",
+        "approveConfirm": "توقيع واعتماد",
+        "rejectConfirm": "توقيع ورفض"
       },
       "implementation": {
         "title": "التنفيذ",
@@ -545,7 +544,8 @@
         "needsJustification": "اشرح أولاً سبب عدم تغيير السجلات المتأثرة المدرجة.",
         "close": "إغلاق وتوقيع",
         "unfinished": "أكمل كل المهام أولاً. غير المكتمل: {{description}}",
-        "needsReview": "اكتب المراجعة بعد التغيير أولاً."
+        "needsReview": "اكتب المراجعة بعد التغيير أولاً.",
+        "closeConfirm": "توقيع وإغلاق"
       }
     },
     "complaint": {
@@ -596,7 +596,8 @@
         "sign": "توقيع تقرير المختبر",
         "ownerCannotSign": "لا يمكن للمالك توقيع استنتاج المختبر.",
         "saveFirst": "احفظ الملاحظات قبل توقيع تقرير المختبر.",
-        "withOwner": "التحقيق لدى المالك."
+        "withOwner": "التحقيق لدى المالك.",
+        "signConfirm": "توقيع وتسجيل التقرير"
       },
       "conclude": {
         "title": "الاستنتاج",
@@ -613,13 +614,15 @@
         "followUpNone": "لا يوجد",
         "needsFollowUp": "تتطلب الشكوى المبررة ربطها بانحراف أو إجراء تصحيحي ووقائي.",
         "sign": "استنتاج وتوقيع",
-        "needsFields": "اختر النتيجة واكتب الملخص."
+        "needsFields": "اختر النتيجة واكتب الملخص.",
+        "signConfirm": "توقيع واختتام"
       },
       "close": {
         "title": "الإغلاق",
         "intro": "أغلق الشكوى بعد تسجيل الاستنتاج وإنجاز كل إجراء.",
         "close": "إغلاق وتوقيع",
-        "waitingForQa": "بانتظار إغلاق ضمان الجودة للشكوى."
+        "waitingForQa": "بانتظار إغلاق ضمان الجودة للشكوى.",
+        "closeConfirm": "توقيع وإغلاق"
       }
     },
     "create": {

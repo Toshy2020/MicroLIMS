@@ -17,16 +17,16 @@ export const ReferenceStrainReportService = {
   exportPdf: (filters: ReferenceStrainSearchParams, recordIds: number[] | null, signal: AbortSignal) =>
     postReportDownload("/reporting/reference-strains/export/pdf", { filters, recordIds }, "reference-strains.pdf", signal),
 
-  search: (params: ReferenceStrainSearchParams) =>
-    apiClient.get<{ success: boolean; data: ReferenceStrainSearchResponse }>("/reporting/reference-strains", { params })
+  search: (params: ReferenceStrainSearchParams, signal?: AbortSignal) =>
+    apiClient.get<{ success: boolean; data: ReferenceStrainSearchResponse }>("/reporting/reference-strains", { params, signal })
       .then((r) => r.data.data),
 
   getById: (id: number) =>
     apiClient.get<{ success: boolean; data: ReferenceStrainDetail }>(`/reporting/reference-strains/${id}`)
       .then((r) => r.data.data),
 
-  getFilterOptions: () =>
-    apiClient.get<{ success: boolean; data: ReferenceStrainFilterOptions }>("/reporting/reference-strains/filter-options")
+  getFilterOptions: (signal?: AbortSignal) =>
+    apiClient.get<{ success: boolean; data: ReferenceStrainFilterOptions }>("/reporting/reference-strains/filter-options", { signal })
       .then((r) => r.data.data),
 
   exportCsv: async (params: ReferenceStrainSearchParams) => {

@@ -11,10 +11,13 @@ namespace MicroLIMS.Application.DTOs;
 // identical names read as one person signing both roles - exactly what
 // segregation of duties forbids - so the signature block needs the
 // username to show they are distinct people.
-public record SignatureDto(string PrintedName, string Username, string Role, string Meaning, DateTime SignedAt, string? Comment)
+// EntityType is the kind of record signed: it selects the sentence and is not
+// part of the response.
+public record SignatureDto(string PrintedName, string Username, string Role, string Meaning, DateTime SignedAt, string? Comment,
+    [property: System.Text.Json.Serialization.JsonIgnore] string? EntityType)
 {
     // The sentence the signer attested to, worded once in ReportVocabulary
     // so every rendering of this signature (PDF, archive, print page)
     // states the same meaning.
-    public string MeaningText => ReportVocabulary.SignatureMeaning(Meaning);
+    public string MeaningText => ReportVocabulary.RecordedSignatureMeaning(Meaning, Comment, EntityType);
 }

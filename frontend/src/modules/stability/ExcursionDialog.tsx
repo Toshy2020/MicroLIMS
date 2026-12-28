@@ -14,6 +14,7 @@ export function ExcursionDialog({ chambers, onRecord, onClose }: {
   const [extreme, setExtreme] = useState<number | null>(null);
   const [description, setDescription] = useState("");
   return <StabilityForm title={t("excursion")} close={onClose} submitLabel={t("recordExcursion")}
+    dirty={[chamber, from, to, description].some(Boolean) || extreme !== null}
     disabled={!chamber || !from || !to || extreme === null || !description.trim()}
     submit={async () => {
       if (extreme !== null) await onRecord({
@@ -27,7 +28,7 @@ export function ExcursionDialog({ chambers, onRecord, onClose }: {
         slotProps={{ inputLabel: { shrink: true } }} />
       <TextField required label={t("toUtc")} type="datetime-local" value={to} onChange={e => setTo(e.target.value)}
         slotProps={{ inputLabel: { shrink: true } }} />
-      <NumberField label={t("extreme")} value={extreme} onChange={setExtreme} />
+      <NumberField label={t("extreme")} value={extreme} onChange={setExtreme} helperText={t("extremeHelp")} />
       <TextField required multiline label={t("description")} value={description} onChange={e => setDescription(e.target.value)} />
     </Stack>
   </StabilityForm>;

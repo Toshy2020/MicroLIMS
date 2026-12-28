@@ -20,7 +20,10 @@ public sealed record DisposeRetainedSampleRequest(string Method, string? Scan = 
 public sealed record DisposalRequestSummaryDto(int Id, string Number, int SectionId, DisposalRequestStatus Status,
     int? RequestedByUserId, int? ApprovedByUserId, uint Version);
 public sealed record DisposalItemDto(int RetainedSampleId, string Number, string? RemovedReason,
-    DateTime? DisposedAtUtc, int? DisposedByUserId, string? Method);
+    DateTime? DisposedAtUtc, int? DisposedByUserId, string? Method,
+    // What the signer decides about; read from the retained sample, never stored on the request.
+    string SampleReferenceNumber, string? ItemName, string? BatchNumber, decimal RemainingQuantity, string Unit,
+    DateOnly? RetentionEndDate, string? LocationCode, string? Position);
 public sealed record DisposalSignatureDto(int Id, string Signer, DateTimeOffset SignedAtUtc,
     SignatureMeaning Meaning, string MeaningText, string? Comment);
 public sealed record DisposalRequestDetailDto(DisposalRequestSummaryDto Summary, IReadOnlyList<DisposalItemDto> Items,

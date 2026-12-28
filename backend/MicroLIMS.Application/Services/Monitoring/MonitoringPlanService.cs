@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Services.SignatureRequests;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Exceptions;
@@ -19,15 +20,17 @@ public class MonitoringPlanService
     private readonly ILabClock _clock;
     private readonly IElectronicSignatureService _signatures;
     private readonly IUserSectionScopeService _scope;
+    private readonly SignatureRequestService _signatureRequests;
 
     public MonitoringPlanService(
         IMicroLimsDbContext db, ILabClock clock, IElectronicSignatureService signatures,
-        IUserSectionScopeService scope)
+        IUserSectionScopeService scope, SignatureRequestService signatureRequests)
     {
         _db = db;
         _clock = clock;
         _signatures = signatures;
         _scope = scope;
+        _signatureRequests = signatureRequests;
     }
 
     public async Task<List<PlanRevisionResponse>> GetRevisionsAsync(int year)
@@ -240,6 +243,11 @@ public class MonitoringPlanService
             await _db.SaveChangesAsync(ct);
             signature.EntityId = revision.Id;
             await _db.SaveChangesAsync(ct);
+            // What the new revision took away or moved can no longer be signed as it was asked.
+            await MonitoringSignatureRequests.EndForDroppedAsync(_db, _signatureRequests,
+                toRetire.Select(o => o.Id).ToArray(), userId, "The occurrence was retired by a new plan revision.", ct);
+            await _signatureRequests.MarkOutdatedForTargetsAsync(nameof(MonitoringOccurrence),
+                toReschedule.Select(c => c.Existing.Id).ToArray(), userId, "A new plan revision moved the occurrence.", ct: ct);
             return PlanRevisionResponse.From(revision, revision.CreatedOccurrences.Count);
         }, ct);
     }

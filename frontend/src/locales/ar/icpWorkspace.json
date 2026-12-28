@@ -156,8 +156,7 @@
       "confirmTooltipFallback": "لا يمكن تأكيد المعايرة",
       "confirm": "تأكيد المعايرة",
       "reportTitle": "تقرير منحنى المعايرة",
-      "reportDescription": "ارفع تقرير Syngistix الذي يوضح منحنى المعايرة. يُعدّ الدليل على قيم r أعلاه ومطلوباً للتأكيد.",
-      "signatureMeaning": "أؤكد أن جهاز ICP-OES مُعايَر وجاهز للاختبار."
+      "reportDescription": "ارفع تقرير Syngistix الذي يوضح منحنى المعايرة. يُعدّ الدليل على قيم r أعلاه ومطلوباً للتأكيد."
     },
     "elementTable": {
       "columns": {
@@ -236,8 +235,7 @@
       "selectedCount": "تم تحديد {{selected}} من أصل {{total}} عينة",
       "cancel": "إلغاء",
       "assigning": "جارٍ الإسناد...",
-      "assign": "إسناد ({{count}})",
-      "signatureMeaning": "أُسنِد {{count}} عينة إلى تشغيل ICP هذا."
+      "assign": "إسناد ({{count}})"
     }
   },
   "entry": {
@@ -324,7 +322,6 @@
     "sendDialog": {
       "submittedToast": "تم إرسال عينة {{sampleNumber}} لمراجعة الأقران.",
       "submitFailed": "فشل الإرسال.",
-      "meaning": "أؤكد أن نتائج عناصر ICP والأدلة الخاصة بالعينة {{sampleNumber}} ({{testCode}}) مكتملة ودقيقة وجاهزة للمراجعة.",
       "title": "إرسال عينة ICP للمراجعة",
       "cannotSubmit": "لا يمكن الإرسال للمراجعة:",
       "criteriaNotMet": "لم يتم استيفاء معايير الإرسال.",

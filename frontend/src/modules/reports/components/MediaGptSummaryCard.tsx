@@ -1,10 +1,10 @@
-import { Box, Paper, Typography, Stack, Grid, Chip, useTheme } from "@mui/material";
+import { Box, Paper, Typography, Stack, Grid, useTheme } from "@mui/material";
+import { SectionTitle } from "../../../components/SectionTitle";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import HighlightOffIcon from "@mui/icons-material/HighlightOff";
 import HourglassEmptyIcon from "@mui/icons-material/HourglassEmpty";
 import AssessmentIcon from "@mui/icons-material/Assessment";
 import { MediaGptSummary } from "../types/mediaGptTypes";
-import { brandColors } from "../../../theme";
 import { useTranslation } from "../../../i18n";
 
 interface MediaGptSummaryCardProps {
@@ -23,15 +23,11 @@ export function MediaGptSummaryCard({ summary }: MediaGptSummaryCardProps) {
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2, flexWrap: "wrap", gap: 1 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <AssessmentIcon sx={{ color: theme.palette.primary.main, fontSize: 22 }} />
-          <Typography sx={{ fontSize: 15, fontWeight: 700, color: theme.palette.primary.main }}>
-            {t("mediaGpt.summary.title")}
-          </Typography>
+          <SectionTitle flush>{t("mediaGpt.summary.title")}</SectionTitle>
         </Box>
-        <Chip
-          size="small"
-          label={t("mediaGpt.summary.serverAggregated", { count: summary.totalLots })}
-          sx={{ bgcolor: theme.custom.status.purple.bg, color: theme.custom.status.purple.text, fontWeight: 700 }}
-        />
+        <Typography sx={{ fontSize: 13, fontWeight: 600, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
+          {t("mediaGpt.summary.serverAggregated", { count: summary.totalLots })}
+        </Typography>
       </Box>
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
@@ -43,7 +39,7 @@ export function MediaGptSummaryCard({ summary }: MediaGptSummaryCardProps) {
           }}>
           <Box sx={{ p: 1.5, bgcolor: "background.default", borderRadius: 1.5, border: "1px solid", borderColor: "divider" }}>
             <Typography sx={{ fontSize: 12, color: "text.secondary", fontWeight: 600 }}>{t("mediaGpt.summary.overallPassRate")}</Typography>
-            <Typography sx={{ fontSize: 24, fontWeight: 800, color: summary.overallPassRatePercent >= 90 ? brandColors.ok : brandColors.badgePM }}>
+            <Typography sx={{ fontSize: 24, fontWeight: 800, color: summary.overallPassRatePercent >= 90 ? theme.custom.status.notDetected.text : theme.custom.status.action.text }}>
               {summary.overallPassRatePercent}%
             </Typography>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
@@ -60,10 +56,10 @@ export function MediaGptSummaryCard({ summary }: MediaGptSummaryCardProps) {
           }}>
           <Box sx={{ p: 1.5, bgcolor: theme.custom.status.notDetected.bg, borderRadius: 1.5 }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-              <CheckCircleOutlineIcon sx={{ color: brandColors.ok, fontSize: 18 }} />
+              <CheckCircleOutlineIcon sx={{ color: theme.custom.status.notDetected.text, fontSize: 18 }} />
               <Typography sx={{ fontSize: 12, color: theme.custom.status.notDetected.text, fontWeight: 600 }}>{t("mediaGpt.summary.conformedLots")}</Typography>
             </Box>
-            <Typography sx={{ fontSize: 24, fontWeight: 800, color: brandColors.ok }}>
+            <Typography sx={{ fontSize: 24, fontWeight: 800, color: theme.custom.status.notDetected.text }}>
               {summary.totalConformed}
             </Typography>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("mediaGpt.summary.qualifiedForRelease")}</Typography>
@@ -78,10 +74,10 @@ export function MediaGptSummaryCard({ summary }: MediaGptSummaryCardProps) {
           }}>
           <Box sx={{ p: 1.5, bgcolor: theme.custom.status.detected.bg, borderRadius: 1.5 }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-              <HighlightOffIcon sx={{ color: brandColors.err, fontSize: 18 }} />
+              <HighlightOffIcon sx={{ color: theme.custom.status.detected.text, fontSize: 18 }} />
               <Typography sx={{ fontSize: 12, color: theme.custom.status.detected.text, fontWeight: 600 }}>{t("mediaGpt.summary.nonConformLots")}</Typography>
             </Box>
-            <Typography sx={{ fontSize: 24, fontWeight: 800, color: brandColors.err }}>
+            <Typography sx={{ fontSize: 24, fontWeight: 800, color: theme.custom.status.detected.text }}>
               {summary.totalNonConformed}
             </Typography>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("mediaGpt.summary.quarantinedRejected")}</Typography>
@@ -96,10 +92,10 @@ export function MediaGptSummaryCard({ summary }: MediaGptSummaryCardProps) {
           }}>
           <Box sx={{ p: 1.5, bgcolor: theme.custom.status.inconclusive.bg, borderRadius: 1.5 }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-              <HourglassEmptyIcon sx={{ color: brandColors.badgePM, fontSize: 18 }} />
+              <HourglassEmptyIcon sx={{ color: theme.custom.status.action.text, fontSize: 18 }} />
               <Typography sx={{ fontSize: 12, color: theme.custom.status.inconclusive.text, fontWeight: 600 }}>{t("mediaGpt.summary.pendingEvaluation")}</Typography>
             </Box>
-            <Typography sx={{ fontSize: 24, fontWeight: 800, color: brandColors.badgePM }}>
+            <Typography sx={{ fontSize: 24, fontWeight: 800, color: theme.custom.status.action.text }}>
               {summary.totalPending}
             </Typography>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("mediaGpt.summary.inIncubationOrReading")}</Typography>
@@ -133,15 +129,21 @@ export function MediaGptSummaryCard({ summary }: MediaGptSummaryCardProps) {
                 </Typography>
                 <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                   <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                    {t("mediaGpt.summary.totalLabel")} <strong>{mt.totalLots}</strong> | {t("mediaGpt.summary.conformLabel")} <strong style={{ color: brandColors.ok }}>{mt.conformedLots}</strong> | {t("mediaGpt.summary.nonConformLabel")} <strong style={{ color: brandColors.err }}>{mt.nonConformedLots}</strong>
+                    {t("mediaGpt.summary.totalLabel")} <strong>{mt.totalLots}</strong> | {t("mediaGpt.summary.conformLabel")} <strong style={{ color: theme.custom.status.notDetected.text }}>{mt.conformedLots}</strong> | {t("mediaGpt.summary.nonConformLabel")} <strong style={{ color: theme.custom.status.detected.text }}>{mt.nonConformedLots}</strong>
                     {mt.pendingLots > 0 && ` | ${t("mediaGpt.summary.pendingLabel")} ${mt.pendingLots}`}
                   </Typography>
-                  <Chip
-                    size="small"
-                    label={t("mediaGpt.summary.passChip", { rate: mt.passRatePercent })}
-                    color={mt.passRatePercent >= 90 ? "success" : mt.passRatePercent > 0 ? "warning" : "default"}
-                    sx={{ fontWeight: 700, fontSize: 12, height: 22 }}
-                  />
+                  <Typography sx={{
+                    fontWeight: 700,
+                    fontSize: 12.5,
+                    fontVariantNumeric: "tabular-nums",
+                    color: mt.passRatePercent >= 90
+                      ? theme.custom.status.notDetected.text
+                      : mt.passRatePercent > 0
+                        ? theme.custom.status.inconclusive.text
+                        : "text.secondary"
+                  }}>
+                    {t("mediaGpt.summary.passChip", { rate: mt.passRatePercent })}
+                  </Typography>
                 </Box>
               </Box>
             ))}

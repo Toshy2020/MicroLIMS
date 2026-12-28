@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { startNewLabsSession } from "../../../hooks/myLabsCache";
@@ -62,15 +62,17 @@ describe("ChangeMaterialMasterCodeDialog", () => {
     await user.type(screen.getByLabelText(/Reason/i), "Standardize naming");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
 
-    expect((await screen.findByText("Master data changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(
-      screen.getByText(
-        'I am changing the code of "Sodium Chloride" from REG-001 to REG-009. Stock lots already received keep the code they were received with. Reason: Standardize naming'
-      )
-    ).toBeTruthy();
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Change material code$/ });
+    expect(await within(sigDialog).findByText("Master data changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningMaster data changed");
+    expect(within(sigDialog).getByText("Sodium Chloride")).toBeTruthy();
+    expect(within(sigDialog).getByText("REG-001 → REG-009")).toBeTruthy();
+    expect(within(sigDialog).getByText("Standardize naming")).toBeTruthy();
+    expect(within(sigDialog).getByRole("alert").textContent).toContain("Stock lots already received keep the code they were received with.");
+    expect(within(sigDialog).queryByText(/I am changing the code of/)).toBeNull();
 
-    await user.type(screen.getByLabelText(/Password/i), "Secret#1");
-    await user.click(screen.getByRole("button", { name: /^Sign$/ }));
+    await user.type(within(sigDialog).getByLabelText(/^Password/i), "Secret#1");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and change code" }));
 
     await waitFor(() =>
       expect(MaterialMasterService.changeCode).toHaveBeenCalledWith(7, "REG-009", "Standardize naming", "Secret#1")

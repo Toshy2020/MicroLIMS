@@ -42,8 +42,6 @@
     "qualifiedOnLabel": "Qualified On",
     "attachmentsLabel": "Attachments (optional)",
     "continueToSign": "Continue to Sign",
-    "meaningStatement": "I am certifying that this analyst is qualified to perform this test.",
-    "meaningStatementAr": "أُقرّ بأن هذا المحلل مؤهل لإجراء هذا الاختبار.",
     "success": "Analyst qualification recorded.",
     "validation": {
       "evidenceRequired": "Evidence is required.",
@@ -53,8 +51,6 @@
   },
   "withdraw": {
     "title": "Withdraw Qualification",
-    "meaningStatement": "I am withdrawing this analyst's qualification for {{test}}.",
-    "meaningStatementAr": "أقوم بسحب تأهيل هذا المحلل لاختبار {{test}}.",
     "reasonLabel": "Reason for withdrawal",
     "success": "Qualification withdrawn."
   },
@@ -117,12 +113,21 @@
     "reasonLabel": "Reason for override",
     "reasonPlaceholder": "Explain why this test order requires a one-time competency override.",
     "continueToSign": "Continue to Sign",
-    "meaningStatement": "Competency override",
-    "meaningStatementAr": "تجاوز متطلبات الكفاءة",
     "success": "Competency override granted.",
     "validation": {
       "analystRequired": "Select an analyst.",
       "reasonRequired": "Override reason is required."
     }
+  },
+  "signature": {
+    "settingLabel": "Setting",
+    "changeLabel": "Change",
+    "blockedOrdersLabel": "Blocked open orders",
+    "attachmentsLabel": "Attachments",
+    "enableGateConfirm": "Sign and turn on",
+    "disableGateConfirm": "Sign and turn off",
+    "overrideConfirm": "Sign and grant override",
+    "qualifyConfirm": "Sign and qualify",
+    "withdrawConfirm": "Sign and withdraw"
   }
 }

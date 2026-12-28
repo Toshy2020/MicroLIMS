@@ -95,11 +95,42 @@ export function SendForReviewDialog({
     }
   };
 
-  const meaningKey = qualificationEntry ? "entry.sendDialog.meaningQual" : "entry.sendDialog.meaningSample";
-  const meaningValues = qualificationEntry
-    ? { code: qualificationEntry.qualificationCode, materialName: qualificationEntry.materialName }
-    : { sampleNumber: sampleEntry?.sampleNumber ?? "", testCode: sampleEntry?.testCode ?? "" };
-  const signatureContext = t(meaningKey, meaningValues);
+  const signatureDetails = {
+    facts: qualificationEntry
+      ? [
+          ...(qualificationEntry.qualificationCode ? [{ label: t("signature.qualification"), value: qualificationEntry.qualificationCode }] : []),
+          ...(qualificationEntry.materialName ? [{ label: t("signature.material"), value: qualificationEntry.materialName }] : []),
+          ...(qualificationEntry.batchNumber ? [{ label: t("signature.batch"), value: qualificationEntry.batchNumber }] : []),
+          ...(qualificationEntry.runCode ? [{ label: t("signature.run"), value: qualificationEntry.runCode }] : []),
+          ...(qualificationEntry.sstCode || qualificationEntry.sstStatus
+            ? [{ label: t("signature.sst"), value: qualificationEntry.sstCode ? `${qualificationEntry.sstCode} (${qualificationEntry.sstStatus})` : qualificationEntry.sstStatus }]
+            : []),
+          {
+            label: t("signature.replicates"),
+            value: qualificationEntry.requiredReplicates != null
+              ? `${qualificationEntry.replicates.length} / ${qualificationEntry.requiredReplicates}`
+              : String(qualificationEntry.replicates.length)
+          },
+          { label: t("signature.evidenceFiles"), value: String(currentEvidenceCount) }
+        ]
+      : [
+          ...(sampleEntry?.sampleNumber ? [{ label: t("signature.sample"), value: sampleEntry.sampleNumber }] : []),
+          ...(sampleEntry?.productName ? [{ label: t("signature.product"), value: sampleEntry.productName }] : []),
+          ...(sampleEntry?.batchNumber ? [{ label: t("signature.batch"), value: sampleEntry.batchNumber }] : []),
+          ...(sampleEntry?.testCode ? [{ label: t("signature.test"), value: sampleEntry.testCode }] : []),
+          ...(sampleEntry?.runCode ? [{ label: t("signature.run"), value: sampleEntry.runCode }] : []),
+          ...(sampleEntry?.sstCode || sampleEntry?.sstStatus
+            ? [{ label: t("signature.sst"), value: sampleEntry.sstCode ? `${sampleEntry.sstCode} (${sampleEntry.sstStatus})` : (sampleEntry.sstStatus ?? "") }]
+            : []),
+          {
+            label: t("signature.replicates"),
+            value: sampleEntry?.requiredReplicates != null
+              ? `${sampleEntry.replicates.length} / ${sampleEntry.requiredReplicates}`
+              : String(sampleEntry?.replicates.length ?? 0)
+          },
+          { label: t("signature.evidenceFiles"), value: String(currentEvidenceCount) }
+        ]
+  };
 
   return (
     <>
@@ -261,8 +292,10 @@ export function SendForReviewDialog({
       {/* 21 CFR Part 11 Electronic Signature Dialog */}
       <SignatureDialog
         open={signatureOpen}
+        stepName={isQualification ? t("signature.submitQualStep") : t("signature.submitSampleStep")}
+        confirmLabel={t("signature.signAndSubmit")}
+        details={signatureDetails}
         meaningStatement={meaning.text ?? ""}
-        context={signatureContext}
         showComment={true}
         comment={comment}
         onCommentChange={setComment}

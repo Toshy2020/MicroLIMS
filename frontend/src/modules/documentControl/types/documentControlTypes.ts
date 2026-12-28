@@ -703,6 +703,7 @@ export interface ElectronicSignatureDto {
   // Role name at signing; absent on signatures made before it was captured.
   roleNameSnapshot?: string | null;
   meaningOfSignature: string;
+  meaningText: string;
   entityType: string;
   entityId: number;
   signedAt: string;

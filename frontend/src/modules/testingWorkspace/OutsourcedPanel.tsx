@@ -8,6 +8,7 @@ import { SignatureDialog } from "../../components/SignatureDialog";
 import { useReportDialogWrite } from "../../components/DialogBusyContext";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { Ltr } from "../../components/Ltr";
+import { formatLabCalendarDate } from "../../utils/formatDate";
 import { useTranslation } from "../../i18n";
 import { VerdictBanner } from "../../components/lab";
 import type { Verdict } from "../../components/lab";
@@ -34,8 +35,12 @@ async function viewReport(documentId: number) {
 
 // "Outsource test": external lab and reason, then the signature. Shown only to holders of
 // TestsOutsource while the order is still open; the server re-checks everything.
-export function OutsourceTestAction({ testOrderId, status, onOutsourced }: {
+export function OutsourceTestAction({ testOrderId, testCode, testDisplayName, sampleReferenceNumber, sampleName, status, onOutsourced }: {
   testOrderId: number;
+  testCode?: string;
+  testDisplayName?: string | null;
+  sampleReferenceNumber?: string | null;
+  sampleName?: string | null;
   status?: string | null;
   onOutsourced: (externalLab: string) => void;
 }) {
@@ -82,8 +87,18 @@ export function OutsourceTestAction({ testOrderId, status, onOutsourced }: {
       </Dialog>
       <SignatureDialog
         open={signing}
+        stepName={t("signature.outsourceStep")}
+        confirmLabel={t("signature.outsourceConfirm")}
+        details={{
+          facts: [
+            ...(sampleReferenceNumber ? [{ label: t("signature.sample"), value: sampleReferenceNumber }] : []),
+            ...(sampleName ? [{ label: t("signature.item"), value: sampleName }] : []),
+            ...(testDisplayName || testCode ? [{ label: t("signature.test"), value: testDisplayName || testCode! }] : []),
+            { label: t("signature.externalLab"), value: lab.trim() }
+          ],
+          reason: { label: t("outsourced.outsourceReasonLabel"), value: reason.trim() }
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("outsourced.outsourceSignatureMeaning", { lab: lab.trim() })}
         onCancel={() => setSigning(false)}
         onConfirm={confirm}
       />
@@ -103,6 +118,7 @@ const rowComplete = (s: SpecificationDto, r: RowState) =>
 interface Props {
   testOrderId: number;
   displayName: string;
+  sampleReferenceNumber?: string | null;
   testCode: string;
   outsourcedToLab: string;
   sampleId?: number | null;
@@ -113,7 +129,7 @@ interface Props {
 
 // Result entry for a test an outside laboratory ran: upload its report, copy the reported values
 // per specification, sign. Conformity is the server's call and is shown after signing.
-export function OutsourcedPanel({ testOrderId, displayName, testCode, outsourcedToLab, sampleId, status, onRecorded }: Props) {
+export function OutsourcedPanel({ testOrderId, displayName, sampleReferenceNumber, testCode, outsourcedToLab, sampleId, status, onRecorded }: Props) {
   const { t } = useTranslation("testingWorkspace");
   const recorded = !!status && status !== "Pending" && status !== "InProgress";
   const [specs, setSpecs] = useState<SpecificationDto[]>([]);
@@ -335,8 +351,56 @@ export function OutsourcedPanel({ testOrderId, displayName, testCode, outsourced
 
       <SignatureDialog
         open={signing}
+        stepName={t("signature.recordOutsourcedStep")}
+        confirmLabel={t("signature.signAndRecord")}
+        details={{
+          facts: [
+            ...(sampleReferenceNumber ? [{ label: t("signature.sample"), value: sampleReferenceNumber }] : []),
+            ...(displayName ? [{ label: t("signature.item"), value: displayName }] : []),
+            ...(testCode ? [{ label: t("signature.test"), value: testCode }] : []),
+            { label: t("signature.externalLab"), value: outsourcedToLab },
+            ...(reportNumber.trim() ? [{ label: t("signature.externalReportNumber"), value: reportNumber.trim() }] : []),
+            ...(reportDate ? [{ label: t("signature.reportDate"), value: formatLabCalendarDate(reportDate) }] : []),
+            ...(report?.originalFileName ? [{ label: t("signature.reportFile"), value: report.originalFileName }] : []),
+            ...(specs.length <= 4
+              ? specs.map((s, idx) => {
+                  const r = rowOf(s.id!);
+                  const label = s.parameterName?.trim() || t("signature.parameterNumber", { index: idx + 1 });
+                  const val = isQualitative(s)
+                    ? (r.conforms
+                        ? t("outsourced.conforms")
+                        : (r.observation.trim() ? `${t("outsourced.doesNotConform")} — ${r.observation.trim()}` : t("outsourced.doesNotConform")))
+                    : `${r.value}${s.unit ? ` ${s.unit}` : ""}`;
+                  return { label, value: val };
+                })
+              : (() => {
+                  const nonConforming = specs
+                    .map((s, idx) => ({
+                      s,
+                      r: rowOf(s.id!),
+                      label: s.parameterName?.trim() || t("signature.parameterNumber", { index: idx + 1 })
+                    }))
+                    .filter(({ s, r }) => isQualitative(s) && r.conforms === false);
+                  return [
+                    { label: t("signature.parameters"), value: String(specs.length) },
+                    ...(nonConforming.length > 0
+                      ? [
+                          { label: t("signature.notConformingCount"), value: String(nonConforming.length) },
+                          {
+                            label: t("signature.notConformingRows"),
+                            value: nonConforming
+                              .slice(0, 5)
+                              .map(({ r, label }) => (r.observation.trim() ? `${label}: ${r.observation.trim()}` : label))
+                              .join("\n")
+                          }
+                        ]
+                      : [])
+                  ];
+                })()),
+            ...(comment.trim() ? [{ label: t("signature.comment"), value: comment.trim() }] : [])
+          ]
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("outsourced.recordSignatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={submit}
       />

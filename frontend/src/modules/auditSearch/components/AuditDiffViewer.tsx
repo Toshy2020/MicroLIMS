@@ -25,9 +25,18 @@ export function AuditDiffViewer({
 }: Props) {
   const theme = useTheme();
   const { t } = useTranslation("auditSearch");
-  const changes = computeAuditDiff(action, previousValue, newValue, entityName, t);
+  const { kind, changes, empty, skippedKeys } = computeAuditDiff(action, previousValue, newValue, entityName, t);
+  const emptyText = empty === null ? null : (
+    <Typography sx={{ fontSize: 12, color: "text.secondary", fontStyle: "italic" }}>
+      {empty === "noValues"
+        ? t("diff.noValues")
+        : empty === "bookkeeping"
+          ? t("diff.bookkeepingOnly", { fields: skippedKeys.join(", ") })
+          : t("diff.noChanges")}
+    </Typography>
+  );
 
-  if (action === "Create") {
+  if (kind === "created") {
     if (compact) {
       const displayProps = changes.slice(0, 2).map((c) => `${c.label}: ${c.newDisplay}`).join(" · ");
       return (
@@ -50,6 +59,7 @@ export function AuditDiffViewer({
               {t("diff.initialCreated")}
             </Typography>
           </Box>
+          {emptyText}
           {displayProps && (
             <Typography sx={{ fontSize: 12, color: "text.primary", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 300 }}>
               {displayProps}
@@ -75,6 +85,7 @@ export function AuditDiffViewer({
             }}
           />
         </Box>
+        {emptyText}
         <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" }, gap: 1 }}>
           {changes.map((c) => (
             <Box key={c.key} sx={{ p: 1, bgcolor: "background.default", borderRadius: 1, border: "1px solid", borderColor: "divider" }}>
@@ -91,37 +102,32 @@ export function AuditDiffViewer({
     );
   }
 
-  if (action === "Delete") {
-    return (
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-        <Chip
-          label={t("diff.deleted")}
-          size="small"
-          sx={{
-            fontSize: 12,
-            fontWeight: 700,
-            height: 20,
-            bgcolor: theme.custom.status.detected.bg,
-            color: theme.custom.status.detected.text,
-            border: "1px solid",
-            borderColor: theme.custom.status.detected.border
-          }}
-        />
-        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-          {t("diff.deletedNote")}
-        </Typography>
-      </Box>
-    );
+  const deletedChip = (
+    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+      <Chip
+        label={t("diff.deleted")}
+        size="small"
+        sx={{
+          fontSize: 12,
+          fontWeight: 700,
+          height: 20,
+          bgcolor: theme.custom.status.detected.bg,
+          color: theme.custom.status.detected.text,
+          border: "1px solid",
+          borderColor: theme.custom.status.detected.border
+        }}
+      />
+      <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+        {t("diff.deletedNote")}
+      </Typography>
+    </Box>
+  );
+
+  if (kind === "deleted") {
+    if (compact) return <Box>{deletedChip}{emptyText}</Box>;
   }
 
-  // UPDATE action
-  if (changes.length === 0) {
-    return (
-      <Typography sx={{ fontSize: 12, color: "text.secondary", fontStyle: "italic" }}>
-        {t("diff.noChanges")}
-      </Typography>
-    );
-  }
+  if (empty !== null && kind !== "deleted") return emptyText;
 
   if (compact) {
     const visibleChanges = changes.slice(0, maxCompactItems);
@@ -134,6 +140,9 @@ export function AuditDiffViewer({
             <Typography component="span" sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary", minWidth: 80, flexShrink: 0 }}>
               {c.label}
             </Typography>
+            {c.hidden ? (
+              <Typography component="span" sx={{ fontSize: 12, fontStyle: "italic" }}>{t("diff.hiddenValue")}</Typography>
+            ) : (
             <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               <Typography
                 component="span"
@@ -174,6 +183,7 @@ export function AuditDiffViewer({
                 {c.newDisplay}
               </Typography>
             </Box>
+            )}
           </Box>
         ))}
 
@@ -207,6 +217,8 @@ export function AuditDiffViewer({
   // Full detailed diff table
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+      {kind === "deleted" && deletedChip}
+      {kind === "deleted" && emptyText}
       {changes.map((c) => (
         <Box
           key={c.key}
@@ -219,8 +231,11 @@ export function AuditDiffViewer({
           }}
         >
           <Typography sx={{ fontSize: 12, fontWeight: 700, color: "text.secondary", textTransform: "uppercase", mb: 0.5 }}>
-            {c.label} <Typography component="span" sx={{ fontSize: 12, color: "text.disabled", fontFamily: "monospace" }}>({c.key})</Typography>
+            {c.label} {c.key && <Typography component="span" sx={{ fontSize: 12, color: "text.disabled", fontFamily: "monospace" }}>({c.key})</Typography>}
           </Typography>
+          {c.hidden ? (
+            <Typography sx={{ fontSize: 12, fontStyle: "italic" }}>{t("diff.hiddenValue")}</Typography>
+          ) : (
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
             <Box sx={{ flex: 1, minWidth: 120, p: 1, bgcolor: theme.custom.status.detected.bg, border: "1px solid", borderColor: theme.custom.status.detected.border, borderRadius: 1 }}>
               <Typography sx={{ fontSize: 12, color: theme.custom.status.detected.text, fontWeight: 700 }}>{t("diff.previousValue")}</Typography>
@@ -236,6 +251,7 @@ export function AuditDiffViewer({
               </Typography>
             </Box>
           </Box>
+          )}
         </Box>
       ))}
     </Box>

@@ -32,7 +32,7 @@ public sealed record StabilityProtocolDetail(StabilityProtocolResponse Protocol,
 public sealed record StabilityChamberOption(int Id, string Code, string Name, uint Version, bool CalibrationCurrent, int? StorageConditionId);
 public sealed record StabilitySignature(int Id, string EntityType, int EntityId, string Signer, DateTime SignedAtUtc, SignatureMeaning Meaning, string? Comment)
 {
-    public string MeaningText => ReportVocabulary.SignatureMeaning(Meaning.ToString());
+    public string MeaningText => ReportVocabulary.SignatureMeaning(Meaning.ToString(), EntityType);
 
     internal static IReadOnlyDictionary<string, string> Meanings { get; } = new[]
     {

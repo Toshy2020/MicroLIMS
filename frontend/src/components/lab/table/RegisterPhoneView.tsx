@@ -1,4 +1,5 @@
 import type { ReactNode, SyntheticEvent } from "react";
+import { createPortal } from "react-dom";
 import { Box, MenuItem, Select, Skeleton, Stack, Typography } from "@mui/material";
 import { useTranslation } from "../../../i18n";
 import type { StatusTone } from "../../../theme/statusTokens";
@@ -16,6 +17,7 @@ import type {
 import type { RowSelection } from "./useRowSelection";
 
 export interface RegisterPhoneViewProps<T> {
+  phoneSortContainer?: HTMLElement | null;
   showSelection: boolean;
   selection?: RowSelection<string | number>;
   sortableColumns: RegisterColumn<T>[];
@@ -48,6 +50,7 @@ export interface RegisterPhoneViewProps<T> {
   onPageChange: (nextZeroBasedPage: number) => void;
   onRowsPerPageChange: (nextSize: number) => void;
   menu: RowActionsMenuState<T> | null;
+  label?: string;
   menuId: string;
   menuActions: RegisterRowAction[];
   onCloseMenu: () => void;
@@ -83,22 +86,20 @@ export function RegisterPhoneView<T>({
   onPageChange,
   onRowsPerPageChange,
   menu,
+  label,
   menuId,
   menuActions,
   onCloseMenu,
+  phoneSortContainer,
 }: RegisterPhoneViewProps<T>) {
   const { t } = useTranslation();
   const [titleCol, ...detailCols] = displayedColumns;
-
-  return (
-    <>
-      {sortableColumns.length > 0 && rowsLength > 1 && (
+  const sortBy = sortableColumns.length > 0 && rowsLength > 1 && (
         <Box
           sx={{
             px: 1.5,
             py: 1,
-            borderBottom: "1px solid",
-            borderColor: "divider",
+            ...(phoneSortContainer === undefined ? { borderBottom: "1px solid", borderColor: "divider" } : { px: 0 }),
             display: "flex",
             alignItems: "center",
             gap: 1,
@@ -134,7 +135,11 @@ export function RegisterPhoneView<T>({
             ])}
           </Select>
         </Box>
-      )}
+  );
+
+  return (
+    <>
+      {phoneSortContainer === undefined ? sortBy : phoneSortContainer && createPortal(sortBy, phoneSortContainer)}
       {loading ? (
         <Stack divider={<Box sx={{ borderTop: "1px solid", borderColor: "divider" }} />}>
           {Array.from({ length: 3 }).map((_, i) => (
@@ -148,7 +153,7 @@ export function RegisterPhoneView<T>({
       ) : rowsLength === 0 ? (
         <EmptyState title={empty.title} description={empty.description} action={empty.action} />
       ) : (
-        <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
+        <Box component="ul" aria-label={label} sx={{ listStyle: "none", m: 0, p: 0 }}>
           {paged.map((row) => (
             <RegisterPhoneCard
               key={getRowId(row)}

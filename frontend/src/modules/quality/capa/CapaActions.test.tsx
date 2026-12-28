@@ -49,9 +49,9 @@ const plan = {
   effectivenessPlannedDate: "2027-03-01"
 };
 
-async function signWith(user: ReturnType<typeof userEvent.setup>, password: string) {
+async function signWith(user: ReturnType<typeof userEvent.setup>, password: string, buttonName: string | RegExp = /Sign/i) {
   await user.type(await screen.findByLabelText(/^Password/), password);
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(within(screen.getByRole("dialog", { name: /Electronic signature/i })).getByRole("button", { name: buttonName }));
 }
 
 async function choose(user: ReturnType<typeof userEvent.setup>, scope: HTMLElement, field: RegExp, option: string) {
@@ -160,14 +160,15 @@ describe("CapaActions", () => {
       const { onChanged } = renderStep(CapaActions, capa("Plan", plan, { actions: [actionDetail()] }), { permissions: QA, currentUserId: 9 });
 
       await user.click(screen.getByRole("button", { name: "Approve plan and sign" }));
-      const dialog = await screen.findByRole("dialog", { name: /sign/i });
-      expect(within(dialog).getByText("CAPA plan approved")).toBeTruthy();
-      await signWith(user, "wrong");
+      const dialog = await screen.findByRole("dialog", { name: /Electronic signature/i });
+      expect(await within(dialog).findByText("I approve this CAPA plan.")).toBeTruthy();
+      expect(within(dialog).getByText("CAPA-2026-0003")).toBeTruthy();
+      await signWith(user, "wrong", "Sign and approve plan");
       expect(await screen.findByText("The password is incorrect.")).toBeTruthy();
       expect(onChanged).not.toHaveBeenCalled();
 
       await user.type(screen.getByLabelText(/^Password/), "right");
-      await user.click(screen.getByRole("button", { name: "Sign" }));
+      await user.click(within(dialog).getByRole("button", { name: "Sign and approve plan" }));
       await waitFor(() => {
         expect(http.post).toHaveBeenLastCalledWith("/quality/capas/1/approve-plan", { password: "right" }, versionHeader(3));
       });
@@ -222,8 +223,8 @@ describe("CapaActions", () => {
       const { onChanged } = renderStep(CapaActions, capa("PlanApproved", plan, { actions: [done] }), { permissions: QA, currentUserId: 9 });
 
       await user.click(screen.getByRole("button", { name: "Verify completion and sign" }));
-      expect(within(await screen.findByRole("dialog", { name: /sign/i })).getByText("CAPA completion verified")).toBeTruthy();
-      await signWith(user, "pw");
+      expect(await within(await screen.findByRole("dialog", { name: /Electronic signature/i })).findByText("I have verified that the actions of this CAPA are complete.")).toBeTruthy();
+      await signWith(user, "pw", "Sign and verify completion");
 
       await waitFor(() => {
         expect(http.post).toHaveBeenCalledWith("/quality/capas/1/verify-completion", { password: "pw" }, versionHeader(3));
@@ -263,9 +264,11 @@ describe("CapaActions", () => {
       await user.click(screen.getByRole("radio", { name: "Effective" }));
       await user.type(screen.getByLabelText(/^Findings/), "No drift in 90 days");
       await user.click(screen.getByRole("button", { name: "Sign effectiveness check" }));
-      const dialog = await screen.findByRole("dialog", { name: /sign/i });
-      expect(within(dialog).getByText("CAPA effectiveness checked")).toBeTruthy();
-      await signWith(user, "pw");
+      const dialog = await screen.findByRole("dialog", { name: /Electronic signature/i });
+      expect(await within(dialog).findByText("I have checked the effectiveness of this CAPA and sign the recorded outcome.")).toBeTruthy();
+      expect(within(dialog).getByText("CAPA-2026-0003")).toBeTruthy();
+      expect(within(dialog).getByText("No drift in 90 days")).toBeTruthy();
+      await signWith(user, "pw", "Sign and record check");
 
       await waitFor(() => {
         expect(http.post).toHaveBeenCalledWith(
@@ -310,7 +313,7 @@ describe("CapaActions", () => {
 
       http.post.mockImplementation(() => ok({}));
       await user.click(await screen.findByRole("button", { name: "Sign effectiveness check" }));
-      await signWith(user, "pw");
+      await signWith(user, "pw", "Sign and record check");
       await waitFor(() => {
         expect(http.post).toHaveBeenLastCalledWith(
           "/quality/capas/1/effectiveness",
@@ -328,10 +331,10 @@ describe("CapaActions", () => {
       await user.click(screen.getByRole("radio", { name: "Effective" }));
       await user.type(screen.getByLabelText(/^Findings/), "Fine");
       await user.click(screen.getByRole("button", { name: "Sign effectiveness check" }));
-      await signWith(user, "pw");
+      await signWith(user, "pw", "Sign and record check");
 
       expect(await screen.findByText("The effectiveness check cannot be signed before its planned date.")).toBeTruthy();
-      expect(screen.getByRole("dialog", { name: /sign/i })).toBeTruthy();
+      expect(screen.getByRole("dialog", { name: /Electronic signature/i })).toBeTruthy();
       expect(onChanged).not.toHaveBeenCalled();
     });
 
@@ -350,8 +353,8 @@ describe("CapaActions", () => {
 
       await user.click(screen.getByRole("button", { name: "Cancel record" }));
       await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel record" }));
-      await user.type(await screen.findByLabelText("Reason for cancelling"), "Superseded by CAPA-2026-0009");
-      await signWith(user, "pw");
+      await user.type(await screen.findByLabelText(/^Reason for cancelling/), "Superseded by CAPA-2026-0009");
+      await signWith(user, "pw", "Sign and cancel record");
 
       await waitFor(() => {
         expect(http.post).toHaveBeenCalledWith(

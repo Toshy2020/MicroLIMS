@@ -16,6 +16,7 @@ export interface RegisterDesktopViewProps<T> {
   scrollElement: HTMLDivElement | null;
   setScrollElement: (el: HTMLDivElement | null) => void;
   scrollableRegionLabel?: string;
+  label?: string;
   boundedBody: boolean;
   tableSize: "small" | "medium";
   virtualised: boolean;
@@ -75,6 +76,7 @@ export function RegisterDesktopView<T>(props: RegisterDesktopViewProps<T>) {
         sx={props.boundedBody ? { maxHeight: "calc(100vh - 240px)", minHeight: 320 } : undefined}
       >
         <Table
+          aria-label={props.label}
           size={props.tableSize}
           stickyHeader
           aria-rowcount={props.virtualised ? props.paged.length + 1 : undefined}

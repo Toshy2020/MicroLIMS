@@ -17,6 +17,7 @@ import { serverMessage } from "../../utils/errorMessage";
 interface Props {
   sample: {
     sampleId: number;
+    referenceNumber?: string | null;
     category: string;
     itemName?: string | null;
     // Every analyst on the sample's tests - any of them may prepare it.
@@ -95,6 +96,30 @@ export function TestPreparationForm({ sample, onSaved }: Props) {
     isSelectionComplete(diluentSel) && isSelectionComplete(neutralizerSel) && lotsReady &&
     (diluentSel.source === "ContainedInMedium" || diluentLots.group != null) &&
     (neutralizerSel.source === "ContainedInMedium" || neutralizerLots.group != null);
+
+  const describeSelection = (sel: PreparationMaterialSelection, lots: ReturnType<typeof useMasterLots>) => {
+    if (sel.source === "ContainedInMedium") return t("sources.ContainedInMedium");
+    const name = lots.group?.name?.trim();
+    const lotCode = lots.group?.lotRequired ? lots.group.options.find((o) => o.id === lots.lotId)?.code : undefined;
+    if (!name) return undefined;
+    return lotCode ? t("withLot", { name, lotCode }) : name;
+  };
+  const diluentValue = describeSelection(diluentSel, diluentLots);
+  const neutralizerValue = describeSelection(neutralizerSel, neutralizerLots);
+  const signatureFacts = [
+    ...(sample.referenceNumber ? [{ label: t("signature.sample"), value: sample.referenceNumber }] : []),
+    ...(sample.itemName ? [{ label: t("signature.item"), value: sample.itemName }] : []),
+    { label: t("fields.technique"), value: t(`techniques.${form.technique}`, { defaultValue: form.technique }) },
+    ...(form.amount?.trim() ? [{ label: t("fields.sampleAmount"), value: form.amount.trim() }] : []),
+    ...(form.technique === "Filtration" && form.filtrationVolume?.trim()
+      ? [{ label: t("fields.filtrationVolume"), value: t("fields.unitMl", { value: form.filtrationVolume.trim() }) }]
+      : []),
+    ...(form.technique === "Filtration" && form.washingVolume?.trim()
+      ? [{ label: t("fields.washingVolume"), value: t("fields.unitMl", { value: form.washingVolume.trim() }) }]
+      : []),
+    ...(diluentValue ? [{ label: t("fields.diluent"), value: diluentValue }] : []),
+    ...(neutralizerValue ? [{ label: t("fields.neutralizer"), value: neutralizerValue }] : [])
+  ];
 
   // Errors propagate to SignatureDialog, which surfaces the server message
   // and keeps itself open with the password cleared.
@@ -185,8 +210,13 @@ export function TestPreparationForm({ sample, onSaved }: Props) {
 
       <SignatureDialog
         open={signing}
+        stepName={t("manual.stepName")}
+        confirmLabel={t("manual.confirmLabel")}
+        details={{
+          facts: signatureFacts,
+          warning: t("manual.standingConfigWarning", { itemName: sample.itemName ?? t("manual.thisItem") })
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("manual.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={save}
       />

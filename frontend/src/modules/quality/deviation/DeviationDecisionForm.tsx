@@ -67,6 +67,17 @@ export function DeviationDecisionForm({ record, canApprove, currentUserId, onCha
       <SignStepDialog
         open={signing}
         meaning="QualityApproved"
+        recordNumber={record.number}
+        recordTitle={record.title}
+        step={t("steps.deviation.decision.title")}
+        confirmLabel={t("steps.deviation.decision.approveConfirm")}
+        facts={[
+          {
+            label: t("details.deviation.capaRequired"),
+            value: capaRequired ? t("details.yes") : t("details.no")
+          }
+        ]}
+        reason={comment.trim() ? { label: t("steps.deviation.decision.comment"), value: comment.trim() } : undefined}
         onCancel={() => setSigning(false)}
         onSign={async (password) => {
           await qualityService.approveDeviation(

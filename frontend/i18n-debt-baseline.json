@@ -1,26 +1,23 @@
 {
-  "total": 743,
+  "total": 731,
   "modules": {
     "components": 17,
-    "modules/admin": 13,
+    "modules/admin": 10,
     "modules/auditReview": 2,
     "modules/auditSearch": 10,
     "modules/authentication": 3,
     "modules/dashboard": 13,
-    "modules/discussions": 4,
+    "modules/discussions": 1,
     "modules/documentControl": 6,
     "modules/hplcWorkspace": 31,
     "modules/icpWorkspace": 10,
     "modules/inventory": 73,
     "modules/laboratoryConfiguration": 197,
-    "modules/messages": 2,
     "modules/navigation": 12,
-    "modules/notifications": 1,
     "modules/reports": 40,
     "modules/roles": 1,
     "modules/testingWorkspace": 300,
-    "modules/users": 5,
-    "pages": 1,
+    "modules/users": 3,
     "pwa": 2
   }
 }

@@ -16,13 +16,16 @@ vi.mock("../../services/apiClient", async (importOriginal) => {
 
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../contexts/AuthContext";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
 import { QualityRecordPage } from "./QualityRecordRoute";
 import { actionDetail, link, recordDetail } from "./testFixtures";
-import { CLASSIFICATIONS, USERS, ok } from "./steps/stepTestUtils";
+import { CLASSIFICATIONS, SIGNATURE_MEANINGS, USERS, ok } from "./steps/stepTestUtils";
 import type { QualityRecordDetailDto } from "../../services/qualityService";
 
 function serve(detail: QualityRecordDetailDto) {
+  startNewLabsSession();
   http.get.mockImplementation((url: string) => {
+    if (url === "/signature-meanings") return ok(SIGNATURE_MEANINGS);
     if (url === "/quality/records/1") return ok(detail);
     if (url === "/quality/1/links") return ok({ items: [link()], totalCount: 1, page: 1, pageSize: 100 });
     if (url === "/quality/1/comments") return ok([]);
@@ -80,10 +83,12 @@ describe("QualityRecordRoute", () => {
 
     await user.click(within(slot).getByRole("button", { name: "Reject as not a deviation" }));
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Reject as not a deviation" }));
-    await user.type(await screen.findByLabelText("Reason for rejecting"), "Seasonal variation");
-    await user.type(screen.getByLabelText(/^Password/), "pw");
+    const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+    expect(await sig.findByText("I reject this deviation report.")).toBeTruthy();
+    await user.type(sig.getByLabelText(/^Reason for rejecting/), "Seasonal variation");
+    await user.type(sig.getByLabelText(/^Password/), "pw");
     const detailReadsBefore = http.get.mock.calls.filter((call) => call[0] === "/quality/records/1").length;
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(sig.getByRole("button", { name: "Sign and reject" }));
 
     await waitFor(() => {
       expect(http.post).toHaveBeenCalledWith(

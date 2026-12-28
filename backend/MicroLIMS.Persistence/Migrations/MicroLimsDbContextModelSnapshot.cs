@@ -11862,7 +11862,7 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
@@ -15667,6 +15667,205 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasIndex("TargetUserId", "OccurredAtUtc");
 
                     b.ToTable("SecurityAuditEvents", (string)null);
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.SignatureRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("DecidedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DecidedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("DeliveryWarning")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("EntityId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<long>("ExpectedVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("FirstSignatureId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProposedPayloadJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime>("RequestedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RequestedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RequiredPermission")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("SampleId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SecondSignatureId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SubjectSummary")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedByUserId");
+
+                    b.HasIndex("FirstSignatureId");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.HasIndex("SecondSignatureId");
+
+                    b.HasIndex("SectionId");
+
+                    b.HasIndex("SampleId", "Status");
+
+                    b.HasIndex("Status", "RequiredPermission");
+
+                    b.HasIndex("EntityType", "EntityId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SignatureRequests_Waiting_Target_Kind")
+                        .HasFilter(" \"Status\" = 0 ");
+
+                    b.ToTable("SignatureRequests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SignatureRequests_DecisionReason", " \"Status\" NOT IN (1, 2, 3) OR length(btrim(COALESCE(\"DecisionReason\", ''))) > 0 ");
+
+                            t.HasCheckConstraint("CK_SignatureRequests_SecondSignature", " (\"Status\" = 1 AND \"SecondSignatureId\" IS NOT NULL) OR (\"Status\" <> 1 AND \"SecondSignatureId\" IS NULL) ");
+
+                            t.HasCheckConstraint("CK_SignatureRequests_Status", " \"Status\" IN (0, 1, 2, 3, 4) ");
+                        });
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.SignatureRequestOutboxHold", b =>
+                {
+                    b.Property<int>("SignatureRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("OutboxMessageId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int?>("PriorHeldByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PriorHeldReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("PriorLastError")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("PriorNextAttemptAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("PriorPickedUpAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PriorPickedUpByAgentCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("PriorStatus")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("RestoredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("WasSendingAtHold")
+                        .HasColumnType("boolean");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("SignatureRequestId", "OutboxMessageId");
+
+                    b.HasIndex("OutboxMessageId");
+
+                    b.ToTable("SignatureRequestOutboxHolds", (string)null);
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.SignatureRequestTarget", b =>
+                {
+                    b.Property<int>("SignatureRequestId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EntityType")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("EntityId")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("ExpectedVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsWaiting")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("SignatureRequestId", "EntityType", "EntityId");
+
+                    b.HasIndex("EntityType", "EntityId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SignatureRequestTargets_Waiting")
+                        .HasFilter(" \"IsWaiting\" ");
+
+                    b.ToTable("SignatureRequestTargets", (string)null);
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.SolutionComponent", b =>
@@ -24483,6 +24682,82 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("Target");
                 });
 
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.SignatureRequest", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.User", "DecidedByUser")
+                        .WithMany()
+                        .HasForeignKey("DecidedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", "FirstSignature")
+                        .WithMany()
+                        .HasForeignKey("FirstSignatureId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.User", "RequestedByUser")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.Sample", "Sample")
+                        .WithMany()
+                        .HasForeignKey("SampleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", "SecondSignature")
+                        .WithMany()
+                        .HasForeignKey("SecondSignatureId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.DocumentSection", "Section")
+                        .WithMany()
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("DecidedByUser");
+
+                    b.Navigation("FirstSignature");
+
+                    b.Navigation("RequestedByUser");
+
+                    b.Navigation("Sample");
+
+                    b.Navigation("SecondSignature");
+
+                    b.Navigation("Section");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.SignatureRequestOutboxHold", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.Erp.IntegrationOutboxMessage", "OutboxMessage")
+                        .WithMany()
+                        .HasForeignKey("OutboxMessageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MicroLIMS.Domain.Entities.SignatureRequest", "SignatureRequest")
+                        .WithMany("OutboxHolds")
+                        .HasForeignKey("SignatureRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OutboxMessage");
+
+                    b.Navigation("SignatureRequest");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.SignatureRequestTarget", b =>
+                {
+                    b.HasOne("MicroLIMS.Domain.Entities.SignatureRequest", "SignatureRequest")
+                        .WithMany("Targets")
+                        .HasForeignKey("SignatureRequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("SignatureRequest");
+                });
+
             modelBuilder.Entity("MicroLIMS.Domain.Entities.SolutionComponent", b =>
                 {
                     b.HasOne("MicroLIMS.Domain.Entities.MaterialMasterEntry", "MaterialMasterEntry")
@@ -26087,6 +26362,13 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("SectionSignoffs");
 
                     b.Navigation("TestOrders");
+                });
+
+            modelBuilder.Entity("MicroLIMS.Domain.Entities.SignatureRequest", b =>
+                {
+                    b.Navigation("OutboxHolds");
+
+                    b.Navigation("Targets");
                 });
 
             modelBuilder.Entity("MicroLIMS.Domain.Entities.SolutionMaster", b =>

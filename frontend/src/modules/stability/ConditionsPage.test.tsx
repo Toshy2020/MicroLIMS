@@ -16,9 +16,19 @@ it("shows the API refusal when a condition in use is edited", async () => {
   await user.click(await screen.findByText("Edit condition"));
   const dialog = within(await screen.findByRole("dialog"));
   await user.type(dialog.getByRole("textbox", { name: "Name" }), " edited");
-  await user.click(dialog.getByRole("button", { name: "Save" }));
+  await user.click(dialog.getByRole("button", { name: "Update condition" }));
   expect((await dialog.findByRole("alert")).textContent).toContain("A condition in use can only be deactivated.");
   expect(update).toHaveBeenCalledWith(8, 5, expect.objectContaining({ name: "25 C / 60% RH edited" }));
+});
+
+it("shows units beside condition numbers and a dash for missing humidity", async () => {
+  vi.spyOn(stabilityService, "conditions").mockResolvedValue([
+    { ...storage, relativeHumidityPct: null, relativeHumidityTolerancePct: null }
+  ]);
+  renderStability(<ConditionsPage />, ["Stability.View"]);
+  expect(await screen.findByText("25 °C")).toBeTruthy();
+  expect(screen.getByText("2 °C")).toBeTruthy();
+  expect(screen.getAllByText("—")).toHaveLength(2);
 });
 
 it("shows the empty state when no storage conditions are configured", async () => {

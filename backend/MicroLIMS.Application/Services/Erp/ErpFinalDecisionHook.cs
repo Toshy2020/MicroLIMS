@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services.Notifications;
+using MicroLIMS.Application.Services.Oos;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Entities.Erp;
 using MicroLIMS.Domain.Enums;
@@ -31,6 +32,10 @@ public sealed class ErpFinalDecisionHook(
     {
         if (sample.ExpectedSampleId is null)
             return;
+
+        // Every ERP message of a sample is created under its decision lock, which a signature request holds
+        // while it stops the sample's messages: none can appear between that stop and the request's commit.
+        await OosGate.LockSampleDecisionAsync(db, sample.Id, ct);
 
         var alreadyQueued = await db.IntegrationOutboxMessages.AsNoTracking()
             .AnyAsync(m => m.Channel == IntegrationOutboxChannel.Erp

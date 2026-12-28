@@ -277,6 +277,35 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    public async Task Expected_samples_total_counts_only_waiting_lots_in_the_readers_scope()
+    {
+        var own = await _scenarios.SectionAsync();
+        var other = await _scenarios.SectionAsync();
+        var analyst = await _scenarios.AnalystAsync(own);
+        var outsider = await _scenarios.AnalystAsync(await _scenarios.SectionAsync());
+        var first = await SeedExpectedAsync(own);
+        var second = await SeedExpectedAsync(own);
+        var third = await SeedExpectedAsync(own);
+        await SeedExpectedAsync(other);
+        var cancelled = await SeedExpectedAsync(own);
+        await _scenarios.UpdateAsync<ExpectedSample>(cancelled.Id, e => e.Status = ExpectedSampleStatus.Cancelled);
+
+        await using var read = fixture.CreateDbContext();
+        var page1 = await Receiving(read).ListAsync(analyst.Id, pageSize: 2);
+        var page2 = await Receiving(read).ListAsync(analyst.Id, page: 2, pageSize: 2);
+        Assert.Equal([first.Id, second.Id], page1.Items.Select(e => e.Id));
+        Assert.Equal(third.Id, Assert.Single(page2.Items).Id);
+        Assert.Equal(3, page1.TotalCount);
+        Assert.Equal(3, page2.TotalCount);
+        Assert.Equal(2, page1.TotalPages);
+        Assert.Equal(100, (await Receiving(read).ListAsync(analyst.Id, pageSize: 1000)).PageSize);
+
+        var empty = await Receiving(read).ListAsync(outsider.Id);
+        Assert.Empty(empty.Items);
+        Assert.Equal(0, empty.TotalCount);
+    }
+
+    [PostgresFact]
     public async Task Expected_receipts_are_scoped_and_cancelled_lots_are_refused()
     {
         var own = await _scenarios.SectionAsync();
@@ -291,8 +320,9 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
         await using (var read = fixture.CreateDbContext())
         {
             var lots = await Receiving(read).ListAsync(analyst.Id, pageSize: 0);
-            Assert.Equal(visible.Id, Assert.Single(lots).Id);
-            var all = await Receiving(read).ListAsync(viewer.Id, pageSize: 100);
+            Assert.Equal(visible.Id, Assert.Single(lots.Items).Id);
+            Assert.Equal(1, lots.TotalCount);
+            var all = (await Receiving(read).ListAsync(viewer.Id, pageSize: 100)).Items;
             Assert.Contains(all, e => e.Id == visible.Id);
             Assert.Contains(all, e => e.Id == hidden.Id);
             Assert.DoesNotContain(all, e => e.Id == cancelled.Id);

@@ -289,7 +289,13 @@
         "finalApproveMeaning": "I grant final approval for the test '{{test}}' as not applicable (QC Manager).",
         "withdrawMeaning": "I am withdrawing the not-applicable test declaration for '{{test}}'.",
         "reasonRequiredLabel": "Reason (required)",
-        "reasonRequiredError": "Reason is required."
+        "reasonRequiredError": "Reason is required.",
+        "itemLabel": "Item",
+        "confirm": {
+          "headApprove": "Sign and approve",
+          "finalApprove": "Sign and approve",
+          "withdraw": "Sign and withdraw"
+        }
       },
       "errors": {
         "testRequired": "Test is required.",
@@ -864,11 +870,7 @@
       "releaseDecisionError": "Release decision failed.",
       "prepareSuccess": "Media lot {{lotNumber}} successfully prepared.",
       "mediaLotLabel": "Media Lot",
-      "outOfStockSuccess": "Media lot {{lotNumber}} marked Out of Stock.",
-      "signature": {
-        "releaseMeaning": "I am releasing media lot {{lotNumber}} for use in routine testing.",
-        "rejectMeaning": "I am rejecting media lot {{lotNumber}}."
-      }
+      "outOfStockSuccess": "Media lot {{lotNumber}} marked Out of Stock."
     },
     "configPage": {
       "title": "Media Configurations",
@@ -1023,7 +1025,11 @@
       "newCodeHelper": "2-10 letters, digits, dot or hyphen",
       "reasonLabel": "Reason",
       "reasonPlaceholder": "Enter the justification for changing this product code...",
-      "meaningStatement": "I am changing the code of media product \"{{name}}\" from {{oldCode}} to {{newCode}}. Lots prepared from now on will be numbered {{newCode}}/01/{{yy}} onwards. Reason: {{reason}}"
+      "stepName": "Change media product code",
+      "confirmLabel": "Sign and change code",
+      "productLabel": "Media product",
+      "codeLabel": "Code",
+      "stockWarning": "Lots already prepared keep their old code. Lots prepared from now on will use the new code."
     },
     "markOutOfStock": {
       "title": "Mark Media Lot Out of Stock",
@@ -1496,8 +1502,7 @@
       "unitPlaceholder": "plates",
       "removeItem": "Remove item",
       "addOther": "Add other waste",
-      "notes": "Notes (optional)",
-      "signatureMeaning": "I confirm that the {{count}} selected item(s) were destroyed as biological waste in autoclave cycle {{cycle}}."
+      "notes": "Notes (optional)"
     }
   },
   "masterDataWorkbook": {
@@ -1515,9 +1520,9 @@
     "verifiedBy": "Verified by {{name}}",
     "waiting": "Waiting for verification",
     "verify": "Verify",
-    "verifyStatement": "I verified this load against the approved source documents.",
-    "verifyStatementNote": "I verified this load against the approved source documents. Note: these items have no specifications yet and will become usable: {{items}}.",
-    "loadStatement": "I am loading this master data workbook into MicroLIMS.",
+    "changeControlLabel": "Change control",
+    "noSpecsWarning": "These items have no specifications yet and will become usable: {{items}}.",
+    "noSpecsCount": "{{count}} items",
     "title": "Master Data Workbook",
     "subtitle": "Load organisms, departments, rooms, water points, material master, media products, equipment, items and specifications from one Excel workbook.",
     "download": "Download workbook",
@@ -1542,7 +1547,9 @@
       "row": "Row",
       "column": "Column",
       "problem": "Problem"
-    }
+    },
+    "signAndLoad": "Sign and load",
+    "signAndVerify": "Sign and verify"
   },
   "escalation": {
     "triggers": {
@@ -1795,9 +1802,7 @@
       "title": "Cryovials",
       "subtitle": "Prepare working cryovial batches from an approved lyophilized microorganism material.",
       "prepare": "Prepare Cryovial Batch",
-      "prepared": "Cryovial batch prepared successfully. Awaiting Section Head approval.",
-      "approveStatement": "I am approving Cryovial Batch {{code}} for laboratory testing and media evaluation.",
-      "rejectStatement": "I am rejecting and decommissioning Cryovial Batch {{code}}."
+      "prepared": "Cryovial batch prepared successfully. Awaiting Section Head approval."
     },
     "prepare": {
       "errors": {
@@ -2347,5 +2352,35 @@
       "addPartTo": "Add part to {{name}}",
       "noPartMatch": "No parts here match your search."
     }
+  },
+  "signature": {
+    "autoclave": "Autoclave",
+    "program": "Program",
+    "cycleNumber": "Cycle number",
+    "cycleStarted": "Cycle started",
+    "totalItems": "Total items",
+    "thawedVials": "Thawed vials",
+    "withdrawnBatches": "Withdrawn batches",
+    "otherWasteItems": "Other waste items",
+    "notes": "Notes",
+    "batchCode": "Batch code",
+    "organism": "Organism",
+    "sourceBatch": "Source batch",
+    "vialsPrepared": "Vials prepared",
+    "lotNumber": "Lot number",
+    "medium": "Medium",
+    "expiryDate": "Expiry date",
+    "decision": "Decision",
+    "approve": "Approve",
+    "reject": "Reject",
+    "destroyWasteStep": "Record biological waste destruction",
+    "approveCryovialStep": "Approve cryovial batch",
+    "rejectCryovialStep": "Reject cryovial batch",
+    "cryovialRejectWarning": "Rejecting decommissions this cryovial batch.",
+    "approveMediaStep": "Approve media lot release",
+    "rejectMediaStep": "Reject media lot release",
+    "signAndRecord": "Sign and record",
+    "signAndApprove": "Sign and approve",
+    "signAndReject": "Sign and reject"
   }
 }

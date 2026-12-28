@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AuthProvider } from "../../../../contexts/AuthContext";
 import { startNewLabsSession } from "../../../../hooks/myLabsCache";
@@ -47,7 +47,6 @@ describe("ChangeMediaProductCodeDialog", () => {
   it("shows the recorded meaning statement and context before signing", async () => {
     const user = userEvent.setup();
     const onSuccess = vi.fn();
-    const yy = String(new Date().getFullYear()).slice(-2);
     render(
       <PinnedLightTheme>
         <AuthProvider>
@@ -60,15 +59,18 @@ describe("ChangeMediaProductCodeDialog", () => {
     await user.type(screen.getByLabelText(/Reason/i), "Align with SOP");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
 
-    expect((await screen.findByText("Master data changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(
-      screen.getByText(
-        `I am changing the code of media product "Tryptic Soy Agar" from TSA to TSB. Lots prepared from now on will be numbered TSB/01/${yy} onwards. Reason: Align with SOP`
-      )
-    ).toBeTruthy();
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Change media product code$/ });
+    expect(await within(sigDialog).findByText("Master data changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningMaster data changed");
+    expect(within(sigDialog).getByText("Tryptic Soy Agar")).toBeTruthy();
+    expect(within(sigDialog).getByText("TSA → TSB")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/New lot numbering/i)).toBeNull();
+    expect(within(sigDialog).getByText("Align with SOP")).toBeTruthy();
+    expect(within(sigDialog).getByRole("alert").textContent).toBe("Lots already prepared keep their old code. Lots prepared from now on will use the new code.");
+    expect(within(sigDialog).queryByText(/I am changing the code of media product/)).toBeNull();
 
-    await user.type(screen.getByLabelText(/Password/i), "Secret#1");
-    await user.click(screen.getByRole("button", { name: /^Sign$/ }));
+    await user.type(within(sigDialog).getByLabelText(/^Password/i), "Secret#1");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and change code" }));
 
     await waitFor(() =>
       expect(masterDataOptions.changeMediaProductCode).toHaveBeenCalledWith(14, "TSB", "Align with SOP", "Secret#1")

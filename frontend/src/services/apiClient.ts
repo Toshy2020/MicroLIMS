@@ -3,6 +3,7 @@ import { MAINTENANCE_HEADER, notifyMaintenanceRefusal } from "./maintenanceSigna
 import { notifyNetworkFailure } from "./connectionSignal";
 import { getApiBaseUrl } from "./apiBaseUrl";
 import { isNetworkError } from "./networkError";
+import { leaveForPage } from "./pageLeave";
 import { translateServerErrorBody } from "../i18n/serverMessages";
 import { readTokenClaims, readTokenUserId, TOKEN_REFRESHED_EVENT } from "../modules/authentication/tokenClaims";
 
@@ -77,7 +78,7 @@ const AUTH_STORAGE_KEYS = [
 
 function clearAuthStorageAndRedirect() {
   AUTH_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
-  window.location.href = "/login";
+  leaveForPage("/login");
 }
 
 // Coalesce concurrent 401s into a single refresh call instead of firing

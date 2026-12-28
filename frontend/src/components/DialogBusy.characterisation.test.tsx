@@ -14,6 +14,15 @@ import { SignOffDialog } from "../modules/workingStandards/qualifications/SignOf
 import { WorkingStandardService } from "../modules/workingStandards/services/WorkingStandardService";
 import type { WorkingStandardQualificationDto } from "../modules/workingStandards/types";
 
+vi.mock("../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn(async () => ({
+    Reviewed: "I have reviewed the test data and confirm it is complete and accurate.",
+    "Approved:WorkingStandardQualification": "I approve this working standard qualification and release the standard for analytical testing.",
+    "Rejected:WorkingStandardQualification": "I reject this working standard qualification.",
+    "Approved:DocumentRevision": "I approve this document revision."
+  }))
+}));
+
 vi.mock("../modules/workingStandards/services/WorkingStandardService", () => ({
   WorkingStandardService: {
     review: vi.fn(),
@@ -107,27 +116,24 @@ describe("Shared dialogs current-behaviour characterisation (G62)", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("SignatureDialog sends password and optional second signer payload unchanged", async () => {
+  it("SignatureDialog sends own password payload", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     renderWithProviders(
       <SignatureDialog
         open
         meaningStatement="I approve this test record."
-        requireSecondSigner
         onCancel={vi.fn()}
         onConfirm={onConfirm}
       />
     );
 
     await user.type(screen.getByLabelText(/^Password/), "secret-1");
-    await user.type(screen.getByLabelText(/^Second signer username/), " reviewer ");
-    await user.type(screen.getByLabelText(/^Second signer password/), "secret-2");
     await user.click(screen.getByRole("button", { name: "Sign" }));
 
     await waitFor(() => {
       expect(onConfirm).toHaveBeenCalledTimes(1);
-      expect(onConfirm).toHaveBeenCalledWith("secret-1", { username: "reviewer", password: "secret-2" });
+      expect(onConfirm).toHaveBeenCalledWith("secret-1");
     });
   });
 

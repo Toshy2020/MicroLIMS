@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startNewLabsSession } from "../../../hooks/myLabsCache";
@@ -43,13 +43,17 @@ describe("PlanRevisionsPanel", () => {
 
     await user.click(await screen.findByRole("button", { name: "Continue to sign" }));
 
-    expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Monitoring plan approved")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText(/I am approving the 2026 monitoring plan \(revision 1\), which starts on 2026-10-25 with 40 new occurrence\(s\)/)).toBeTruthy();
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve monitoring plan$/ });
+    expect(await within(sigDialog).findByText("Monitoring plan approved")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningMonitoring plan approved");
+    expect(within(sigDialog).getByText("2026")).toBeTruthy();
+    expect(within(sigDialog).getByText("25 Oct 2026")).toBeTruthy();
+    expect(within(sigDialog).getByText("40")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/I am approving the 2026 monitoring plan/)).toBeNull();
     // A first approval needs one signature.
-    expect(screen.queryByText("Second signature")).toBeNull();
-    await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    expect(within(sigDialog).queryByText("Second signature")).toBeNull();
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "pw-1");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and approve plan" }));
 
     await waitFor(() => expect(MonitoringPlanService.approve).toHaveBeenCalledWith(9, "pw-1", undefined));
     await waitFor(() => expect(onApproved).toHaveBeenCalled());

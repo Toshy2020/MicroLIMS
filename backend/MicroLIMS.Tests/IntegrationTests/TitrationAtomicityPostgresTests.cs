@@ -35,6 +35,9 @@ public class TitrationAtomicityPostgresTests
     // Signs for real, then fails the way a later step of the command would.
     private sealed class FailingResultSignature : IElectronicSignatureService
     {
+        public Task VerifyPasswordAsync(int userId, string password, SignatureMeaning meaning, string entityType,
+            int entityId, CancellationToken ct = default) => Task.CompletedTask;
+
         private readonly IElectronicSignatureService _inner;
         public FailingResultSignature(IElectronicSignatureService inner) => _inner = inner;
         public async Task<ElectronicSignature> SignAsync(int userId, string password, SignatureMeaning meaning, string entityType,

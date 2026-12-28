@@ -203,7 +203,7 @@ describe("JobsPage characterization", () => {
     expect(run2Cells[0].textContent).toMatch(/26 Oct 2026/);
     expect(run2Cells[1].textContent).toContain("Failed");
     expect(run2Cells[1].textContent).toContain("Connection reset");
-    expect(run2Cells[2].textContent).toBe("");
+    expect(run2Cells[2].textContent).toBe("—");
     expect(run2Cells[3].textContent).toBe("Schedule");
 
     await waitFor(() => expect(BackgroundJobService.runs).toHaveBeenCalledWith("SessionTokenCleanupWorker", 1, 20));

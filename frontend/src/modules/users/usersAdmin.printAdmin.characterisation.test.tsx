@@ -222,12 +222,12 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
     await screen.findByText("Jane Analyst");
 
     // Own row change role button is disabled and sends zero writes
-    const ownDisabledBtn = screen.getByRole("button", { name: "System Administrators cannot change their own role" });
+    const ownDisabledBtn = screen.getByRole("button", { name: "System Administrators cannot change their own role: admin.actor" });
     expect(ownDisabledBtn).toHaveProperty("disabled", true);
     expect(ctx.writes).toStrictEqual([]);
 
     // Open Change Role for target user (id: 2)
-    await ctx.user.click(screen.getByRole("button", { name: "Change Role" }));
+    await ctx.user.click(screen.getByRole("button", { name: "Change Role: janalyst" }));
     const roleDialog = within(await screen.findByRole("dialog", { name: /Change Role/ }));
 
     // Select Reviewer role first so disabled state isolates whitespace-only reason check
@@ -244,29 +244,32 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
     expect(roleDialog.getByRole("button", { name: "Change Role" })).toHaveProperty("disabled", false);
     await ctx.user.click(roleDialog.getByRole("button", { name: "Change Role" }));
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    const sigDialog = () => screen.getByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
     await waitFor(() => {
       const meaningReq = ctx.gets.find((g) => g.url === "/signature-meanings");
       expect(meaningReq).toBeDefined();
       expect(meaningReq?.headers).toStrictEqual(BEARER_HEADERS);
     });
-    // Server statement in alert, separate from localized action context
+    // Server statement in Signature meaning card, separate from structured facts and reason
     await waitFor(() => {
-      const sig = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
-      expect(sig.getByRole("alert").textContent).toBe("I confirm the change of this user's role.");
+      const sig = within(sigDialog());
+      expect(sig.getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningI confirm the change of this user's role.");
     });
+    expect(within(sigDialog()).getByText("Jane Analyst (@janalyst)")).toBeTruthy();
+    expect(within(sigDialog()).getByText("Analyst → Reviewer")).toBeTruthy();
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" }))
+      within(sigDialog())
         .getByText(/Promoted to QC reviewer/)
         .closest('[role="alert"]')
     ).toBeNull();
 
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(sigDialog()).getByLabelText(/^Password/),
       "admin-sign-pw"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(sigDialog()).getByRole("button", { name: "Sign and change role" })
     );
 
     await waitFor(() => expect(ctx.writes).toHaveLength(1));
@@ -285,7 +288,7 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
 
     // Pending state: Sign disabled, dialog open, old role still rendered
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: /Signing/ })
+      within(sigDialog()).getByRole("button", { name: /Signing/ })
     ).toHaveProperty("disabled", true);
     const targetRow = screen.getByText("Jane Analyst").closest("tr") as HTMLElement;
     expect(within(targetRow).getByText("Analyst")).toBeTruthy();
@@ -297,7 +300,7 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
     ]);
     ctx.pendingWrites[0](200, { data: {} });
 
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Electronic signature\s*Change role$/ })).toBeNull());
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Change Role/ })).toBeNull());
     await waitFor(() => {
       const updatedRow = screen.getByText("Jane Analyst").closest("tr") as HTMLElement;
@@ -310,7 +313,7 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
     // First: await GET /signature-meanings resolving without UserRoleChanged before asserting blocked Sign
     const missingCtx = mountUsersPage({ meanings: {}, deferMeaning: true });
     await screen.findByText("Jane Analyst");
-    await missingCtx.user.click(screen.getByRole("button", { name: "Change Role" }));
+    await missingCtx.user.click(screen.getByRole("button", { name: "Change Role: janalyst" }));
     await missingCtx.user.type(
       within(await screen.findByRole("dialog", { name: /Change Role/ })).getByRole("textbox", { name: /Reason for Change/ }),
       "Valid reason"
@@ -319,22 +322,23 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
       within(screen.getByRole("dialog", { name: /Change Role/ })).getByRole("button", { name: "Change Role" })
     );
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    const missingSig = () => screen.getByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
     await waitFor(() => expect(missingCtx.pendingMeanings).toHaveLength(1));
     expect(missingCtx.gets.find((g) => g.url === "/signature-meanings")?.headers).toStrictEqual(BEARER_HEADERS);
     missingCtx.pendingMeanings[0]({});
 
     await waitFor(() => {
-      expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent).toBe(
+      expect(within(missingSig()).getByRole("alert").textContent).toBe(
         "The recorded signature statement is unavailable. Close and reload before signing."
       );
     });
     await missingCtx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(missingSig()).getByLabelText(/^Password/),
       "admin-sign-pw"
     );
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(missingSig()).getByRole("button", { name: "Sign and change role" })
     ).toHaveProperty("disabled", true);
     expect(missingCtx.writes).toStrictEqual([]);
 
@@ -346,7 +350,7 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
     const refusalText = "System Administrators cannot modify their own role.";
     const ctx = mountUsersPage({ deferWrites: true });
     await screen.findByText("Jane Analyst");
-    await ctx.user.click(screen.getByRole("button", { name: "Change Role" }));
+    await ctx.user.click(screen.getByRole("button", { name: "Change Role: janalyst" }));
     await ctx.user.type(
       within(await screen.findByRole("dialog", { name: /Change Role/ })).getByRole("textbox", { name: /Reason for Change/ }),
       "Keep role reason"
@@ -355,36 +359,36 @@ describe("Row 51 — Change user role (PUT /users/{id}/role)", () => {
       within(screen.getByRole("dialog", { name: /Change Role/ })).getByRole("button", { name: "Change Role" })
     );
 
-    await screen.findByRole("dialog", { name: "Electronic Signature" });
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
     await waitFor(() => {
-      expect(within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("alert").textContent).toBe(
-        "I confirm the change of this user's role."
+      expect(within(missingSig()).getByText("Signature meaning").parentElement?.textContent).toBe(
+        "Signature meaningI confirm the change of this user's role."
       );
     });
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/),
+      within(missingSig()).getByLabelText(/^Password/),
       "wrong-or-refused"
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Sign" })
+      within(missingSig()).getByRole("button", { name: "Sign and change role" })
     );
 
     await waitFor(() => expect(ctx.pendingWrites).toHaveLength(1));
     ctx.pendingWrites[0](403, { message: refusalText });
 
-    await within(screen.getByRole("dialog", { name: "Electronic Signature" })).findByText(refusalText);
+    await within(missingSig()).findByText(refusalText);
     expect(
-      (within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByLabelText(/^Password/) as HTMLInputElement).value
+      (within(missingSig()).getByLabelText(/^Password/) as HTMLInputElement).value
     ).toBe("");
     await advancePastDismissal();
     expect(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByText(refusalText)
+      within(missingSig()).getByText(refusalText)
     ).toBeTruthy();
 
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Electronic Signature" })).getByRole("button", { name: "Cancel" })
+      within(missingSig()).getByRole("button", { name: "Cancel" })
     );
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Electronic signature\s*Change role$/ })).toBeNull());
     expect(
       (
         within(screen.getByRole("dialog", { name: /Change Role/ })).getByRole("textbox", {
@@ -489,7 +493,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     expect(typeof UserService.updateEmail).toBe("function");
 
     // Row 2 has version: 7 -> sends quoted If-Match: "7"
-    await ctx.user.click(screen.getAllByRole("button", { name: "Edit Profile" })[1]);
+    await ctx.user.click(screen.getByRole("button", { name: "Edit Profile: janalyst" }));
     await screen.findByRole("dialog", { name: /Edit Profile/ });
 
     await ctx.user.clear(within(screen.getByRole("dialog", { name: /Edit Profile/ })).getByRole("textbox", { name: /^Email/ }));
@@ -547,7 +551,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     expect(await within(screen.getByRole("table")).findByText("jane.updated@example.com")).toBeTruthy();
 
     // Row 3 has version: undefined -> omits If-Match; 501-char reason hits server AdminActionReason.Require refusal
-    await ctx.user.click(screen.getAllByRole("button", { name: "Edit Profile" })[2]);
+    await ctx.user.click(screen.getByRole("button", { name: "Edit Profile: noversion" }));
     await screen.findByRole("dialog", { name: /Edit Profile/ });
     const reason501 = "r".repeat(501);
     await ctx.user.click(
@@ -641,19 +645,19 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     await screen.findByText("Jane Analyst");
 
     // Own disable button disabled
-    expect(screen.getByRole("button", { name: "System Administrators cannot disable their own account" })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "System Administrators cannot disable their own account: admin.actor" })).toHaveProperty("disabled", true);
 
     // 1. Unlock account -> PUT /users/2/unlock
-    await ctx.user.click(screen.getByRole("button", { name: "Unlock Account" }));
-    await screen.findByRole("dialog", { name: "Unlock User Account" });
-    await ctx.user.type(within(screen.getByRole("dialog", { name: "Unlock User Account" })).getByRole("textbox"), "   ");
-    expect(within(screen.getByRole("dialog", { name: "Unlock User Account" })).getByRole("button", { name: "Unlock Account" })).toHaveProperty(
+    await ctx.user.click(screen.getByRole("button", { name: "Unlock Account: janalyst" }));
+    await screen.findByRole("dialog", { name: "Unlock account: janalyst" });
+    await ctx.user.type(within(screen.getByRole("dialog", { name: "Unlock account: janalyst" })).getByRole("textbox"), "   ");
+    expect(within(screen.getByRole("dialog", { name: "Unlock account: janalyst" })).getByRole("button", { name: "Unlock Account" })).toHaveProperty(
       "disabled",
       true
     );
-    await ctx.user.clear(within(screen.getByRole("dialog", { name: "Unlock User Account" })).getByRole("textbox"));
-    await ctx.user.type(within(screen.getByRole("dialog", { name: "Unlock User Account" })).getByRole("textbox"), "  Verified identity  ");
-    await ctx.user.click(within(screen.getByRole("dialog", { name: "Unlock User Account" })).getByRole("button", { name: "Unlock Account" }));
+    await ctx.user.clear(within(screen.getByRole("dialog", { name: "Unlock account: janalyst" })).getByRole("textbox"));
+    await ctx.user.type(within(screen.getByRole("dialog", { name: "Unlock account: janalyst" })).getByRole("textbox"), "  Verified identity  ");
+    await ctx.user.click(within(screen.getByRole("dialog", { name: "Unlock account: janalyst" })).getByRole("button", { name: "Unlock Account" }));
     await waitFor(() => expect(ctx.writes).toHaveLength(1));
     const expectedUnlock = {
       method: "put",
@@ -662,18 +666,18 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
       body: { reason: "Verified identity" }
     };
     expect(ctx.writes[0]).toStrictEqual(expectedUnlock);
-    expect(screen.getByRole("dialog", { name: "Unlock User Account" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Unlock account: janalyst" })).toBeTruthy();
     expect(within(screen.getByRole("table", { hidden: true })).getByText("Account Locked")).toBeTruthy();
 
     ctx.pendingWrites[0](409, { message: "Unlock refused temporarily." });
     expect(await screen.findByText("Unlock refused temporarily.")).toBeTruthy();
     await advancePastDismissal();
-    expect(screen.getByRole("dialog", { name: "Unlock User Account" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Unlock account: janalyst" })).toBeTruthy();
     expect(
-      (within(screen.getByRole("dialog", { name: "Unlock User Account" })).getByRole("textbox") as HTMLInputElement).value
+      (within(screen.getByRole("dialog", { name: "Unlock account: janalyst" })).getByRole("textbox") as HTMLInputElement).value
     ).toBe("  Verified identity  ");
 
-    await ctx.user.click(within(screen.getByRole("dialog", { name: "Unlock User Account" })).getByRole("button", { name: "Unlock Account" }));
+    await ctx.user.click(within(screen.getByRole("dialog", { name: "Unlock account: janalyst" })).getByRole("button", { name: "Unlock Account" }));
     await waitFor(() => expect(ctx.writes).toHaveLength(2));
     expect(ctx.writes[1]).toStrictEqual(expectedUnlock);
     const unlockedTarget = { ...TARGET_USER, isLocked: false, lockedUntil: null };
@@ -683,19 +687,19 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     await waitFor(() => expect(within(screen.getByRole("table")).queryByText("Account Locked")).toBeNull());
 
     // 2. Email password reset -> POST /users/2/password-reset
-    await ctx.user.click(screen.getAllByRole("button", { name: "Reset Password via Email" })[1]);
-    await screen.findByRole("dialog", { name: "Initiate Email Password Reset" });
-    await ctx.user.type(within(screen.getByRole("dialog", { name: "Initiate Email Password Reset" })).getByRole("textbox"), "   ");
+    await ctx.user.click(screen.getByRole("button", { name: "Reset Password via Email: janalyst" }));
+    await screen.findByRole("dialog", { name: "Initiate email password reset: janalyst" });
+    await ctx.user.type(within(screen.getByRole("dialog", { name: "Initiate email password reset: janalyst" })).getByRole("textbox"), "   ");
     expect(
-      within(screen.getByRole("dialog", { name: "Initiate Email Password Reset" })).getByRole("button", { name: "Send Reset Link" })
+      within(screen.getByRole("dialog", { name: "Initiate email password reset: janalyst" })).getByRole("button", { name: "Send Reset Link" })
     ).toHaveProperty("disabled", true);
-    await ctx.user.clear(within(screen.getByRole("dialog", { name: "Initiate Email Password Reset" })).getByRole("textbox"));
+    await ctx.user.clear(within(screen.getByRole("dialog", { name: "Initiate email password reset: janalyst" })).getByRole("textbox"));
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Initiate Email Password Reset" })).getByRole("textbox"),
+      within(screen.getByRole("dialog", { name: "Initiate email password reset: janalyst" })).getByRole("textbox"),
       "  Forgot password  "
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Initiate Email Password Reset" })).getByRole("button", { name: "Send Reset Link" })
+      within(screen.getByRole("dialog", { name: "Initiate email password reset: janalyst" })).getByRole("button", { name: "Send Reset Link" })
     );
     await waitFor(() => expect(ctx.writes).toHaveLength(3));
     const expectedEmailReset = {
@@ -705,18 +709,18 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
       body: { reason: "Forgot password" }
     };
     expect(ctx.writes[2]).toStrictEqual(expectedEmailReset);
-    expect(screen.getByRole("dialog", { name: "Initiate Email Password Reset" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Initiate email password reset: janalyst" })).toBeTruthy();
 
     ctx.pendingWrites[2](500, { message: "Mail gateway offline." });
     expect(await screen.findByText("Mail gateway offline.")).toBeTruthy();
     await advancePastDismissal();
-    expect(screen.getByRole("dialog", { name: "Initiate Email Password Reset" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Initiate email password reset: janalyst" })).toBeTruthy();
     expect(
-      (within(screen.getByRole("dialog", { name: "Initiate Email Password Reset" })).getByRole("textbox") as HTMLInputElement).value
+      (within(screen.getByRole("dialog", { name: "Initiate email password reset: janalyst" })).getByRole("textbox") as HTMLInputElement).value
     ).toBe("  Forgot password  ");
 
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Initiate Email Password Reset" })).getByRole("button", { name: "Send Reset Link" })
+      within(screen.getByRole("dialog", { name: "Initiate email password reset: janalyst" })).getByRole("button", { name: "Send Reset Link" })
     );
     await waitFor(() => expect(ctx.writes).toHaveLength(4));
     expect(ctx.writes[3]).toStrictEqual(expectedEmailReset);
@@ -726,16 +730,16 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     await waitFor(() => expect(ctx.gets.slice(getsBeforeResetSuccess).some((g) => g.url === "/users")).toBe(true));
 
     // 3. Force password change -> PUT /users/2/force-password-change
-    await ctx.user.click(screen.getAllByRole("button", { name: "Force Password Change at Next Login" })[1]);
-    await screen.findByRole("dialog", { name: "Force Password Change" });
-    await ctx.user.type(within(screen.getByRole("dialog", { name: "Force Password Change" })).getByRole("textbox"), "   ");
+    await ctx.user.click(screen.getByRole("button", { name: "Force Password Change at Next Login: janalyst" }));
+    await screen.findByRole("dialog", { name: "Force password change: janalyst" });
+    await ctx.user.type(within(screen.getByRole("dialog", { name: "Force password change: janalyst" })).getByRole("textbox"), "   ");
     expect(
-      within(screen.getByRole("dialog", { name: "Force Password Change" })).getByRole("button", { name: "Force Password Change" })
+      within(screen.getByRole("dialog", { name: "Force password change: janalyst" })).getByRole("button", { name: "Force Password Change" })
     ).toHaveProperty("disabled", true);
-    await ctx.user.clear(within(screen.getByRole("dialog", { name: "Force Password Change" })).getByRole("textbox"));
-    await ctx.user.type(within(screen.getByRole("dialog", { name: "Force Password Change" })).getByRole("textbox"), "  Policy rotation  ");
+    await ctx.user.clear(within(screen.getByRole("dialog", { name: "Force password change: janalyst" })).getByRole("textbox"));
+    await ctx.user.type(within(screen.getByRole("dialog", { name: "Force password change: janalyst" })).getByRole("textbox"), "  Policy rotation  ");
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Force Password Change" })).getByRole("button", { name: "Force Password Change" })
+      within(screen.getByRole("dialog", { name: "Force password change: janalyst" })).getByRole("button", { name: "Force Password Change" })
     );
     await waitFor(() => expect(ctx.writes).toHaveLength(5));
     const expectedForceChange = {
@@ -745,19 +749,19 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
       body: { reason: "Policy rotation" }
     };
     expect(ctx.writes[4]).toStrictEqual(expectedForceChange);
-    expect(screen.getByRole("dialog", { name: "Force Password Change" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Force password change: janalyst" })).toBeTruthy();
     expect(within(screen.getByRole("table", { hidden: true })).queryByText("Must Change Password")).toBeNull();
 
     ctx.pendingWrites[4](403, { message: "Cannot force change on this account." });
     expect(await screen.findByText("Cannot force change on this account.")).toBeTruthy();
     await advancePastDismissal();
-    expect(screen.getByRole("dialog", { name: "Force Password Change" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Force password change: janalyst" })).toBeTruthy();
     expect(
-      (within(screen.getByRole("dialog", { name: "Force Password Change" })).getByRole("textbox") as HTMLInputElement).value
+      (within(screen.getByRole("dialog", { name: "Force password change: janalyst" })).getByRole("textbox") as HTMLInputElement).value
     ).toBe("  Policy rotation  ");
 
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Force Password Change" })).getByRole("button", { name: "Force Password Change" })
+      within(screen.getByRole("dialog", { name: "Force password change: janalyst" })).getByRole("button", { name: "Force Password Change" })
     );
     await waitFor(() => expect(ctx.writes).toHaveLength(6));
     expect(ctx.writes[5]).toStrictEqual(expectedForceChange);
@@ -767,16 +771,16 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     expect(await within(screen.getByRole("table")).findByText("Must Change Password")).toBeTruthy();
 
     // 4. Disable account -> PUT /users/2/status
-    await ctx.user.click(screen.getByRole("button", { name: "Disable Account" }));
-    await screen.findByRole("dialog", { name: "Disable User Account" });
-    await ctx.user.type(within(screen.getByRole("dialog", { name: "Disable User Account" })).getByRole("textbox"), "   ");
+    await ctx.user.click(screen.getByRole("button", { name: "Disable Account: janalyst" }));
+    await screen.findByRole("dialog", { name: "Disable account: janalyst" });
+    await ctx.user.type(within(screen.getByRole("dialog", { name: "Disable account: janalyst" })).getByRole("textbox"), "   ");
     expect(
-      within(screen.getByRole("dialog", { name: "Disable User Account" })).getByRole("button", { name: "Disable Account" })
+      within(screen.getByRole("dialog", { name: "Disable account: janalyst" })).getByRole("button", { name: "Disable Account" })
     ).toHaveProperty("disabled", true);
-    await ctx.user.clear(within(screen.getByRole("dialog", { name: "Disable User Account" })).getByRole("textbox"));
-    await ctx.user.type(within(screen.getByRole("dialog", { name: "Disable User Account" })).getByRole("textbox"), "  User resigned  ");
+    await ctx.user.clear(within(screen.getByRole("dialog", { name: "Disable account: janalyst" })).getByRole("textbox"));
+    await ctx.user.type(within(screen.getByRole("dialog", { name: "Disable account: janalyst" })).getByRole("textbox"), "  User resigned  ");
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Disable User Account" })).getByRole("button", { name: "Disable Account" })
+      within(screen.getByRole("dialog", { name: "Disable account: janalyst" })).getByRole("button", { name: "Disable Account" })
     );
     await waitFor(() => expect(ctx.writes).toHaveLength(7));
     const expectedDisable = {
@@ -786,19 +790,19 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
       body: { isActive: false, reason: "User resigned" }
     };
     expect(ctx.writes[6]).toStrictEqual(expectedDisable);
-    expect(screen.getByRole("dialog", { name: "Disable User Account" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Disable account: janalyst" })).toBeTruthy();
     expect(within(screen.getByRole("table", { hidden: true })).getByText("Jane Analyst")).toBeTruthy();
 
     ctx.pendingWrites[6](409, { message: "Cannot disable user with active tasks." });
     expect(await screen.findByText("Cannot disable user with active tasks.")).toBeTruthy();
     await advancePastDismissal();
-    expect(screen.getByRole("dialog", { name: "Disable User Account" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Disable account: janalyst" })).toBeTruthy();
     expect(
-      (within(screen.getByRole("dialog", { name: "Disable User Account" })).getByRole("textbox") as HTMLInputElement).value
+      (within(screen.getByRole("dialog", { name: "Disable account: janalyst" })).getByRole("textbox") as HTMLInputElement).value
     ).toBe("  User resigned  ");
 
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Disable User Account" })).getByRole("button", { name: "Disable Account" })
+      within(screen.getByRole("dialog", { name: "Disable account: janalyst" })).getByRole("button", { name: "Disable Account" })
     );
     await waitFor(() => expect(ctx.writes).toHaveLength(8));
     expect(ctx.writes[7]).toStrictEqual(expectedDisable);
@@ -808,69 +812,39 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     await waitFor(() => expect(within(screen.getByRole("table")).queryByText("Jane Analyst")).toBeNull());
   });
 
-  it("GMP RISK (pinned): UsersPage.tsx:299, 304, 796 allows whitespace reason submission to POST /users/{id}/admin-password-recovery (server rejects at AdminPasswordRecoveryService.cs:65)", async () => {
-    useRefusalClock();
+  it("keeps Generate Recovery Code blocked for a reason of only spaces and sends the trimmed reason (G95)", async () => {
     const ctx = mountUsersPage({ deferWrites: true });
     await screen.findByText("Jane Analyst");
 
-    await ctx.user.click(screen.getByRole("button", { name: "Admin-Assisted Password Recovery" }));
-    await screen.findByRole("dialog", { name: "Administrator-Assisted Password Recovery" });
+    await ctx.user.click(screen.getByRole("button", { name: "Admin-Assisted Password Recovery: janalyst" }));
+    await screen.findByRole("dialog", { name: "Administrator-assisted password recovery: janalyst" });
 
-    // Empty string keeps Generate disabled, but whitespace enables it
-    expect(
-      within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("button", {
-        name: "Generate Recovery Code"
-      })
-    ).toHaveProperty("disabled", true);
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("textbox"),
+      within(screen.getByRole("dialog", { name: "Administrator-assisted password recovery: janalyst" })).getByRole("textbox"),
       "   "
     );
     expect(
-      within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("button", {
+      within(screen.getByRole("dialog", { name: "Administrator-assisted password recovery: janalyst" })).getByRole("button", {
         name: "Generate Recovery Code"
       })
-    ).toHaveProperty("disabled", false);
-    await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("button", {
-        name: "Generate Recovery Code"
-      })
-    );
+    ).toHaveProperty("disabled", true);
+    expect(ctx.writes).toHaveLength(0);
 
-    await waitFor(() => expect(ctx.writes).toHaveLength(1));
-    expect(ctx.writes[0]).toStrictEqual({
-      method: "post",
-      url: "/users/2/admin-password-recovery",
-      headers: JSON_BEARER_HEADERS,
-      body: { reason: "   " }
-    });
-    expect(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).toBeTruthy();
-
-    ctx.pendingWrites[0](400, { message: "A reason is required for administrator-assisted password recovery." });
-    expect(await screen.findByText("A reason is required for administrator-assisted password recovery.")).toBeTruthy();
-    await advancePastDismissal();
-    expect(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).toBeTruthy();
-    expect(
-      (
-        within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("textbox") as HTMLInputElement
-      ).value
-    ).toBe("   ");
-
-    // Retry with valid reason -> exact request + bearer, pending state, then code revealed
+    // Valid reason -> exact request + bearer, pending state, then code revealed
     await ctx.user.clear(
-      within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("textbox")
+      within(screen.getByRole("dialog", { name: "Administrator-assisted password recovery: janalyst" })).getByRole("textbox")
     );
     await ctx.user.type(
-      within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("textbox"),
-      "User locked out"
+      within(screen.getByRole("dialog", { name: "Administrator-assisted password recovery: janalyst" })).getByRole("textbox"),
+      "  User locked out "
     );
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("button", {
+      within(screen.getByRole("dialog", { name: "Administrator-assisted password recovery: janalyst" })).getByRole("button", {
         name: "Generate Recovery Code"
       })
     );
-    await waitFor(() => expect(ctx.writes).toHaveLength(2));
-    expect(ctx.writes[1]).toStrictEqual({
+    await waitFor(() => expect(ctx.writes).toHaveLength(1));
+    expect(ctx.writes[0]).toStrictEqual({
       method: "post",
       url: "/users/2/admin-password-recovery",
       headers: JSON_BEARER_HEADERS,
@@ -878,14 +852,14 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     });
     expect(screen.queryByRole("button", { name: "Close & Done" })).toBeNull();
 
-    ctx.pendingWrites[1](200, { data: { recoveryCode: "REC-CODE-REDACTED-CHECK", expiresAt: "2026-11-01T12:15:00Z" } });
+    ctx.pendingWrites[0](200, { data: { recoveryCode: "REC-CODE-REDACTED-CHECK", expiresAt: "2026-11-01T12:15:00Z" } });
     expect(
-      await within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).findByText(
+      await within(screen.getByRole("dialog", { name: "Administrator-assisted password recovery: janalyst" })).findByText(
         "REC-CODE-REDACTED-CHECK"
       )
     ).toBeTruthy();
     await ctx.user.click(
-      within(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).getByRole("button", {
+      within(screen.getByRole("dialog", { name: "Administrator-assisted password recovery: janalyst" })).getByRole("button", {
         name: "Close & Done"
       })
     );
@@ -896,9 +870,9 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     const ctx = mountUsersPage({ deferWrites: true });
     await screen.findByText("Jane Analyst");
 
-    await ctx.user.click(screen.getByRole("button", { name: "Admin-Assisted Password Recovery" }));
+    await ctx.user.click(screen.getByRole("button", { name: "Admin-Assisted Password Recovery: janalyst" }));
     const recoveryDialog = within(
-      await screen.findByRole("dialog", { name: "Administrator-Assisted Password Recovery" })
+      await screen.findByRole("dialog", { name: "Administrator-assisted password recovery: janalyst" })
     );
     await ctx.user.type(recoveryDialog.getByRole("textbox"), "User locked out");
 
@@ -910,7 +884,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     expect(generateBtn).toHaveProperty("disabled", true);
     await ctx.user.pointer({ keys: "[MouseLeft]", target: generateBtn }).catch(() => undefined);
     await ctx.user.keyboard("{Escape}");
-    expect(screen.getByRole("dialog", { name: "Administrator-Assisted Password Recovery" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Administrator-assisted password recovery: janalyst" })).toBeTruthy();
 
     ctx.pendingWrites[0](200, { data: { recoveryCode: "REC-CODE-FIRST-CHECK", expiresAt: "2026-11-01T12:15:00Z" } });
     expect(await recoveryDialog.findByText("REC-CODE-FIRST-CHECK")).toBeTruthy();
@@ -933,7 +907,7 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     await screen.findByText("Jane Analyst");
 
     // 1. Revoke sessions -> POST /admin/users/2/sessions/revoke
-    await ctx.user.click(screen.getAllByRole("button", { name: "Sessions" })[1]);
+    await ctx.user.click(screen.getByRole("button", { name: "Sessions: janalyst" }));
     await within(await screen.findByRole("dialog", { name: "Sessions: janalyst" })).findByText("10.0.0.5");
 
     await ctx.user.type(within(screen.getByRole("dialog", { name: "Sessions: janalyst" })).getByRole("textbox"), "   ");
@@ -984,15 +958,15 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
 
     // 2. Reset second factor (MFA) -> POST /admin/users/2/mfa/reset
     await ctx.user.click(screen.getByRole("button", { name: "Reset second factor for janalyst" }));
-    await screen.findByRole("alertdialog", { name: "Reset second factor" });
-    await ctx.user.type(within(screen.getByRole("alertdialog", { name: "Reset second factor" })).getByRole("textbox"), "   ");
+    await screen.findByRole("alertdialog", { name: "Reset second factor: janalyst" });
+    await ctx.user.type(within(screen.getByRole("alertdialog", { name: "Reset second factor: janalyst" })).getByRole("textbox"), "   ");
     expect(
-      within(screen.getByRole("alertdialog", { name: "Reset second factor" })).getByRole("button", { name: "Reset second factor" })
+      within(screen.getByRole("alertdialog", { name: "Reset second factor: janalyst" })).getByRole("button", { name: "Reset second factor" })
     ).toHaveProperty("disabled", true);
-    await ctx.user.clear(within(screen.getByRole("alertdialog", { name: "Reset second factor" })).getByRole("textbox"));
-    await ctx.user.type(within(screen.getByRole("alertdialog", { name: "Reset second factor" })).getByRole("textbox"), "  Lost phone  ");
+    await ctx.user.clear(within(screen.getByRole("alertdialog", { name: "Reset second factor: janalyst" })).getByRole("textbox"));
+    await ctx.user.type(within(screen.getByRole("alertdialog", { name: "Reset second factor: janalyst" })).getByRole("textbox"), "  Lost phone  ");
     await ctx.user.click(
-      within(screen.getByRole("alertdialog", { name: "Reset second factor" })).getByRole("button", { name: "Reset second factor" })
+      within(screen.getByRole("alertdialog", { name: "Reset second factor: janalyst" })).getByRole("button", { name: "Reset second factor" })
     );
     await waitFor(() => expect(ctx.writes).toHaveLength(3));
     const expectedMfaReset = {
@@ -1003,22 +977,22 @@ describe("Row 52 — User administration actions, If-Match, reasons, and autoCom
     };
     expect(ctx.writes[2]).toStrictEqual(expectedMfaReset);
     expect(
-      within(screen.getByRole("alertdialog", { name: "Reset second factor" })).getByRole("button", { name: "Reset second factor" })
+      within(screen.getByRole("alertdialog", { name: "Reset second factor: janalyst" })).getByRole("button", { name: "Reset second factor" })
     ).toHaveProperty("disabled", true);
     expect(
-      within(screen.getByRole("alertdialog", { name: "Reset second factor" })).getByRole("button", { name: "Cancel" })
+      within(screen.getByRole("alertdialog", { name: "Reset second factor: janalyst" })).getByRole("button", { name: "Cancel" })
     ).toHaveProperty("disabled", true);
 
     ctx.pendingWrites[2](409, { message: "MFA reset refused." });
     expect(await screen.findByText("MFA reset refused.")).toBeTruthy();
     await advancePastDismissal();
-    expect(screen.getByRole("alertdialog", { name: "Reset second factor" })).toBeTruthy();
+    expect(screen.getByRole("alertdialog", { name: "Reset second factor: janalyst" })).toBeTruthy();
     expect(
-      (within(screen.getByRole("alertdialog", { name: "Reset second factor" })).getByRole("textbox") as HTMLInputElement).value
+      (within(screen.getByRole("alertdialog", { name: "Reset second factor: janalyst" })).getByRole("textbox") as HTMLInputElement).value
     ).toBe("  Lost phone  ");
 
     await ctx.user.click(
-      within(screen.getByRole("alertdialog", { name: "Reset second factor" })).getByRole("button", { name: "Reset second factor" })
+      within(screen.getByRole("alertdialog", { name: "Reset second factor: janalyst" })).getByRole("button", { name: "Reset second factor" })
     );
     await waitFor(() => expect(ctx.writes).toHaveLength(4));
     expect(ctx.writes[3]).toStrictEqual(expectedMfaReset);

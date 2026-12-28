@@ -36,7 +36,11 @@
     "emptyViewer": "No periodic audit trail reviews have been started yet.",
     "previousPage": "Previous page",
     "nextPage": "Next page",
-    "page": "Page {{n}}"
+    "page": "Page {{n}}",
+    "noMore": "There are no more reviews.",
+    "entriesFindings": "Entries and findings",
+    "titleScope": "Title and scope",
+    "periodActivity": "Period and activity"
   },
   "start": {
     "title": "Start audit trail review",
@@ -58,7 +62,10 @@
     "entityTooLong": "Record type must be {{max}} characters or fewer.",
     "recordIdRequired": "Record ID is required.",
     "recordIdTooLong": "Record ID must be {{max}} characters or fewer.",
-    "error": "Could not start the audit trail review."
+    "error": "Could not start the audit trail review.",
+    "localTimeNote": "Period times are in your local time ({{zone}}).",
+    "utcPreview": "Period in UTC: {{from}} to {{to}}",
+    "entityPlaceholder": "e.g. Sample, TestOrder, User"
   },
   "finding": {
     "title": "Mark entry as finding",
@@ -120,6 +127,23 @@
     "closingComment": "Closing comment",
     "signatureMeaning": "I have reviewed the audit trail entries in scope and attest to the conclusion below.",
     "raiseDeviationTitle": "Deviation for audit finding {{id}}",
-    "raiseDeviationAria": "Raise deviation from finding {{id}}"
+    "raiseDeviationAria": "Raise deviation from finding {{id}}",
+    "openEntryAria": "Open audit entry #{{id}}",
+    "history": "Review history",
+    "findingsSummary": "{{total}} recorded, {{open}} open",
+    "signReviewFact": "Review",
+    "periodUtc": "Period (UTC)",
+    "openFindingItem": "#{{id}} (entry #{{entry}})",
+    "reload": "Reload",
+    "conflict": "This review was changed. Reload it before signing.",
+    "whenWho": "When and who",
+    "closeContext": "Audit entry #{{entry}} in review ATR-{{review}}: {{title}}",
+    "entriesWithCutoff": "{{entries}}, cut-off audit entry #{{cutoff}}",
+    "historyNote": "This history covers the review record. Findings are listed on the review page.",
+    "recordActionReason": "Record, action and reason",
+    "openFindingsWarning_one": "{{count}} finding still open: {{list}}",
+    "openFindingsWarning_other": "{{count}} findings still open: {{list}}",
+    "signedMeanwhile": "This review has already been signed.",
+    "signStepName": "Audit trail review"
   }
 }

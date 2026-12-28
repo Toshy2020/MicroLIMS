@@ -67,10 +67,15 @@ describe("RecordDestructionDialog", () => {
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /Sign & record \(3 items\)/ }));
-    expect((await screen.findByText("Biological waste destroyed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I confirm that the 3 selected item(s) were destroyed as biological waste in autoclave cycle 118.")).toBeTruthy();
-    await user.type(screen.getByLabelText(/password/i), "Secret1!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Record biological waste destruction$/ });
+    expect(dialog.textContent).toContain("Biological waste destroyed");
+    expect(dialog.textContent).toContain("Autoclave 2 (AUT-02)");
+    expect(dialog.textContent).toContain("P09: Waste decontamination");
+    expect(dialog.textContent).toContain("118");
+    expect(dialog.textContent).toContain("3");
+    expect(dialog.textContent).not.toContain("I confirm that the 3 selected item(s)");
+    await user.type(screen.getByLabelText(/^password/i), "Secret1!");
+    await user.click(screen.getByRole("button", { name: "Sign and record" }));
 
     await waitFor(() => expect(service.record).toHaveBeenCalled());
     expect(service.record.mock.calls[0][0]).toMatchObject({

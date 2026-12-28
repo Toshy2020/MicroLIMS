@@ -57,7 +57,7 @@
     "next": "التالي",
     "creating": "جارٍ الإنشاء...",
     "submit": "إنشاء دور",
-    "signatureMeaning": "أقوم بإنشاء الدور \"{{name}}\" ومنحه {{count}} صلاحية. السبب: {{reason}}"
+    "confirmLabel": "توقيع وإنشاء الدور"
   },
   "detail": {
     "title": "الدور",
@@ -88,13 +88,13 @@
     "assignedUsersCount": "المستخدمون المُسنَد إليهم ({{count}})",
     "usersLoadFailed": "تعذّر تحميل المستخدمين الذين يحملون هذا الدور.",
     "noUsers": "لا يوجد مستخدمون يحملون هذا الدور حاليًا.",
-    "deleteTitle": "حذف الدور",
     "continueToSign": "المتابعة إلى التوقيع",
     "deleteConfirm": "حذف الدور \"{{name}}\"؟ لا يمكن التراجع عن ذلك.",
     "deleteAssigned": " هذا الدور مُسنَد حاليًا إلى {{count}} مستخدم ولا يمكن حذفه حتى يُعاد إسنادهم.",
     "deleteReasonLabel": "سبب الحذف",
-    "permissionsMeaning": "أقوم بتغيير صلاحيات الدور \"{{name}}\". السبب: {{reason}}",
-    "deleteMeaning": "أقوم بحذف الدور \"{{name}}\". السبب: {{reason}}"
+    "savePermissionsConfirm": "توقيع وحفظ الصلاحيات",
+    "deleteRoleConfirm": "توقيع وحذف الدور",
+    "emptyValue": "—"
   },
   "matrix": {
     "qaForbidden": "غير متاحة لدور ضمان الجودة",

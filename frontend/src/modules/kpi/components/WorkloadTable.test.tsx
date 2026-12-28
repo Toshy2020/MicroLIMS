@@ -20,7 +20,7 @@ function renderTable(data: AnalystWorkload | null, over: { loading?: boolean; er
   };
 }
 
-const names = () => screen.getAllByRole("button", { name: /^Show tests for/ }).map((b) => b.textContent);
+const names = () => screen.getAllByRole("button", { name: /: show tests$/ }).map((b) => b.textContent);
 
 // The API sends these ordered by delivered units, highest first.
 const byOutput = workload([
@@ -112,7 +112,7 @@ describe("WorkloadTable", () => {
 
   it("opens the tests behind a row", async () => {
     const { onOpenTests } = renderTable(byOutput);
-    await userEvent.click(screen.getByRole("button", { name: "Show tests for Zed Analyst" }));
+    await userEvent.click(screen.getByRole("button", { name: "Zed Analyst: show tests" }));
     expect(onOpenTests).toHaveBeenCalledWith(3);
   });
 
@@ -135,5 +135,36 @@ describe("WorkloadTable", () => {
   it("renders nothing when there is no data, no error and no request in flight", () => {
     const { container } = renderTable(null);
     expect(container.textContent).toBe("");
+  });
+
+  it("renders phone cards with sorting and row action when viewport is below sm", async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("599.95px") || query.includes("max-width:600px"),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn()
+    }));
+    try {
+      const user = userEvent.setup();
+      const { onOpenTests } = renderTable(byOutput);
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(screen.getByRole("list", { name: "Workload table" })).toBeTruthy();
+      expect(names()).toEqual(["Amy Analyst", "Bob Analyst", "Zed Analyst"]);
+      await user.click(screen.getByRole("combobox", { name: /sort/i }));
+      await user.click(await screen.findByRole("option", { name: "Delivered units (ascending)" }));
+      expect(names()).toEqual(["Bob Analyst", "Zed Analyst", "Amy Analyst"]);
+      await user.click(screen.getByRole("combobox", { name: /sort/i }));
+      await user.click(await screen.findByRole("option", { name: "Delivered units (descending)" }));
+      expect(names()).toEqual(["Amy Analyst", "Zed Analyst", "Bob Analyst"]);
+      await user.click(screen.getByRole("button", { name: "Zed Analyst: show tests" }));
+      expect(onOpenTests).toHaveBeenCalledWith(3);
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

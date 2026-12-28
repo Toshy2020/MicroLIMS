@@ -11,7 +11,7 @@ const voided = { ...pull, status: "Pulled" as const, sampleId: 31, sampleVoided:
 
 function renderReplace(overrides: Partial<typeof voided> = {}, options: { canManage?: boolean; calibrationCurrent?: boolean; onReplace?: (input: ReplaceVoidedInput) => Promise<void> } = {}) {
   const onReplace = vi.fn(options.onReplace ?? (async () => undefined));
-  renderStability(<ReplaceVoidedDialog pull={{ ...voided, ...overrides }} chambers={[{ ...chamber, calibrationCurrent: options.calibrationCurrent ?? true }]}
+  renderStability(<ReplaceVoidedDialog facts={[]} pull={{ ...voided, ...overrides }} chambers={[{ ...chamber, calibrationCurrent: options.calibrationCurrent ?? true }]}
     canManage={options.canManage ?? true} lateMeaning="Server late statement" justificationMeaning="Server calibration statement"
     onReplace={onReplace} onClose={vi.fn()} />);
   return onReplace;
@@ -34,6 +34,18 @@ it("replaces inside the window without a signature and names the voided sample",
   await waitFor(() => expect(onReplace).toHaveBeenCalledWith({ equipmentId: 24, unitsTaken: 2 }));
 });
 
+it("formats windowEnd as a calendar date in the late replacement warning", async () => {
+  vi.stubEnv("TZ", "America/Los_Angeles");
+  try {
+    renderReplace({ replaceNeedsLateReason: true, windowEnd: "2036-09-10" });
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText(/10 Sept 2036/)).toBeTruthy();
+    expect(dialog.queryByText(/2036-09-10/)).toBeNull();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it("asks for the late reason and a password after the window and keeps the input when the server refuses", async () => {
   const user = userEvent.setup();
   const onReplace = vi.fn<(input: ReplaceVoidedInput) => Promise<void>>().mockRejectedValueOnce(refusal("The signature was not applied.")).mockResolvedValue(undefined);
@@ -43,8 +55,8 @@ it("asks for the late reason and a password after the window and keeps the input
   await user.type(dialog.getByLabelText("Reason for the late replacement", { exact: false }), "Door fault");
   await user.click(dialog.getByRole("button", { name: "Continue" }));
   expect(await screen.findByText("Server late statement")).toBeTruthy();
-  await user.type(within(screen.getByRole("dialog")).getByLabelText("Password", { exact: false }), "wrong");
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign" }));
+  await user.type(within(screen.getByRole("dialog")).getByLabelText(/^Password/), "wrong");
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign and replace" }));
   expect(await screen.findByText("The signature was not applied.")).toBeTruthy();
   expect(onReplace).toHaveBeenCalledWith({ equipmentId: 24, unitsTaken: 2, password: "wrong", lateReason: "Door fault" });
 
@@ -62,8 +74,8 @@ it("sends both reasons with one password for a late pull from an expired chamber
   await user.type(dialog.getByLabelText("Calibration justification", { exact: false }), "Certificate pending");
   await user.click(dialog.getByRole("button", { name: "Continue" }));
   expect(await screen.findByText("Server late statement Server calibration statement")).toBeTruthy();
-  await user.type(within(screen.getByRole("dialog")).getByLabelText("Password", { exact: false }), "secret");
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign" }));
+  await user.type(within(screen.getByRole("dialog")).getByLabelText(/^Password/), "secret");
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign and replace" }));
   await waitFor(() => expect(onReplace).toHaveBeenCalledWith({
     equipmentId: 24, unitsTaken: 2, password: "secret", lateReason: "Door fault", justification: "Certificate pending"
   }));
@@ -82,14 +94,14 @@ it("locks a late replacement for a user who cannot sign", async () => {
 it("closes the time point as missed after a reason and a password, and keeps the reason after a refusal", async () => {
   const user = userEvent.setup();
   const onConfirm = vi.fn().mockRejectedValueOnce(refusal("The signature was not applied.")).mockResolvedValue(undefined);
-  renderStability(<CloseMissedDialog meaning="Server closed as missed statement" onClose={vi.fn()} onConfirm={onConfirm} />);
+  renderStability(<CloseMissedDialog facts={[]} meaning="Server closed as missed statement" onClose={vi.fn()} onConfirm={onConfirm} />);
   const dialog = within(await screen.findByRole("dialog"));
   expect(dialog.getByRole("button", { name: "Continue" }).hasAttribute("disabled")).toBe(true);
   await user.type(dialog.getByLabelText("Reason no replacement is possible", { exact: false }), "No units left");
   await user.click(dialog.getByRole("button", { name: "Continue" }));
   expect(await screen.findByText("Server closed as missed statement")).toBeTruthy();
-  await user.type(within(screen.getByRole("dialog")).getByLabelText("Password", { exact: false }), "wrong");
-  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign" }));
+  await user.type(within(screen.getByRole("dialog")).getByLabelText(/^Password/), "wrong");
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign and close" }));
   expect(await screen.findByText("The signature was not applied.")).toBeTruthy();
   expect(onConfirm).toHaveBeenCalledWith("No units left", "wrong");
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));

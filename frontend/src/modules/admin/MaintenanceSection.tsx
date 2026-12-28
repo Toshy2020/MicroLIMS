@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Alert, Button, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, MenuItem, Paper, Select, Stack, TextField, Typography } from "@mui/material";
 import { toast } from "sonner";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
+import { SectionTitle } from "../../components/SectionTitle";
 import { AnnouncementAlert, MaintenanceNotice } from "../../components/SystemStatusBanner";
 import { useSystemStatus } from "../../contexts/SystemStatusContext";
 import { SettingsService, SystemSetting } from "./services/SettingsService";
 import { useTranslation } from "../../i18n";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 
 export const MAINTENANCE_KEYS = {
   mode: "System.MaintenanceMode",
@@ -57,6 +59,7 @@ export function MaintenanceSection({ settings, onChanged }: { settings: SystemSe
   const anyTextChange = messageChanged || bannerChanged || severityChanged;
 
   const closeToggle = () => { setToggleOpen(false); setSigning(false); };
+  const toggleGuard = useDiscardGuard(toggleReason !== "", closeToggle);
 
   const confirmToggle = async (password?: string) => {
     try {
@@ -96,72 +99,74 @@ export function MaintenanceSection({ settings, onChanged }: { settings: SystemSe
   };
 
   return (
-    <Paper sx={{ mb: 2, p: 2 }} component="section" aria-label={t("maintenance.title")}>
-      <Typography variant="h6" component="h2" sx={{ mb: 1 }}>{t("maintenance.title")}</Typography>
+    <Box sx={{ mb: 2 }} component="section" aria-label={t("maintenance.title")}>
+      <SectionTitle>{t("maintenance.title")}</SectionTitle>
+      <Paper sx={{ p: 2 }}>
 
-      <Stack spacing={1.5} sx={{ mb: 3 }}>
-        <Alert severity={maintenanceOn ? "warning" : "success"}>
-          {maintenanceOn
-            ? t("maintenance.statusOn")
-            : t("maintenance.statusOff")}
-        </Alert>
-        <div>
-          <Button
-            variant="contained" color={maintenanceOn ? "success" : "warning"}
-            onClick={() => { setToggleOpen(true); setToggleReason(""); setToggleError(null); }}
-          >
-            {maintenanceOn ? t("maintenance.turnOff") : t("maintenance.turnOn")}
-          </Button>
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-            {t("maintenance.needsSignature")}
-          </Typography>
-        </div>
-      </Stack>
+        <Stack spacing={1.5} sx={{ mb: 3 }}>
+          <Alert severity={maintenanceOn ? "warning" : "success"}>
+            {maintenanceOn
+              ? t("maintenance.statusOn")
+              : t("maintenance.statusOff")}
+          </Alert>
+          <div>
+            <Button
+              variant="contained" color={maintenanceOn ? "success" : "warning"}
+              onClick={() => { setToggleOpen(true); setToggleReason(""); setToggleError(null); }}
+            >
+              {maintenanceOn ? t("maintenance.turnOff") : t("maintenance.turnOn")}
+            </Button>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+              {t("maintenance.needsSignature")}
+            </Typography>
+          </div>
+        </Stack>
 
-      <Stack spacing={2}>
-        <TextField
-          label={t("maintenance.messageLabel")} size="small" multiline minRows={2} value={draftMessage}
-          onChange={(e) => setMessage(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }}
-          helperText={t("maintenance.messageHelper")}
-        />
-        <TextField
-          label={t("maintenance.bannerLabel")} size="small" multiline minRows={2} value={draftBanner}
-          onChange={(e) => setBanner(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }}
-          helperText={t("maintenance.bannerHelper")}
-        />
-        <Select size="small" value={draftSeverity} onChange={(e) => setSeverity(String(e.target.value))} inputProps={{ "aria-label": t("maintenance.bannerStyle") }} sx={{ maxWidth: 200 }}>
-          <MenuItem value="info">info</MenuItem>
-          <MenuItem value="warning">warning</MenuItem>
-        </Select>
+        <Stack spacing={2}>
+          <TextField
+            label={t("maintenance.messageLabel")} size="small" multiline minRows={2} value={draftMessage}
+            onChange={(e) => setMessage(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }}
+            helperText={t("maintenance.messageHelper")}
+          />
+          <TextField
+            label={t("maintenance.bannerLabel")} size="small" multiline minRows={2} value={draftBanner}
+            onChange={(e) => setBanner(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }}
+            helperText={t("maintenance.bannerHelper")}
+          />
+          <Select size="small" value={draftSeverity} onChange={(e) => setSeverity(String(e.target.value))} inputProps={{ "aria-label": t("maintenance.bannerStyle") }} sx={{ maxWidth: 200 }}>
+            <MenuItem value="info">info</MenuItem>
+            <MenuItem value="warning">warning</MenuItem>
+          </Select>
 
-        <div aria-label={t("maintenance.preview")}>
-          <Typography variant="caption" color="text.secondary">{t("maintenance.preview")}</Typography>
-          {draftBanner.trim()
-            ? <AnnouncementAlert text={draftBanner.trim()} severity={draftSeverity === "warning" ? "warning" : "info"} />
-            : <Typography variant="body2" color="text.secondary">{t("maintenance.noBanner")}</Typography>}
-          <MaintenanceNotice message={draftMessage.trim()} />
-        </div>
+          <div aria-label={t("maintenance.preview")}>
+            <Typography variant="caption" color="text.secondary">{t("maintenance.preview")}</Typography>
+            {draftBanner.trim()
+              ? <AnnouncementAlert text={draftBanner.trim()} severity={draftSeverity === "warning" ? "warning" : "info"} />
+              : <Typography variant="body2" color="text.secondary">{t("maintenance.noBanner")}</Typography>}
+            <MaintenanceNotice message={draftMessage.trim()} />
+          </div>
 
-        <TextField
-          label={t("common.reasonForChange")} size="small" required multiline minRows={2} value={textReason}
-          onChange={(e) => setTextReason(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }}
-        />
-        {textError && <Alert severity="error">{textError}</Alert>}
-        <div>
-          <Button variant="contained" onClick={() => void saveText()} disabled={saving || !anyTextChange || !textReason.trim() || !draftMessage.trim()}>
-            {t("maintenance.saveText")}
-          </Button>
-        </div>
-      </Stack>
+          <TextField
+            label={t("common.reasonForChange")} size="small" required multiline minRows={2} value={textReason}
+            onChange={(e) => setTextReason(e.target.value)} slotProps={{ htmlInput: { maxLength: 500 } }}
+          />
+          {textError && <Alert severity="error">{textError}</Alert>}
+          <div>
+            <Button variant="contained" onClick={() => void saveText()} disabled={saving || !anyTextChange || !textReason.trim() || !draftMessage.trim()}>
+              {t("maintenance.saveText")}
+            </Button>
+          </div>
+        </Stack>
+      </Paper>
 
       <FloatingDialog
         open={toggleOpen}
-        onClose={closeToggle}
+        onClose={toggleGuard.requestClose}
         maxWidth="xs"
         title={maintenanceOn ? t("maintenance.turnOff") : t("maintenance.turnOn")}
         actions={
           <>
-            <Button onClick={closeToggle}>{tc("actions.cancel")}</Button>
+            <Button onClick={toggleGuard.requestClose}>{tc("actions.cancel")}</Button>
             <Button variant="contained" onClick={() => { setToggleError(null); setSigning(true); }} disabled={!toggleReason.trim()}>
               {t("settings.continueToSign")}
             </Button>
@@ -181,14 +186,27 @@ export function MaintenanceSection({ settings, onChanged }: { settings: SystemSe
           {toggleError && <Alert severity="error">{toggleError}</Alert>}
         </Stack>
       </FloatingDialog>
+      {toggleGuard.confirmation}
 
       <SignatureDialog
         open={signing}
+        stepName={maintenanceOn ? t("maintenance.turnOff") : t("maintenance.turnOn")}
+        confirmLabel={maintenanceOn ? t("maintenance.signTurnOff") : t("maintenance.signTurnOn")}
         meaningStatement={meaning.text ?? ""}
-        context={t("maintenance.meaning", { state: maintenanceOn ? t("maintenance.stateOff") : t("maintenance.stateOn"), reason: toggleReason.trim() })}
+        details={{
+          facts: [
+            { label: t("settings.setting"), value: MAINTENANCE_KEYS.mode },
+            {
+              label: t("settings.changeLabel"),
+              value: `${maintenanceOn ? t("maintenance.stateOn") : t("maintenance.stateOff")} → ${maintenanceOn ? t("maintenance.stateOff") : t("maintenance.stateOn")}`
+            }
+          ],
+          ...(toggleReason.trim() ? { reason: { label: t("common.reasonForChange"), value: toggleReason.trim() } } : {}),
+          warning: maintenanceOn ? undefined : t("maintenance.dialogOff")
+        }}
         onCancel={() => setSigning(false)}
         onConfirm={confirmToggle}
       />
-    </Paper>
+    </Box>
   );
 }

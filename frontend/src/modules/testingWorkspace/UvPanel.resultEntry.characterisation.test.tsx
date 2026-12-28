@@ -180,16 +180,14 @@ it("shows local replicate preview separately, sends raw UV decimals, and renders
   expect(screen.getByText("101.75 %")).toBeTruthy();
 
   await user.click(signBtn());
-  const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  await waitFor(() => expect(sigDialog.getByRole("alert").textContent).toBe("Server statement for UV result."));
+  const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
+  await waitFor(() => expect(sigDialog.getByText("Server statement for UV result.")).toBeTruthy());
   expect(
-    sigDialog
-      .getByText("I entered these spectrophotometric measurements and am recording this test result.")
-      .closest('[role="alert"]')
+    sigDialog.queryByText("I entered these spectrophotometric measurements and am recording this test result.")
   ).toBeNull();
 
   await user.type(sigDialog.getByLabelText(/^Password/), "uv-pass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.click(sigDialog.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -221,7 +219,7 @@ it("shows local replicate preview separately, sends raw UV decimals, and renders
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText(/97\.11 % \(server UV\)/)).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -235,7 +233,7 @@ it("shows local replicate preview separately, sends raw UV decimals, and renders
     });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   expect(await screen.findByText(/97\.11 % \(server UV\) \(RequiresReview\)/)).toBeTruthy();
   expect(screen.queryByText("101.75 %")).toBeNull();
   expect(onRecorded).toHaveBeenCalledTimes(1);
@@ -255,10 +253,10 @@ it("GMP RISK (pinned): closes signature dialog on UV refusal, keeps panel error 
   await user.type(screen.getByRole("spinbutton", { name: /^Absorbance 2/ }), "0.45");
 
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
-  const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  await waitFor(() => expect(sigDialog.getByRole("alert").textContent).toBe("Server statement for UV result."));
+  const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
+  await waitFor(() => expect(sigDialog.getByText("Server statement for UV result.")).toBeTruthy());
   await user.type(sigDialog.getByLabelText(/^Password/), "bad-pass");
-  await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+  await user.click(sigDialog.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -290,7 +288,7 @@ it("GMP RISK (pinned): closes signature dialog on UV refusal, keeps panel error 
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText("UV spectrophotometer calibration expired.")).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
@@ -299,7 +297,7 @@ it("GMP RISK (pinned): closes signature dialog on UV refusal, keeps panel error 
     responders[0](403, { message: "UV spectrophotometer calibration expired." });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   const refusalAlert = await screen.findByRole("alert");
   expect(refusalAlert.textContent).toBe("UV spectrophotometer calibration expired.");
 
@@ -315,6 +313,6 @@ it("GMP RISK (pinned): closes signature dialog on UV refusal, keeps panel error 
   expect(onRecorded).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
-  const reopened = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const reopened = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   expect((reopened.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
 });

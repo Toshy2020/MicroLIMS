@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-ERP |
 | Title | SAP QM integration user requirements |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | AI coding agent, draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-02 | AI coding agent | First draft, written from the code as built. |
+| 0.2 | 2026-12-26 | AI coding agent | URS-ERP-006: QA signs on their own screen and SAP messages are held while the change waits (user decision 2026-12-26). |
 
 ## Requirements
 
@@ -45,7 +46,7 @@
 **Status:** Active
 
 ### URS-ERP-006
-**Requirement:** The system shall require QA authorization for post-decision changes and track manual reconciliation with SAP.
+**Requirement:** The system shall require QA authorization for post-decision changes and track manual reconciliation with SAP. QA shall authorize by signing a request on their own screen, and the sample's undelivered SAP messages shall be held while the request waits (URS-SIG-005; user decision 2026-12-26).
 **GxP:** Yes
 **Status:** Active
 

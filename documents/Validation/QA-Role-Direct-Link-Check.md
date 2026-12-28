@@ -143,7 +143,7 @@ Expected for every row: the page opens (no redirect to `/dashboard`) and shows d
 | # | Action | Expected | Result (Pass / Fail) | Notes |
 |---|---|---|---|---|
 | 1 | Start an audit trail review at `/audit-trail-reviews` | Review is created with a cut-off and entry count | | |
-| 2 | Sign that review with the QA signing password | Signature shows printed name, UTC time with zone, meaning "Audit trail reviewed"; review becomes read-only | | |
+| 2 | Sign that review with the QA signing password | Signature shows printed name, UTC time with zone, meaning "I have reviewed the audit trail entries in scope and attest to the conclusion."; review becomes read-only | | |
 | 3 | Sign an access review at `/admin/access-review` where the QA user is not named in a finding | Accepted; a person named in a finding is refused | | |
 | 4 | Approve a controlled document assigned to QA | Accepted with signature; the author of that revision cannot approve it | | |
 | 5 | As the System Administrator (control), open `/admin/access-review` and try to sign while the QA user is active | Refused: "Access reviews are decided and signed by Quality Assurance." | | |

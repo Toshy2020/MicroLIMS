@@ -8,16 +8,20 @@ import { KpiSection } from "./KpiSection";
 
 // Recharts measures 0x0 in jsdom; the tests assert on text, never on the SVG.
 // LineChart records its data prop so a test can prove the (scaled) points reach the chart.
-const chart = vi.hoisted(() => ({ data: null as { label: string; value: number | null }[] | null }));
+const chart = vi.hoisted(() => ({ data: null as { label: string; value: number | null }[] | null, yLabel: undefined as string | undefined }));
 vi.mock("recharts", async () => {
   const { createElement, Fragment } = await import("react");
   const Pass = ({ children }: { children?: unknown }) => createElement(Fragment, null, children as never);
   const Nil = () => null;
-  const LineChart = ({ data }: { data: { label: string; value: number | null }[] }) => {
-    chart.data = data;
+  const YAxis = ({ label }: { label?: { value?: string } }) => {
+    chart.yLabel = label?.value;
     return null;
   };
-  return { ResponsiveContainer: Pass, LineChart, Line: Nil, XAxis: Nil, YAxis: Nil, Tooltip: Nil, CartesianGrid: Nil };
+  const LineChart = ({ data, children }: { data: { label: string; value: number | null }[]; children?: unknown }) => {
+    chart.data = data;
+    return createElement(Fragment, null, children as never);
+  };
+  return { ResponsiveContainer: Pass, LineChart, Line: Nil, XAxis: Nil, YAxis, Tooltip: Nil, CartesianGrid: Nil };
 });
 
 afterEach(cleanup);
@@ -48,6 +52,8 @@ describe("KpiSection", () => {
     expect(screen.getByRole("heading", { name: "Flow" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Stage turnaround" })).toBeTruthy();
     expect(screen.getByText("median 2.1 days · P90 4.0 days · n = 12")).toBeTruthy();
+    expect(screen.getByText("Median")).toBeTruthy();
+    expect(screen.getByText("P90")).toBeTruthy();
     expect(screen.getByText("Review")).toBeTruthy();
   });
 
@@ -91,6 +97,7 @@ describe("KpiSection", () => {
       })
     ]);
     expect(chart.data).toEqual([{ label: "2026-08", value: 4 }, { label: "2026-09", value: 5 }]);
+    expect(chart.yLabel).toBe("%");
   });
 
   it("shows a count panel with a genuine zero and no series as a value, not as a broken panel", () => {
@@ -143,7 +150,7 @@ describe("KpiSection", () => {
 
   it("opens the records for a panel's key", async () => {
     const onOpen = renderSection([entry({ key: "stage-tat", name: "Stage turnaround" })]);
-    await userEvent.click(screen.getByRole("button", { name: "Show records for Stage turnaround" }));
+    await userEvent.click(screen.getByRole("button", { name: "Records for Stage turnaround" }));
     expect(onOpen).toHaveBeenCalledWith("stage-tat");
   });
 

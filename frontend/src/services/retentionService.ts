@@ -252,6 +252,14 @@ export interface DisposalItemDto {
   disposedAtUtc: string | null;
   disposedByUserId: number | null;
   method: string | null;
+  sampleReferenceNumber: string;
+  itemName: string | null;
+  batchNumber: string | null;
+  remainingQuantity: number;
+  unit: string;
+  retentionEndDate: string | null;
+  locationCode: string | null;
+  position: string | null;
 }
 
 export interface DisposalSignatureDto {

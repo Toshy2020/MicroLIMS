@@ -10,7 +10,7 @@ public class ReportTimeZoneTests
 {
     private static readonly TimeZoneInfo Cairo = TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo");
     private static readonly DateTime Winter = new(2026, 1, 15, 10, 5, 0, DateTimeKind.Utc);
-    private static SignatureDto Signature(DateTime signedAt) => new("A Signer", "signer", "Analyst", "Reviewed", signedAt, null);
+    private static SignatureDto Signature(DateTime signedAt) => new("A Signer", "signer", "Analyst", "Reviewed", signedAt, null, "Sample");
 
     [Theory]
     [InlineData(1, true, "15-Jan-2026 12:05 +02:00")]
@@ -57,7 +57,7 @@ public class ReportTimeZoneTests
         };
         var lines = CryovialSummaryService.BuildReportLines(summary, Cairo);
 
-        Assert.Contains("A Signer (@signer, Analyst) - Reviewed - 15-Jan-2026 12:05 +02:00", lines);
+        Assert.Contains("A Signer (@signer, Analyst) - I have reviewed the test data and confirm it is complete and accurate. - 15-Jan-2026 12:05 +02:00", lines);
         Assert.Contains("Prepared - Technician - 15-Jan-2026 11:05 +02:00", lines);
     }
 }

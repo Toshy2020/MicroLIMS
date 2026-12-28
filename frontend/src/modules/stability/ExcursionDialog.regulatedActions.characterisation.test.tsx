@@ -76,6 +76,10 @@ const authHeaders = {
   Authorization: "Bearer h.e30=.s"
 };
 
+// Sections of the study page are tabs; each check opens the one that holds its content.
+const openTab = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
+  user.click(await screen.findByRole("tab", { name }));
+
 it("GMP RISK (pinned): excursion via ProtocolPage sends untrimmed description without If-Match, keeps 60s 400 refusal, and wires real toast/refresh", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const net = installAdapter();
@@ -98,6 +102,7 @@ it("GMP RISK (pinned): excursion via ProtocolPage sends untrimmed description wi
     </PinnedLightTheme>
   );
 
+  await openTab(user, "Pulls");
   await user.click(await screen.findByRole("button", { name: "Record excursion" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Chamber excursion" }));
   await user.selectOptions(dialog.getByLabelText(/Chamber/i), "24");

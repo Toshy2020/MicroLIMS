@@ -33,14 +33,9 @@ export function ReleasePreparationDialog({ open, preparationId, code, solutionNa
   }, [open, preparationId]);
 
   const approved = decision === "approve";
-  const meaning = useSignatureMeaning(open && signatureOpen ? (approved ? "Approved" : "Rejected") : null);
+  const meaning = useSignatureMeaning(open && signatureOpen ? (approved ? "Approved" : "Rejected:SolutionPreparation") : null);
   const trimmedComment = comment.trim();
   const label = `${solutionName}${code ? ` (${code})` : ""}`;
-  const meaningKey = approved
-    ? (trimmedComment ? "releaseDialog.meaningApproveWithComment" : "releaseDialog.meaningApprove")
-    : (trimmedComment ? "releaseDialog.meaningRejectWithComment" : "releaseDialog.meaningReject");
-  const meaningParams = { label, comment: trimmedComment };
-  const signatureContext = t(meaningKey, meaningParams);
 
   const handleConfirmSignature = async (password: string) => {
     await SolutionPreparationService.release(preparationId, {
@@ -102,8 +97,18 @@ export function ReleasePreparationDialog({ open, preparationId, code, solutionNa
 
       <SignatureDialog
         open={open && signatureOpen}
+        stepName={approved ? t("signature.releaseApproveStep") : t("signature.releaseRejectStep")}
+        confirmLabel={approved ? t("signature.signAndApprove") : t("signature.signAndReject")}
+        confirmColor={approved ? "primary" : "error"}
+        details={{
+          facts: [
+            { label: t("signature.solution"), value: solutionName },
+            ...(code ? [{ label: t("signature.preparationCode"), value: code }] : []),
+            { label: t("signature.decision"), value: approved ? t("releaseDialog.approve") : t("releaseDialog.reject") }
+          ],
+          ...(trimmedComment ? { reason: { label: t("releaseDialog.comment"), value: trimmedComment } } : {})
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={signatureContext}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />

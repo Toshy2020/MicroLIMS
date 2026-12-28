@@ -453,7 +453,7 @@ public partial class WorkingStandardService
             : await _db.ElectronicSignatures.AsNoTracking()
                 .Where(s => signatureIds.Contains(s.Id) && s.EntityType == EntityType && s.EntityId == q.Id)
                 .OrderBy(s => s.SignedAt).ThenBy(s => s.Id)
-                .Select(s => new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment))
+                .Select(s => new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment, s.EntityType))
                 .ToListAsync(ct);
 
         return new WorkingStandardQualificationDto(

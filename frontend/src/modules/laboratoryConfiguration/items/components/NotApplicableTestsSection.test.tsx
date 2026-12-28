@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../../../theme";
@@ -253,22 +253,24 @@ describe("NotApplicableTestsSection", () => {
     const user = userEvent.setup();
     await user.click(screen.getByText("Withdraw"));
 
-    // SignatureDialog is shown
-    expect(screen.getByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Not applicable withdrawn")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am withdrawing the not-applicable test declaration for 'Assay by HPLC'.")).toBeTruthy();
+    // SignatureDialog is shown with the detailed layout
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Withdraw$/ });
+    expect(await within(sigDialog).findByText("Not applicable withdrawn")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningNot applicable withdrawn");
+    expect(within(sigDialog).getByText("Assay by HPLC")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/I am withdrawing the not-applicable test declaration/)).toBeNull();
 
-    // The reason is required: with a password but no reason, Sign stays disabled
-    const passwordInput = screen.getByLabelText(/^Password/i);
+    // The reason is required: with a password but no reason, confirm stays disabled
+    const passwordInput = within(sigDialog).getByLabelText(/^Password/i);
     await user.type(passwordInput, "ValidPassword123!");
-    const signBtn = screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement;
+    const signBtn = within(sigDialog).getByRole("button", { name: "Sign and withdraw" }) as HTMLButtonElement;
     expect(signBtn.disabled).toBe(true);
 
-    const commentInput = screen.getByLabelText(/Reason \(required\)/i);
+    const commentInput = within(sigDialog).getByLabelText(/Reason \(required\)/i);
     await user.type(commentInput, "Wrong specification declared");
     expect(signBtn.disabled).toBe(false);
 
-    // Click Sign
+    // Click Withdraw
     await user.click(signBtn);
 
     await waitFor(() => {
@@ -311,17 +313,25 @@ describe("NotApplicableTestsSection", () => {
 
     render(
       <ThemeProvider theme={lightTheme}>
-        <NotApplicableTestsSection itemId={1} assignedTests={dummyAssignedTests} grades={dummyGrades} />
+        <NotApplicableTestsSection itemId={1} itemCode="ITM-01" itemName="Amoxicillin" assignedTests={dummyAssignedTests} grades={dummyGrades} />
       </ThemeProvider>
     );
 
     await user.click(await screen.findByRole("button", { name: "Approve (Section Head)" }));
-    expect((await screen.findByText("Not applicable head approved")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I approve the test 'Assay by HPLC' as not applicable (Section Head).")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const headDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve \(Section Head\)$/ });
+    expect(await within(headDialog).findByText("Not applicable head approved")).toBeTruthy();
+    expect(within(headDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningNot applicable head approved");
+    expect(within(headDialog).getByText("ITM-01 — Amoxicillin")).toBeTruthy();
+    expect(within(headDialog).getByText("Assay by HPLC")).toBeTruthy();
+    expect(within(headDialog).queryByText(/I approve the test/)).toBeNull();
+    await user.click(within(headDialog).getByRole("button", { name: "Cancel" }));
 
     await user.click(await screen.findByRole("button", { name: "Approve (QC Manager)" }));
-    expect((await screen.findByText("Not applicable final approved")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I grant final approval for the test 'Related Substances' as not applicable (QC Manager).")).toBeTruthy();
+    const finalDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve \(QC Manager\)$/ });
+    expect(await within(finalDialog).findByText("Not applicable final approved")).toBeTruthy();
+    expect(within(finalDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningNot applicable final approved");
+    expect(within(finalDialog).getByText("ITM-01 — Amoxicillin")).toBeTruthy();
+    expect(within(finalDialog).getByText("Related Substances")).toBeTruthy();
+    expect(within(finalDialog).queryByText(/I grant final approval/)).toBeNull();
   });
 });

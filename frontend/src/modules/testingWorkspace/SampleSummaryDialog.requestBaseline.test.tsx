@@ -147,20 +147,20 @@ async function openSignature(user: User, button: string) {
   const submit = await screen.findByRole("button", { name: button });
   await waitFor(() => expect(submit.getAttribute("aria-disabled")).toBeNull());
   await user.click(submit);
-  return within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  return within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
 }
 
-async function sign(user: User, dialog: ReturnType<typeof within>, statement: string, context: string) {
-  expect(dialog.getByRole("alert").textContent).toBe(statement);
-  expect(dialog.getByText(context).closest('[role="alert"]')).toBeNull();
+async function sign(user: User, dialog: ReturnType<typeof within>, statement: string, buttonName: string, expectedFacts: string[]) {
+  expect(dialog.getByText(statement)).toBeTruthy();
+  for (const fact of expectedFacts) expect(dialog.getByText(fact)).toBeTruthy();
   const password = dialog.getByLabelText(/^Password/);
   await user.type(password, "review-pass");
-  await user.click(dialog.getByRole("button", { name: "Sign" }));
+  await user.click(dialog.getByRole("button", { name: buttonName }));
   return password;
 }
 
 function expectSignaturePending(onClose: () => void) {
-  const dialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const dialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(dialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(onClose).not.toHaveBeenCalled();
 }
@@ -183,7 +183,7 @@ it.each([
   }
   expect(await screen.findByText("Physicochemical: Under review")).toBeTruthy();
   const signature = await openSignature(user, "Submit Review");
-  await sign(user, signature, "Server statement for technical review.", "Section: Physicochemical");
+  await sign(user, signature, "Server statement for technical review.", "Sign review", ["Physicochemical", ...(entry.retention ? ["25 g"] : [])]);
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([{
     method: "post", url: "/samples/77/review/complete", headers: entry.expectedHeaders,
@@ -192,7 +192,7 @@ it.each([
   expectSignaturePending(onClose);
   writes[0](200);
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
 });
 
 const newSampleLabel = "New Sample Required: Close and request new sample";
@@ -245,7 +245,7 @@ it.each(decisions)("submits $scenario with its own server meaning and fields", a
   }
   expect(screen.getByText("Physicochemical: Under approval")).toBeTruthy();
   const signature = await openSignature(user, "Submit Decision");
-  await sign(user, signature, entry.meaning, `Section: Physicochemical. Decision: ${entry.label}`);
+  await sign(user, signature, entry.meaning, "Sign decision", ["Physicochemical", entry.label]);
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([{
     method: "post", url: "/samples/77/approval/decide", headers,
@@ -254,22 +254,23 @@ it.each(decisions)("submits $scenario with its own server meaning and fields", a
   expectSignaturePending(onClose);
   writes[0](200);
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
 });
 
 it.each([
-  { scenario: "missing review meaning", summary: { ...sample, reviewSignature: undefined }, button: "Submit Review" },
+  { scenario: "missing review meaning", summary: { ...sample, reviewSignature: undefined }, button: "Submit Review", signButton: "Sign review" },
   {
     scenario: "blank decision meaning",
     summary: { ...forApproval, decisionSignatures: { ...sample.decisionSignatures, Approve: { meaning: "Approved", meaningText: "  " } } },
-    button: "Submit Decision"
+    button: "Submit Decision",
+    signButton: "Sign decision"
   }
-])("blocks signing for a $scenario", async ({ summary, button }) => {
+])("blocks signing for a $scenario", async ({ summary, button, signButton }) => {
   const { user, requests, onClose } = mount(summary);
   const signature = await openSignature(user, button);
   expect(signature.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
   await user.type(signature.getByLabelText(/^Password/), "review-pass{Enter}");
-  expect(signature.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(signature.getByRole("button", { name: signButton })).toHaveProperty("disabled", true);
   await waitFor(() => expect(requests).toHaveLength(0));
   expect(requests).toStrictEqual([]);
   expect(onClose).not.toHaveBeenCalled();
@@ -304,16 +305,16 @@ it.each(deniedActions)("$action displays the server availability reason and send
   if (action !== "review.return") {
     expect(screen.getByRole("textbox", { name: "Comment (optional)" })).toHaveProperty("value", "Keep this comment");
   }
-  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull();
   expect(screen.queryByRole("dialog", { name: /Return Test to Analyst/ })).toBeNull();
   await waitFor(() => expect(requests).toHaveLength(0));
   expect(requests).toStrictEqual([]);
 });
 
 it.each([
-  { action: "review", summary: sample, button: "Submit Review", statement: "Server statement for technical review.", context: "Section: Physicochemical",
+  { action: "review", summary: sample, button: "Submit Review", signButton: "Sign review", statement: "Server statement for technical review.", facts: ["Physicochemical", "My comment"],
     request: { method: "post", url: "/samples/77/review/complete", headers, body: { password: "review-pass", comment: "My comment", sectionId: 10 } } },
-  { action: "decision", summary: forApproval, button: "Submit Decision", statement: "Server statement for release.", context: "Section: Physicochemical. Decision: Approve: Results conform to specifications",
+  { action: "decision", summary: forApproval, button: "Submit Decision", signButton: "Sign decision", statement: "Server statement for release.", facts: ["Physicochemical", "Approve: Results conform to specifications", "My comment"],
     request: { method: "post", url: "/samples/77/approval/decide", headers, body: { password: "review-pass", decision: "Approve", comment: "My comment", sectionId: 10 } } }
 ])("keeps the signed $action refusal and input visible", async entry => {
   useRefusalClock();
@@ -321,7 +322,7 @@ it.each([
   const comment = await screen.findByRole("textbox", { name: "Comment (optional)" });
   await user.type(comment, "My comment");
   const signature = await openSignature(user, entry.button);
-  const password = await sign(user, signature, entry.statement, entry.context);
+  const password = await sign(user, signature, entry.statement, entry.signButton, entry.facts);
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([entry.request]);
   expectSignaturePending(onClose);
@@ -330,7 +331,7 @@ it.each([
   expect(password).toHaveProperty("value", "");
   await user.type(password, "retry");
   await advancePastDismissal();
-  const activeSignature = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const activeSignature = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(isInaccessible(activeSignature.getByText(refusalText))).toBe(false);
   expect(activeSignature.getByLabelText(/^Password/)).toHaveProperty("value", "retry");
   expect(requests).toHaveLength(1);
@@ -366,7 +367,7 @@ it.each([
     body: external === "different actor" ? { testOrderId: 64, reason: "Re-enter result" } : { testOrderId: 64 }
   }]);
   expect(dialog.getByRole("button", { name: /Returning/ })).toHaveProperty("disabled", true);
-  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull();
   expectSummaryStatus("Under review", "In testing");
   expect(onClose).not.toHaveBeenCalled();
   await waitFor(() => expect(connection.invoke).toHaveBeenCalledWith("WatchRecord", "sample", sampleId));

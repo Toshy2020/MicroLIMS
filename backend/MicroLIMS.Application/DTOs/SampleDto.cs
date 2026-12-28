@@ -42,6 +42,9 @@ public class SampleDto
 {
     public Services.Stability.StabilitySampleContext? Stability { get; set; }
     public int? CustomerId { get; set; }
+    // The current customer by code and name, only on the single-sample read and only for a user who may change it.
+    public string? CustomerCode { get; set; }
+    public string? CustomerName { get; set; }
     public string LabTimeZoneId { get; set; } = "UTC";
     public DateTime? SopCaptureStartDateUtc { get; set; }
     public int SampleId { get; set; }
@@ -50,6 +53,8 @@ public class SampleDto
     public int Id => SampleId;
     // The sample's row version, sent back as If-Match with a correction.
     public uint Version { get; set; }
+    // Changes to this sample waiting for a second signature, for the notice on its row.
+    public IReadOnlyList<Services.SignatureRequests.PendingSignatureRequest> WaitingRequests { get; set; } = [];
     public int? ItemId { get; set; }
     public string ReferenceNumber { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;

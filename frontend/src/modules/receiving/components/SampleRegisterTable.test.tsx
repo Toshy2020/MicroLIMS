@@ -712,4 +712,42 @@ describe("SampleRegisterTable retest chain expand and collapse (characterisation
     expect(screen.queryByText("Retest Child")).toBeNull();
   });
 
+  it("names the waiting change and exposes keyboard-accessible details on the Waiting for QA mark", async () => {
+    renderTable([
+      sample({
+        waitingRequests: [
+          {
+            requestId: 501,
+            kind: "SampleVoid",
+            requestedByUserId: 9,
+            requestedBy: "Alice Head",
+            requestedAtUtc: "2026-12-26T10:00:00Z",
+            entityType: "Sample",
+            entityId: 91
+          }
+        ]
+      })
+    ]);
+
+    const mark = await screen.findByText("Waiting for QA: Void sample");
+    const chip = mark.closest("[tabindex='0']") as HTMLElement;
+    expect(chip).toBeTruthy();
+    expect(chip.getAttribute("aria-label")).toContain("Void sample");
+    expect(chip.getAttribute("aria-label")).toContain("Alice Head");
+    expect(chip.getAttribute("aria-label")).toContain("UTC");
+    chip.focus();
+    expect(document.activeElement).toBe(chip);
+  });
+
+  it("marks how many more changes wait and announces every one", async () => {
+    const waiting = (requestId: number, kind: "SampleVoid" | "SampleCustomerChange", requestedBy: string) => ({
+      requestId, kind, requestedByUserId: 9, requestedBy, requestedAtUtc: "2026-12-26T10:00:00Z",
+      entityType: "Sample", entityId: 91
+    });
+    renderTable([sample({ waitingRequests: [waiting(501, "SampleVoid", "Alice Head"), waiting(502, "SampleCustomerChange", "Bob Head")] })]);
+
+    expect(await screen.findByText("Waiting for QA: Void sample +1")).toBeTruthy();
+    const mark = screen.getByRole("note", { name: /Alice Head.*Bob Head/ });
+    expect(mark.getAttribute("tabindex")).toBe("0");
+  });
 });

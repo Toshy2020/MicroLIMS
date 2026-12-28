@@ -121,7 +121,6 @@ export interface CategoryDistributionItem {
   label: string;
   count: number;
   percentage: number;
-  color: string;
 }
 
 export interface TestDistributionItem {
@@ -134,7 +133,6 @@ export interface LocationDistributionItem {
   location: string;
   count: number;
   percentage: number;
-  color: string;
 }
 
 export interface RecentResultItem {
@@ -146,16 +144,9 @@ export interface RecentResultItem {
   testCode: string;
   testDisplayName: string;
   dateEntered: string;
-  enteredBy: string;
+  enteredBy: string | null;
   sampleStatus: SampleStatus;
   approvalStatus: string;
-}
-
-export interface QualitySignalSummary {
-  outOfSpecCount: number;
-  alertActionCount: number;
-  pendingReviewCount: number;
-  pendingApprovalCount: number;
 }
 
 export interface OverviewDashboardData {
@@ -169,7 +160,6 @@ export interface OverviewDashboardData {
   testDistribution: TestDistributionItem[];
   locationDistribution: LocationDistributionItem[];
   recentResults: RecentResultItem[];
-  qualitySignals: QualitySignalSummary;
 }
 
 // One product/item or location/point's aggregate stats for a single test

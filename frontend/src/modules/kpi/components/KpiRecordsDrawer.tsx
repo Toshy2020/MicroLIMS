@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import {
-  Alert, Drawer, IconButton, LinearProgress, Stack, Table, TableBody, TableCell, TableHead, TableRow,
-  TablePagination, Typography
-} from "@mui/material";
+import { Box, Drawer, IconButton, LinearProgress, Stack, TablePagination, Typography } from "@mui/material";
+import { DetailTable, type DetailColumn } from "../../../components/lab/DetailTable";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import CloseIcon from "@mui/icons-material/Close";
-import type { KpiRecordPage } from "../types/kpiTypes";
+import type { KpiRecord, KpiRecordPage } from "../types/kpiTypes";
 import { formatKpiValue } from "../utils/kpiFormat";
 import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
@@ -26,6 +25,7 @@ export function KpiRecordsDrawer({ title, onClose, load }: KpiRecordsDrawerProps
   const [data, setData] = useState<KpiRecordPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -42,48 +42,32 @@ export function KpiRecordsDrawer({ title, onClose, load }: KpiRecordsDrawerProps
       })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [load, page, t]);
+  }, [load, page, attempt, t]);
+
+  const columns: DetailColumn<KpiRecord>[] = [
+    { key: "controlNo", label: t("records.columns.controlNo"), render: (r) => r.controlNumber ?? "—" },
+    { key: "test", label: t("records.columns.test"), render: (r) => r.testCode ?? "—" },
+    { key: "category", label: t("records.columns.category"), render: (r) => r.category ?? "—" },
+    { key: "analyst", label: t("records.columns.analyst"), render: (r) => r.analystName ?? "—" },
+    { key: "event", label: t("records.columns.event"), render: (r) => <Box component="span" sx={{ whiteSpace: "nowrap" }}>{r.eventAt ? formatDateTimeWithTimeZone(r.eventAt) : "—"}</Box> },
+    { key: "value", label: t("records.columns.value"), numeric: true, render: (r) => <Box component="span" sx={{ whiteSpace: "nowrap" }}>{r.value == null ? "—" : r.unit ? formatKpiValue(r.unit, r.value, t) : String(r.value)}</Box> },
+    { key: "inFigure", label: t("records.columns.inFigure"), render: (r) => r.inclusion },
+    { key: "note", label: t("records.columns.note"), minWidth: 160, render: (r) => r.note ?? "—" }
+  ];
 
   return (
-    <Drawer anchor="right" open onClose={onClose} slotProps={{ paper: { sx: { width: { xs: "100%", md: 760 }, p: 2 } } }}>
+    <Drawer anchor="right" open onClose={onClose} slotProps={{ paper: { sx: { width: { xs: "100%", md: 760, lg: 1040 }, p: 2 } } }}>
       <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 1 }}>
         <Typography component="h2" sx={{ fontSize: 18, fontWeight: 700 }}>{title}</Typography>
         <IconButton aria-label={t("records.close")} onClick={onClose}><CloseIcon /></IconButton>
       </Stack>
       {loading && <LinearProgress sx={{ mb: 1 }} />}
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && <LoadErrorAlert message={error} onRetry={() => setAttempt((n) => n + 1)} />}
       {data && (data.items.length === 0 ? (
         <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{t("records.none")}</Typography>
       ) : (
         <>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>{t("records.columns.controlNo")}</TableCell>
-                <TableCell>{t("records.columns.test")}</TableCell>
-                <TableCell>{t("records.columns.category")}</TableCell>
-                <TableCell>{t("records.columns.analyst")}</TableCell>
-                <TableCell>{t("records.columns.event")}</TableCell>
-                <TableCell align="right">{t("records.columns.value")}</TableCell>
-                <TableCell>{t("records.columns.inFigure")}</TableCell>
-                <TableCell>{t("records.columns.note")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {data.items.map((r, i) => (
-                <TableRow key={`${r.testOrderId ?? r.sampleId ?? "r"}-${i}`}>
-                  <TableCell>{r.controlNumber ?? "—"}</TableCell>
-                  <TableCell>{r.testCode ?? "—"}</TableCell>
-                  <TableCell>{r.category ?? "—"}</TableCell>
-                  <TableCell>{r.analystName ?? "—"}</TableCell>
-                  <TableCell>{r.eventAt ? formatDateTimeWithTimeZone(r.eventAt) : "—"}</TableCell>
-                  <TableCell align="right">{r.value == null ? "—" : r.unit ? formatKpiValue(r.unit, r.value, t) : String(r.value)}</TableCell>
-                  <TableCell>{r.inclusion}</TableCell>
-                  <TableCell>{r.note ?? ""}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <DetailTable label={title} columns={columns} rows={data.items} getRowId={(r, i) => `${r.testOrderId ?? r.sampleId ?? "r"}-${i}`} />
           <TablePagination
             component="div"
             count={data.total}

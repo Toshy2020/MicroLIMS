@@ -63,9 +63,21 @@ it("renders populated tree, partial outage banner, and refusal when deactivating
   renderRetention(<LocationsPage />, ["Retention.View", "Retention.Manage", "Equipment.Manage"]);
 
   expect(await screen.findByText("RM-01")).toBeTruthy();
+  expect(getComputedStyle(screen.getByText("RM-01")).whiteSpace).toBe("nowrap");
+  const levelBadge = screen.getByText("Room");
+  expect(levelBadge.closest(".MuiChip-root")).toBeNull();
+  expect(levelBadge.getAttribute("data-status-tone")).toBe("neutral-outline");
   expect(screen.getByText("BX-01")).toBeTruthy();
   expect(screen.getByText("8 × 12")).toBeTruthy();
   expect(await screen.findByText(/Some data could not be loaded.*Linked equipment/i)).toBeTruthy();
+
+  // Inline equipment load failure notice inside dialog when adding a Unit
+  await user.click(screen.getByRole("button", { name: "Row actions for 1" }));
+  await user.click(await screen.findByText("Add child"));
+  const unitDlg = within(await screen.findByRole("dialog"));
+  await user.selectOptions(unitDlg.getByRole("combobox", { name: /Level/i }), "Unit");
+  expect(await unitDlg.findByText(/Could not load the equipment list/i)).toBeTruthy();
+  await user.click(unitDlg.getByRole("button", { name: "Cancel" }));
 
   await user.click(screen.getByRole("button", { name: "Row actions for 2" }));
   await user.click(await screen.findByText("Deactivate"));
@@ -119,7 +131,7 @@ it("creates a unit location with equipment link", async () => {
   await user.type(dialog.getByRole("textbox", { name: /Code/i }), "UN-01");
   await user.type(dialog.getByRole("textbox", { name: /Name/i }), "Freezer 1");
   await user.selectOptions(dialog.getByRole("combobox", { name: /Linked equipment/i }), "9");
-  await user.click(dialog.getByRole("button", { name: "Save" }));
+  await user.click(dialog.getByRole("button", { name: "Create location" }));
 
   expect(create).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -159,7 +171,7 @@ it("updates location with If-Match version, enforces Cancel focus / no Enter sub
   const nameInput = editDialog.getByRole("textbox", { name: /Name/i });
   await user.clear(nameInput);
   await user.type(nameInput, "Box A Updated");
-  await user.click(editDialog.getByRole("button", { name: "Save" }));
+  await user.click(editDialog.getByRole("button", { name: "Update location" }));
   expect(update).toHaveBeenCalledWith(2, 3, expect.objectContaining({ name: "Box A Updated" }));
 
   // Deactivate: Cancel auto-focused and Enter in reason input does NOT submit

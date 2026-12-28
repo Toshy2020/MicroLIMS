@@ -430,8 +430,8 @@ describe("Round 3 (point 9) — NewSampleDialog and TitrantStandardizationDialog
     await user.type(await screen.findByLabelText(/weight.*mg/i), "5");
     await user.type(screen.getByLabelText(/titrant vol/i), "10");
     await user.click(screen.getByRole("button", { name: /sign.*submit/i }));
-    await user.type(await screen.findByLabelText(/Password/i), "pw-123");
-    await user.click(screen.getByRole("button", { name: /^Sign$/i }));
+    await user.type(await screen.findByLabelText(/^Password/), "pw-123");
+    await user.click(screen.getByRole("button", { name: /^Sign and submit$/i }));
 
     await waitFor(() => {
       expect(SolutionPreparationService.standardize).toHaveBeenCalledTimes(1);

@@ -210,7 +210,7 @@ const candidates: OverrideCandidate[] = [
 ];
 
 describe("Competency regulated actions characterization", () => {
-  it("GMP DEFECT (pinned): override uses client i18n meaning instead of /signature-meanings, sends exact payload and displays self-override refusal after 60s", async () => {
+  it("override uses /signature-meanings (blocks Sign until loaded), sends exact payload and displays self-override refusal after 60s", async () => {
     useRefusalClock();
     const { requests, writes, deferredMeanings } = setupAdapter({
       deferMeanings: true
@@ -236,25 +236,30 @@ describe("Competency regulated actions characterization", () => {
     await user.type(reasonInput, "   ");
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
     expect(await screen.findByText("Override reason is required.")).toBeTruthy();
-    expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull();
 
     await user.clear(reasonInput);
     await user.type(reasonInput, "  Self override check  ");
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
 
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-    // Override never requests the catalogue, even when the adapter would supply a blank entry.
-    expect(sigDialog.getByRole("alert").textContent).toBe("Competency override");
+    const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+    await waitFor(() => expect(deferredMeanings).toHaveLength(1));
 
     const passInput = sigDialog.getByLabelText(/^Password/) as HTMLInputElement;
     expect(passInput.getAttribute("autocomplete")).toBe("current-password");
     await user.click(passInput);
     await user.paste("head-pass");
     expect(passInput.value).toBe("head-pass");
-    expect(deferredMeanings).toHaveLength(0);
-    expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", false);
+    // Sign stays disabled while the server sentence has not loaded.
+    expect(sigDialog.getByRole("button", { name: "Sign and grant override" })).toHaveProperty("disabled", true);
     expect(requests).toEqual([]);
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+
+    await act(async () => {
+      deferredMeanings[0]({ CompetencyOverride: "I grant a one-time competency override for this test order, for the reason stated." });
+    });
+    expect(await sigDialog.findByText("I grant a one-time competency override for this test order, for the reason stated.")).toBeTruthy();
+    expect(sigDialog.getByRole("button", { name: "Sign and grant override" })).toHaveProperty("disabled", false);
+    await user.click(sigDialog.getByRole("button", { name: "Sign and grant override" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -268,7 +273,7 @@ describe("Competency regulated actions characterization", () => {
       }
     });
     expect(requests[0].headers["If-Match"]).toBeUndefined();
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /Electronic signature/i })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(sigDialog.queryByText("You cannot override your own competency.")).toBeNull();
     expect(onGranted).not.toHaveBeenCalled();
@@ -296,7 +301,9 @@ describe("Competency regulated actions characterization", () => {
     ["Competency.OverrideConcurrencyConflict", "The test changed. Refresh and try again."]
   ])("override pins server refusal %s after 60s with password cleared and zero retry", async (code, message) => {
     useRefusalClock();
-    const { requests, writes } = setupAdapter();
+    const { requests, writes } = setupAdapter({
+      meanings: { CompetencyOverride: "I grant a one-time competency override for this test order, for the reason stated." }
+    });
     const onGranted = vi.fn();
     const user = makeUser();
 
@@ -314,9 +321,10 @@ describe("Competency regulated actions characterization", () => {
 
     await user.type(screen.getByRole("textbox", { name: /Reason for override/i }), "Valid reason");
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+    await sigDialog.findByText("I grant a one-time competency override for this test order, for the reason stated.");
     await user.type(sigDialog.getByLabelText(/^Password/), "secret-123");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and grant override" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -326,7 +334,7 @@ describe("Competency regulated actions characterization", () => {
       body: { analystUserId: 14, reason: "Valid reason", password: "secret-123" }
     });
     expect(requests[0].headers["If-Match"]).toBeUndefined();
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /Electronic signature/i })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(sigDialog.queryByText(message)).toBeNull();
     expect(onGranted).not.toHaveBeenCalled();
@@ -343,7 +351,9 @@ describe("Competency regulated actions characterization", () => {
 
   it("override pins 2000/2001-char reason boundary: 2000 succeeds and 2001 is sent to server and refused with OverrideReasonRequired", async () => {
     useRefusalClock();
-    const { requests, writes } = setupAdapter();
+    const { requests, writes } = setupAdapter({
+      meanings: { CompetencyOverride: "I grant a one-time competency override for this test order, for the reason stated." }
+    });
     const onGranted = vi.fn();
     const onClose = vi.fn();
     const user = makeUser();
@@ -365,9 +375,10 @@ describe("Competency regulated actions characterization", () => {
     await user.click(reasonInput);
     await user.paste(reason2000);
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
-    const sig2000 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sig2000 = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+    await sig2000.findByText("I grant a one-time competency override for this test order, for the reason stated.");
     await user.type(sig2000.getByLabelText(/^Password/), "head-pass");
-    await user.click(sig2000.getByRole("button", { name: "Sign" }));
+    await user.click(sig2000.getByRole("button", { name: "Sign and grant override" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -383,7 +394,9 @@ describe("Competency regulated actions characterization", () => {
     cleanup();
     startNewLabsSession();
 
-    const over = setupAdapter();
+    const over = setupAdapter({
+      meanings: { CompetencyOverride: "I grant a one-time competency override for this test order, for the reason stated." }
+    });
     const onGrantedOver = vi.fn();
     const reason2001 = "y".repeat(2001);
     mountTree(
@@ -402,9 +415,10 @@ describe("Competency regulated actions characterization", () => {
     await user.click(overInput);
     await user.paste(reason2001);
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
-    const sig2001 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sig2001 = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+    await sig2001.findByText("I grant a one-time competency override for this test order, for the reason stated.");
     await user.type(sig2001.getByLabelText(/^Password/), "head-pass");
-    await user.click(sig2001.getByRole("button", { name: "Sign" }));
+    await user.click(sig2001.getByRole("button", { name: "Sign and grant override" }));
 
     await waitFor(() => expect(over.requests).toHaveLength(1));
     expect(over.requests[0]).toStrictEqual({
@@ -424,7 +438,9 @@ describe("Competency regulated actions characterization", () => {
   });
 
   it("override resolves server-returned overrideId and closes only after response", async () => {
-    const { requests, writes } = setupAdapter();
+    const { requests, writes } = setupAdapter({
+      meanings: { CompetencyOverride: "I grant a one-time competency override for this test order, for the reason stated." }
+    });
     const onGranted = vi.fn();
     const onClose = vi.fn();
     const user = makeUser();
@@ -443,9 +459,10 @@ describe("Competency regulated actions characterization", () => {
 
     await user.type(screen.getByRole("textbox", { name: /Reason for override/i }), "Supervised bench run");
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+    await sigDialog.findByText("I grant a one-time competency override for this test order, for the reason stated.");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and grant override" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -455,7 +472,7 @@ describe("Competency regulated actions characterization", () => {
       body: { analystUserId: 14, reason: "Supervised bench run", password: "head-pass" }
     });
     expect(requests[0].headers["If-Match"]).toBeUndefined();
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /Electronic signature/i })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(onGranted).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
@@ -507,7 +524,7 @@ describe("Competency regulated actions characterization", () => {
     await user.type(dateInput, rejectedDay);
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
     expect(await screen.findByText("Qualified-on date cannot be in the future.")).toBeInstanceOf(HTMLElement);
-    expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull();
     expect(requests).toEqual([]);
     await user.clear(dateInput);
     await user.type(dateInput, localDay);
@@ -516,10 +533,10 @@ describe("Competency regulated actions characterization", () => {
     await user.upload(screen.getByLabelText(/Attachments/i), file);
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
 
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-    await waitFor(() => expect(sigDialog.getByRole("alert").textContent).toBe("Analyst qualified (server)"));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+    await waitFor(() => expect(sigDialog.getByText("Analyst qualified (server)")).toBeTruthy());
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and qualify" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0].method).toBe("post");
@@ -536,7 +553,7 @@ describe("Competency regulated actions characterization", () => {
       ["Password", "head-pass"],
       ["Attachments", "File(cert.pdf,application/pdf)"]
     ]);
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /Electronic signature/i })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(onQualified).not.toHaveBeenCalled();
 
@@ -578,10 +595,10 @@ describe("Competency regulated actions characterization", () => {
     await user.type(dateInput, "2026-11-15");
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
 
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-    await waitFor(() => expect(sigDialog.getByRole("alert").textContent).toBe("Analyst qualified (server)"));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+    await waitFor(() => expect(sigDialog.getByText("Analyst qualified (server)")).toBeTruthy());
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and qualify" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0].method).toBe("post");
@@ -596,7 +613,7 @@ describe("Competency regulated actions characterization", () => {
       ["QualifiedOn", "2026-11-15"],
       ["Password", "head-pass"]
     ]);
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /Electronic signature/i })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(onQualified).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
@@ -650,7 +667,7 @@ describe("Competency regulated actions characterization", () => {
     await user.type(screen.getByRole("textbox", { name: /Evidence/i }), "Observed run");
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
 
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
     await waitFor(() => expect(deferredMeanings).toHaveLength(1));
 
     await act(async () => {
@@ -663,7 +680,7 @@ describe("Competency regulated actions characterization", () => {
       )
     );
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+    expect(sigDialog.getByRole("button", { name: "Sign and qualify" })).toHaveProperty("disabled", true);
     expect(requests).toEqual([]);
   });
 
@@ -685,7 +702,7 @@ describe("Competency regulated actions characterization", () => {
         await user.click(await screen.findByRole("button", { name: "Turn Gate On" }));
       }
 
-      const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+      const signature = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
       await waitFor(() => expect(deferredMeanings).toHaveLength(1));
       await act(async () => deferredMeanings[0]({ [meaning]: "  " }));
       await user.type(signature.getByRole("textbox", {
@@ -695,7 +712,7 @@ describe("Competency regulated actions characterization", () => {
       expect(signature.getByRole("alert").textContent).toContain(
         "The recorded signature statement is unavailable. Close and reload before signing."
       );
-      expect(signature.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+      expect(signature.getByRole("button", { name: withdraw ? "Sign and withdraw" : "Sign and turn on" })).toHaveProperty("disabled", true);
       expect(requests).toEqual([]);
     }
   );
@@ -720,17 +737,17 @@ describe("Competency regulated actions characterization", () => {
       />
     );
 
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
     await waitFor(() =>
-      expect(sigDialog.getByRole("alert").textContent).toBe("Analyst qualification withdrawn (server)")
+      expect(sigDialog.getByText("Analyst qualification withdrawn (server)")).toBeTruthy()
     );
     await user.type(sigDialog.getByRole("textbox", { name: /Reason for withdrawal/i }), "   ");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+    expect(sigDialog.getByRole("button", { name: "Sign and withdraw" })).toHaveProperty("disabled", true);
 
     await user.clear(sigDialog.getByRole("textbox", { name: /Reason for withdrawal/i }));
     await user.type(sigDialog.getByRole("textbox", { name: /Reason for withdrawal/i }), "  SOP revised  ");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and withdraw" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -739,7 +756,7 @@ describe("Competency regulated actions characterization", () => {
       headers: { ...standardHeaders, "If-Match": '"9"' },
       body: { reason: "SOP revised", password: "head-pass" }
     });
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /Electronic signature/i })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(sigDialog.queryByText("The qualification has already been withdrawn.")).toBeNull();
     expect(onWithdrawn).not.toHaveBeenCalled();
@@ -775,13 +792,13 @@ describe("Competency regulated actions characterization", () => {
       />
     );
 
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
     await waitFor(() =>
-      expect(sigDialog.getByRole("alert").textContent).toBe("Analyst qualification withdrawn (server)")
+      expect(sigDialog.getByText("Analyst qualification withdrawn (server)")).toBeTruthy()
     );
     await user.type(sigDialog.getByRole("textbox", { name: /Reason for withdrawal/i }), "  Analyst transferred  ");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and withdraw" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -790,7 +807,7 @@ describe("Competency regulated actions characterization", () => {
       headers: { ...standardHeaders, "If-Match": '"12"' },
       body: { reason: "Analyst transferred", password: "head-pass" }
     });
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /Electronic signature/i })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(onWithdrawn).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
@@ -867,17 +884,17 @@ describe("Competency regulated actions characterization", () => {
     expect(await screen.findByText("Gate Disabled")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Turn Gate On" }));
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
     await waitFor(() =>
-      expect(sigDialog.getByRole("alert").textContent).toBe("Competency gate changed (server)")
+      expect(sigDialog.getByText("Competency gate changed (server)")).toBeTruthy()
     );
     await user.type(sigDialog.getByRole("textbox", { name: /Reason for changing gate/i }), "   ");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+    expect(sigDialog.getByRole("button", { name: "Sign and turn on" })).toHaveProperty("disabled", true);
 
     await user.clear(sigDialog.getByRole("textbox", { name: /Reason for changing gate/i }));
     await user.type(sigDialog.getByRole("textbox", { name: /Reason for changing gate/i }), " Go-live enforcement ");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and turn on" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -887,14 +904,14 @@ describe("Competency regulated actions characterization", () => {
       body: { enabled: true, reason: "Go-live enforcement", password: "head-pass", expectedVersion: 2 }
     });
     expect(requests[0].headers["If-Match"]).toBeUndefined();
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /Electronic signature/i })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(screen.getByText("Gate Disabled")).toBeTruthy();
     expect(screen.queryByText("Gate Enabled")).toBeNull();
 
     writes[0](200, { data: updatedGate });
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull()
+      expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull()
     );
     expect(await screen.findByText("Gate Enabled")).toBeTruthy();
     expect(screen.getByText("Last changed by Hana Head on 30 Nov 2026, 23:30 UTC")).toBeInstanceOf(HTMLElement);
@@ -946,13 +963,13 @@ describe("Competency regulated actions characterization", () => {
     expect(await screen.findByText("Gate Disabled")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Turn Gate On" }));
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
     await waitFor(() =>
-      expect(sigDialog.getByRole("alert").textContent).toBe("Competency gate changed (server)")
+      expect(sigDialog.getByText("Competency gate changed (server)")).toBeTruthy()
     );
     await user.type(sigDialog.getByRole("textbox", { name: /Reason for changing gate/i }), "Go-live enforcement");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and turn on" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -962,7 +979,7 @@ describe("Competency regulated actions characterization", () => {
       body: { enabled: true, reason: "Go-live enforcement", password: "head-pass", expectedVersion: 2 }
     });
     expect(requests[0].headers["If-Match"]).toBeUndefined();
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /Electronic signature/i })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(onChanged).not.toHaveBeenCalled();
 

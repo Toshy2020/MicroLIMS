@@ -19,15 +19,30 @@ afterEach(cleanup);
 
 it("shows the recorded meaning and the details of the action", async () => {
   const user = userEvent.setup();
-  const run = { id: 1, status: "Open", evidence: [], calibration: { status: "Pending", elements: [] }, canConfirmCalibration: true } as unknown as IcpRunDto;
+  const run = {
+    id: 1,
+    code: "ICP-RUN-1",
+    equipmentCode: "ICP-01",
+    equipmentName: "Avio 500",
+    status: "Open",
+    evidence: [],
+    calibration: { code: "CAL-1", status: "Pending", elements: [{ id: 1, symbol: "As", correlationR: 0.9998, passed: true }] },
+    canConfirmCalibration: true
+  } as unknown as IcpRunDto;
   render(
     <MemoryRouter><AuthProvider><PinnedLightTheme>
       <IcpCalibrationPanel run={run} canOperate onRunUpdated={vi.fn()} />
     </PinnedLightTheme></AuthProvider></MemoryRouter>
   );
   await user.click(screen.getByRole("button", { name: /confirm calibration/i }));
-  expect((await screen.findByText("Recorded SuitabilityRunPerformed")).closest('[role="alert"]')).toBeTruthy();
-  expect(screen.getByText("I confirm the ICP-OES is calibrated and ready for testing.").closest('[role="alert"]')).toBeNull();
+  const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Confirm calibration$/ });
+  expect(dialog.textContent).toContain("Recorded SuitabilityRunPerformed");
+  expect(dialog.textContent).toContain("ICP-RUN-1");
+  expect(dialog.textContent).toContain("CAL-1");
+  expect(dialog.textContent).toContain("ICP-01: Avio 500");
+  expect(dialog.textContent).toContain("As (0.9998)");
+  expect(dialog.textContent).not.toContain("I confirm the ICP-OES is calibrated");
+  expect(screen.getByRole("button", { name: "Sign and confirm" })).toBeTruthy();
 });
 
 it("renders Confirmed calibration as green with a tick via IcpStatusBadge", () => {

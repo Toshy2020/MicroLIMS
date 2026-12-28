@@ -39,9 +39,9 @@ public record AssignAnalystRequest(int? AnalystUserId, string? Reason);
 
 public record AssignTestAnalystsRequest(List<TestAnalystAssignment> Assignments, string? Reason);
 
-public record VoidSampleRequest(string Reason, string Password, PostDecisionApproval? QaApproval = null);
+public record VoidSampleRequest(string Reason, string Password, string? ExpectedMeaning = null);
 
-public record AddLaboratoryRequest(int SectionId, string Password, string Reason, PostDecisionApproval? QaApproval = null);
+public record AddLaboratoryRequest(int SectionId, string Password, string Reason, string? ExpectedMeaning = null);
 
 public record SelectSampleTestsRequest(List<string> TestCodes, string Password, string? Comment);
 
@@ -175,14 +175,59 @@ public class SampleController : ControllerBase
         return Ok(ApiResponse<object>.Ok(sample));
     }
 
+    // Matches the exact permission and scope rules of each corresponding submit endpoint:
+    // - Void / CustomerChange: SamplesCorrect + EnsureSampleAccessAsync
+    // - Reopen (AddLaboratory): SamplesReceive only, no EnsureSampleAccessAsync (CONF-062)
+    // An identity replacement has no preview here: its screen reads it with the isolate (ReadReplacementContextAsync).
+    [HttpGet("{id}/change-approval")]
+    public async Task<IActionResult> GetChangeApproval(
+        int id,
+        [FromQuery] PostDecisionChangeKind kind,
+        [FromServices] PermissionService permissions,
+        [FromServices] MicroLIMS.Application.Services.SignatureRequests.SignatureRequestService signatureRequests,
+        CancellationToken ct = default)
+    {
+        switch (kind)
+        {
+            case PostDecisionChangeKind.Void:
+            case PostDecisionChangeKind.CustomerChange:
+                if (!await permissions.UserHasPermissionAsync(CurrentUserId, PermissionConstants.SamplesCorrect, ct))
+                    return Forbid();
+                await _scopeService.EnsureSampleAccessAsync(CurrentUserId, id, ct: ct);
+                break;
+
+            case PostDecisionChangeKind.Reopen:
+                if (!await permissions.UserHasPermissionAsync(CurrentUserId, PermissionConstants.SamplesReceive, ct))
+                    return Forbid();
+                break;
+
+            default:
+                return BadRequest(ApiResponse<object>.Fail("Unsupported change kind."));
+        }
+
+        return Ok(ApiResponse<object>.Ok(
+            await signatureRequests.GetSampleChangeApprovalPreviewAsync(id, kind, ct)));
+    }
+
     [HttpPost("{id}/void")]
     [Authorize(Policy = PermissionConstants.SamplesCorrect)]
     public async Task<IActionResult> Void(int id, [FromBody] VoidSampleRequest request, CancellationToken ct = default)
     {
-        await _scopeService.EnsureSampleAccessAsync(CurrentUserId, id, ct);
-        var sample = await _correctionService.VoidAsync(
-            id, request.Reason, request.Password, CurrentUserId, HttpContext.Connection.RemoteIpAddress?.ToString(), ct, request.QaApproval);
-        return Ok(ApiResponse<object>.Ok(sample));
+        await _scopeService.EnsureSampleAccessAsync(CurrentUserId, id, ct: ct);
+        var outcome = await _correctionService.VoidAsync(
+            id, request.Reason, request.Password, CurrentUserId, HttpContext.Connection.RemoteIpAddress?.ToString(), ct,
+            request.ExpectedMeaning);
+        if (outcome.Waiting)
+        {
+            return StatusCode(StatusCodes.Status202Accepted, ApiResponse<object>.Ok(new
+            {
+                status = "Waiting",
+                requestId = outcome.Request!.Id,
+                deliveryWarning = outcome.Request.DeliveryWarning,
+                request = outcome.Request
+            }));
+        }
+        return Ok(ApiResponse<object>.Ok(outcome.Sample!));
     }
 
     // Periodic retest: the tests of the laboratories still pending; canSelect marks those the caller may choose
@@ -209,8 +254,18 @@ public class SampleController : ControllerBase
     [Authorize(Policy = PermissionConstants.SamplesReceive)]
     public async Task<IActionResult> AddLaboratory(int id, AddLaboratoryRequest request, CancellationToken ct = default)
     {
-        await _addLaboratory.AddAsync(id, request.SectionId, CurrentUserId, request.Password, request.Reason,
-            HttpContext.Connection.RemoteIpAddress?.ToString(), request.QaApproval, ct);
+        var outcome = await _addLaboratory.AddAsync(id, request.SectionId, CurrentUserId, request.Password, request.Reason,
+            HttpContext.Connection.RemoteIpAddress?.ToString(), ct, request.ExpectedMeaning);
+        if (outcome.Waiting)
+        {
+            return StatusCode(StatusCodes.Status202Accepted, ApiResponse<object>.Ok(new
+            {
+                status = "Waiting",
+                requestId = outcome.Request!.Id,
+                deliveryWarning = outcome.Request.DeliveryWarning,
+                request = outcome.Request
+            }));
+        }
         return Ok(ApiResponse<object>.Ok(new { }));
     }
 }

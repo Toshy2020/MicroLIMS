@@ -1,34 +1,20 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
-import {
-  Paper, TextField, Button, Stack, Typography, Alert, Box, Link,
-  List, ListItem, ListItemIcon, ListItemText, IconButton, InputAdornment
-} from "@mui/material";
-import { visuallyHidden } from "@mui/utils";
-import LockResetIcon from "@mui/icons-material/LockReset";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import CancelIcon from "@mui/icons-material/Cancel";
-import RemoveIcon from "@mui/icons-material/Remove";
-import Visibility from "@mui/icons-material/Visibility";
-import VisibilityOff from "@mui/icons-material/VisibilityOff";
+import { Alert, Box, Button, Link, Stack, TextField, Typography } from "@mui/material";
 import { authenticationService } from "../modules/authentication/services/authenticationService";
+import { PASSWORD_POLICY_RULES, PasswordPolicyChecklist } from "../modules/authentication/components/PasswordPolicyChecklist";
+import { PasswordField } from "../modules/authentication/components/PasswordField";
+import { PasswordErrorSummary, type PasswordErrorItem } from "../modules/authentication/components/PasswordErrorSummary";
+import { SignInFrame, SIGN_IN_LINK_SX } from "../modules/authentication/components/SignInFrame";
+import { monospaceFontFamily } from "../theme/palette";
 import { useTranslation } from "../i18n";
 import { serverMessage } from "../utils/errorMessage";
+import { errorsByField } from "../utils/fieldErrors";
 
 const RECOVERY_CODE_PLACEHOLDER = "XXXX-XXXX-XXXX";
 
-const POLICY_RULES: { key: "minLength" | "uppercase" | "lowercase" | "digit" | "special"; test: (pw: string) => boolean }[] = [
-  { key: "minLength", test: (pw) => pw.length >= 8 },
-  { key: "uppercase", test: (pw) => /[A-Z]/.test(pw) },
-  { key: "lowercase", test: (pw) => /[a-z]/.test(pw) },
-  { key: "digit", test: (pw) => /[0-9]/.test(pw) },
-  { key: "special", test: (pw) => /[^a-zA-Z0-9]/.test(pw) }
-];
-
-function ruleState(met: boolean, blurred: boolean, pw: string): "met" | "failed" | "pending" {
-  if (met) return "met";
-  return blurred && pw ? "failed" : "pending";
-}
+type Field = "username" | "recoveryCode" | "newPassword" | "confirm";
+type ServerFields = Partial<Record<Exclude<Field, "confirm">, string>>;
 
 export function AdminPasswordRecovery() {
   const { t } = useTranslation("account");
@@ -37,32 +23,66 @@ export function AdminPasswordRecovery() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [newPasswordBlurred, setNewPasswordBlurred] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  // Field errors: the policy one after a refused submit, the others only when the server names the field.
+  const [attempted, setAttempted] = useState(false);
+  const [serverFields, setServerFields] = useState<ServerFields>({});
+  const [summaryWanted, setSummaryWanted] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<{ target: Field | "summary" } | null>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const newRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLInputElement>(null);
+  const summaryRef = useRef<HTMLDivElement>(null);
 
-  const failedRules = POLICY_RULES.filter((rule) => !rule.test(newPassword));
+  useEffect(() => {
+    document.title = t("adminRecovery.documentTitle");
+  }, [t]);
+
+  const failedRules = PASSWORD_POLICY_RULES.filter((rule) => !rule.test(newPassword));
+  const mismatch = confirmPassword.length > 0 && confirmPassword !== newPassword;
+  const newError = serverFields.newPassword ?? (attempted && failedRules.length > 0 ? t("adminRecovery.policyNotMet") : undefined);
+  const confirmError = mismatch ? t("adminRecovery.passwordsDoNotMatch") : undefined;
+  const codeHint = t("adminRecovery.recoveryCodeHelper");
+
+  const summaryItems: PasswordErrorItem[] = [];
+  if (serverFields.username) summaryItems.push({ key: "username", message: serverFields.username, focus: () => usernameRef.current?.focus() });
+  if (serverFields.recoveryCode) summaryItems.push({ key: "recoveryCode", message: serverFields.recoveryCode, focus: () => codeRef.current?.focus() });
+  if (newError) summaryItems.push({ key: "newPassword", message: newError, focus: () => newRef.current?.focus() });
+  if (confirmError) summaryItems.push({ key: "confirm", message: t("adminRecovery.mismatch"), focus: () => confirmRef.current?.focus() });
+
+  // Runs after the render that shows the errors, so the field already names its own message.
+  useEffect(() => {
+    if (!focusRequest) return;
+    const refs = { username: usernameRef, recoveryCode: codeRef, newPassword: newRef, confirm: confirmRef, summary: summaryRef };
+    refs[focusRequest.target].current?.focus();
+  }, [focusRequest]);
+
+  // One wrong field takes the focus; with several, the summary that lists them does.
+  const focusFirstProblem = (wrong: Field[]) => {
+    setSummaryWanted(wrong.length > 1);
+    setFocusRequest({ target: wrong.length > 1 ? "summary" : wrong[0] });
+  };
+
+  const edit = (field: keyof ServerFields, set: (value: string) => void) => (value: string) => {
+    set(value);
+    setServerFields((prev) => ({ ...prev, [field]: undefined }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setServerFields({});
+    setAttempted(true);
+    setSummaryWanted(false);
 
-    if (!username || !recoveryCode || !newPassword || !confirmPassword) {
-      setError(t("adminRecovery.allFieldsRequired"));
-      return;
-    }
-
-    if (failedRules.length > 0) {
-      setNewPasswordBlurred(true);
-      setError(t("adminRecovery.policyNotMet"));
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setError(t("adminRecovery.mismatch"));
+    const wrong: Field[] = [];
+    if (failedRules.length > 0) wrong.push("newPassword");
+    if (newPassword !== confirmPassword) wrong.push("confirm");
+    if (wrong.length > 0) {
+      focusFirstProblem(wrong);
       return;
     }
 
@@ -71,180 +91,99 @@ export function AdminPasswordRecovery() {
       await authenticationService.confirmAdminPasswordRecovery(username, recoveryCode, newPassword);
       setSuccess(true);
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? t("adminRecovery.recoveryFailed"));
+      // A refusal goes to a field only when the server names it; otherwise it stays above the form.
+      const byField = errorsByField(err);
+      const named = (["username", "recoveryCode", "newPassword"] as const).filter((field) => byField[field]);
+      if (named.length > 0) {
+        setServerFields(Object.fromEntries(named.map((field) => [field, byField[field]])));
+        focusFirstProblem(named);
+      } else {
+        setError(serverMessage(err) ?? t("adminRecovery.recoveryFailed"));
+      }
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Box sx={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", bgcolor: "background.default", p: 2 }}>
-      <Paper sx={{ p: 4, maxWidth: 460, width: "100%", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
-        <Stack spacing={3}>
-          <Stack
-            spacing={1}
-            sx={{
-              alignItems: "center",
-              textAlign: "center"
-            }}>
-            <LockResetIcon color="primary" sx={{ fontSize: 48 }} />
-            <Typography variant="h5" sx={{
-              fontWeight: 700
-            }}>
-              {t("adminRecovery.title")}
-            </Typography>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
-              {t("adminRecovery.subtitle")}
-            </Typography>
-          </Stack>
+    <SignInFrame>
+      <Stack spacing={2}>
+        <Box sx={{ mb: 1 }}>
+          <Typography component="h1" sx={{ fontSize: 24, fontWeight: 700 }}>
+            {t("adminRecovery.title")}
+          </Typography>
+          <Typography sx={{ mt: 0.5, fontSize: 14, color: "text.secondary" }}>
+            {t("adminRecovery.subtitle")}
+          </Typography>
+        </Box>
 
-          {error && <Alert severity="error">{error}</Alert>}
-          {success ? (
-            <Stack spacing={2} sx={{
-              textAlign: "center"
-            }}>
-              <Alert severity="success">
-                {t("adminRecovery.successMessage")}
-              </Alert>
-              <Button component={RouterLink} to="/login" variant="contained">
-                {t("adminRecovery.goToLogin")}
+        {success ? (
+          <>
+            <Alert severity="success">{t("adminRecovery.successMessage")}</Alert>
+            <Button component={RouterLink} to="/login" variant="contained" size="large">
+              {t("adminRecovery.goToLogin")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Box component="form" onSubmit={handleSubmit} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              {error && <Alert severity="error">{error}</Alert>}
+              {summaryWanted && summaryItems.length > 0 && <PasswordErrorSummary ref={summaryRef} items={summaryItems} />}
+              <TextField
+                label={t("adminRecovery.username")}
+                value={username}
+                onChange={(e) => edit("username", setUsername)(e.target.value)}
+                error={Boolean(serverFields.username)}
+                helperText={serverFields.username}
+                inputRef={usernameRef}
+                required
+              />
+              <TextField
+                label={t("adminRecovery.recoveryCodeLabel")}
+                placeholder={RECOVERY_CODE_PLACEHOLDER}
+                value={recoveryCode}
+                onChange={(e) => edit("recoveryCode", setRecoveryCode)(e.target.value)}
+                error={Boolean(serverFields.recoveryCode)}
+                helperText={[serverFields.recoveryCode, codeHint].filter(Boolean).join(" ")}
+                inputRef={codeRef}
+                required
+                slotProps={{
+                  htmlInput: { autoComplete: "off", spellCheck: false },
+                  input: { sx: { fontFamily: monospaceFontFamily } }
+                }}
+              />
+              <PasswordField
+                label={t("adminRecovery.newPassword")}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={edit("newPassword", setNewPassword)}
+                onBlur={() => setNewPasswordBlurred(true)}
+                error={newError}
+                inputRef={newRef}
+              />
+              <PasswordField
+                label={t("adminRecovery.confirmNewPassword")}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={setConfirmPassword}
+                error={confirmError}
+                inputRef={confirmRef}
+              />
+
+              <PasswordPolicyChecklist password={newPassword} blurred={newPasswordBlurred} />
+
+              <Button type="submit" variant="contained" size="large" disabled={loading}>
+                {loading ? t("adminRecovery.resetting") : t("adminRecovery.submit")}
               </Button>
-            </Stack>
-          ) : (
-            <form onSubmit={handleSubmit}>
-              <Stack spacing={2}>
-                <TextField
-                  label={t("adminRecovery.username")}
-                  size="small"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  fullWidth
-                  required
-                />
-                <TextField
-                  label={t("adminRecovery.recoveryCodeLabel")}
-                  size="small"
-                  placeholder={RECOVERY_CODE_PLACEHOLDER}
-                  value={recoveryCode}
-                  onChange={(e) => setRecoveryCode(e.target.value)}
-                  fullWidth
-                  required
-                  helperText={t("adminRecovery.recoveryCodeHelper")}
-                />
-                <TextField
-                  label={t("adminRecovery.newPassword")}
-                  size="small"
-                  type={showNewPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  onBlur={() => setNewPasswordBlurred(true)}
-                  fullWidth
-                  required
-                  slotProps={{
-                    input: {
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton
-                            size="small"
-                            aria-label={showNewPassword ? t("adminRecovery.hideNewPassword") : t("adminRecovery.showNewPassword")}
-                            onClick={() => setShowNewPassword((prev) => !prev)}
-                            edge="end"
-                          >
-                            {showNewPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
-                          </IconButton>
-                        </InputAdornment>
-                      )
-                    }
-                  }}
-                />
-                <TextField
-                  label={t("adminRecovery.confirmNewPassword")}
-                  size="small"
-                  type={showConfirmPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  fullWidth
-                  required
-                  error={confirmPassword.length > 0 && confirmPassword !== newPassword}
-                  helperText={confirmPassword.length > 0 && confirmPassword !== newPassword ? t("adminRecovery.passwordsDoNotMatch") : undefined}
-                  slotProps={{
-                    input: {
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton
-                            size="small"
-                            aria-label={showConfirmPassword ? t("adminRecovery.hideConfirmPassword") : t("adminRecovery.showConfirmPassword")}
-                            onClick={() => setShowConfirmPassword((prev) => !prev)}
-                            edge="end"
-                          >
-                            {showConfirmPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
-                          </IconButton>
-                        </InputAdornment>
-                      )
-                    }
-                  }}
-                />
-
-                <Box>
-                  <Typography sx={{ fontSize: 12, color: "text.secondary", mb: 0.5 }}>{t("adminRecovery.policyHeading")}</Typography>
-                  <List dense disablePadding aria-label={t("adminRecovery.policyAria")} aria-live="polite">
-                    {POLICY_RULES.map((rule) => {
-                      const met = rule.test(newPassword);
-                      const state = ruleState(met, newPasswordBlurred, newPassword);
-                      const statusDesc = state === "met" ? t("adminRecovery.statusMet") : state === "failed" ? t("adminRecovery.statusFailed") : t("adminRecovery.statusPending");
-                      return (
-                        <ListItem key={rule.key} disableGutters disablePadding>
-                          <ListItemIcon sx={{ minWidth: 28 }}>
-                            {state === "met" && <CheckCircleIcon fontSize="small" color="success" titleAccess={t("adminRecovery.iconMet")} />}
-                            {state === "failed" && <CancelIcon fontSize="small" color="error" titleAccess={t("adminRecovery.iconFailed")} />}
-                            {state === "pending" && <RemoveIcon fontSize="small" sx={{ color: "text.disabled" }} titleAccess={t("adminRecovery.iconPending")} />}
-                          </ListItemIcon>
-                          <ListItemText
-                            primary={
-                              <>
-                                {t(`adminRecovery.rules.${rule.key}`)}
-                                <Box component="span" sx={visuallyHidden}>: {statusDesc}</Box>
-                              </>
-                            }
-                            slotProps={{
-                              primary: { sx: { fontSize: 13, color: state === "failed" ? "error.main" : met ? "text.primary" : "text.secondary" } }
-                            }}
-                          />
-                        </ListItem>
-                      );
-                    })}
-                  </List>
-                </Box>
-
-                <Button
-                  type="submit"
-                  variant="contained"
-                  color="primary"
-                  size="large"
-                  disabled={loading}
-                  fullWidth
-                >
-                  {loading ? t("adminRecovery.resetting") : t("adminRecovery.submit")}
-                </Button>
-              </Stack>
-            </form>
-          )}
-
-          <Box
-            sx={{
-              textAlign: "center",
-              mt: 1
-            }}>
-            <Link component={RouterLink} to="/login" variant="body2" underline="hover">
-              {t("adminRecovery.returnToLogin")}
-            </Link>
-          </Box>
-        </Stack>
-      </Paper>
-    </Box>
+            </Box>
+            <Box sx={{ textAlign: "center" }}>
+              <Link component={RouterLink} to="/login" underline="hover" sx={SIGN_IN_LINK_SX}>
+                {t("adminRecovery.returnToLogin")}
+              </Link>
+            </Box>
+          </>
+        )}
+      </Stack>
+    </SignInFrame>
   );
 }

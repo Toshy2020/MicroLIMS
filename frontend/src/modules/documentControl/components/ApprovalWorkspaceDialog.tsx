@@ -253,7 +253,7 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
                         name: dossier.activeSignature.userFullNameSnapshot,
                         username: dossier.activeSignature.usernameSnapshot,
                         role: dossier.activeSignature.roleNameSnapshot ?? dossier.activeSignature.roleSnapshot,
-                        meaning: dossier.activeSignature.meaningOfSignature,
+                        meaning: dossier.activeSignature.meaningText,
                         timestamp: new Date(dossier.activeSignature.signedAt).toUTCString()
                       }}
                       components={{ strong: <strong /> }}
@@ -499,7 +499,7 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
                         <Typography variant="caption" sx={{
                           color: "text.secondary"
                         }}>{t("approval.dossier.meaningOfSignature")}</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 700, color: "success.main" }}>{dossier.activeSignature.meaningOfSignature}</Typography>
+                        <Typography variant="body2" sx={{ fontWeight: 700, color: "success.main" }}>{dossier.activeSignature.meaningText}</Typography>
                       </Grid>
                       <Grid
                         size={{
@@ -959,15 +959,10 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
           documentCode={dossier.master.companyDocumentCode}
           documentTitle={dossier.master.title}
           revisionNumber={dossier.revision.revisionNumber}
-          signerFullName={actor.fullName ?? ""}
-          signerUsername={actor.username ?? ""}
-          signerRole={formatRoleName(actor.role, actor.roleName, t)}
           assignedApprover={dossier.task.assignedApproverUserId === (actor.userId ?? currentUserId) ? undefined : {
             fullName: dossier.task.assignedApproverFullName,
             username: dossier.task.assignedApproverUsername
           }}
-          meaning={i18n.getFixedT("en", "documentControl")("approval.signatureMeaning")}
-          meaningTranslation={t("approval.signatureMeaning")}
         />
       )}
     </Dialog>

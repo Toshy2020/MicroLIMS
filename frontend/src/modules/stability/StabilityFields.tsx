@@ -1,11 +1,14 @@
-import { useState } from "react";
-import { Alert, Box, Button, Chip, MenuItem, Skeleton, TextField, Tooltip } from "@mui/material";
+import { useId, useState } from "react";
+import { Alert, Box, Button, MenuItem, Skeleton, TextField, Tooltip } from "@mui/material";
+import { visuallyHidden } from "@mui/utils";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "../../i18n";
+import { StatusBadge } from "../../components/StatusBadge";
 import { FormDialog } from "../../components/lab/FormDialog";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { monospaceFontFamily } from "../../theme/palette";
-import { statusTone } from "../../theme/statusTokens";
+import { formatUtcDateTime } from "../../utils/formatDate";
 import { serverMessage } from "../../utils/errorMessage";
 import type { ProtocolDetail, Signature } from "../../services/stabilityService";
 
@@ -20,12 +23,7 @@ export function studyConditionLabel(condition: ProtocolDetail["conditions"][numb
 
 export function Status({ value }: { value: string }) {
   const { t } = useTranslation("stability");
-  const tone = statusTone(value === "Active" ? "StabilityActive" : value);
-  return <Chip size="small" label={t(`status.${value}`, { defaultValue: value })}
-    sx={theme => ({
-      bgcolor: theme.custom.status[tone].bg, color: theme.custom.status[tone].text,
-      border: 1, borderColor: theme.custom.status[tone].border
-    })} />;
+  return <StatusBadge status={value} label={t(`status.${value}`, { defaultValue: value })} />;
 }
 
 export function ReadState({ error, retry }: { error?: unknown; retry?: () => void }) {
@@ -37,9 +35,14 @@ export function ReadState({ error, retry }: { error?: unknown; retry?: () => voi
     : <Box role="status" aria-label={t("loading")}><Skeleton height={48} /><Skeleton height={48} /></Box>;
 }
 
-export function Ellipsis({ value }: { value: string }) {
+// A refused action stays on screen until the user dismisses it or tries again.
+export function ActionError({ message, onClose }: { message?: string; onClose: () => void }) {
+  return message ? <Alert severity="error" onClose={onClose}>{message}</Alert> : null;
+}
+
+export function Ellipsis({ value, width = 280 }: { value: string; width?: number }) {
   return <Tooltip title={value}><Box component="span" sx={{
-    display: "block", maxWidth: 280, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap"
+    display: "block", maxWidth: width, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap"
   }}>{value}</Box></Tooltip>;
 }
 
@@ -53,15 +56,15 @@ export function NumberField({ label, value, onChange, optional = false, error, h
     onChange={e => onChange(e.target.value === "" ? null : Number(e.target.value))} />;
 }
 
-export function Choice({ label, value, onChange, items, optional = false, error, helperText }: {
+export function Choice({ label, value, onChange, items, optional = false, error, helperText, emptyLabel }: {
   label: string; value: string; onChange: (next: string) => void; items: { value: string; label: string }[]; optional?: boolean;
-  error?: boolean; helperText?: string;
+  error?: boolean; helperText?: string; emptyLabel?: string;
 }) {
   const { t } = useTranslation("stability");
   return <TextField select required={!optional} label={label} value={value} onChange={e => onChange(e.target.value)}
     error={error} helperText={helperText}
     slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}>
-    <option value="">{t("select")}</option>
+    <option value="">{emptyLabel ?? t("select")}</option>
     {items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
   </TextField>;
 }
@@ -71,18 +74,20 @@ export function Signatures({ signatures }: { signatures: Signature[] }) {
   return signatures.length ? <Box component="ul">
     {signatures.map(s => <li key={s.id}>
       <strong>{s.signer}</strong>{" · "}
-      <time dateTime={s.signedAtUtc} style={numericStyle}>{t("utcTime", { time: s.signedAtUtc.replace(/T/u, " ").replace(/Z$/u, "") })}</time>
+      <time dateTime={s.signedAtUtc} style={numericStyle}>{formatUtcDateTime(s.signedAtUtc, { seconds: true })}</time>
       {" · "}{s.meaningText}{s.comment && <> · {s.comment}</>}
     </li>)}
   </Box> : <Box role="status">{t("noSignatures")}</Box>;
 }
 
-export function StabilityForm({ title, submitLabel, children, submit, close, disabled }: {
-  title: string; submitLabel: string; children: ReactNode; submit: () => Promise<void>; close: () => void; disabled?: boolean;
+// `dirty` says whether anything was entered: closing then asks first, so typed text is never lost by Escape or Cancel.
+export function StabilityForm({ title, submitLabel, children, submit, close, disabled, dirty }: {
+  title: string; submitLabel: string; children: ReactNode; submit: () => Promise<void>; close: () => void; disabled?: boolean; dirty: boolean;
 }) {
   const { t } = useTranslation("stability");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const { requestClose, confirmation } = useDiscardGuard(dirty, close);
   async function save() {
     setBusy(true);
     setError(undefined);
@@ -90,35 +95,46 @@ export function StabilityForm({ title, submitLabel, children, submit, close, dis
     catch (e) { setError(serverMessage(e) ?? t("saveError")); }
     finally { setBusy(false); }
   }
-  return <FormDialog open title={title} onClose={close} onSubmit={save} submitLabel={submitLabel}
-    submitting={busy} submitDisabled={disabled} error={error}>{children}</FormDialog>;
+  return <>
+    <FormDialog open title={title} onClose={requestClose} onSubmit={save} submitLabel={submitLabel}
+      submitting={busy} submitDisabled={disabled} error={error}>{children}</FormDialog>
+    {confirmation}
+  </>;
 }
 
-export function StudyLink({ id, number }: { id: number; number: string }) {
-  return <Button component={Link} to={protocolPath(id)} sx={idStyle}>{number}</Button>;
+export function StudyLink({ id, number, state }: { id: number; number: string; state?: unknown }) {
+  return <Button component={Link} to={protocolPath(id)} state={state} sx={{ ...idStyle, whiteSpace: "nowrap" }}>{number}</Button>;
 }
 
-export function TestChoice({ codes, selected, onChange }: {
-  codes: string[]; selected: string[]; onChange: (next: string[]) => void;
+// `name` is the accessible name where the field sits in a table row or card and must say which row it belongs to.
+export function TestChoice({ codes, selected, onChange, name, hideLabel = false }: {
+  codes: string[]; selected: string[]; onChange: (next: string[]) => void; name?: string; hideLabel?: boolean;
 }) {
   const { t } = useTranslation("stability");
+  const nameId = useId();
   if (codes.length === 0) {
-    return <TestCodes selected={selected} onChange={onChange} />;
+    return <TestCodes selected={selected} onChange={onChange} name={name} hideLabel={hideLabel} />;
   }
-  return <TextField select label={t("tests")} value={selected}
-    slotProps={{ select: { multiple: true, onChange: e => {
+  return <>
+    {name && <span id={nameId} style={visuallyHidden}>{name}</span>}
+    <TextField select size={name ? "small" : undefined} fullWidth={Boolean(name)} label={hideLabel ? undefined : t("tests")} value={selected}
+    slotProps={{ select: { multiple: true, ...(name ? { labelId: nameId } : {}), onChange: e => {
       const value = e.target.value;
       if (typeof value === "string") onChange(value.split(","));
       else if (Array.isArray(value)) onChange(value.filter((code): code is string => typeof code === "string"));
     } } }}>
     {[...new Set([...codes, ...selected])].map(code => <MenuItem key={code} value={code}>{code}</MenuItem>)}
-  </TextField>;
+    </TextField>
+  </>;
 }
 
-function TestCodes({ selected, onChange }: { selected: string[]; onChange: (next: string[]) => void }) {
+function TestCodes({ selected, onChange, name, hideLabel }: {
+  selected: string[]; onChange: (next: string[]) => void; name?: string; hideLabel?: boolean;
+}) {
   const { t } = useTranslation("stability");
   const [text, setText] = useState(selected.join(", "));
-  return <TextField label={t("tests")} helperText={t("testCodesHelp")} value={text} onChange={e => {
+  return <TextField label={hideLabel ? undefined : t("tests")} helperText={t("testCodesHelp")} value={text}
+    slotProps={{ htmlInput: { "aria-label": name } }} onChange={e => {
     setText(e.target.value);
     onChange(e.target.value.split(",").map(code => code.trim()).filter(Boolean));
   }} />;

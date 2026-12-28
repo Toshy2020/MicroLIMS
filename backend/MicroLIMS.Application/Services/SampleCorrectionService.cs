@@ -1,5 +1,6 @@
 using MicroLIMS.Application.Services.Competency;
 using MicroLIMS.Application.Services.Erp;
+using MicroLIMS.Application.Services.SignatureRequests;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
@@ -46,6 +47,8 @@ public record SampleCorrectionRequest(
 // decides which tests a sample has, so it can only change before any test
 // work exists; the tests and preparation are then rebuilt from the new item /
 // location. Once work has started it is locked.
+public sealed record SampleVoidOutcome(bool Waiting, SampleDto? Sample, SignatureRequestDto? Request);
+
 public class SampleCorrectionService
 {
     public const string CorrectedActionCode = "SampleCorrected";
@@ -59,7 +62,7 @@ public class SampleCorrectionService
     private readonly IAuditEventService _audit;
     private readonly TimeProvider _time;
     private readonly ICompetencyGuard? _competency;
-    private readonly PostDecisionCorrectionGate? _postDecisionGate;
+    private readonly SignatureRequestService? _signatureRequests;
 
     public SampleCorrectionService(
         IMicroLimsDbContext db,
@@ -67,12 +70,12 @@ public class SampleCorrectionService
         IAuditEventService audit,
         TimeProvider? timeProvider = null,
         ICompetencyGuard? competency = null,
-        PostDecisionCorrectionGate? postDecisionGate = null)
+        SignatureRequestService? signatureRequests = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
         _competency = competency;
-        _postDecisionGate = postDecisionGate;
+        _signatureRequests = signatureRequests;
         _signatures = signatures;
         _audit = audit;
     }
@@ -333,24 +336,24 @@ public class SampleCorrectionService
         return open is null ? ActionCheck.Ok : Oos.OosGate.InvestigationOpenToVoid(open);
     }
 
-    public Task<SampleDto> VoidAsync(
+    public Task<SampleVoidOutcome> VoidAsync(
         int sampleId,
         string reason,
         string password,
         int actingUserId,
         string? ipAddress,
         CancellationToken ct = default,
-        PostDecisionApproval? qaApproval = null) =>
-        UnitOfWork.RunAsync(_db, () => VoidCoreAsync(sampleId, reason, password, actingUserId, ipAddress, qaApproval, ct), ct);
+        string? expectedMeaning = null) =>
+        UnitOfWork.RunAsync(_db, () => VoidCoreAsync(sampleId, reason, password, actingUserId, ipAddress, ct, expectedMeaning), ct);
 
-    private async Task<SampleDto> VoidCoreAsync(
+    private async Task<SampleVoidOutcome> VoidCoreAsync(
         int sampleId,
         string reason,
         string password,
         int actingUserId,
         string? ipAddress,
-        PostDecisionApproval? qaApproval = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? expectedMeaning = null)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new BusinessRuleException(
@@ -369,16 +372,88 @@ public class SampleCorrectionService
 
         (await CheckVoidAsync(_db, sample, ct)).ThrowIfRefused();
 
-        // Signs first - a failed verification voids nothing.
         _db.CurrentUserId = actingUserId;
-        if (_postDecisionGate is not null)
-            await _postDecisionGate.EnsureAllowedAsync(sample.Id, PostDecisionChangeKind.Void, qaApproval, ipAddress, ct);
+        var (qaRequired, _) = await PostDecisionCorrectionGate.RequiresQaApprovalAsync(
+            _db, sample.Id, PostDecisionChangeKind.Void, null, ct);
+        PostDecisionCorrectionGate.EnsureExpectedMeaning(
+            expectedMeaning,
+            qaRequired ? SignatureMeaning.SampleVoidRequested : SignatureMeaning.SampleVoided);
 
+        if (qaRequired)
+        {
+            if (_signatureRequests is null)
+                throw new BusinessRuleException(
+                    MessageCodes.ErpCorrectionApprovalRequired,
+                    "QA approval is required to modify an ERP-linked sample after its final decision.");
+
+            // Bind to the record version the requester saw before anything is signed.
+            RecordVersion.EnsureCurrent(_db, sample);
+
+            var payload = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                previousStatus = sample.Status.ToString(),
+                sampleReferenceNumber = sample.ReferenceNumber,
+                testOrderCount = sample.TestOrders.Count(t => !t.IsSuperseded)
+            });
+            var req = await _signatureRequests.SubmitAsync(new SubmitSignatureRequestCommand(
+                Kind: SignatureRequestKind.SampleVoid,
+                EntityType: ReviewEntityTypes.Sample,
+                EntityId: sample.Id,
+                SampleId: sample.Id,
+                SectionId: null,
+                ExpectedVersion: sample.Version,
+                ProposedPayloadJson: payload,
+                SubjectSummary: sample.ReferenceNumber,
+                Reason: trimmedReason,
+                RequiredPermission: MicroLIMS.Shared.Constants.PermissionConstants.ErpApproveCorrection,
+                RequesterUserId: actingUserId,
+                Targets: [],
+                FirstSignatureMeaning: SignatureMeaning.SampleVoidRequested,
+                RequesterPassword: password,
+                ApplyErpHold: true,
+                TakeOverConfigurationHolds: true,
+                IpAddress: ipAddress), ct);
+            return new SampleVoidOutcome(Waiting: true, Sample: null, Request: req);
+        }
+
+        // Direct path (non-SAP or pre-decision): byte-for-byte unchanged.
         await _signatures.SignAsync(actingUserId, password, SignatureMeaning.SampleVoided,
             ReviewEntityTypes.Sample, sample.Id, trimmedReason, ipAddress, ct);
 
+        if (_signatureRequests is not null)
+        {
+            await _signatureRequests.MarkSiblingRequestsOutdatedForVoidAsync(
+                sample.Id, actingUserId, "Sample was voided.", exceptRequestId: null, ct);
+        }
+
+        await ApplyVoidStateAsync(_db, _audit, sample, trimmedReason, actingUserId, _time.GetUtcNow().UtcDateTime, ct);
+        var dto = await TestingWorkspaceService.ToStoredDtoAsync(_db, sample, _time.GetUtcNow().UtcDateTime, ct);
+        return new SampleVoidOutcome(Waiting: false, Sample: dto, Request: null);
+    }
+
+    internal static async Task<Sample> LoadSampleForVoidAsync(IMicroLimsDbContext db, int sampleId, CancellationToken ct) =>
+        await db.Samples
+            .Include(s => s.OriginSample)
+            .Include(s => s.Item)
+            .Include(s => s.WaterSamplingPoint)
+            .Include(s => s.Department)
+            .Include(s => s.Machine)
+            .Include(s => s.CauseOfTesting)
+            .Include(s => s.TestOrders)
+            .Include(s => s.SectionSignoffs)
+            .Include(s => s.Locations)
+            .FirstOrDefaultAsync(s => s.Id == sampleId, ct)
+        ?? throw new NotFoundException(
+            MessageCodes.SampleNotFound,
+            $"Sample {sampleId} not found.",
+            new Dictionary<string, string> { ["sampleId"] = sampleId.ToString() });
+
+    internal static async Task ApplyVoidStateAsync(
+        IMicroLimsDbContext db, IAuditEventService audit, Sample sample, string trimmedReason, int actingUserId, DateTime nowUtc, CancellationToken ct)
+    {
+        var sampleId = sample.Id;
         // From here the sample may hold Voided in the database while this void still writes about it.
-        using var voidScope = _db.OpenVoidedSampleScope(sampleId);
+        using var voidScope = db.OpenVoidedSampleScope(sampleId);
         var previousStatus = sample.Status;
         sample.Status = SampleStatus.Voided;
         // Kept so the reason still shows wherever the sample's remarks are displayed.
@@ -387,39 +462,33 @@ public class SampleCorrectionService
         // Superseded orders are already history - their retest lives on another sample.
         var voidedOrders = sample.TestOrders.Where(t => !t.IsSuperseded).ToList();
         foreach (var order in voidedOrders)
-        {
             order.Status = ApprovalStatus.Voided;
-        }
 
-        await CompetencyOverrideLifecycle.EndAsync(_db, voidedOrders, _time.GetUtcNow().UtcDateTime,
+        await CompetencyOverrideLifecycle.EndAsync(db, voidedOrders, nowUtc,
             CompetencyOverrideEndReason.Cancelled, ct);
 
         // Voiding strikes the whole sample, so every section's sign-off
         // closes with it (who reviewed/approved it stays on the row).
         foreach (var sectionId in SampleSectionRollup.SectionIds(sample))
-        {
             SampleSectionRollup.GetOrAdd(sample, sectionId).Status = SectionSignoffStatus.Voided;
-        }
 
         // Reports read the sample status off each result projection row.
-        var records = await _db.ResultRecords.Where(r => r.SampleId == sampleId).ToListAsync(ct);
+        var records = await db.ResultRecords.Where(r => r.SampleId == sampleId).ToListAsync(ct);
         foreach (var record in records)
         {
             record.SampleStatus = SampleStatus.Voided;
-            record.UpdatedAt = _time.GetUtcNow().UtcDateTime;
+            record.UpdatedAt = nowUtc;
         }
 
-        await ReviewEventLog.LogAsync(_db, ReviewEntityTypes.Sample, sampleId, actingUserId,
+        await ReviewEventLog.LogAsync(db, ReviewEntityTypes.Sample, sampleId, actingUserId,
             ReviewWorkflowEventType.SampleVoided, trimmedReason);
 
         var changes = new List<AuditFieldChange> { new("Status", previousStatus.ToString(), nameof(SampleStatus.Voided)) };
         if (voidedOrders.Count > 0)
             changes.Add(new AuditFieldChange("Tests Voided", null, TestCodes(voidedOrders)));
 
-        await _audit.RecordUserEventAsync(VoidedActionCode, AuditActionCategory.Other, ReviewEntityTypes.Sample,
+        await audit.RecordUserEventAsync(VoidedActionCode, AuditActionCategory.Other, ReviewEntityTypes.Sample,
             reason: trimmedReason, changes: changes, entityId: sampleId.ToString(), sampleId: sampleId, cancellationToken: ct);
-
-        return await TestingWorkspaceService.ToStoredDtoAsync(_db, sample, _time.GetUtcNow().UtcDateTime, ct);
     }
 
     private sealed record ItemOrLocationChange(string Field, string? PreviousName, string NewName, Item? NewItem, Action Apply);

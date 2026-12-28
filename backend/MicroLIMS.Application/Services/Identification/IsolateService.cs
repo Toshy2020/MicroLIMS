@@ -4,6 +4,7 @@ using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services.Competency;
 using MicroLIMS.Application.Services.Retention;
+using MicroLIMS.Application.Services.SignatureRequests;
 using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Exceptions;
@@ -14,7 +15,7 @@ namespace MicroLIMS.Application.Services.Identification;
 
 public sealed class IsolateService(IMicroLimsDbContext db, ILabClock clock,
     IUserSectionScopeService scope, IdentificationRecording recording,
-    ICompetencyGuard _competency, ISopRevisionCapture _sopCapture)
+    ICompetencyGuard _competency, ISopRevisionCapture _sopCapture, SignatureRequestService signatureRequests)
 {
     public async Task<IsolateDto> CreateAsync(CreateIsolateRequest request, int userId, CancellationToken ct = default)
     {
@@ -71,6 +72,9 @@ public sealed class IsolateService(IMicroLimsDbContext db, ILabClock clock,
             isolate.VoidedByUserId = userId;
             isolate.VoidReason = reason.Trim();
             await db.SaveChangesAsync(ct);
+            // A replacement of this isolate's identity can never be signed now.
+            await signatureRequests.MarkOutdatedForTargetsAsync(nameof(Isolate), [isolate.Id], userId,
+                "The isolate was voided.", ct: ct);
             return IsolateDto.From(isolate);
         }, ct);
 

@@ -75,7 +75,9 @@ describe("MfaEnrolmentPage", () => {
       "QR code to add MicroLIMS to your authenticator app"
     )) as HTMLImageElement;
     expect(img.src.startsWith("data:image/svg+xml")).toBe(true);
-    expect(container.querySelector("svg")).toBeNull();
+    // The only drawings on the page are the brand panel's own; the server's QR markup is never injected.
+    const panel = screen.getByRole("region", { name: "About MicroLIMS" });
+    expect(Array.from(container.querySelectorAll("svg")).every((svg) => panel.contains(svg))).toBe(true);
   });
 
   it("forced enrolment signs the user in after the codes step and tokens are stored only after the codes are acknowledged", async () => {

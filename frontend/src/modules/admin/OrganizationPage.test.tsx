@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 
 const auth = { permissions: ["Documents.ConfigManage", "Users.Manage"] as string[] };
-vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => auth }));
+vi.mock("../../contexts/AuthContext", () => ({ useAuth: () => auth, useOptionalAuth: () => auth }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const dc = vi.hoisted(() => ({

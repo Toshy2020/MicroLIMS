@@ -169,6 +169,84 @@ public sealed class RetentionDisposalPostgresTests(PostgresTestFixture fixture)
     }
 
     [PostgresFact]
+    public async Task Approver_from_outside_the_section_reads_what_each_item_is()
+    {
+        var w = await Scenario.SeedAsync(fixture);
+        var first = await w.RegisterAsync(fixture, await w.AddSampleAsync(fixture));
+        var second = await w.RegisterAsync(fixture, await w.AddSampleAsync(fixture));
+        var otherBatch = Scenario.Unique("LOT");
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var location = new StorageLocation
+            {
+                Code = Scenario.Unique("ROOM"), Name = Scenario.Unique("Room"), Level = StorageLevel.Room, SectionId = w.Section,
+                CreatedByUserId = w.Head, CreatedAtUtc = Scenario.Now.UtcDateTime
+            };
+            arrange.StorageLocations.Add(location);
+            await arrange.SaveChangesAsync();
+            var stored = await arrange.RetainedSamples.SingleAsync(r => r.Id == first.Id);
+            stored.LocationId = location.Id;
+            stored.Position = "A1";
+            stored.RemainingQuantity = 3.25m;
+            stored.RetentionEndDate = new DateOnly(2026, 11, 30);
+            (await arrange.RetainedSamples.SingleAsync(r => r.Id == second.Id)).RetentionEndDate = null;
+            (await arrange.Samples.SingleAsync(s => s.Id == second.SampleId)).BatchNumber = otherBatch;
+            await arrange.SaveChangesAsync();
+        }
+        var requested = await RequestAsync(w, await CreateAsync(w, first.Id, second.Id));
+
+        await using var act = fixture.CreateDbContext();
+        var items = (await Scenario.Disposal(act).GetAsync(requested.Summary.Id, w.Qa)).Items;
+
+        await using var verify = fixture.CreateDbContext();
+        Assert.Equal(2, items.Count);
+        foreach (var expected in new[] { first, second })
+        {
+            var row = await verify.RetainedSamples.AsNoTracking().Include(r => r.Location)
+                .Include(r => r.Sample!).ThenInclude(s => s.Item).SingleAsync(r => r.Id == expected.Id);
+            var item = Assert.Single(items, i => i.RetainedSampleId == expected.Id);
+            Assert.Equal(
+                (row.Number, row.Sample!.ReferenceNumber, row.Sample.Item!.Name, row.Sample.BatchNumber, row.RemainingQuantity,
+                    row.Unit, row.RetentionEndDate, row.Location?.Code, row.Position),
+                (item.Number, item.SampleReferenceNumber, item.ItemName, item.BatchNumber, item.RemainingQuantity,
+                    item.Unit, item.RetentionEndDate, item.LocationCode, item.Position));
+        }
+        var known = items.Single(i => i.RetainedSampleId == first.Id);
+        Assert.Equal(3.25m, known.RemainingQuantity);
+        Assert.Equal(new DateOnly(2026, 11, 30), known.RetentionEndDate);
+        Assert.NotNull(known.LocationCode);
+        Assert.Equal("A1", known.Position);
+        Assert.Equal(otherBatch, items.Single(i => i.RetainedSampleId == second.Id).BatchNumber);
+    }
+
+    [PostgresFact]
+    public async Task Draft_item_transferred_to_another_section_does_not_show_its_new_storage()
+    {
+        var (w, _, retained) = await SampleAsync();
+        var draft = await CreateAsync(w, retained.Id);
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            var elsewhere = new StorageLocation
+            {
+                Code = Scenario.Unique("ROOM"), Name = Scenario.Unique("Room"), Level = StorageLevel.Room, SectionId = w.OtherSection,
+                CreatedByUserId = w.Head, CreatedAtUtc = Scenario.Now.UtcDateTime
+            };
+            arrange.StorageLocations.Add(elsewhere);
+            await arrange.SaveChangesAsync();
+            var row = await arrange.RetainedSamples.SingleAsync(r => r.Id == retained.Id);
+            (row.SectionId, row.LocationId, row.Position) = (w.OtherSection, elsewhere.Id, "B2");
+            await arrange.SaveChangesAsync();
+        }
+
+        await using var act = fixture.CreateDbContext();
+        var item = Assert.Single((await Scenario.Disposal(act).GetAsync(draft.Summary.Id, w.Head)).Items);
+
+        Assert.Equal(retained.Number, item.Number);
+        Assert.Null(item.LocationCode);
+        Assert.Null(item.Position);
+    }
+
+    [PostgresFact]
     public async Task Wrong_password_leaves_draft_and_requested_states_intact()
     {
         var (w, _, retained) = await SampleAsync();
@@ -647,7 +725,7 @@ public sealed class RetentionDisposalPostgresTests(PostgresTestFixture fixture)
         Assert.Equal(await verify.Users.AsNoTracking().Where(u => u.Id == actor).Select(u => u.FullName).SingleAsync(), manifestation.Signer);
         Assert.Equal(Scenario.Now, manifestation.SignedAtUtc);
         Assert.Equal(TimeSpan.Zero, manifestation.SignedAtUtc.Offset);
-        Assert.Equal(meaning == SignatureMeaning.DisposalRequested ? "Disposal requested" : "Disposal approved", manifestation.MeaningText);
+        Assert.Equal(meaning == SignatureMeaning.DisposalRequested ? "I request the disposal of the listed samples." : "I approve the disposal of the listed samples.", manifestation.MeaningText);
         await RetentionAuditAssert.CreatedAsync(verify, nameof(ElectronicSignature), signature.Id, actor, "MeaningOfSignature", (int)meaning);
     }
 

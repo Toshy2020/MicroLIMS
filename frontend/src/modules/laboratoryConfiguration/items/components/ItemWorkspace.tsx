@@ -453,6 +453,8 @@ export function ItemWorkspace({ item, onClose, onItemUpdated, activeTab: control
           <Stack spacing={4}>
             <NotApplicableTestsSection
               itemId={item.id}
+              itemCode={item.code}
+              itemName={item.name}
               assignedTests={item.assignedTests || []}
               grades={grades}
             />

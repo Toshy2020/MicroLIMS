@@ -271,7 +271,8 @@ export const chart: ControlChartResult = {
       sigmaWithin: null, sigmaUsed: null, movingRangeMean: null, movingRangeUcl: null, movingRangeLcl: null,
       belowMinimumPoints: true, limits: { alertUpper: null, actionUpper: null, alertLower: null, actionLower: null },
       movingRanges: [null], ruleViolations: [[]], capability: { lsl: null, usl: null, cp: null, cpk: null, cpu: null,
-        cpl: null, pp: null, ppk: null, observedPercentOutside: null, expectedPercentOutside: null }, histogram: [], box: null },
+        cpl: null, pp: null, ppk: null, observedPercentOutside: null, expectedPercentOutside: null }, histogram: [], box: null,
+      referencePercentiles: { p95: 2, p99: 3, resultCount: 1, p95NearMaximum: true, p99NearMaximum: true } },
     points: [{ recordId: 1, referenceNumber: "R1", date: "2026-12-08T00:00:00Z", value: 1, reportedValue: "1",
       isImputed: false, movingRange: null, resultLevel: "WithinLimit", inCalculation: true, rules: [],
       alertLimit: null, actionLimit: null, specLimit: null }], monthly: [], limitTargets: []

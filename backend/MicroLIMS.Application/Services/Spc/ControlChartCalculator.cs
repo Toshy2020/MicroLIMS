@@ -27,6 +27,11 @@ public static class ControlChartCalculator
         [8] = "8 points in a row more than 1σ from the mean (either side)"
     };
 
+    // One result in 20 lies above P95 and one in 100 above P99. With fewer
+    // results than that, the percentile is close to the highest result.
+    private const int P95MinimumResults = 20;
+    private const int P99MinimumResults = 100;
+
     // values: the whole displayed series. inCalculation: which of them the
     // limits are estimated from (null = all). Rules are evaluated over the
     // whole series against the limits estimated from the calculation window.
@@ -45,7 +50,8 @@ public static class ControlChartCalculator
         {
             return new ControlChartComputation(
                 0, null, null, null, null, null, null, null, null, null, null, settings.MinimumPoints > 0,
-                new ProposedLimits(null, null, null, null), movingRanges, values.Select(_ => Array.Empty<int>()).ToList(),
+                new ProposedLimits(null, null, null, null), movingRanges, values.Select(_ => false).ToList(),
+                values.Select(_ => Array.Empty<int>()).ToList(),
                 new CapabilityIndices(spec?.Lsl, spec?.Usl, null, null, null, null, null, null, null, null),
                 new List<HistogramBin>(), null);
         }
@@ -70,6 +76,12 @@ public static class ControlChartCalculator
         var ruleSigma = settings.Method == LimitMethod.Percentile ? sigmaWithin : sigmaUsed;
         var violations = EvaluateRules(values, mean, ruleSigma, limits.ActionUpper, limits.ActionLower, settings.EnabledRules);
 
+        var mrUcl = mrBar * D4[span];
+        var mrLcl = mrBar * D3[span];
+        var mrOutside = movingRanges
+            .Select(r => r.HasValue && ((mrUcl.HasValue && r.Value > mrUcl.Value) || (mrLcl.HasValue && r.Value < mrLcl.Value)))
+            .ToList();
+
         return new ControlChartComputation(
             Count: n,
             Mean: mean,
@@ -80,17 +92,22 @@ public static class ControlChartCalculator
             SigmaWithin: sigmaWithin,
             SigmaUsed: sigmaUsed,
             MovingRangeMean: mrBar,
-            MovingRangeUcl: mrBar * D4[span],
-            MovingRangeLcl: mrBar * D3[span],
+            MovingRangeUcl: mrUcl,
+            MovingRangeLcl: mrLcl,
             BelowMinimumPoints: n < settings.MinimumPoints,
             Limits: limits,
             MovingRanges: movingRanges,
+            MovingRangeOutsideLimits: mrOutside,
             RuleViolations: violations,
             // Indices describe the in-control process; the observed share
             // outside counts every charted result, excluded OOS ones included.
             Capability: Capability(calc, mean, sd, sigmaWithin, spec, values),
             Histogram: Histogram(sorted, mean, sd),
-            Box: Box(sorted));
+            Box: Box(sorted),
+            ReferencePercentiles: new ReferencePercentiles(
+                Round(Percentile(sorted, 95), settings.Rounding),
+                Round(Percentile(sorted, 99), settings.Rounding),
+                n, n < P95MinimumResults, n < P99MinimumResults));
     }
 
     public static void Validate(ControlChartSettings s)

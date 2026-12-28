@@ -1,125 +1,106 @@
-import { Fragment } from "react";
-import {
-  Box, Chip, IconButton, Paper, Stack, Table, TableBody, TableCell,
-  TableContainer, TableHead, TablePagination, TableRow, Typography
-} from "@mui/material";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
-import { tableHeadSx } from "../../../theme";
+import { Box, Button, Stack, Typography } from "@mui/material";
+import { RegisterTable, type RegisterColumn } from "../../../components/lab/RegisterTable";
+import { MetaBadge } from "../../../components/StatusBadge";
 import { useTranslation } from "../../../i18n";
+import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
 import type { IncidentListItem } from "../types/errorMonitoringTypes";
-import { SEVERITY_COLORS } from "../types/errorMonitoringTypes";
-import { IncidentRowDetail } from "./IncidentRowDetail";
+import { IncidentStatusBadge, SeverityBadge } from "./IncidentBadges";
+import { IncidentRowDetail, type IncidentDetailActions } from "./IncidentRowDetail";
 
-interface Props {
+interface Props extends IncidentDetailActions {
   items: IncidentListItem[];
   totalCount: number;
+  loading: boolean;
   page: number;
   rowsPerPage: number;
   expandedId: string | null;
-  onToggleExpand: (id: string) => void;
+  notes: string;
+  onToggleExpand: (incident: IncidentListItem) => void;
   onPageChange: (page: number) => void;
   onRowsPerPageChange: (rowsPerPage: number) => void;
-  onChanged: () => void;
 }
 
+const time = (value: string) => (
+  <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>{formatDateTimeWithTimeZone(value)}</Box>
+);
+
 export function IncidentTable({
-  items, totalCount, page, rowsPerPage, expandedId,
-  onToggleExpand, onPageChange, onRowsPerPageChange, onChanged
+  items, totalCount, loading, page, rowsPerPage, expandedId, notes,
+  onToggleExpand, onPageChange, onRowsPerPageChange, ...actions
 }: Props) {
   const { t } = useTranslation("errorMonitoring");
+
+  const columns: RegisterColumn<IncidentListItem>[] = [
+    { key: "severity", label: t("table.severity"), render: (i) => <SeverityBadge severity={i.severity} /> },
+    {
+      key: "summary", label: t("table.summary"), render: (i) => (
+        <Typography variant="body2" component="span"
+          sx={{ display: "block", minWidth: { sm: 220 }, maxWidth: 460, overflowWrap: "anywhere" }}>
+          {i.summary}
+        </Typography>
+      )
+    },
+    {
+      key: "sources", label: t("table.sources"), render: (i) => (
+        <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: "wrap" }}>
+          {i.sources.map((s) => <MetaBadge key={s} label={s} />)}
+        </Stack>
+      )
+    },
+    { key: "occurrenceCount", label: t("table.occurrences"), numeric: true },
+    { key: "firstSeenUtc", label: t("table.firstSeen"), render: (i) => time(i.firstSeenUtc) },
+    { key: "lastSeenUtc", label: t("table.lastSeen"), render: (i) => time(i.lastSeenUtc) },
+    { key: "status", label: t("table.status"), render: (i) => <IncidentStatusBadge status={i.status} /> }
+  ];
+
+  const toggleLabels = (i: IncidentListItem) => ({
+    expand: t("table.expandIncident", { summary: i.summary }),
+    collapse: t("table.collapseIncident", { summary: i.summary })
+  });
+  const detail = (incident: IncidentListItem) => <IncidentRowDetail incident={incident} notes={notes} {...actions} />;
+
   return (
-    <Paper>
-      <TableContainer sx={{ maxHeight: { md: "calc(100vh - 240px)" }, overflowX: "auto" }}>
-        <Table stickyHeader size="small">
-          <TableHead sx={tableHeadSx}>
-            <TableRow>
-              <TableCell sx={{ width: 48 }} />
-              <TableCell>{t("table.severity")}</TableCell>
-              <TableCell>{t("table.summary")}</TableCell>
-              <TableCell>{t("table.sources")}</TableCell>
-              <TableCell align="right">{t("table.occurrences")}</TableCell>
-              <TableCell>{t("table.firstSeen")}</TableCell>
-              <TableCell>{t("table.lastSeen")}</TableCell>
-              <TableCell>{t("table.status")}</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {items.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={8}>
-                  <Typography
-                    sx={{
-                      color: "text.secondary",
-                      py: 3,
-                      textAlign: "center"
-                    }}>
-                    {t("table.empty")}
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            )}
-
-            {items.map((incident) => {
-              const expanded = expandedId === incident.id;
-              return (
-                <Fragment key={incident.id}>
-                  <TableRow hover sx={{ cursor: "pointer" }} onClick={() => onToggleExpand(incident.id)}>
-                    <TableCell>
-                      <IconButton size="small" aria-label={expanded ? t("table.collapse") : t("table.expand")}>
-                        {expanded ? <KeyboardArrowDownIcon fontSize="small" /> : <KeyboardArrowRightIcon fontSize="small" />}
-                      </IconButton>
-                    </TableCell>
-                    <TableCell>
-                      <Chip size="small" color={SEVERITY_COLORS[incident.severity]} label={incident.severity} />
-                    </TableCell>
-                    <TableCell sx={{ maxWidth: 460 }}>
-                      <Typography variant="body2" noWrap title={incident.summary}>
-                        {incident.summary}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Stack direction="row" spacing={0.5}>
-                        {incident.sources.map((s) => <Chip key={s} size="small" variant="outlined" label={s} />)}
-                      </Stack>
-                    </TableCell>
-                    <TableCell align="right">{incident.occurrenceCount}</TableCell>
-                    <TableCell>{formatDateTimeWithTimeZone(incident.firstSeenUtc)}</TableCell>
-                    <TableCell>{formatDateTimeWithTimeZone(incident.lastSeenUtc)}</TableCell>
-                    <TableCell>
-                      <Chip
-                        size="small"
-                        variant={incident.status === "Open" ? "filled" : "outlined"}
-                        color={incident.status === "Open" ? "warning" : "success"}
-                        label={incident.status}
-                      />
-                    </TableCell>
-                  </TableRow>
-
-                  {expanded && (
-                    <TableRow>
-                      <TableCell colSpan={8} sx={{ p: 0, borderBottom: 0 }}>
-                        <Box><IncidentRowDetail incident={incident} onChanged={onChanged} /></Box>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </Fragment>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </TableContainer>
-
-      <TablePagination
-        component="div"
-        count={totalCount}
-        page={page}
-        rowsPerPage={rowsPerPage}
-        rowsPerPageOptions={[25, 50, 100]}
-        onPageChange={(_, newPage) => onPageChange(newPage)}
-        onRowsPerPageChange={(e) => onRowsPerPageChange(parseInt(e.target.value, 10))}
-      />
-    </Paper>
+    <RegisterTable
+      columns={columns}
+      rows={items}
+      getRowId={(i) => i.id}
+      label={t("table.label")}
+      scrollableRegionLabel={t("table.label")}
+      loading={loading}
+      empty={{ title: t("table.empty") }}
+      onRowClick={onToggleExpand}
+      expandedIds={new Set(expandedId ? [expandedId] : [])}
+      onToggleExpand={(id) => {
+        const incident = items.find((i) => i.id === id);
+        if (incident) onToggleExpand(incident);
+      }}
+      expandLabel={toggleLabels}
+      renderExpanded={detail}
+      // Phone cards have no expander of their own, so the toggle and the detail sit inside the card.
+      renderPhoneDetails={(incident) => {
+        const expanded = incident.id === expandedId;
+        return (
+          // Clicks in here must not reach the card, which would toggle it again.
+          <Box onClick={(e) => e.stopPropagation()} sx={{ mt: 1, minWidth: 0 }}>
+            <Button
+              size="small" variant="outlined" aria-expanded={expanded}
+              aria-label={toggleLabels(incident)[expanded ? "collapse" : "expand"]}
+              onClick={() => onToggleExpand(incident)}
+            >
+              {expanded ? t("table.collapse") : t("table.expand")}
+            </Button>
+            {expanded && detail(incident)}
+          </Box>
+        );
+      }}
+      serverPaged={{
+        totalCount,
+        page,
+        pageSize: rowsPerPage,
+        pageSizeOptions: [25, 50, 100],
+        onPageChange,
+        onPageSizeChange: onRowsPerPageChange
+      }}
+    />
   );
 }

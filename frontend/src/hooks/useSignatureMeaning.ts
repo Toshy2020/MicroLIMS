@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { getSignatureMeanings, type SignatureMeaningCatalogue, type SignatureMeaningCode } from "../services/signatureMeaningService";
+import { getSignatureMeanings, type SignatureMeaningCatalogue, type SignatureMeaningKey } from "../services/signatureMeaningService";
 import { currentLabsSession } from "./myLabsCache";
 
 interface CatalogueCache {
@@ -42,7 +42,7 @@ function subscribe(session: number, listener: () => void) {
   };
 }
 
-export function useSignatureMeaning(code: SignatureMeaningCode | null) {
+export function useSignatureMeaning(code: SignatureMeaningKey | null) {
   const session = currentLabsSession();
   const enabled = code !== null;
   const listen = useCallback((listener: () => void) =>

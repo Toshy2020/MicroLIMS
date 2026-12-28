@@ -1,10 +1,6 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "../../../i18n";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
   TextField,
   FormControl,
@@ -17,38 +13,57 @@ import {
   Alert,
   CircularProgress
 } from "@mui/material";
-import EditIcon from "@mui/icons-material/Edit";
-import { DISCUSSION_CATEGORIES, DiscussionCategory, DiscussionPostDetail } from "../types/discussionTypes";
+import { categoryNumber, DISCUSSION_CATEGORIES, DiscussionCategory, DiscussionPostDetail } from "../types/discussionTypes";
 import { discussionService } from "../services/discussionService";
+import { FormDialog } from "../../../components/lab/FormDialog";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
+import { explain, isConflict } from "./explain";
+import { noImplicitSubmit } from "./formKeys";
 
 interface Props {
   open: boolean;
-  post: DiscussionPostDetail | null;
+  // Read once: the page mounts a new dialog for every editing session, so a later reload of the
+  // page never touches what is being typed.
+  post: DiscussionPostDetail;
   onClose: () => void;
   onSaved: (updated: DiscussionPostDetail) => void;
+  onReloaded: (fresh: DiscussionPostDetail) => void;
+  onDirtyChange: (dirty: boolean) => void;
 }
 
-export function EditDiscussionDialog({ open, post, onClose, onSaved }: Props) {
+const fieldsOf = (post: DiscussionPostDetail) => ({
+  title: post.title,
+  content: post.content,
+  category: categoryNumber(post.category),
+  isImportant: post.isImportant
+});
+
+type Fields = ReturnType<typeof fieldsOf>;
+
+const differs = (a: Fields, b: Fields) =>
+  a.title !== b.title || a.content !== b.content || a.category !== b.category || a.isImportant !== b.isImportant;
+
+export function EditDiscussionDialog({ open, post, onClose, onSaved, onReloaded, onDirtyChange }: Props) {
   const { t } = useTranslation("discussions");
-  const [title, setTitle] = useState<string>("");
-  const [content, setContent] = useState<string>("");
-  const [category, setCategory] = useState<DiscussionCategory>(DiscussionCategory.Water);
-  const [isImportant, setIsImportant] = useState<boolean>(false);
+  // The copy the fields were filled from; its row version is the one sent back.
+  const [base, setBase] = useState(post);
+  const [fields, setFields] = useState<Fields>(() => fieldsOf(post));
+  const [kept, setKept] = useState<Fields | null>(null);
+  const [conflict, setConflict] = useState(false);
   const [loading, setLoading] = useState<boolean>(false);
+  const [reloading, setReloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { title, content, category, isImportant } = fields;
+  const change = (part: Partial<Fields>) => setFields((f) => ({ ...f, ...part }));
+
+  const dirty = kept !== null || differs(fields, fieldsOf(base));
+  const { requestClose, confirmation } = useDiscardGuard(dirty, onClose);
 
   useEffect(() => {
-    if (post) {
-      setTitle(post.title);
-      setContent(post.content);
-      setCategory(post.category);
-      setIsImportant(post.isImportant);
-      setError(null);
-    }
-  }, [post, open]);
+    onDirtyChange(open && dirty);
+  }, [open, dirty, onDirtyChange]);
 
   const handleSubmit = async () => {
-    if (!post) return;
     if (!title.trim()) {
       setError(t("validation.titleRequired"));
       return;
@@ -60,102 +75,143 @@ export function EditDiscussionDialog({ open, post, onClose, onSaved }: Props) {
 
     setLoading(true);
     setError(null);
+    setConflict(false);
 
     try {
-      const updated = await discussionService.updatePost(post.id, {
+      const updated = await discussionService.updatePost(base.id, {
         title: title.trim(),
         content: content.trim(),
         category,
         isImportant
-      }, post.version);
+      }, base.version);
+      onDirtyChange(false);
       onSaved(updated);
-    } catch (err: any) {
-      setError(err.response?.data?.message || err.message || t("editDialog.updateError"));
+    } catch (err: unknown) {
+      setError(explain(err, t("editDialog.updateError")));
+      setConflict(isConflict(err));
     } finally {
       setLoading(false);
     }
   };
 
+  // Only on request. What was typed is set aside, not merged, so that saving again cannot
+  // quietly replace the other person's change.
+  const loadCurrent = async () => {
+    setReloading(true);
+    try {
+      const fresh = await discussionService.getById(base.id);
+      if (differs(fields, fieldsOf(base))) setKept(fields);
+      setBase(fresh);
+      setFields(fieldsOf(fresh));
+      setConflict(false);
+      setError(null);
+      onReloaded(fresh);
+    } catch (err: unknown) {
+      setError(explain(err, t("conflict.loadError")));
+    } finally {
+      setReloading(false);
+    }
+  };
+
+  const keptCategory = DISCUSSION_CATEGORIES.find((c) => c.id === kept?.category)?.name ?? "";
+
   return (
-    <Dialog open={open} onClose={loading ? undefined : onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, fontWeight: 700 }}>
-        <EditIcon color="primary" />
-        {t("editDialog.title", { version: post?.currentVersion })}
-      </DialogTitle>
-      <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 1 }}>
-        {error && <Alert severity="error">{error}</Alert>}
+    <>
+      <FormDialog
+        open={open}
+        title={t("editDialog.title", { version: base.currentVersion })}
+        onClose={requestClose}
+        onSubmit={handleSubmit}
+        submitLabel={loading ? t("editDialog.saving") : t("editDialog.save")}
+        submitting={loading}
+        submitDisabled={reloading || !title.trim() || !content.trim()}
+        error={error}
+        maxWidth="md"
+      >
+        {conflict && (
+          <Button
+            variant="outlined"
+            onClick={loadCurrent}
+            disabled={reloading || loading}
+            startIcon={reloading ? <CircularProgress size={16} color="inherit" /> : undefined}
+            sx={{ alignSelf: "flex-start" }}
+          >
+            {t("conflict.load")}
+          </Button>
+        )}
+        {kept && <Alert severity="warning">{t("conflict.loaded")}</Alert>}
 
         <Alert severity="info" sx={{ fontSize: 12.5 }}>
           {t("editDialog.info")}
         </Alert>
 
-        <TextField
-          label={t("fields.title")}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          fullWidth
-          required
-          disabled={loading}
-          autoFocus
-        />
-
-        <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
-          <FormControl sx={{ minWidth: 260 }}>
-            <InputLabel id="edit-category-label">{t("fields.category")}</InputLabel>
-            <Select
-              labelId="edit-category-label"
-              value={category}
-              label={t("fields.category")}
-              onChange={(e) => setCategory(Number(e.target.value) as DiscussionCategory)}
-              disabled={loading}
-            >
-              {DISCUSSION_CATEGORIES.map((cat) => (
-                <MenuItem key={cat.id} value={cat.id}>
-                  {cat.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={isImportant}
-                onChange={(e) => setIsImportant(e.target.checked)}
-                color="warning"
-                disabled={loading}
-              />
-            }
-            label={t("editDialog.markImportant")}
+        <Box onKeyDown={noImplicitSubmit} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <TextField
+            label={t("fields.title")}
+            value={title}
+            onChange={(e) => change({ title: e.target.value })}
+            fullWidth
+            required
+            disabled={loading}
+            autoFocus
           />
-        </Box>
 
-        <TextField
-          label={t("fields.content")}
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          fullWidth
-          multiline
-          minRows={6}
-          maxRows={14}
-          required
-          disabled={loading}
-        />
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={loading} color="inherit">
-          {t("actions.cancel")}
-        </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          color="primary"
-          disabled={loading || !title.trim() || !content.trim()}
-          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : <EditIcon />}
-        >
-          {loading ? t("editDialog.saving") : t("editDialog.save")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+          <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
+            <FormControl sx={{ flex: "1 1 200px", maxWidth: { sm: 320 }, minWidth: 0 }}>
+              <InputLabel id="edit-category-label">{t("fields.category")}</InputLabel>
+              <Select
+                labelId="edit-category-label"
+                value={category}
+                label={t("fields.category")}
+                onChange={(e) => change({ category: Number(e.target.value) as DiscussionCategory })}
+                disabled={loading}
+              >
+                {DISCUSSION_CATEGORIES.map((cat) => (
+                  <MenuItem key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={isImportant}
+                  onChange={(e) => change({ isImportant: e.target.checked })}
+                  color="warning"
+                  disabled={loading}
+                />
+              }
+              label={t("editDialog.markImportant")}
+            />
+          </Box>
+
+          <TextField
+            label={t("fields.content")}
+            value={content}
+            onChange={(e) => change({ content: e.target.value })}
+            fullWidth
+            multiline
+            minRows={6}
+            maxRows={14}
+            required
+            disabled={loading}
+          />
+
+          {kept && (
+            <>
+              <TextField label={t("conflict.yourTitle")} value={kept.title} fullWidth slotProps={{ input: { readOnly: true } }} />
+              <TextField label={t("conflict.yourCategory")} value={keptCategory} fullWidth slotProps={{ input: { readOnly: true } }} />
+              <Box sx={{ typography: "body2", color: "text.secondary" }}>
+                {kept.isImportant ? t("conflict.yourImportant") : t("conflict.yourNotImportant")}
+              </Box>
+              <TextField label={t("conflict.yourText")} value={kept.content} fullWidth multiline maxRows={10} slotProps={{ input: { readOnly: true } }} />
+            </>
+          )}
+        </Box>
+      </FormDialog>
+      {confirmation}
+    </>
   );
 }

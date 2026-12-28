@@ -1,4 +1,5 @@
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Helpers;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 
@@ -54,6 +55,13 @@ public class SampleTestResponse
     };
 }
 
+// The facts besides the lot itself that decide whether it may be used.
+public sealed record MaterialStockFacts(bool CoaRequired, bool HasCurrentCoa, bool QuantityTracked)
+{
+    public static MaterialStockFacts For(MaterialType type, MaterialCategory? category, bool hasCurrentCoa) =>
+        new(MaterialCategoryRules.IsCoaRequired(type, category), hasCurrentCoa, category?.QuantityTracked ?? true);
+}
+
 public class MaterialResponse
 {
     public int Id { get; init; }
@@ -104,55 +112,93 @@ public class MaterialResponse
     public DateTime LastModifiedAt { get; init; }
     public StockStatus Status { get; init; }
     public bool IsUsable { get; init; }
+    // Null where the lot is only nested in another record (media lot, cryovial batch):
+    // its category and certificate are not loaded there, so nothing is claimed.
+    public MaterialUseStatus? UseStatus { get; init; }
+    public bool ExpiresSoon { get; init; }
+    public int? DaysToExpiry { get; init; }
+    public bool? IsLowStock { get; init; }
+    public bool? CoaRequired { get; init; }
+    public bool? HasCurrentCoa { get; init; }
+    public string? ApprovedByName { get; init; }
+    public string? CreatedByName { get; init; }
+    // The comment signed with the release or rejection; null while undecided or where not loaded.
+    public string? DecisionComment { get; init; }
+    // The current Certificate of Analysis on the lot, for a direct link to it.
+    public int? CurrentCoaDocumentId { get; init; }
 
     // nowUtc: from the caller's injected clock, for the time-dependent fields (CLAUDE.md Rule 5.6).
-    public static MaterialResponse From(Material e, DateTime nowUtc) => new()
+    public static MaterialResponse From(
+        Material e,
+        DateTime nowUtc,
+        MaterialStockFacts? facts = null,
+        string? approvedByName = null,
+        string? createdByName = null,
+        string? decisionComment = null,
+        int? currentCoaDocumentId = null)
     {
-        Id = e.Id,
-        Version = e.Version,
-        SectionId = e.SectionId,
-        Section = e.Section is null ? null : DocumentSectionResponse.From(e.Section),
-        MaterialType = e.MaterialType,
-        CustomType = e.CustomType,
-        MaterialName = e.MaterialName,
-        ManufacturerName = e.ManufacturerName,
-        BatchNumber = e.BatchNumber,
-        ReceivingDate = e.ReceivingDate,
-        ExpiryDate = e.ExpiryDate,
-        Code = e.Code,
-        StockId = e.StockId,
-        Location = e.Location,
-        MediaProductId = e.MediaProductId,
-        MediaProduct = e.MediaProduct is null ? null : MediaProductResponse.From(e.MediaProduct),
-        AtccNumber = e.AtccNumber,
-        OrganismId = e.OrganismId,
-        Organism = e.Organism is null ? null : OrganismResponse.From(e.Organism),
-        ReferenceOrganismId = e.ReferenceOrganismId,
-        ReferenceOrganismCode = e.ReferenceOrganism?.Code,
-        CultureCollection = e.ReferenceOrganism?.CultureCollection,
-        StrainNumber = e.ReferenceOrganism?.StrainNumber,
-        QuantityReceived = e.QuantityReceived,
-        QuantityRemaining = e.QuantityRemaining,
-        Unit = e.Unit,
-        MinimumStockLevel = e.MinimumStockLevel,
-        Purity = e.Purity,
-        MaterialMasterEntryId = e.MaterialMasterEntryId,
-        MaterialMasterEntryCode = e.MaterialMasterEntry?.Code,
-        MoisturePercent = e.MoisturePercent,
-        StorageCondition = e.StorageCondition,
-        ApprovalStatus = e.ApprovalStatus,
-        ApprovedByUserId = e.ApprovedByUserId,
-        ApprovedAt = e.ApprovedAt,
-        MaterialCategoryId = e.MaterialMasterEntry?.MaterialCategoryId,
-        CategoryName = e.MaterialMasterEntry?.MaterialCategory?.Name,
-        LabelRequired = e.MaterialMasterEntry?.MaterialCategory?.LabelRequired ?? false,
-        CreatedByUserId = e.CreatedByUserId,
-        CreatedAt = e.CreatedAt,
-        LastModifiedByUserId = e.LastModifiedByUserId,
-        LastModifiedAt = e.LastModifiedAt,
-        Status = e.StatusAt(nowUtc),
-        IsUsable = e.IsUsableAt(nowUtc),
-    };
+        MaterialUseStatus? useStatus = facts is null
+            ? null
+            : e.UseStatusAt(nowUtc, facts.CoaRequired, facts.HasCurrentCoa, facts.QuantityTracked);
+
+        return new()
+        {
+            Id = e.Id,
+            Version = e.Version,
+            SectionId = e.SectionId,
+            Section = e.Section is null ? null : DocumentSectionResponse.From(e.Section),
+            MaterialType = e.MaterialType,
+            CustomType = e.CustomType,
+            MaterialName = e.MaterialName,
+            ManufacturerName = e.ManufacturerName,
+            BatchNumber = e.BatchNumber,
+            ReceivingDate = e.ReceivingDate,
+            ExpiryDate = e.ExpiryDate,
+            Code = e.Code,
+            StockId = e.StockId,
+            Location = e.Location,
+            MediaProductId = e.MediaProductId,
+            MediaProduct = e.MediaProduct is null ? null : MediaProductResponse.From(e.MediaProduct),
+            AtccNumber = e.AtccNumber,
+            OrganismId = e.OrganismId,
+            Organism = e.Organism is null ? null : OrganismResponse.From(e.Organism),
+            ReferenceOrganismId = e.ReferenceOrganismId,
+            ReferenceOrganismCode = e.ReferenceOrganism?.Code,
+            CultureCollection = e.ReferenceOrganism?.CultureCollection,
+            StrainNumber = e.ReferenceOrganism?.StrainNumber,
+            QuantityReceived = e.QuantityReceived,
+            QuantityRemaining = e.QuantityRemaining,
+            Unit = e.Unit,
+            MinimumStockLevel = e.MinimumStockLevel,
+            Purity = e.Purity,
+            MaterialMasterEntryId = e.MaterialMasterEntryId,
+            MaterialMasterEntryCode = e.MaterialMasterEntry?.Code,
+            MoisturePercent = e.MoisturePercent,
+            StorageCondition = e.StorageCondition,
+            ApprovalStatus = e.ApprovalStatus,
+            ApprovedByUserId = e.ApprovedByUserId,
+            ApprovedAt = e.ApprovedAt,
+            MaterialCategoryId = e.MaterialMasterEntry?.MaterialCategoryId,
+            CategoryName = e.MaterialMasterEntry?.MaterialCategory?.Name,
+            LabelRequired = e.MaterialMasterEntry?.MaterialCategory?.LabelRequired ?? false,
+            CreatedByUserId = e.CreatedByUserId,
+            CreatedAt = e.CreatedAt,
+            LastModifiedByUserId = e.LastModifiedByUserId,
+            LastModifiedAt = e.LastModifiedAt,
+            Status = e.StatusAt(nowUtc),
+            IsUsable = e.IsUsableAt(nowUtc),
+            UseStatus = useStatus,
+            ExpiresSoon = e.IsExpiresSoonAt(nowUtc),
+            DaysToExpiry = e.DaysToExpiryAt(nowUtc),
+            IsLowStock = useStatus is null ? null : useStatus == MaterialUseStatus.Low,
+            CoaRequired = facts?.CoaRequired,
+            HasCurrentCoa = facts?.HasCurrentCoa,
+            ApprovedByName = approvedByName,
+            CreatedByName = createdByName,
+            DecisionComment = decisionComment,
+            CurrentCoaDocumentId = currentCoaDocumentId,
+        };
+    }
 }
 
 public class EquipmentInventoryResponse

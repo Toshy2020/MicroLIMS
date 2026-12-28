@@ -35,6 +35,16 @@ export function ChangeControlDecisionForm({ record, currentUserId, onChanged }: 
       <SignStepDialog
         open={signing}
         meaning="ChangeApproved"
+        recordNumber={record.number}
+        recordTitle={record.title}
+        step={t("steps.changeControl.decision.title")}
+        confirmLabel={t("steps.changeControl.decision.approveConfirm")}
+        facts={[
+          { label: t("steps.changeControl.assessment.tasks"), value: String(record.actions.filter((a) => a.kind === "ChangeTask").length) },
+          ...(record.changeControl?.impactSummary?.trim()
+            ? [{ label: t("steps.changeControl.assessment.summary"), value: record.changeControl.impactSummary.trim() }]
+            : [])
+        ]}
         onCancel={() => setSigning(false)}
         onSign={async (password) => {
           await qualityService.approveChangeControl(record.id, { password }, record.version);
@@ -58,10 +68,14 @@ export function RejectChangeControl({ record, lockedReason, onChanged }: RejectC
   return (
     <DestructiveSignAction
       label={t("steps.changeControl.decision.reject")}
+      confirmLabel={t("steps.changeControl.decision.rejectConfirm")}
       confirmTitle={t("steps.changeControl.decision.rejectConfirmTitle")}
       confirmMessage={t("steps.changeControl.decision.rejectConfirmMessage", { number: record.number })}
       reasonLabel={t("steps.changeControl.decision.rejectReason")}
       meaning="ChangeRejected"
+      recordNumber={record.number}
+      recordTitle={record.title}
+      step={t("steps.changeControl.decision.rejectTitle")}
       lockedReason={lockedReason}
       onSign={async (password, reason) => {
         await qualityService.rejectChangeControl(record.id, { reason, password }, record.version);

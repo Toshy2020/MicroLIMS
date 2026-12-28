@@ -53,7 +53,7 @@ public class MaterialServiceWorkingStandardTests
 
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => service.UpdateAsync(lot.Id, new SaveMaterialRequest(
             MaterialType.WorkingStandard, "P", "M", "WS1", DateTime.UtcNow, null, null, "S1", 5m, MaterialUnit.Gram,
-            null, null, null), 1));
+            null, null, null), 1, "Attempt working standard edit"));
         Assert.Equal("Working standards change only through their qualifications.", ex.Message);
     }
 

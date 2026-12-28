@@ -107,28 +107,38 @@ describe("ReportResultsTable", () => {
       .filter((t) => t.length > 0 && t !== "Actions");
 
     expect(headers).toEqual([
-      "Date/Time",
-      "Sample/Reference",
+      "Sample / Entered",
       "Item/Location",
-      "Type",
-      "Test",
-      "Result",
-      "Unit",
-      "Result Level",
-      "Status",
-      "Approved By",
-      "Approval Date",
+      "Type / Test",
+      "Result (unit)",
+      "Result Level / Status",
+      "Approved By / Date",
     ]);
+    expect(screen.getByText("10 CFU/g")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Columns" }));
     await user.click(screen.getByRole("menuitem", { name: "Unit" }));
     await user.keyboard("{Escape}");
 
-    const updatedHeaders = screen
+    const afterHideUnit = screen
       .getAllByRole("columnheader")
       .map((h) => h.textContent?.trim() ?? "")
       .filter((t) => t.length > 0 && t !== "Actions");
-    expect(updatedHeaders).not.toContain("Unit");
+    expect(afterHideUnit).toContain("Result");
+    expect(afterHideUnit).not.toContain("Result (unit)");
+    expect(screen.getByText("10")).toBeTruthy();
+    expect(screen.queryByText("10 CFU/g")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(screen.getByRole("menuitem", { name: "Result" }));
+    await user.keyboard("{Escape}");
+
+    const afterHideBoth = screen
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent?.trim() ?? "")
+      .filter((t) => t.length > 0 && t !== "Actions");
+    expect(afterHideBoth).not.toContain("Result");
+    expect(afterHideBoth).not.toContain("Result (unit)");
   });
 
   it("preserves row sort order from results", () => {
@@ -175,7 +185,7 @@ describe("ReportResultsTable", () => {
     const user = userEvent.setup();
     renderTable({ items: [makeRecord({ id: 1, referenceNumber: "FP-1" })], totalCount: 110, page: 1, pageSize: 25 });
     await user.click(screen.getByRole("checkbox", { name: /select all rows/i }));
-    await user.click(screen.getByRole("button", { name: /selects every approved result matching your current filters/i }));
+    await user.click(screen.getByRole("button", { name: /^select all .* matching/i }));
     await user.click(screen.getByRole("button", { name: "Export Selected PDF" }));
     expect(ReportingService.exportPdf).toHaveBeenCalledWith(APPLIED_PARAMS, null, "all", expect.any(AbortSignal));
   });
@@ -290,5 +300,23 @@ describe("ReportResultsTable", () => {
     finish();
     await waitFor(() => expect(button.disabled).toBe(false));
     expect(within(button).queryByRole("progressbar")).toBeNull();
+  });
+
+  it("shows result entered and approval times in UTC", () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    try {
+      renderTable({
+        items: [makeRecord({
+          id: 1, referenceNumber: "FP-UTC",
+          resultEnteredAt: "2026-10-01T22:15:00Z",
+          approvedAt: "2026-10-02T23:30:00Z"
+        })],
+        totalCount: 1, page: 1, pageSize: 25
+      });
+      expect(screen.getByText("01 Oct 2026, 22:15 UTC")).toBeTruthy();
+      expect(screen.getByText("02 Oct 2026, 23:30 UTC")).toBeTruthy();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

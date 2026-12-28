@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startNewLabsSession } from "../../../hooks/myLabsCache";
@@ -87,12 +87,16 @@ describe("EquipmentPlanPanel", () => {
     const user = userEvent.setup();
     await user.click(signBtn);
 
-    expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Equipment plan approved")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText(/I am approving the 2026 equipment calibration and maintenance plan/)).toBeTruthy();
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve equipment plan$/ });
+    expect(await within(sigDialog).findByText("Equipment plan approved")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningEquipment plan approved");
+    expect(within(sigDialog).getByText("2026")).toBeTruthy();
+    expect(within(sigDialog).getByText("25 Oct 2026")).toBeTruthy();
+    expect(within(sigDialog).getByText("15")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/I am approving the 2026 equipment calibration and maintenance plan/)).toBeNull();
 
-    await user.type(screen.getByLabelText(/^Password/), "secret123");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "secret123");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and approve plan" }));
 
     await waitFor(() => {
       expect(EquipmentPlanService.approve).toHaveBeenCalledWith(12, "secret123", undefined);

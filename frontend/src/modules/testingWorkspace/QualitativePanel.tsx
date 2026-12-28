@@ -43,6 +43,7 @@ import {
 interface Props {
   testOrderId: number;
   displayName: string;
+  sampleReferenceNumber?: string | null;
   testCode?: string;
   itemId?: number | null;
   sampleId?: number | null;
@@ -52,6 +53,7 @@ interface Props {
     testName?: string;
     sampleContext?: {
       sampleName?: string;
+      systemReferenceNumber?: string | null;
       [key: string]: unknown;
     };
     allStepsComplete?: boolean;
@@ -118,6 +120,7 @@ function pickQualitativeDraft(v: QualitativeFormValues): Partial<QualitativeForm
 export function QualitativePanel({
   testOrderId,
   displayName,
+  sampleReferenceNumber,
   testCode,
   itemId,
   current,
@@ -981,8 +984,72 @@ export function QualitativePanel({
 
       <SignatureDialog
         open={signing}
+        stepName={t("signature.qualitativeStep")}
+        confirmLabel={t("signature.signAndRecord")}
+        details={{
+          facts: (() => {
+            const sampleRef = sampleReferenceNumber || current.sampleContext?.systemReferenceNumber || undefined;
+            const testLabel = current.testName || effectiveTestCode;
+            const selectedEq = fpEquipment.find((eq) => eq.id === selectedEquipmentId);
+            const parsedTime = analysedAt ? new Date(analysedAt) : null;
+            const paramLabel = (row: { parameterName: string }, idx: number) =>
+              row.parameterName.trim() || t("signature.parameterNumber", { index: idx + 1 });
+            const nonConformingRows = rows
+              .map((row, idx) => ({ row, label: paramLabel(row, idx) }))
+              .filter(({ row }) => row.conforms === false);
+            const nonConformingSummary = nonConformingRows.length > 0
+              ? [
+                  {
+                    label: t("signature.notConformingCount"),
+                    value: String(nonConformingRows.length)
+                  },
+                  {
+                    label: t("signature.notConformingRows"),
+                    value: nonConformingRows
+                      .slice(0, 5)
+                      .map(({ row, label }) => {
+                        const obs = isPerContainer
+                          ? (row.containers ?? [])
+                              .filter((c) => c.conforms === false && c.observation.trim())
+                              .map((c) => `#${c.index}: ${c.observation.trim()}`)
+                              .slice(0, 3)
+                              .join("; ")
+                          : row.observation.trim();
+                        return obs ? `${label}: ${obs}` : label;
+                      })
+                      .join("\n")
+                  }
+                ]
+              : [];
+            return [
+              ...(sampleRef ? [{ label: t("signature.sample"), value: sampleRef }] : []),
+              ...(displayName ? [{ label: t("signature.item"), value: displayName }] : []),
+              ...(testLabel ? [{ label: t("signature.test"), value: testLabel }] : []),
+              ...(isPerContainer
+                ? [
+                    ...(containerCountInput.trim() ? [{ label: t("qualitative.containersReceived"), value: containerCountInput.trim() }] : []),
+                    { label: t("signature.parameters"), value: String(rows.length) },
+                    ...nonConformingSummary
+                  ]
+                : rows.length <= 4
+                  ? rows.map((row, idx) => ({
+                      label: paramLabel(row, idx),
+                      value: row.conforms === true
+                        ? t("qualitative.complies")
+                        : row.conforms === false
+                          ? (row.observation.trim() ? `${t("qualitative.doesNotComply")} — ${row.observation.trim()}` : t("qualitative.doesNotComply"))
+                          : "—"
+                    }))
+                  : [{ label: t("signature.parameters"), value: String(rows.length) }, ...nonConformingSummary]),
+              ...(selectedEq ? [{ label: t("signature.equipment"), value: `${selectedEq.code}: ${selectedEq.name}` }] : []),
+              ...(parsedTime && !isNaN(parsedTime.getTime())
+                ? [{ label: t("signature.analysisTime"), value: formatDateTimeWithTimeZone(parsedTime) }]
+                : []),
+              ...(comment.trim() ? [{ label: t("signature.comment"), value: comment.trim() }] : [])
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("qualitative.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={submit}
       />

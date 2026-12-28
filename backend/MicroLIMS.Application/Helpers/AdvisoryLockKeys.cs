@@ -23,4 +23,8 @@ public static class AdvisoryLockKeys
     // Class of the two-integer advisory lock (class, sample id) that separates a void from the writers of a sample
     // (G88). The two-integer space is separate from the single-bigint keys above, so it cannot collide with them.
     public const int SampleVoidClass = 73_000_088;
+
+    // Class of the two-integer advisory lock (class, sample id) that serializes SignatureRequest submission
+    // against concurrent ERP outbox claims without risking an AB/BA deadlock with Samples row locks.
+    public const int SignatureRequestOutboxClass = 73_000_089;
 }

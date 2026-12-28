@@ -21,7 +21,7 @@ it("manifests each issued report signature with printed name, UTC time and serve
   renderStability(<ReportPage />, ["Stability.Approve"]);
   expect(await screen.findByText("Rina Read")).toBeTruthy();
   expect(screen.getByText("Sam Section")).toBeTruthy();
-  expect(screen.getAllByText("2036-09-08 10:15:00 UTC", { selector: "time" })).toHaveLength(2);
+  expect(screen.getAllByText("08 Sept 2036, 10:15:00 UTC", { selector: "time" })).toHaveLength(2);
   expect(screen.getByText(/Report approved for issue/u)).toBeTruthy();
   expect(screen.getByText(/Conclusion signed/u)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Approve report" })).toBeNull();
@@ -94,8 +94,8 @@ it("runs the draft, conclusion signature, and independent approval flow with ser
   let dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("Server conclusion statement")).toBeTruthy();
   await user.type(within(dialog).getByLabelText("Conclusion", { exact: false }), "All batches meet shelf-life criteria.");
-  await user.type(within(dialog).getByLabelText("Password", { exact: false }), "sec-secret");
-  await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+  await user.type(within(dialog).getByLabelText(/^Password/), "sec-secret");
+  await user.click(within(dialog).getByRole("button", { name: "Sign conclusion" }));
   expect(signConclusion).toHaveBeenCalledWith(42, 3, "All batches meet shelf-life criteria.", "sec-secret");
   unmount();
 
@@ -103,7 +103,68 @@ it("runs the draft, conclusion signature, and independent approval flow with ser
   await user.click(await screen.findByRole("button", { name: "Approve report" }));
   dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText("Server report approval statement")).toBeTruthy();
-  await user.type(within(dialog).getByLabelText("Password", { exact: false }), "rd-secret");
-  await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+  await user.type(within(dialog).getByLabelText(/^Password/), "rd-secret");
+  await user.click(within(dialog).getByRole("button", { name: "Sign and approve report" }));
   expect(approveReport).toHaveBeenCalledWith(42, 4, "rd-secret");
+});
+
+it("shows the trend of every test of the signed record without a choice", async () => {
+  const trend = (batch: string) => ({
+    points: [{ batch, condition: "25/60", months: 0, limitSetId: 4, parameter: null, unit: "%", value: 99 }], limits: []
+  });
+  vi.spyOn(stabilityService, "report").mockResolvedValue({
+    id: 2, version: 7, issuedAtUtc: null, conclusion: null, conclusionByUserId: null, signatures: [],
+    snapshot: { ...emptySnapshot, trends: { ASSAY: trend("LOT-01"), WATER: trend("LOT-02") } }
+  });
+  renderStability(<ReportPage />, ["Stability.View"]);
+  expect(await screen.findByRole("heading", { name: /ASSAY/u })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: /WATER/u })).toBeTruthy();
+});
+
+it("shows byte units on attachments, nowrap on linked investigation numbers, and names the protocol in Attach file", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(stabilityService, "report").mockResolvedValue({
+    id: 2, version: 7, issuedAtUtc: null, conclusion: null, conclusionByUserId: null, signatures: [],
+    snapshot: {
+      ...emptySnapshot,
+      deviations: [{ id: 10, number: "DEV-2036-10", title: "Temp excursion" }],
+      investigations: [{ id: 11, number: "OOS-2036-11", status: "PhaseOne", conclusion: null }],
+      attachments: [{ id: 12, fileName: "chart.pdf", contentType: "application/pdf", sizeBytes: 2048, sha256: "abc123", uploadedAtUtc: signature.signedAtUtc }]
+    }
+  });
+  renderStability(<ReportPage />, ["Stability.View", "Stability.Manage"]);
+  expect(await screen.findByText("2048 B")).toBeTruthy();
+  expect(getComputedStyle(screen.getByRole("link", { name: "DEV-2036-10" })).whiteSpace).toBe("nowrap");
+  expect(getComputedStyle(screen.getByRole("link", { name: "OOS-2036-11" })).whiteSpace).toBe("nowrap");
+  await user.click(screen.getByRole("button", { name: "Attach file" }));
+  expect(await screen.findByRole("dialog", { name: "Attach file · STB-2036-042" })).toBeTruthy();
+});
+
+it("preserves a valid protocol back link and ignores outside or malformed from", async () => {
+  const { createMemoryRouter, RouterProvider } = await import("react-router-dom");
+  const { render } = await import("@testing-library/react");
+  const { PinnedLightTheme } = await import("../../theme/PinnedLightTheme");
+  const { AuthProvider } = await import("../../contexts/AuthContext");
+  vi.spyOn(stabilityService, "report").mockResolvedValue({
+    id: 2, version: 7, issuedAtUtc: null, conclusion: null, conclusionByUserId: null, signatures: [],
+    snapshot: emptySnapshot
+  });
+  localStorage.setItem("microlims_permissions", JSON.stringify(["Stability.View"]));
+  localStorage.setItem("microlims_user_id", "12");
+  const validFrom = "/stability/studies/42?tab=results&batch=4&condition=3";
+  const goodRouter = createMemoryRouter([
+    { path: "/stability/studies/:id/report", element: <ReportPage /> }
+  ], { initialEntries: [{ pathname: "/stability/studies/42/report", state: { from: validFrom } }] });
+  const goodView = render(<PinnedLightTheme><AuthProvider><RouterProvider router={goodRouter} /></AuthProvider></PinnedLightTheme>);
+  expect((await screen.findByRole("link", { name: "Back to protocol" })).getAttribute("href")).toBe(validFrom);
+  goodView.unmount();
+
+  for (const bad of ["https://evil.example", "//evil.example/stability/studies/42", "/stability/studies/420", "/stability/studies/42/edit", 99]) {
+    const badRouter = createMemoryRouter([
+      { path: "/stability/studies/:id/report", element: <ReportPage /> }
+    ], { initialEntries: [{ pathname: "/stability/studies/42/report", state: { from: bad } }] });
+    const badView = render(<PinnedLightTheme><AuthProvider><RouterProvider router={badRouter} /></AuthProvider></PinnedLightTheme>);
+    expect((await screen.findByRole("link", { name: "Back to protocol" })).getAttribute("href")).toBe("/stability/studies/42");
+    badView.unmount();
+  }
 });

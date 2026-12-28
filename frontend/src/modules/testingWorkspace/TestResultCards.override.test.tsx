@@ -48,7 +48,7 @@ const baseTest: TestOrderSummaryDetail = {
       analystName: "Amina Analyst",
       grantedByFullName: "Hana Head",
       grantedAtUtc: "2026-11-24T09:00:00Z",
-      meaning: "Competency override",
+      meaning: "I grant a one-time competency override for this test order, for the reason stated.",
       reason: "Supervised execution",
       endedAtUtc: "2026-11-24T11:00:00Z"
     }
@@ -74,6 +74,7 @@ describe("TestResultCard competency override display", () => {
     await user.click(screen.getByRole("button", { name: /TAMC/i }));
 
     expect(screen.getByText("Competency override · Analyst: Amina Analyst")).toBeTruthy();
+    expect(screen.getByText("I grant a one-time competency override for this test order, for the reason stated.")).toBeTruthy();
     expect(screen.getByText("Hana Head")).toBeTruthy();
     expect(screen.getByText("Supervised execution")).toBeTruthy();
     const expectedGranted = formatDateTimeWithTimeZone("2026-11-24T09:00:00Z");
@@ -98,6 +99,7 @@ describe("TestResultCard competency override display", () => {
     await user.click(screen.getByRole("button", { name: /TAMC/i }));
 
     expect(screen.getByText("تجاوز متطلبات الكفاءة · المحلل: Amina Analyst")).toBeTruthy();
+    expect(screen.getByText("I grant a one-time competency override for this test order, for the reason stated.")).toBeTruthy();
     const expectedGranted = formatDateTimeWithTimeZone("2026-11-24T09:00:00Z");
     const expectedEnded = formatDateTimeWithTimeZone("2026-11-24T11:00:00Z");
     expect(expectedGranted).not.toBe(formatLabDateTime("2026-11-24T09:00:00Z"));

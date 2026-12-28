@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import {
   Alert, Box, Button, CircularProgress, Paper, Stack,
   Table, TableBody, TableCell, TableHead, TableRow, Typography, useTheme,
@@ -30,7 +30,10 @@ export interface WizardReviewProps<M> {
   onDismissConflict: () => void;
   saveError: string | null;
   onEditStep: (stepKey: string, focusField?: string) => void;
-  extraReview?: (model: M) => ReactNode;
+  extraReview?: (model: M, set: (patch: Partial<M>) => void) => ReactNode;
+  set: (patch: Partial<M>) => void;
+  // Given: only these are shown as changes and the other fields are folded away.
+  changes?: (WizardDiffItem & { field: string })[];
 }
 
 function collectSummary<M>(steps: WizardStep<M>[], target: M): WizardSummaryItem[] {
@@ -82,13 +85,19 @@ export function WizardReview<M>({
   serverErrors, serverErrorsByStep, unmappedServerErrors,
   validatingServer, serverValidationError, onRetryServerValidation,
   hasUsage, usageState, usageBlocked, onRetryUsage, reasonRequired,
-  conflictState, onDismissConflict, saveError, onEditStep, extraReview,
+  conflictState, onDismissConflict, saveError, onEditStep, extraReview, set, changes,
 }: WizardReviewProps<M>) {
   const { t } = useTranslation();
   const stepTitleByKey = new Map(applicableSteps.map((s) => [s.key, s.title]));
   const currentSummaryRows = collectSummary(steps, model);
   const originalSummaryRows = original ? collectSummary(steps, original) : [];
   const diffs = original ? diffValues(originalSummaryRows, currentSummaryRows) : [];
+  const [showUnchanged, setShowUnchanged] = useState(false);
+  const unchangedId = useId();
+  const changedFields = new Set(changes?.map((c) => c.field));
+  const unchangedCount = changes ? currentSummaryRows.filter((r) => !changedFields.has(r.field)).length : 0;
+  // A field with a server error is never folded out of sight.
+  const unfolded = showUnchanged || serverErrors.length > 0;
 
   return (
     <Stack spacing={2.5}>
@@ -183,7 +192,27 @@ export function WizardReview<M>({
         </Alert>
       )}
 
-      {mode === "edit" && original && !conflictState.active && (
+      {changes && !conflictState.active && (
+        <Box component="section" aria-label={t("components.wizardReview.changesToSave", { count: changes.length })}>
+          <Typography variant="subtitle2" component="h3" sx={{ mb: 1, fontWeight: 600 }}>
+            {t("components.wizardReview.changesToSave", { count: changes.length })}
+          </Typography>
+          {changes.length > 0 ? (
+            <Paper variant="outlined">
+              <DiffTable diffs={changes} beforeHeader={t("components.wizardReview.before")} afterHeader={t("components.wizardReview.after")} />
+            </Paper>
+          ) : (
+            <Alert severity="info">{t("components.wizardReview.nothingChanged")}</Alert>
+          )}
+          {unchangedCount > 0 && (
+            <Button type="button" size="small" aria-expanded={unfolded} aria-controls={unchangedId} onClick={() => setShowUnchanged((shown) => !shown)} sx={{ mt: 1 }}>
+              {t(unfolded ? "components.wizardReview.hideUnchanged" : "components.wizardReview.showUnchanged", { count: unchangedCount })}
+            </Button>
+          )}
+        </Box>
+      )}
+
+      {!changes && mode === "edit" && original && !conflictState.active && (
         <Box component="section" aria-label={t("components.wizardReview.changes")}>
           <Typography variant="subtitle2" component="h3" sx={{ mb: 1, fontWeight: 600 }}>
             {t("components.wizardReview.changes")}
@@ -198,8 +227,9 @@ export function WizardReview<M>({
         </Box>
       )}
 
+      <Box id={unchangedId} sx={{ display: changes && !unfolded ? "none" : "contents" }}>
       {applicableSteps.map((step) => {
-        const rows = step.summary(model);
+        const rows = step.summary(model).filter((row) => !changes || !changedFields.has(row.field));
         const stepServerErrs = serverErrorsByStep[step.key] ?? {};
         const firstFocusField = Object.keys(stepServerErrs)[0] ?? rows[0]?.field;
         return (
@@ -228,6 +258,7 @@ export function WizardReview<M>({
           </Paper>
         );
       })}
+      </Box>
 
       {hasUsage && (
         <Box>
@@ -262,7 +293,7 @@ export function WizardReview<M>({
         </Box>
       )}
 
-      {extraReview?.(model)}
+      {extraReview?.(model, set)}
     </Stack>
   );
 }

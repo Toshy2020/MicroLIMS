@@ -372,7 +372,16 @@ public sealed class DisposalService(IMicroLimsDbContext db, IUserSectionScopeSer
         var items = await query.SelectMany(r => r.Items)
             .OrderBy(i => i.RetainedSampleId)
             .Select(i => new DisposalItemDto(i.RetainedSampleId, i.RetainedSample.Number, i.RemovedReason,
-                i.DisposedAtUtc, i.DisposedByUserId, i.Method)).ToListAsync(ct);
+                i.DisposedAtUtc, i.DisposedByUserId, i.Method,
+                i.RetainedSample.Sample != null ? i.RetainedSample.Sample.ReferenceNumber : string.Empty,
+                i.RetainedSample.Sample != null && i.RetainedSample.Sample.Item != null ? i.RetainedSample.Sample.Item.Name : null,
+                i.RetainedSample.Sample != null ? i.RetainedSample.Sample.BatchNumber : null,
+                i.RetainedSample.RemainingQuantity, i.RetainedSample.Unit,
+                i.RetainedSample.RetentionEndDate,
+                // A draft item can be transferred away; the other laboratory's storage is not this reader's to see.
+                i.RetainedSample.SectionId == summary.SectionId && i.RetainedSample.Location != null
+                    ? i.RetainedSample.Location.Code : null,
+                i.RetainedSample.SectionId == summary.SectionId ? i.RetainedSample.Position : null)).ToListAsync(ct);
         var signed = await db.ElectronicSignatures.AsNoTracking()
             .Where(s => s.EntityType == nameof(DisposalRequest) && s.EntityId == id
                 && query.Any(r => r.RequestSignatureId == s.Id || r.ApprovalSignatureId == s.Id))
@@ -380,7 +389,7 @@ public sealed class DisposalService(IMicroLimsDbContext db, IUserSectionScopeSer
             .Select(s => new { s.Id, s.UserFullNameSnapshot, s.SignedAt, s.MeaningOfSignature, s.Comment }).ToListAsync(ct);
         var manifestations = signed.Select(s => new DisposalSignatureDto(s.Id, s.UserFullNameSnapshot,
             new DateTimeOffset(DateTime.SpecifyKind(s.SignedAt, DateTimeKind.Utc), TimeSpan.Zero), s.MeaningOfSignature,
-            ReportVocabulary.SignatureMeaning(s.MeaningOfSignature.ToString()), s.Comment)).ToList();
+            ReportVocabulary.SignatureMeaning(s.MeaningOfSignature.ToString(), nameof(DisposalRequest)), s.Comment)).ToList();
         return new(summary, items, manifestations);
     }
 

@@ -28,7 +28,7 @@ describe("UsersPage in Arabic", () => {
   it("renders Arabic headings and row action names", async () => {
     await renderInArabic(<AuthProvider><UsersPage /></AuthProvider>, ["common", "users"]);
     expect(await screen.findByRole("heading", { name: "إدارة المستخدمين" })).toBeTruthy();
-    expect(await screen.findByRole("button", { name: "إلغاء قفل الحساب" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "إلغاء قفل الحساب: janalyst" })).toBeTruthy();
     expect(screen.getByText("Jane Analyst")).toBeTruthy();
   });
 });

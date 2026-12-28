@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { TitrationDefinitionFields } from "../modules/laboratoryConfiguration/masterDataSimple/titrationConfig";
+import { reportClientError } from "../services/errorReporter";
 import type { PhyschemArea } from "../modules/laboratoryConfiguration/masterDataSimple/testMasterArea";
 import {
   masterDataOptions,
@@ -92,12 +93,19 @@ export function useTestDefinitions() {
   const [options, setOptions] = useState<TestDefinitionOption[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [error, setError] = useState(false);
+
   const reload = () => masterDataOptions.getTestDefinitions().then((data: TestDefinitionOption[]) => {
     setOptions(data);
     setLoading(false);
+    setError(false);
+  }, (failure: unknown) => {
+    setError(true);
+    throw failure;
   });
 
-  useEffect(() => { reload(); }, []);
+  // A caller that does not show `error` must not fail silently: the failed load reaches the error log.
+  useEffect(() => { reload().catch((failure: unknown) => reportClientError({ error: failure, source: "unhandledRejection" })); }, []);
 
   // Adds a brand-new test to the Test Master (from the Test Master page's
   // Add Test dialog) and returns it so the caller can open it immediately.
@@ -157,5 +165,5 @@ export function useTestDefinitions() {
     await reload();
   };
 
-  return { options, activeOptions: options.filter((o) => o.isActive), loading, addNew, addWithSteps, update, setActive, reload };
+  return { options, activeOptions: options.filter((o) => o.isActive), loading, error, addNew, addWithSteps, update, setActive, reload };
 }

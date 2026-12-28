@@ -75,14 +75,9 @@ public static partial class MessageCodes
     public const string ErpResultsDuplicateCharacteristic = "Erp.ResultsDuplicateCharacteristic";
 
     public const string ErpCorrectionApprovalRequired = "Erp.CorrectionApprovalRequired";
-    public const string ErpCorrectionActingUserRequired = "Erp.CorrectionActingUserRequired";
     public const string ErpCorrectionQaUsernameRequired = "Erp.CorrectionQaUsernameRequired";
     public const string ErpCorrectionQaPasswordRequired = "Erp.CorrectionQaPasswordRequired";
-    public const string ErpCorrectionReasonRequired = "Erp.CorrectionReasonRequired";
-    public const string ErpCorrectionReasonTooLong = "Erp.CorrectionReasonTooLong";
     public const string ErpCorrectionApproverUnauthorized = "Erp.CorrectionApproverUnauthorized";
-    public const string ErpCorrectionSelfApprovalRefused = "Erp.CorrectionSelfApprovalRefused";
-    public const string ErpCorrectionOriginalApproverRefused = "Erp.CorrectionOriginalApproverRefused";
 
     public const string ErpOutboxNotHeld = "Erp.OutboxNotHeld";
     public const string ErpOutboxReleaseReasonRequired = "Erp.OutboxReleaseReasonRequired";
@@ -90,6 +85,7 @@ public static partial class MessageCodes
     public const string ErpOutboxReleaseSampleNotDecided = "Erp.OutboxReleaseSampleNotDecided";
     public const string ErpOutboxReleaseOpenTaskExists = "Erp.OutboxReleaseOpenTaskExists";
     public const string ErpOutboxReleaseCertificateIncomplete = "Erp.OutboxReleaseCertificateIncomplete";
+    public const string ErpOutboxReleaseWaitingRequestExists = "Erp.OutboxReleaseWaitingRequestExists";
 
     public const string ErpManualTaskNotFound = "Erp.ManualTaskNotFound";
     public const string ErpManualTaskAlreadyClosed = "Erp.ManualTaskAlreadyClosed";
@@ -162,20 +158,16 @@ public static partial class MessageCodes
         [ErpResultsNoMappedResults] = [],
         [ErpResultsDuplicateCharacteristic] = ["characteristic"],
         [ErpCorrectionApprovalRequired] = [],
-        [ErpCorrectionActingUserRequired] = [],
         [ErpCorrectionQaUsernameRequired] = [],
         [ErpCorrectionQaPasswordRequired] = [],
-        [ErpCorrectionReasonRequired] = [],
-        [ErpCorrectionReasonTooLong] = ["maxLength"],
         [ErpCorrectionApproverUnauthorized] = [],
-        [ErpCorrectionSelfApprovalRefused] = [],
-        [ErpCorrectionOriginalApproverRefused] = [],
         [ErpOutboxNotHeld] = [],
         [ErpOutboxReleaseReasonRequired] = [],
         [ErpOutboxReleaseReasonTooLong] = ["maxLength"],
         [ErpOutboxReleaseSampleNotDecided] = [],
         [ErpOutboxReleaseOpenTaskExists] = [],
         [ErpOutboxReleaseCertificateIncomplete] = [],
+        [ErpOutboxReleaseWaitingRequestExists] = [],
         [ErpManualTaskNotFound] = ["taskId"],
         [ErpManualTaskAlreadyClosed] = [],
         [ErpManualTaskCloseCommentRequired] = [],

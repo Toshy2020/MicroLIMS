@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTheme } from "@mui/material/styles";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { useBenchMode } from "../../../theme/BenchModeContext";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import { tableViewService, type TableViewDto } from "./services/tableViewService";
@@ -59,6 +59,11 @@ export interface UseTableStateOptions {
    * Optional additional column keys that cannot be hidden via ColumnsMenu or saved views.
    */
   requiredColumns?: readonly string[];
+  /**
+   * Skip applying the default saved view on mount (e.g., when the host page
+   * already supplies filter parameters of its own in the URL).
+   */
+  skipDefaultView?: boolean;
 }
 
 interface StoredTablePrefs {
@@ -198,6 +203,11 @@ export function useTableState(
     readStoredPrefs(tableKey, def, defaultColumns, defaultDensity, requiredColumns)
   );
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const locationStateRef = useRef(location.state);
+  locationStateRef.current = location.state;
+  const skipDefaultViewRef = useRef(Boolean(options?.skipDefaultView));
+  skipDefaultViewRef.current = Boolean(options?.skipDefaultView);
   const [views, setViews] = useState<TableViewDto[]>([]);
   const [viewsLoading, setViewsLoading] = useState(true);
   const [viewsNotice, setViewsNotice] = useState<string | null>(null);
@@ -321,7 +331,7 @@ export function useTableState(
           });
           return next;
         },
-        { replace }
+        { replace, state: locationStateRef.current }
       );
     },
     [def, defaults, prefix, setSearchParams]
@@ -430,7 +440,7 @@ export function useTableState(
           return;
         }
 
-        if (!hasOwnedUrlState(currentParams, prefix)) {
+        if (!skipDefaultViewRef.current && !hasOwnedUrlState(currentParams, prefix)) {
           const defaultView = loaded.find((v) => v.isDefault);
           if (defaultView) {
             applyViewRef.current(defaultView, true);

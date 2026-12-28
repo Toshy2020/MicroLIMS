@@ -21,5 +21,5 @@ public sealed record AnalystQualificationResponse(
 
     private static SignatureDto Manifest(ElectronicSignature signature) =>
         new(signature.UserFullNameSnapshot, signature.UsernameSnapshot, signature.RoleNameSnapshot ?? signature.RoleSnapshot,
-            signature.MeaningOfSignature.ToString(), signature.SignedAt, signature.Comment);
+            signature.MeaningOfSignature.ToString(), signature.SignedAt, signature.Comment, signature.EntityType);
 }

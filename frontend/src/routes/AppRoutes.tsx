@@ -88,6 +88,8 @@ const RoleDetailPage = lazy(() => import("../modules/roles/RoleDetailPage").then
 const CreateRolePage = lazy(() => import("../modules/roles/CreateRolePage").then((m) => ({ default: m.CreateRolePage })));
 const AuditSearchPage = lazy(() => import("../modules/auditSearch/AuditSearchPage").then((m) => ({ default: m.AuditSearchPage })));
 const AuditTrailReviewsPage = lazy(() => import("../modules/auditReview/AuditTrailReviewsPage").then((m) => ({ default: m.AuditTrailReviewsPage })));
+const SignatureRequestListPage = lazy(() => import("../modules/signatureRequests/SignatureRequestListPage").then((m) => ({ default: m.SignatureRequestListPage })));
+const SignatureRequestPage = lazy(() => import("../modules/signatureRequests/SignatureRequestPage").then((m) => ({ default: m.SignatureRequestPage })));
 const AuditTrailReviewDetailPage = lazy(() => import("../modules/auditReview/AuditTrailReviewDetailPage").then((m) => ({ default: m.AuditTrailReviewDetailPage })));
 const MonitoringPlanPage = lazy(() => import("../modules/monitoringPlan/MonitoringPlanPage").then((m) => ({ default: m.MonitoringPlanPage })));
 const DatabaseOverviewPage = lazy(() => import("../modules/admin/DatabaseOverviewPage").then((m) => ({ default: m.DatabaseOverviewPage })));
@@ -113,6 +115,8 @@ const RetainedSamplesPage = lazy(() => import("../modules/retention/RetainedSamp
 const OpenIdentificationsPage = lazy(() => import("../modules/identification/OpenIdentificationsPage").then((m) => ({ default: m.OpenIdentificationsPage })));
 const SectionHeadQueuesPage = lazy(() => import("../modules/identification/SectionHeadQueuesPage").then((m) => ({ default: m.SectionHeadQueuesPage })));
 const EmAnalyticsPage = lazy(() => import("../modules/emAnalytics/EmAnalyticsPage").then((m) => ({ default: m.EmAnalyticsPage })));
+const RetainedSamplePage = lazy(() => import("../modules/retention/RetainedSamplePage").then((m) => ({ default: m.RetainedSamplePage })));
+const DisposalRequestPage = lazy(() => import("../modules/retention/DisposalRequestPage").then((m) => ({ default: m.DisposalRequestPage })));
 const RetentionLocationsPage = lazy(() => import("../modules/retention/LocationsPage").then((m) => ({ default: m.LocationsPage })));
 const RetentionRulesPage = lazy(() => import("../modules/retention/RulesPage").then((m) => ({ default: m.RulesPage })));
 const RetentionDisposalPage = lazy(() => import("../modules/retention/DisposalPage").then((m) => ({ default: m.DisposalPage })));
@@ -127,8 +131,10 @@ export function retentionRoutes() {
       <Route element={<PermissionRoute code={PERMISSIONS.RETENTION_VIEW} />}>
         <Route path="/retention" element={<Navigate to="/retention/samples" replace />} />
         <Route path="/retention/samples" element={<RetentionRoute><RetainedSamplesPage /></RetentionRoute>} />
+        <Route path="/retention/samples/:id" element={<RetentionRoute><RetainedSamplePage /></RetentionRoute>} />
         <Route path="/retention/locations" element={<RetentionRoute><RetentionLocationsPage /></RetentionRoute>} />
         <Route path="/retention/disposal" element={<RetentionRoute><RetentionDisposalPage /></RetentionRoute>} />
+        <Route path="/retention/disposal/:requestId" element={<RetentionRoute><DisposalRequestPage /></RetentionRoute>} />
       </Route>
       <Route element={<PermissionRoute code={PERMISSIONS.RETENTION_MANAGE} />}>
         <Route path="/retention/rules" element={<RetentionRoute><RetentionRulesPage /></RetentionRoute>} />
@@ -138,6 +144,7 @@ export function retentionRoutes() {
 }
 const OosTemplatesPage = lazy(() => import("../modules/oosTracking/OosTemplatesPage").then((m) => ({ default: m.OosTemplatesPage })));
 const MaterialsPage = lazy(() => import("../modules/inventory/materials/MaterialsPage").then((m) => ({ default: m.MaterialsPage })));
+const MaterialRecordPage = lazy(() => import("../modules/inventory/materials/MaterialRecordPage").then((m) => ({ default: m.MaterialRecordPage })));
 const EquipmentInventoryPage = lazy(() => import("../modules/inventory/equipment/EquipmentInventoryPage").then((m) => ({ default: m.EquipmentInventoryPage })));
 const DocumentControlDashboardPage = lazy(() => import("../modules/documentControl/pages/DocumentControlDashboardPage").then((m) => ({ default: m.DocumentControlDashboardPage })));
 const DocumentLibraryPage = lazy(() => import("../modules/documentControl/pages/DocumentLibraryPage").then((m) => ({ default: m.DocumentLibraryPage })));
@@ -198,6 +205,26 @@ export function AppRoutes() {
                 <AppErrorBoundary inline>
                   <Suspense fallback={<LoadingSpinner />}>
                     <MyWorkPage />
+                  </Suspense>
+                </AppErrorBoundary>
+              }
+            />
+            <Route
+              path="/signature-requests"
+              element={
+                <AppErrorBoundary inline>
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <SignatureRequestListPage />
+                  </Suspense>
+                </AppErrorBoundary>
+              }
+            />
+            <Route
+              path="/signature-requests/:id"
+              element={
+                <AppErrorBoundary inline>
+                  <Suspense fallback={<LoadingSpinner />}>
+                    <SignatureRequestPage />
                   </Suspense>
                 </AppErrorBoundary>
               }
@@ -436,6 +463,7 @@ export function AppRoutes() {
 
             <Route element={<PermissionRoute code={PERMISSIONS.MATERIALS_MANAGE} />}>
               <Route path="/inventory/materials" element={<MaterialsPage />} />
+              <Route path="/inventory/materials/:materialId" element={<MaterialRecordPage />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.EQUIPMENT_MANAGE} />}>
               <Route path="/inventory/equipment" element={<EquipmentInventoryPage />} />

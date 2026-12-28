@@ -51,16 +51,21 @@ export function WithdrawDialog({
   return (
     <SignatureDialog
       open={open}
+      confirmColor="error"
+      stepName={t("withdraw.title")}
+      confirmLabel={t("signature.withdrawConfirm")}
+      details={{
+        facts: [
+          { label: t("qualify.analystLabel"), value: analystName },
+          { label: t("qualify.testLabel"), value: testLabel }
+        ]
+      }}
       showComment
       commentRequired
       commentLabel={t("withdraw.reasonLabel")}
       comment={reason}
       onCommentChange={setReason}
       meaningStatement={meaning.text ?? ""}
-      context={t("withdraw.meaningStatement", {
-        analyst: analystName,
-        test: testLabel
-      })}
       onCancel={handleCancel}
       onConfirm={handleConfirm}
     />

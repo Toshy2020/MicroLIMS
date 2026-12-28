@@ -4,7 +4,8 @@ import { FormDialog } from "../../components/lab";
 import type { AuditLogItem } from "../auditSearch/types/auditTypes";
 import { monospaceFontFamily } from "../../theme/palette";
 import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
-import { formatDateTimeWithZone } from "./formatAuditDate";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
+import { formatUtcDateTime } from "../../utils/formatDate";
 import { useTranslation } from "../../i18n";
 
 interface FindingDialogProps {
@@ -29,10 +30,13 @@ export function FindingDialog({ open, entry, onClose, onSubmit }: FindingDialogP
     setSubmitError(null);
   };
 
-  const handleClose = () => {
-    if (submitting) return;
+  const guard = useDiscardGuard(note.trim() !== "", () => {
     reset();
     onClose();
+  });
+  const handleClose = () => {
+    if (submitting) return;
+    guard.requestClose();
   };
 
   const handleSubmit = async () => {
@@ -60,6 +64,7 @@ export function FindingDialog({ open, entry, onClose, onSubmit }: FindingDialogP
   };
 
   return (
+    <>
     <FormDialog
       open={open}
       title={t("finding.title")}
@@ -82,7 +87,7 @@ export function FindingDialog({ open, entry, onClose, onSubmit }: FindingDialogP
             </Box>
           </Typography>
           <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
-            {t("finding.actionBy", { action: entry.action, user: entry.userName, time: formatDateTimeWithZone(entry.timestamp) })}
+            {t("finding.actionBy", { action: entry.action, user: entry.userName, time: formatUtcDateTime(entry.timestamp) })}
           </Typography>
         </Box>
       )}
@@ -104,5 +109,7 @@ export function FindingDialog({ open, entry, onClose, onSubmit }: FindingDialogP
         slotProps={{ htmlInput: { maxLength: MAX_NOTE_LENGTH } }}
       />
     </FormDialog>
+    {guard.confirmation}
+    </>
   );
 }

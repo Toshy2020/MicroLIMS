@@ -59,6 +59,30 @@ export function GroupedPreparationRow({ group, onComplete }: Props) {
     (!needsNeutralizerLot || neutralizerLotId != null);
 
   const techniqueLabel = t(`techniques.${group.technique}`, { defaultValue: group.technique });
+  const diluentLotCode = needsDiluentLot ? lots?.diluent.options.find((o) => o.id === diluentLotId)?.code : undefined;
+  const neutralizerLotCode = needsNeutralizerLot ? lots?.neutralizer.options.find((o) => o.id === neutralizerLotId)?.code : undefined;
+  const sampleRefs = group.samples.map((s) => s.sampleReference);
+  const signatureFacts = [
+    { label: t("signature.item"), value: group.itemName },
+    { label: t("signature.sampleCount"), value: String(group.sampleCount) },
+    ...(sampleRefs.length > 0 && sampleRefs.length <= 5
+      ? [{ label: t("signature.samples"), value: sampleRefs.join(t("common:listSeparator")) }]
+      : []),
+    { label: t("fields.technique"), value: techniqueLabel },
+    { label: t("fields.sampleAmount"), value: String(group.amount) },
+    ...(group.technique === "Filtration" && group.filtrationVolume != null
+      ? [{ label: t("fields.filtrationVolume"), value: t("fields.unitMl", { value: group.filtrationVolume }) }]
+      : []),
+    ...(group.technique === "Filtration" && group.washingVolume != null
+      ? [{ label: t("fields.washingVolume"), value: t("fields.unitMl", { value: group.washingVolume }) }]
+      : []),
+    ...(group.diluent
+      ? [{ label: t("fields.diluent"), value: diluentLotCode ? t("withLot", { name: group.diluent, lotCode: diluentLotCode }) : group.diluent }]
+      : []),
+    ...(group.neutralizer
+      ? [{ label: t("fields.neutralizer"), value: neutralizerLotCode ? t("withLot", { name: group.neutralizer, lotCode: neutralizerLotCode }) : group.neutralizer }]
+      : [])
+  ];
 
   // Errors propagate to SignatureDialog, which surfaces the server message
   // and keeps itself open with the password cleared.
@@ -264,12 +288,13 @@ export function GroupedPreparationRow({ group, onComplete }: Props) {
 
       <SignatureDialog
         open={signing}
+        stepName={t("grouped.stepName")}
+        confirmLabel={t("grouped.confirmLabel", { count: group.sampleCount })}
+        details={{
+          facts: signatureFacts,
+          note: needsDiluentLot || needsNeutralizerLot ? t("grouped.sharedLotsNote") : undefined
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("grouped.signatureMeaning", {
-          count: group.sampleCount,
-          itemName: group.itemName,
-          references: group.samples.map((s) => s.sampleReference).join(t("common:listSeparator"))
-        })}
         onCancel={() => setSigning(false)}
         onConfirm={confirm}
       />

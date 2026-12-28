@@ -1,7 +1,8 @@
+using System.Globalization;
+using System.Security.Claims;
+using MicroLIMS.Application.Services.SignatureRequests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MicroLIMS.Application.DTOs;
-using MicroLIMS.Application.Services;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Responses;
 
@@ -15,14 +16,14 @@ namespace MicroLIMS.API.Controllers;
 [Authorize(Policy = PermissionConstants.SignaturesManage)]
 public class SignaturesController : ControllerBase
 {
-    private readonly ElectronicSignatureService _signatures;
+    private readonly SignatureRequestService _requests;
 
-    public SignaturesController(ElectronicSignatureService signatures)
-    {
-        _signatures = signatures;
-    }
+    public SignaturesController(SignatureRequestService requests) => _requests = requests;
 
     [HttpGet]
-    public async Task<IActionResult> GetTrail([FromQuery] string entityType, [FromQuery] int entityId) =>
-        Ok(ApiResponse<object>.Ok(await _signatures.GetTrailAsync(entityType, entityId)));
+    public async Task<IActionResult> GetTrail([FromQuery] string entityType, [FromQuery] int entityId)
+    {
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0", CultureInfo.InvariantCulture);
+        return Ok(ApiResponse<object>.Ok(await _requests.GetRecordTrailAsync(entityType, entityId, userId)));
+    }
 }

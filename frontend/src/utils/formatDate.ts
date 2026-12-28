@@ -63,6 +63,14 @@ export function formatDateTimeWithTimeZone(date: string | Date, options: { secon
 }
 
 /**
+ * Formats an instant in UTC with the zone label ("17 Nov 2026, 20:30 UTC"). Regulated times
+ * (signatures, audit trail) use this so every viewer reads the same value. Empty input gives a dash.
+ */
+export function formatUtcDateTime(value: string | null | undefined, options: { seconds?: boolean } = {}): string {
+  return value ? formatDateTimeWithTimeZone(value, { timeZone: "UTC", seconds: options.seconds }) : "—";
+}
+
+/**
  * Formats a date-only value (expiry, manufacture) as the same calendar day for every viewer.
  * The API sends these as a date at midnight, so the date part is read as written and formatted
  * in UTC; the browser's time zone must never move it to the neighbouring day or add a clock time.
@@ -72,4 +80,13 @@ export function formatLabCalendarDate(value: string, options: { english?: boolea
   if (!match) return formatLabDate(value, options);
   const d = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
   return mark(d.toLocaleDateString(tagFor(options.english), { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }), options.english);
+}
+
+/** The time of day of an instant with its local time zone name ("14:05 GMT+3"), for dense lists and threads. */
+export function formatLabTime(date: string | Date, options: { english?: boolean } = {}): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  return mark(
+    d.toLocaleTimeString(tagFor(options.english), { hour: "2-digit", minute: "2-digit", ...CLOCK, timeZoneName: "short" }),
+    options.english
+  );
 }

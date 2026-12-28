@@ -1,10 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
   TextField,
   FormControlLabel,
   RadioGroup,
@@ -19,12 +14,13 @@ import {
   Alert,
   Avatar
 } from "@mui/material";
-import AddCommentIcon from "@mui/icons-material/AddComment";
 import GroupIcon from "@mui/icons-material/Group";
 import PersonIcon from "@mui/icons-material/Person";
 import { messageService } from "../services/messageService";
 import { UserDirectoryItem, ConversationSummary } from "../types/messageTypes";
-import { brandColors } from "../../../theme";
+import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
+import { FormDialog } from "../../../components/lab/FormDialog";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { useTranslation } from "../../../i18n";
 
 interface Props {
@@ -46,6 +42,7 @@ export function NewConversationDialog({ open, currentUserId, onClose, onCreated 
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [directoryLoadFailed, setDirectoryLoadFailed] = useState(false);
+  const [confirmDirect, setConfirmDirect] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -107,17 +104,27 @@ export function NewConversationDialog({ open, currentUserId, onClose, onCreated 
     setError(null);
   };
 
+  const dirty = Boolean(title.trim() || selectedUsers.length || initialMessage.trim());
+  const { requestClose, confirmation } = useDiscardGuard(dirty, () => {
+    handleReset();
+    onClose();
+  });
+
   return (
-    <Dialog open={open} onClose={submitting ? undefined : onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, fontWeight: 700 }}>
-        <AddCommentIcon color="primary" />
-        {t("page.newMessage")}
-      </DialogTitle>
-      <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2.5, pt: 1 }}>
+    <>
+      <FormDialog
+        open={open}
+        title={t("page.newMessage")}
+        onClose={requestClose}
+        onSubmit={handleSubmit}
+        submitLabel={submitting ? t("dialog.sending") : t("dialog.send")}
+        submitting={submitting}
+        submitDisabled={selectedUsers.length === 0 || !initialMessage.trim()}
+        error={error}
+      >
         {directoryLoadFailed && (
           <Alert severity="error">{t("dialog.directoryFailed")}</Alert>
         )}
-        {error && <Alert severity="error">{error}</Alert>}
 
         <FormControl component="fieldset">
           <FormLabel component="legend" sx={{ fontSize: 13, fontWeight: 600 }}>
@@ -128,10 +135,9 @@ export function NewConversationDialog({ open, currentUserId, onClose, onCreated 
             value={isGroup ? "group" : "direct"}
             onChange={(e) => {
               const group = e.target.value === "group";
-              setIsGroup(group);
-              if (!group && selectedUsers.length > 1) {
-                setSelectedUsers([selectedUsers[0]]);
-              }
+              // Going to a direct message would drop people already chosen: ask first.
+              if (!group && selectedUsers.length > 1) setConfirmDirect(true);
+              else setIsGroup(group);
             }}
           >
             <FormControlLabel
@@ -172,6 +178,7 @@ export function NewConversationDialog({ open, currentUserId, onClose, onCreated 
 
         <Autocomplete
           multiple={isGroup}
+          disabled={submitting}
           options={directory}
           loading={loadingDirectory}
           getOptionLabel={(option) => `${option.fullName} (${option.roleName})`}
@@ -207,7 +214,7 @@ export function NewConversationDialog({ open, currentUserId, onClose, onCreated 
           )}
           renderOption={(props, option) => (
             <Box component="li" {...props} key={option.id} sx={{ display: "flex", alignItems: "center", gap: 1.5, py: 1 }}>
-              <Avatar sx={{ width: 28, height: 28, fontSize: 12, bgcolor: brandColors.sectionTitle }}>
+              <Avatar sx={{ width: 28, height: 28, fontSize: 12, bgcolor: "primary.main", color: "primary.contrastText" }}>
                 {option.fullName.charAt(0).toUpperCase()}
               </Avatar>
               <Box>
@@ -234,7 +241,7 @@ export function NewConversationDialog({ open, currentUserId, onClose, onCreated 
                       label={option.fullName}
                       size="small"
                       avatar={
-                        <Avatar sx={{ width: 20, height: 20, fontSize: 12, bgcolor: brandColors.sectionTitle }}>
+                        <Avatar sx={{ width: 20, height: 20, fontSize: 12, bgcolor: "primary.main", color: "primary.contrastText" }}>
                           {option.fullName.charAt(0).toUpperCase()}
                         </Avatar>
                       }
@@ -256,21 +263,24 @@ export function NewConversationDialog({ open, currentUserId, onClose, onCreated 
           required
           disabled={submitting}
         />
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={submitting} color="inherit">
-          {t("dialog.cancel")}
-        </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          color="primary"
-          disabled={submitting || selectedUsers.length === 0 || !initialMessage.trim()}
-          startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : <AddCommentIcon />}
-        >
-          {submitting ? t("dialog.sending") : t("dialog.send")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      </FormDialog>
+      {confirmation}
+      <ConfirmationDialog
+        open={confirmDirect}
+        destructive
+        title={t("dialog.switchTitle")}
+        message={t("dialog.switchMessage", {
+          kept: selectedUsers[0]?.fullName ?? "",
+          removed: selectedUsers.slice(1).map((u) => u.fullName).join(", ")
+        })}
+        confirmText={t("dialog.switchConfirm")}
+        onCancel={() => setConfirmDirect(false)}
+        onConfirm={() => {
+          setConfirmDirect(false);
+          setIsGroup(false);
+          setSelectedUsers(selectedUsers.slice(0, 1));
+        }}
+      />
+    </>
   );
 }

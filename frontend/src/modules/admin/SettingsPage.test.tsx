@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../contexts/AuthContext";
@@ -15,7 +15,7 @@ vi.mock("./services/IntegrationsService", () => ({ IntegrationsService: { sendTe
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 beforeEach(() => { startNewLabsSession(); });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); vi.unstubAllEnvs(); });
 
 function renderPage() {
   return render(<MemoryRouter><AuthProvider><PinnedLightTheme><SettingsPage /></PinnedLightTheme></AuthProvider></MemoryRouter>);
@@ -76,11 +76,16 @@ describe("SettingsPage", () => {
     await user.type(value, "6");
     await user.type(screen.getByLabelText(/Reason for change/), "Tighten lockout");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
-    expect((await screen.findByText("System setting changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am changing the system setting security.lockout.maxFailedAttempts from 5 to 6. Reason: Tighten lockout")).toBeTruthy();
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Change security\.lockout\.maxFailedAttempts$/ });
+    expect(await within(sigDialog).findByText("System setting changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningSystem setting changed");
+    expect(within(sigDialog).getByText("security.lockout.maxFailedAttempts")).toBeTruthy();
+    expect(within(sigDialog).getByText("5 attempts → 6 attempts")).toBeTruthy();
+    expect(within(sigDialog).getByText("Tighten lockout")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/I am changing the system setting/)).toBeNull();
     expect(SettingsService.update).not.toHaveBeenCalled();
-    await user.type(await screen.findByLabelText(/Password/), "Secret#1");
-    await user.click(screen.getByRole("button", { name: /Sign/ }));
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "Secret#1");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and save setting" }));
     await waitFor(() => expect(SettingsService.update).toHaveBeenCalledWith("security.lockout.maxFailedAttempts", "6", "Tighten lockout", "Secret#1"));
   });
 
@@ -96,12 +101,13 @@ describe("SettingsPage", () => {
     await user.type(screen.getByLabelText(/Reason for change/), "Tighten lockout");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
     expect(await screen.findByText(/recorded signature statement is unavailable/i)).toBeTruthy();
-    await user.type(screen.getByLabelText(/Password/), "Secret#1{Enter}");
-    expect((screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.type(screen.getByLabelText(/^Password/), "Secret#1{Enter}");
+    expect((screen.getByRole("button", { name: "Sign and save setting" }) as HTMLButtonElement).disabled).toBe(true);
     expect(SettingsService.update).not.toHaveBeenCalled();
   });
 
-  it("shows the history of a setting", async () => {
+  it("shows the history of a setting in UTC", async () => {
+    vi.stubEnv("TZ", "America/New_York");
     const user = userEvent.setup();
     mockOverview();
     vi.mocked(SettingsService.history).mockResolvedValue([
@@ -111,6 +117,7 @@ describe("SettingsPage", () => {
     await user.click(await screen.findByLabelText("History of security.lockout.maxFailedAttempts"));
     expect(await screen.findByText("Reason: Tighten lockout")).toBeTruthy();
     expect(screen.getByText(/\(e-signed\)/)).toBeTruthy();
+    expect(screen.getByText(/27 Oct 2026, 10:00 UTC/)).toBeTruthy();
   });
 
   it("says so when the settings cannot be loaded", async () => {

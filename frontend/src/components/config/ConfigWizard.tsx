@@ -82,7 +82,7 @@ function focusFieldInContainer(container: HTMLElement | null, fieldName?: string
  * review/diff/where-used, audit change reason prompt, and 409 conflict recovery.
  */
 export function ConfigWizard<M extends object>(props: ConfigWizardProps<M>) {
-  const { open = true, title, mode, steps, usage, reasonRequired, extraReview, liveRecord, reloadOriginal, onDirtyChange } = props;
+  const { open = true, title, mode, steps, usage, reasonRequired, extraReview, liveRecord, reloadOriginal, onDirtyChange, changeReview } = props;
   const wizard = useWizard(props);
   const { t } = useTranslation();
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -113,6 +113,10 @@ export function ConfigWizard<M extends object>(props: ConfigWizardProps<M>) {
     ...wizard.applicableSteps.map((s) => ({ key: s.key, title: s.title })),
     { key: REVIEW_STEP_KEY, title: "Review" },
   ];
+
+  // The pages that ask for it see only what will change on the review of an edit.
+  const changes = changeReview && mode === "edit" && wizard.activeOriginal ? changeReview(wizard.activeOriginal, wizard.model) : undefined;
+  const changesReview = wizard.isReview && changes !== undefined;
 
   const reasonNeededOnSave = reasonRequired
     ? reasonRequired(wizard.usageState.summary, wizard.model)
@@ -192,7 +196,7 @@ export function ConfigWizard<M extends object>(props: ConfigWizardProps<M>) {
               onClick={wizard.requestClose}
               disabled={wizard.saving}
             >
-              Close
+              {changesReview ? t("actions.cancel") : "Close"}
             </Button>
             <Button
               type="button"
@@ -212,7 +216,7 @@ export function ConfigWizard<M extends object>(props: ConfigWizardProps<M>) {
                     type="button"
                     variant="outlined"
                     onClick={() => wizard.handleSaveClick(true)}
-                    disabled={wizard.saveDisabled}
+                    disabled={wizard.saveDisabled || changes?.length === 0}
                   >
                     {wizard.resolvedSaveAndNext.label}
                   </Button>
@@ -221,12 +225,14 @@ export function ConfigWizard<M extends object>(props: ConfigWizardProps<M>) {
                   type="button"
                   variant="contained"
                   onClick={() => wizard.handleSaveClick(false)}
-                  disabled={wizard.saveDisabled}
+                  disabled={wizard.saveDisabled || changes?.length === 0}
                   startIcon={
                     wizard.saving ? <CircularProgress size={16} color="inherit" /> : undefined
                   }
                 >
-                  {wizard.saving ? t("components.configWizard.saving") : t("components.configWizard.save")}
+                  {wizard.saving
+                    ? t("components.configWizard.saving")
+                    : t(changesReview ? "components.configWizard.saveChanges" : "components.configWizard.save")}
                 </Button>
               </>
             )}
@@ -280,6 +286,8 @@ export function ConfigWizard<M extends object>(props: ConfigWizardProps<M>) {
               saveError={wizard.saveError}
               onEditStep={wizard.jumpToStep}
               extraReview={extraReview}
+              set={wizard.set}
+              changes={changes}
             />
           )}
         </Box>

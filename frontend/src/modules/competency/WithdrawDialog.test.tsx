@@ -91,13 +91,15 @@ describe("WithdrawDialog", () => {
     const onWithdrawn = vi.fn();
     renderDialog(onWithdrawn);
 
-    expect((await screen.findByText("Analyst qualification withdrawn")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am withdrawing this analyst's qualification for TAMC.")).toBeTruthy();
+    expect(await screen.findByText("Analyst qualification withdrawn")).toBeTruthy();
+    expect(screen.queryByText("I am withdrawing this analyst's qualification for TAMC.")).toBeNull();
+    expect(screen.getByText("Mona Ali")).toBeTruthy();
+    expect(screen.getByText("TAMC")).toBeTruthy();
 
-    const signButton = screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement;
+    const signButton = screen.getByRole("button", { name: "Sign and withdraw" }) as HTMLButtonElement;
     expect(signButton.disabled).toBe(true);
 
-    await user.type(screen.getByLabelText(/Password/i), "Secret123!");
+    await user.type(screen.getByLabelText(/^Password/i), "Secret123!");
     expect(signButton.disabled).toBe(true);
 
     await user.type(screen.getByLabelText(/Reason for withdrawal/i), "Retraining required");
@@ -138,12 +140,12 @@ describe("WithdrawDialog", () => {
 
     renderDialog();
     await user.type(screen.getByLabelText(/Reason for withdrawal/i), "Retraining");
-    await user.type(screen.getByLabelText(/Password/i), "wrong");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(screen.getByLabelText(/^Password/i), "wrong");
+    await user.click(screen.getByRole("button", { name: "Sign and withdraw" }));
     expect(await screen.findByText("Invalid signing password.")).toBeTruthy();
 
-    await user.type(screen.getByLabelText(/Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(screen.getByLabelText(/^Password/i), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign and withdraw" }));
     expect(await screen.findByText("Qualification is already withdrawn.")).toBeTruthy();
   });
 });

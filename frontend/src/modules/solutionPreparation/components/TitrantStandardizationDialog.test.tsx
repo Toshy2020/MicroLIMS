@@ -19,7 +19,12 @@ afterEach(cleanup);
 
 it("shows the recorded meaning and the details of the action", async () => {
   const user = userEvent.setup();
-  const preparation = { id: 31, code: "T-31", recipeSnapshotJson: JSON.stringify({ replicateCount: 1 }) } as SolutionPreparationResponse;
+  const preparation = {
+    id: 31,
+    code: "T-31",
+    solutionMasterName: "0.1M HCl",
+    recipeSnapshotJson: JSON.stringify({ replicateCount: 1 })
+  } as SolutionPreparationResponse;
   render(
     <MemoryRouter><AuthProvider><PinnedLightTheme>
       <TitrantStandardizationDialog open preparation={preparation} onClose={vi.fn()} onSuccess={vi.fn()} />
@@ -28,6 +33,11 @@ it("shows the recorded meaning and the details of the action", async () => {
   await user.type(await screen.findByLabelText(/weight.*mg/i), "5");
   await user.type(screen.getByLabelText(/titrant vol/i), "10");
   await user.click(screen.getByRole("button", { name: /sign.*submit/i }));
-  expect((await screen.findByText("Recorded TitrantStandardized")).closest('[role="alert"]')).toBeTruthy();
-  expect(screen.getByText("I confirm that this titrant was standardized according to SOP and that the titration values entered are accurate.").closest('[role="alert"]')).toBeNull();
+  const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Standardize titrant$/ });
+  expect(dialog.textContent).toContain("Recorded TitrantStandardized");
+  expect(dialog.textContent).toContain("0.1M HCl");
+  expect(dialog.textContent).toContain("T-31");
+  expect(dialog.textContent).toContain("5 mg / 10 mL");
+  expect(dialog.textContent).not.toContain("I confirm that this titrant was standardized");
+  expect(screen.getByRole("button", { name: "Sign and submit" })).toBeTruthy();
 });

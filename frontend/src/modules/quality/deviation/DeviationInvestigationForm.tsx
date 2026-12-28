@@ -134,6 +134,29 @@ export function DeviationInvestigationForm({ record, permissions, currentUserId,
       <SignStepDialog
         open={signing}
         meaning="QualityLabConclusion"
+        recordNumber={record.number}
+        recordTitle={record.title}
+        step={t("steps.deviation.investigation.title")}
+        confirmLabel={t("steps.deviation.investigation.signConfirm")}
+        facts={[
+          ...(detail?.rootCauseCategoryId != null
+            ? [{
+                label: t("steps.deviation.investigation.category"),
+                value: detail.rootCauseCategoryName
+                  ?? categories.options.find((o) => o.id === detail.rootCauseCategoryId)?.label
+                  ?? String(detail.rootCauseCategoryId)
+              }]
+            : []),
+          ...(detail?.rootCauseDescription?.trim()
+            ? [{ label: t("steps.deviation.investigation.cause"), value: detail.rootCauseDescription.trim() }]
+            : []),
+          ...(detail?.proposedActions?.trim()
+            ? [{ label: t("steps.deviation.investigation.proposed"), value: detail.proposedActions.trim() }]
+            : [])
+        ]}
+        reason={detail?.impactAssessment?.trim()
+          ? { label: t("steps.deviation.investigation.impact"), value: detail.impactAssessment.trim() }
+          : undefined}
         onCancel={() => setSigning(false)}
         onSign={async (password) => {
           await qualityService.signDeviationLabConclusion(record.id, { password }, record.version);

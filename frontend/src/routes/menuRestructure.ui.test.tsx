@@ -258,7 +258,7 @@ describe("W5-1.5 Sidebar UI and bare Materials entry", () => {
     const register = () => within(document.querySelector("table") as HTMLElement);
     await waitFor(() => expect(register().getByText("Agar Micro")).toBeTruthy());
     expect(register().getByText("Acetonitrile FP")).toBeTruthy();
-    expect(screen.getByText(/Laboratory:\s*All assigned laboratories/i)).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Laboratory" }).textContent).toBe("All assigned laboratories");
   });
 
   it("lands a single-lab user on their lab from bare Materials Stock and recovers from unavailable ?lab=BAD", async () => {

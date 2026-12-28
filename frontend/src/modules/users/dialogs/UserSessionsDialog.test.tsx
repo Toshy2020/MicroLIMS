@@ -90,7 +90,7 @@ describe("UserSessionsDialog", () => {
     expect(screen.getByText(/192\.168\.1\.25/)).toBeTruthy();
 
     await userActor.click(screen.getByRole("button", { name: /Revoke Chrome on Windows/i }));
-    const confirmDialog = await screen.findByRole("alertdialog");
+    const confirmDialog = await screen.findByRole("alertdialog", { name: "Revoke trusted computer: Chrome on Windows (192.168.1.25)" });
     await userActor.click(within(confirmDialog).getByRole("button", { name: "Revoke" }));
 
     await waitFor(() => expect(UserService.revokeTrustedDevice).toHaveBeenCalledWith(7, 42));
@@ -106,5 +106,47 @@ describe("UserSessionsDialog", () => {
     expect(await screen.findByText("10.0.0.5")).toBeTruthy();
     expect(screen.getByText("Second factor: Yes")).toBeTruthy();
     expect(await screen.findByText(/Some data could not be loaded: trusted computers/i)).toBeTruthy();
+  });
+
+  it("asks before discarding a typed revocation reason, closes untouched and after revoking", async () => {
+    const userActor = userEvent.setup();
+    const onClose = vi.fn();
+    vi.mocked(UserService.getSessions).mockResolvedValueOnce([session]).mockResolvedValueOnce([]);
+    vi.mocked(UserService.getTrustedDevices).mockResolvedValue([]);
+    vi.mocked(UserService.revokeSessions).mockResolvedValue({ revokedCount: 1 });
+    render(<ThemeProvider theme={lightTheme}><UserSessionsDialog open onClose={onClose} user={user} onRevoked={vi.fn()} /></ThemeProvider>);
+    await screen.findByText("10.0.0.5");
+
+    // Untouched closes at once.
+    await userActor.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+
+    // Typed reason asks, Cancel keeps text.
+    const reasonField = screen.getByLabelText(/Reason/);
+    await userActor.type(reasonField, "Suspicious IP");
+    await userActor.click(screen.getByRole("button", { name: "Close" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await userActor.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull());
+    expect((screen.getByLabelText(/Reason/) as HTMLInputElement).value).toBe("Suspicious IP");
+
+    // After revoking, reason is cleared and Close does not ask.
+    await userActor.click(screen.getByRole("button", { name: "Revoke all sessions" }));
+    await screen.findByText("No active sessions.");
+    await userActor.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+  });
+
+  it("renders em dash for missing session fields instead of ASCII hyphen", async () => {
+    vi.mocked(UserService.getSessions).mockResolvedValue([
+      { ...session, createdIp: null, userAgent: null, lastUsedAt: null }
+    ]);
+    vi.mocked(UserService.getTrustedDevices).mockResolvedValue([]);
+    renderDialog();
+    const table = await screen.findByRole("table", { name: "Sessions: janalyst" });
+    expect(within(table).getAllByText("—")).toHaveLength(3);
+    expect(within(table).queryByText("-")).toBeNull();
   });
 });

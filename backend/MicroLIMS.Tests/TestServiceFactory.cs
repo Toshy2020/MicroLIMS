@@ -116,14 +116,33 @@ public static class TestServiceFactory
     public static ItemPreparationConfigurationService ItemPreparationConfiguration(MicroLimsDbContext db) =>
         new(db, new PreparationParameterValidator(), PreparationMaterial(db));
 
-    public static MicroLIMS.Application.Services.Erp.PostDecisionCorrectionGate PostDecisionCorrectionGate(MicroLimsDbContext db, TimeProvider? time = null) =>
-        new(db, new ElectronicSignatureService(db, time), new PermissionService(db),
-            new AuditEventService(db, new MicroLIMS.Persistence.Helpers.DatabaseSequenceHelper(db), time), time);
+    public static MicroLIMS.Application.Services.SignatureRequests.SignatureRequestService SignatureRequests(
+        MicroLimsDbContext db, TimeProvider? time = null, ILabClock? monitoringClock = null)
+    {
+        var effectiveTime = time ?? TimeProvider.System;
+        var sigs = new ElectronicSignatureService(db, effectiveTime);
+        var perms = new PermissionService(db);
+        var scope = new UserSectionScopeService(db);
+        var audit = new AuditEventService(db, new MicroLIMS.Persistence.Helpers.DatabaseSequenceHelper(db), effectiveTime);
+        var holds = new MicroLIMS.Application.Services.SignatureRequests.SignatureRequestOutboxHoldService(db);
+        var clock = monitoringClock ?? (time is null ? LabClock.Default : new LabClock(time, LabClock.Default.LabTimeZone));
+        MicroLIMS.Application.Services.SignatureRequests.ISignatureRequestHandler[] handlers =
+        [
+            new MicroLIMS.Application.Services.SignatureRequests.SampleVoidSignatureRequestHandler(db, perms, scope, audit, effectiveTime),
+            new MicroLIMS.Application.Services.SignatureRequests.SampleCustomerChangeSignatureRequestHandler(db, perms, scope),
+            new MicroLIMS.Application.Services.SignatureRequests.SampleAddLaboratorySignatureRequestHandler(db, perms),
+            new MicroLIMS.Application.Services.SignatureRequests.IdentificationReplacementSignatureRequestHandler(db, perms, scope, effectiveTime),
+            new MicroLIMS.Application.Services.SignatureRequests.MonitoringWindowChangeSignatureRequestHandler(db, perms, clock),
+            new MicroLIMS.Application.Services.SignatureRequests.MonitoringDeviationCloseSignatureRequestHandler(db, perms,
+                new MicroLIMS.Application.Services.Monitoring.OccurrenceStatusService(db, clock), clock)
+        ];
+        return new(db, sigs, perms, scope, audit, holds, handlers, effectiveTime);
+    }
 
     public static SampleCorrectionService SampleCorrection(MicroLimsDbContext db) =>
         new(db, new ElectronicSignatureService(db),
             new AuditEventService(db, new MicroLIMS.Persistence.Helpers.DatabaseSequenceHelper(db)),
-            postDecisionGate: PostDecisionCorrectionGate(db));
+            signatureRequests: SignatureRequests(db));
 
     public static RecordArchiveService Archive(MicroLimsDbContext db, IFileStorageService? storage = null) =>
         new(db, new PdfGenerator(), storage ?? new InMemoryFileStorageService(), NullLogger<RecordArchiveService>.Instance);
@@ -246,8 +265,8 @@ public static class TestServiceFactory
     public static SectionClosureService SectionClosure(MicroLimsDbContext db) =>
         new(db, ReviewGate(db), new UserSectionScopeService(db), SampleApproval(db));
 
-    public static AddLaboratoryService AddLaboratory(MicroLimsDbContext db) =>
-        new(db, ReviewGate(db), PostDecisionCorrectionGate(db));
+    public static AddLaboratoryService AddLaboratory(MicroLimsDbContext db, TimeProvider? time = null) =>
+        new(db, new ReviewGateService(db, new ElectronicSignatureService(db, time)), SignatureRequests(db, time));
 
     public static SampleTestSelectionService SampleTestSelection(MicroLimsDbContext db) =>
         new(db, new ElectronicSignatureService(db),

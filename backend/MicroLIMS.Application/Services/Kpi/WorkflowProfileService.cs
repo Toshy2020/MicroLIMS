@@ -355,23 +355,26 @@ public class WorkflowProfileService
             string? testName = null;
             if (v.TestCode is not null) testNames.TryGetValue(v.TestCode, out testName);
             DateTime? signedAt = null;
-            if (v.ElectronicSignatureId is int sid && signatures.TryGetValue(sid, out var s)) signedAt = s.SignedAt;
+            string? signedBy = null, meaning = null;
+            if (v.ElectronicSignatureId is int sid && signatures.TryGetValue(sid, out var s))
+                (signedAt, signedBy, meaning) = (s.SignedAt, s.SignerName, ReportVocabulary.SignatureMeaning(s.Meaning.ToString()));
             return new WorkflowProfileVersionDto(
                 v.Id, v.WorkflowType, v.TestCode, testName, v.WorkUnits, v.TargetAnalystDays, v.EffectiveFrom,
                 v.Status, v.ReasonForChange, v.ElectronicSignatureId, v.CreatedByUserId,
-                CreatorName(v.CreatedByUserId, creators), v.CreatedAt, signedAt, v.Version);
+                CreatorName(v.CreatedByUserId, creators), v.CreatedAt, signedAt, v.Version,
+                signedBy, meaning);
         }).ToList();
     }
 
     private static string CreatorName(int userId, IReadOnlyDictionary<int, string> users) =>
         userId == 0 ? "System (legacy import)" : users.TryGetValue(userId, out var name) ? name : "Unknown user";
 
-    private async Task<Dictionary<int, (DateTime SignedAt, string SignerName)>> LoadSignaturesAsync(
+    private async Task<Dictionary<int, (DateTime SignedAt, string SignerName, SignatureMeaning Meaning)>> LoadSignaturesAsync(
         IEnumerable<WorkflowProfileVersion> rows, CancellationToken ct)
     {
         var ids = rows.Where(v => v.ElectronicSignatureId.HasValue).Select(v => v.ElectronicSignatureId!.Value).Distinct().ToList();
-        if (ids.Count == 0) return new Dictionary<int, (DateTime, string)>();
+        if (ids.Count == 0) return new Dictionary<int, (DateTime, string, SignatureMeaning)>();
         return await _db.ElectronicSignatures.AsNoTracking().Where(s => ids.Contains(s.Id))
-            .ToDictionaryAsync(s => s.Id, s => (SignedAt: s.SignedAt, SignerName: s.UserFullNameSnapshot), ct);
+            .ToDictionaryAsync(s => s.Id, s => (SignedAt: s.SignedAt, SignerName: s.UserFullNameSnapshot, Meaning: s.MeaningOfSignature), ct);
     }
 }

@@ -70,12 +70,12 @@ Record any failed step on the deviation form and retain the original result.
 
 **Objective:** Verify fixed-scope audit review and retained findings.
 
-**Preconditions and test data:** An authorized review starter and another authorized reviewer, a past window with known audit entries and separate approved trigger qualification evidence.
+**Preconditions and test data:** An authorized review starter and another authorized reviewer, a past window with at least two known audit entries and separate approved trigger qualification evidence.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
 | 1 | Start a review in Audit Trail Reviews using a known scope. Add a new matching audit entry after the start and inspect paged review entries and newer-entry count. | Scope and cutoff stay fixed. The later entry contributes to the newer count and does not enter the frozen set. | | | |
-| 2 | Add and close a finding, challenge a second closure and signing by the nonstarter, then sign as the starter and export the review PDF. | The first closure and starter signature succeed. The repeated closure and other signer are refused. The PDF identifies the fixed review and includes the signed result and finding. | | | |
+| 2 | Add and close a finding, challenge a second closure and signing by the nonstarter, open the signature window as the starter, record another finding as the other reviewer and try to sign. Reload, open the window again, close that finding as the other reviewer and try to sign. Reload, sign as the starter and export the review PDF. | The first closure and starter signature succeed. The repeated closure and other signer are refused. Both signatures prepared before a finding was recorded or closed are refused and nothing is signed. The PDF identifies the fixed review and includes the signed result and finding. | | | |
 | 3 | Reopen the signed review and compare it with its PDF and approved trigger qualification evidence. | The signed record and final finding remain unchanged. The evidence covers attempted modification or deletion of the protected records. | | | |
 
 **Actual result:**

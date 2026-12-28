@@ -12,6 +12,17 @@ import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { SignOffDialog } from "./SignOffDialog";
 
 const originalAdapter = apiClient.defaults.adapter;
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn(async () => ({
+    Reviewed: "I have reviewed the test data and confirm it is complete and accurate.",
+    "Approved:WorkingStandardQualification": "I approve this working standard qualification and release the standard for analytical testing.",
+    "Rejected:WorkingStandardQualification": "I reject this working standard qualification.",
+    "Approved:DocumentRevision": "I approve this document revision."
+  }))
+}));
+
+const named = (title: string) => new RegExp(`^(Electronic signature\\s*)?${title}$`);
+
 afterEach(() => {
   cleanup();
   apiClient.defaults.adapter = originalAdapter;
@@ -65,7 +76,7 @@ it.each([
   }
   mount(<Host />);
   const opener = () => screen.getByRole("button", { name: "Open qualification sign-off" });
-  const modal = () => screen.getByRole("dialog", { name: row.title });
+  const modal = () => screen.getByRole("dialog", { name: named(row.title) });
   const fields = () => within(modal());
   await user.click(opener());
   if (row.focus) {
@@ -76,7 +87,7 @@ it.each([
     expect(document.activeElement).not.toBe(fields().getByLabelText(/^Password/));
     expect(document.activeElement).not.toBe(fields().getByLabelText(/^Reason \/ Justification/));
   }
-  expect(fields().getByText("qualification-reviewer")).toBeInstanceOf(HTMLElement);
+  expect(fields().getAllByText("qualification-reviewer").length).toBeGreaterThan(0);
   const textField = () => fields().getByRole("textbox");
   expect(textField()).toHaveProperty("required", row.action !== "review" && row.action !== "approve");
   await user.click(textField());
@@ -129,7 +140,7 @@ it.each([
     method: "post", url: row.url, headers: signedRequestHeaders,
     body: row.action === "return" ? { reason: "r".repeat(501) } : { reason: "r".repeat(501), password: " signed " },
   }]));
-  expect(fields().getByRole("button", { name: "Processing..." })).toHaveProperty("disabled", true);
+  expect(fields().getByRole("button", { name: row.action === "return" ? "Processing..." : "Signing..." })).toHaveProperty("disabled", true);
   expect(success).not.toHaveBeenCalled();
   expect(close).not.toHaveBeenCalled();
   const refusal = "The reason must be 500 characters or fewer.";
@@ -162,7 +173,7 @@ it.each([
   await waitFor(() => expect(requests).toEqual([{
     method: "post", url: row.url, headers: signedRequestHeaders, body: { password: " raw " },
   }]));
-  expect(fields().getByRole("button", { name: "Processing..." })).toHaveProperty("disabled", true);
+  expect(fields().getByRole("button", { name: "Signing..." })).toHaveProperty("disabled", true);
   expect(close).not.toHaveBeenCalled();
   expect(success).not.toHaveBeenCalled();
   await act(() => refusals[0]({}));
@@ -176,7 +187,7 @@ it("clears credentials, reason and refusal when the open qualification changes a
   const dialog = (actionType: "rejectReview" | "rejectApproval") => <SignOffDialog open actionType={actionType}
     qualificationId={832} qualificationCode="WS-INV" onClose={vi.fn()} onSuccess={vi.fn()} />;
   const view = mount(dialog("rejectReview"));
-  const fields = () => within(screen.getByRole("dialog", { name: "Reject Qualification WS-INV" }));
+  const fields = () => within(screen.getByRole("dialog", { name: named("Reject Qualification WS-INV") }));
   const reason = () => fields().getByRole("textbox", { name: /^Reason \/ Justification/ });
   const password = () => fields().getByLabelText(/^Password/);
   await user.type(reason(), "Wrong qualification selected");
@@ -213,7 +224,7 @@ it("blocks pending dismissals and Cancel, and delivers the server DTO before clo
   };
   mount(<SignOffDialog open actionType="review" qualificationId={826} qualificationCode="WS-INV"
     onClose={close} onSuccess={success} />);
-  const modal = () => screen.getByRole("dialog", { name: "Review Qualification WS-INV" });
+  const modal = () => screen.getByRole("dialog", { name: named("Review Qualification WS-INV") });
   const fields = () => within(modal());
   const password = () => fields().getByLabelText(/^Password/);
   const sign = () => fields().getByRole("button", { name: "Sign & Review" });
@@ -227,7 +238,7 @@ it("blocks pending dismissals and Cancel, and delivers the server DTO before clo
   await user.type(fields().getByRole("textbox", { name: "Comment (optional)" }), " c ");
   await user.dblClick(sign());
   await waitFor(() => expect(requests).toHaveLength(1));
-  expect(fields().getByRole("button", { name: "Processing..." })).toHaveProperty("disabled", true);
+  expect(fields().getByRole("button", { name: "Signing..." })).toHaveProperty("disabled", true);
   expect(cancel()).toHaveProperty("disabled", true);
   expect(fields().getByRole("button", { name: "Close dialog" })).toHaveProperty("disabled", true);
   expect(callbacks).toEqual([]);

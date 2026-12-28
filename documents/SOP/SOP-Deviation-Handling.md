@@ -37,8 +37,8 @@
 ## 4. Assessment (QA)
 
 1. QA opens the Raised deviation and chooses **Accept** or **Reject**.
-2. **Accept:** QA selects an active classification (default names Minor, Major, Critical; [SITE: confirm names]), names the owner, and optionally sets a due date. The owner must be an active laboratory user with the raise permission, not a QA user, a member of the deviation's section, and must not have performed a test linked to the deviation. A due date cannot be before the laboratory date. If no date is entered, the site due rule is used ([SITE: due rule in working days per classification]). QA signs the step with the meaning **Deviation assessed**. Status becomes Investigation.
-3. **Reject:** QA gives a reason (1 to 4000 characters) and signs the step with the meaning **Deviation rejected**. Status becomes Rejected and the record is closed to further steps.
+2. **Accept:** QA selects an active classification (default names Minor, Major, Critical; [SITE: confirm names]), names the owner, and optionally sets a due date. The owner must be an active laboratory user with the raise permission, not a QA user, a member of the deviation's section, and must not have performed a test linked to the deviation. A due date cannot be before the laboratory date. If no date is entered, the site due rule is used ([SITE: due rule in working days per classification]). QA signs the step with the meaning **"I have assessed this deviation."** Status becomes Investigation.
+3. **Reject:** QA gives a reason (1 to 4000 characters) and signs the step with the meaning **"I reject this deviation report."** Status becomes Rejected and the record is closed to further steps.
 4. [SITE: decide whether the raiser may be QA and assess their own deviation. The system does not refuse it; see open conflict CONF-228.]
 
 ## 5. Investigation (owner)
@@ -50,32 +50,32 @@
 ## 6. Laboratory conclusion (Section Head or QC Manager)
 
 1. The signer opens the deviation. The system refuses the signature if the signer is the owner, or if any of the four investigation fields is empty.
-2. The signer enters the password and signs the step **Laboratory conclusion signed**. Status becomes LabConcluded. The conclusion, and the linked records at that time, are kept in the signed snapshot.
+2. The signer enters the password and signs the step **"I sign the laboratory conclusion of this quality record."** Status becomes LabConcluded. The conclusion, and the linked records at that time, are kept in the signed snapshot.
 3. [SITE: name the Section Head or QC Manager who signs for each laboratory. The owner is never the signer.]
 
 ## 7. QA approval or return
 
 1. QA reviews the investigation and the laboratory conclusion.
-2. **Approve:** QA states whether a CAPA is required, adds an optional comment, and signs **Quality record approved**. Status becomes Approved. QA cannot be the raiser or the owner.
+2. **Approve:** QA states whether a CAPA is required, adds an optional comment, and signs **"I approve this quality record."** Status becomes Approved. QA cannot be the raiser or the owner.
 3. **Return:** QA gives a comment (1 to 2000 characters). The status goes back to Investigation. The earlier laboratory conclusion stays in the timeline, and a new conclusion must be signed after the investigation is updated.
 4. If a CAPA is required, the CAPA must be created and its plan approved before closure (SOP-CAPA template).
 
 ## 8. Closure (QA)
 
 1. QA closes the deviation only when: no action of the deviation is unfinished, and, if a CAPA is required, a non-cancelled linked CAPA has an approved plan (status PlanApproved, CompletionVerified or Closed). A cancelled CAPA never satisfies this.
-2. QA enters the password and signs **Quality record closed**. Status becomes Closed. The step is final.
+2. QA enters the password and signs **"I close this quality record."** Status becomes Closed. The step is final.
 3. QA cannot close a deviation they raised or own.
 
 ## 9. Cancellation (QA)
 
 1. QA may cancel a deviation that is Raised, Investigation, LabConcluded or Approved. A closed or rejected deviation cannot be cancelled.
-2. QA gives a reason and signs **Quality record cancelled**. The deviation stays visible with status Cancelled.
+2. QA gives a reason and signs **"I cancel this quality record."** The deviation stays visible with status Cancelled.
 3. [SITE: decide whether the raiser or the owner may cancel; the system does not refuse it; see CONF-229.]
 
 ## 10. Extensions of the due date
 
 1. The owner requests an extension of the deviation's due date with a reason (1 to 4000 characters) and a later date. An extension of an action's due date is requested by the action's responsible person (CONF-237).
-2. QA approves or refuses the request, gives an optional comment, and signs **Due-date extension decided**. A request cannot be decided by the person who requested it.
+2. QA approves or refuses the request, gives an optional comment, and signs **"I sign the recorded decision on this due date extension."** A request cannot be decided by the person who requested it.
 3. On approval the new date replaces the due date. Every request and decision stays in the record's history.
 
 ## 11. Sources of a deviation
@@ -100,7 +100,7 @@
 
 ## 14. Manual SAP QM correction (QA)
 
-1. For a correction after final decision on an ERP-linked sample, obtain QA approval with the required electronic signature and reason before changing the MicroLIMS record. QA reviews the open ERP manual-correction task, the inspection lot number, the approved correction and the status of outbound messages.
+1. For a correction after final decision on an ERP-linked sample, obtain QA approval with the required electronic signature and reason before changing the MicroLIMS record. The person making the change submits it in MicroLIMS with a reason; QA opens the request from My Work on their own screen and signs it, or refuses it with a reason. Nothing changes and the sample's SAP messages are held until QA decides. Never enter a password in another person's session. After signing, QA reviews the open ERP manual-correction task, the inspection lot number, the approved correction and the status of outbound messages.
 2. After the approved change, QA verifies what SAP received. If SAP already has the decision, QA makes the correction in SAP QM or coordinates it with the authorized SAP QM operator (site assignment to confirm). Verify the corrected SAP record against the approved MicroLIMS record. Allow for in-flight delivery when checking SAP.
 3. QA with `Erp.ApproveCorrection` closes the ERP manual-correction task with a comment. Record the inspection lot, what was verified or changed in SAP, and the SAP change or evidence reference. If SAP had received nothing, record that finding and the disposition of any held messages. MicroLIMS records the closer, closure time and comment.
 4. Review any remaining held rows against the corrected record and SAP before signing a release. Correction-held rows retain their original payload. A final decision after reopening does not generate replacement ERP messages when an earlier usage decision row exists.

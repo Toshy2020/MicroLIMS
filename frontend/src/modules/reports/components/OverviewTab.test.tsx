@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material/styles";
 import { AxiosError } from "axios";
-import { brandColors, getTheme } from "../../../theme";
+import { getTheme } from "../../../theme";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { OverviewService } from "../services/OverviewService";
 import type { OverviewDashboardData } from "../types/reportingTypes";
@@ -12,36 +12,9 @@ import { OverviewTab } from "./OverviewTab";
 import { i18n } from "../../../i18n";
 import { renderInArabic, resetLanguage } from "../../../i18n/testUtils";
 
-function hexToRgb(hex: string): string {
-  const clean = hex.replace("#", "");
-  const n = parseInt(clean, 16);
-  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-}
-
 vi.mock("../services/OverviewService", () => ({
   OverviewService: { getOverviewData: vi.fn() }
 }));
-vi.mock("recharts", async () => {
-  const { createElement, Fragment } = await import("react");
-  const Pass = ({ children }: { children?: unknown }) => createElement(Fragment, null, children as never);
-  const Nil = () => null;
-  return {
-    ResponsiveContainer: Pass,
-    PieChart: Pass,
-    Pie: Nil,
-    Cell: Nil,
-    BarChart: Pass,
-    Bar: Nil,
-    XAxis: Nil,
-    YAxis: Nil,
-    CartesianGrid: Nil,
-    Tooltip: Nil,
-    AreaChart: Pass,
-    Area: Nil,
-    LabelList: Nil
-  };
-});
-
 afterEach(cleanup);
 
 const dummyData: OverviewDashboardData = {
@@ -54,8 +27,7 @@ const dummyData: OverviewDashboardData = {
   categoryDistribution: [],
   testDistribution: [],
   locationDistribution: [],
-  recentResults: [],
-  qualitySignals: { outOfSpecCount: 0, alertActionCount: 0, pendingReviewCount: 2, pendingApprovalCount: 3 }
+  recentResults: []
 };
 
 function deferred<T>() {
@@ -69,44 +41,6 @@ function deferred<T>() {
 }
 
 describe("OverviewTab", () => {
-  it("hides the KPI shortcut button when canViewKpi is not passed (defaults to false)", async () => {
-    vi.mocked(OverviewService.getOverviewData).mockResolvedValue(dummyData);
-    render(
-      <PinnedLightTheme>
-        <OverviewTab onNavigateTab={vi.fn()} />
-      </PinnedLightTheme>
-    );
-    expect(await screen.findByText("Quick Actions")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "KPI / Performance" })).toBeNull();
-  });
-
-  it("shows the KPI shortcut button and navigates to tab 5 when canViewKpi is true", async () => {
-    vi.mocked(OverviewService.getOverviewData).mockResolvedValue(dummyData);
-    const onNavigateTab = vi.fn();
-    render(
-      <PinnedLightTheme>
-        <OverviewTab onNavigateTab={onNavigateTab} canViewKpi={true} />
-      </PinnedLightTheme>
-    );
-    const button = await screen.findByRole("button", { name: "KPI / Performance" });
-    expect(button).toBeTruthy();
-    await userEvent.click(button);
-    expect(onNavigateTab).toHaveBeenCalledWith(5);
-  });
-
-  it("renders Arabic headings and quick actions when language is Arabic", async () => {
-    await renderInArabic(<OverviewTab onNavigateTab={vi.fn()} canViewKpi={true} />, ["common", "reports"]);
-
-    try {
-      expect(document.documentElement.dir).toBe("rtl");
-      expect(await screen.findByText("بيانات قاعدة البيانات الحية")).toBeTruthy();
-      expect(screen.getByText("إشارات الجودة")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "بحث السجلات" })).toBeTruthy();
-    } finally {
-      await resetLanguage();
-    }
-  });
-
   it("shows the KPI cards in Arabic with Latin digits and the counts kept in order", async () => {
     vi.mocked(OverviewService.getOverviewData).mockResolvedValue({
       ...dummyData,
@@ -130,7 +64,7 @@ describe("OverviewTab", () => {
     }
   });
 
-  it("shows KpiStrip skeleton placeholders on first load without numbers, live chip, charts, or quality panel", () => {
+  it("shows KpiStrip skeleton placeholders on first load without numbers or charts", () => {
     const pending = deferred<OverviewDashboardData>();
     vi.mocked(OverviewService.getOverviewData).mockReturnValue(pending.promise);
 
@@ -142,8 +76,6 @@ describe("OverviewTab", () => {
 
     expect(container.querySelectorAll(".MuiSkeleton-root")).toHaveLength(6);
     expect(screen.getByRole("status").textContent).toBeTruthy();
-    expect(screen.queryByText("Live Database Data")).toBeNull();
-    expect(screen.queryByText("Quality Signals")).toBeNull();
     expect(screen.queryByText("Results by Category")).toBeNull();
     expect(screen.queryByText("Total Tests")).toBeNull();
   });
@@ -163,8 +95,6 @@ describe("OverviewTab", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Could not load the reports overview");
     expect(screen.queryByText("Total Tests")).toBeNull();
-    expect(screen.queryByText("Live Database Data")).toBeNull();
-    expect(screen.queryByText("Quality Signals")).toBeNull();
     expect(screen.queryByText("Results by Category")).toBeNull();
 
     await user.click(within(alert).getByRole("button", { name: "Retry" }));
@@ -177,7 +107,7 @@ describe("OverviewTab", () => {
     const second = deferred<OverviewDashboardData>();
     const signals: (AbortSignal | undefined)[] = [];
 
-    vi.mocked(OverviewService.getOverviewData).mockImplementation((_f, _t, _p, signal) => {
+    vi.mocked(OverviewService.getOverviewData).mockImplementation((_f, _t, signal) => {
       signals.push(signal);
       return signals.length === 1 ? first.promise : second.promise;
     });
@@ -238,12 +168,10 @@ describe("OverviewTab", () => {
     expect(screen.queryByText("777")).toBeNull();
   });
 
-  it("keeps shown data during a same-range theme change, and clears it if the refresh fails", async () => {
+  it("keeps shown data without refetching when the theme changes", async () => {
     const user = userEvent.setup();
-    const second = deferred<OverviewDashboardData>();
-    vi.mocked(OverviewService.getOverviewData)
-      .mockResolvedValueOnce({ ...dummyData, totalTests: { ...dummyData.totalTests, value: "55" } })
-      .mockReturnValueOnce(second.promise);
+    vi.mocked(OverviewService.getOverviewData).mockReset()
+      .mockResolvedValueOnce({ ...dummyData, totalTests: { ...dummyData.totalTests, value: "55" } });
 
     function Harness() {
       const [mode, setMode] = useState<"light" | "dark">("light");
@@ -257,59 +185,30 @@ describe("OverviewTab", () => {
 
     render(<Harness />);
     expect(await screen.findByText("55")).toBeTruthy();
-
     await user.click(screen.getByRole("button", { name: "Switch theme" }));
-    // Same tree, same range, theme changed: keep the shown data until the answer arrives
     expect(screen.getByText("55")).toBeTruthy();
-
-    // Now fail the refresh: stale data must be cleared and only LoadErrorAlert shown
-    await act(async () => {
-      second.reject(new Error("refresh failed"));
-    });
-
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("Could not load the reports overview");
-    expect(screen.queryByText("55")).toBeNull();
-    expect(screen.queryByText("Total Tests")).toBeNull();
-    expect(within(alert).getByRole("button", { name: "Retry" })).toBeTruthy();
-
-    vi.mocked(OverviewService.getOverviewData).mockResolvedValueOnce({ ...dummyData, totalTests: { ...dummyData.totalTests, value: "66" } });
-    await user.click(within(alert).getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("66")).toBeTruthy();
+    expect(OverviewService.getOverviewData).toHaveBeenCalledTimes(1);
   });
 
-  it("styles Out of Spec neutrally when count is 0 and matches detected/err theme tokens when count is 2", async () => {
-    const theme = getTheme("light");
-    const errRgb = hexToRgb(brandColors.err);
-    const detectedTextRgb = hexToRgb(theme.custom.status.detected.text);
-    const detectedBgRgb = hexToRgb(theme.custom.status.detected.bg);
-    const secondaryTextRgb = hexToRgb(theme.palette.text.secondary);
-
-    vi.mocked(OverviewService.getOverviewData).mockResolvedValueOnce({
+  it("alarms the Out of Spec tile only when the count is not zero, and shows each number once", async () => {
+    vi.mocked(OverviewService.getOverviewData).mockReset().mockResolvedValueOnce({
       ...dummyData,
-      outOfSpec: { ...dummyData.outOfSpec, value: 0, variant: "default" },
-      qualitySignals: { ...dummyData.qualitySignals, outOfSpecCount: 0 }
+      outOfSpec: { ...dummyData.outOfSpec, value: 0, variant: "default" }
     });
 
+    const theme = getTheme("light");
     const { rerender } = render(
       <ThemeProvider theme={theme}>
         <OverviewTab fromDate="2026-01-01" toDate="2026-01-31" onNavigateTab={vi.fn()} />
       </ThemeProvider>
     );
 
-    expect((await screen.findAllByText("Out of Spec")).length).toBeGreaterThanOrEqual(2);
-    const zeroTile = screen.getAllByText("Out of Spec")[0].closest(".MuiPaper-root") as HTMLElement;
+    const zeroTile = (await screen.findByText("Out of Spec")).closest(".MuiPaper-root") as HTMLElement;
     expect(getComputedStyle(zeroTile).borderInlineStartWidth).not.toBe("4px");
-    const zeroQualityCard = screen.getByText("Quality Signals").closest(".MuiPaper-root") as HTMLElement;
-    const zeroQualityRow = within(zeroQualityCard).getByText("Out of Spec").parentElement?.parentElement as HTMLElement;
-    const zeroQualityCount = within(zeroQualityRow).getByText("0");
-    expect(getComputedStyle(zeroQualityCount).color).toBe(secondaryTextRgb);
-    expect(getComputedStyle(zeroQualityRow).backgroundColor).not.toBe(detectedBgRgb);
 
     vi.mocked(OverviewService.getOverviewData).mockResolvedValueOnce({
       ...dummyData,
-      outOfSpec: { ...dummyData.outOfSpec, value: 2, variant: "error" },
-      qualitySignals: { ...dummyData.qualitySignals, outOfSpecCount: 2 }
+      outOfSpec: { ...dummyData.outOfSpec, value: 2, variant: "error" }
     });
 
     rerender(
@@ -319,15 +218,8 @@ describe("OverviewTab", () => {
     );
 
     await screen.findAllByText("2");
-    const nonZeroTile = screen.getAllByText("Out of Spec")[0].closest(".MuiPaper-root") as HTMLElement;
+    const nonZeroTile = screen.getByText("Out of Spec").closest(".MuiPaper-root") as HTMLElement;
     expect(getComputedStyle(nonZeroTile).borderInlineStartWidth).toBe("4px");
-    const nonZeroQualityCard = screen.getByText("Quality Signals").closest(".MuiPaper-root") as HTMLElement;
-    const nonZeroQualityRow = within(nonZeroQualityCard).getByText("Out of Spec").parentElement?.parentElement as HTMLElement;
-    const nonZeroQualityLabel = within(nonZeroQualityRow).getByText("Out of Spec");
-    const nonZeroQualityCount = within(nonZeroQualityRow).getByText("2");
-    expect(getComputedStyle(nonZeroQualityRow).backgroundColor).toBe(detectedBgRgb);
-    expect(getComputedStyle(nonZeroQualityLabel).color).toBe(detectedTextRgb);
-    expect(getComputedStyle(nonZeroQualityCount).color).toBe(errRgb);
   });
 
   it("shows fallback LoadErrorAlert when the server responds with an empty message string", async () => {

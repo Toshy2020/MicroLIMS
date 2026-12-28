@@ -115,13 +115,13 @@ public class MaterialCustomTypeTests
         db.Materials.Add(legacy);
         await db.SaveChangesAsync();
 
-        await svc.UpdateAsync(legacy.Id, Req(MaterialType.Supplement), fpUserId);
-        await Assert.ThrowsAsync<BusinessRuleException>(() => svc.UpdateAsync(legacy.Id, Req(MaterialType.AntibioticDisc), fpUserId));
+        await svc.UpdateAsync(legacy.Id, Req(MaterialType.Supplement), fpUserId, "Update legacy lot type check");
+        await Assert.ThrowsAsync<BusinessRuleException>(() => svc.UpdateAsync(legacy.Id, Req(MaterialType.AntibioticDisc), fpUserId, "Try wrong lab type"));
 
         // No new free-text type, and Other needs a master entry.
-        await Assert.ThrowsAsync<BusinessRuleException>(() => svc.UpdateAsync(legacy.Id, Req(MaterialType.Other, "Glassware"), fpUserId));
-        await Assert.ThrowsAsync<BusinessRuleException>(() => svc.UpdateAsync(legacy.Id, Req(MaterialType.Other), fpUserId));
-        await svc.UpdateAsync(legacy.Id, Req(MaterialType.Chemical), fpUserId);
+        await Assert.ThrowsAsync<BusinessRuleException>(() => svc.UpdateAsync(legacy.Id, Req(MaterialType.Other, "Glassware"), fpUserId, "Try free-text custom type"));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => svc.UpdateAsync(legacy.Id, Req(MaterialType.Other), fpUserId, "Try Other without entry"));
+        await svc.UpdateAsync(legacy.Id, Req(MaterialType.Chemical), fpUserId, "Move legacy lot to Chemical");
         Assert.Null((await db.Materials.FindAsync(legacy.Id))!.CustomType);
     }
 
@@ -139,9 +139,9 @@ public class MaterialCustomTypeTests
         db.Materials.Add(legacy);
         await db.SaveChangesAsync();
 
-        await svc.UpdateAsync(legacy.Id, Req(MaterialType.Other, "glassware"), fpUserId);
-        await svc.UpdateAsync(legacy.Id, Req(MaterialType.Other), fpUserId);
+        await svc.UpdateAsync(legacy.Id, Req(MaterialType.Other, "glassware"), fpUserId, "Keep existing custom type casing");
+        await svc.UpdateAsync(legacy.Id, Req(MaterialType.Other), fpUserId, "Keep existing custom type omitted");
         Assert.Equal("Glassware", (await db.Materials.FindAsync(legacy.Id))!.CustomType);
-        await Assert.ThrowsAsync<BusinessRuleException>(() => svc.UpdateAsync(legacy.Id, Req(MaterialType.Other, "Something else"), fpUserId));
+        await Assert.ThrowsAsync<BusinessRuleException>(() => svc.UpdateAsync(legacy.Id, Req(MaterialType.Other, "Something else"), fpUserId, "Try different custom type"));
     }
 }

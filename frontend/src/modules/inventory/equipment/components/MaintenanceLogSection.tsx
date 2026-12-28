@@ -338,12 +338,20 @@ export function MaintenanceLogSection({ equipmentId, equipmentCode = "", onLogCh
       {voidTarget && (
         <SignatureDialog
           open={voidSigning}
+          stepName={t("signature.voidLogStep")}
+          confirmLabel={t("signature.signAndVoid")}
+          confirmColor="error"
+          details={{
+            facts: [
+              ...(equipmentCode ? [{ label: t("signature.equipment"), value: equipmentCode }] : []),
+              { label: t("signature.entry"), value: `#${voidTarget.id}` },
+              { label: t("signature.entryType"), value: t(`equipment.maintenance.entryTypes.${voidTarget.entryType}`) },
+              { label: t("signature.datePerformed"), value: formatLabCalendarDate(voidTarget.performedOn) },
+              { label: t("signature.workDone"), value: voidTarget.workDone }
+            ],
+            reason: { label: t("equipment.maintenance.voidReasonLabel"), value: voidReason.trim() }
+          }}
           meaningStatement={voidMeaning.text ?? ""}
-          context={t("equipment.maintenance.voidMeaningStatement", {
-            id: voidTarget.id,
-            code: equipmentCode,
-            reason: voidReason.trim()
-          })}
           onCancel={() => setVoidSigning(false)}
           onConfirm={handleVoidSign}
         />

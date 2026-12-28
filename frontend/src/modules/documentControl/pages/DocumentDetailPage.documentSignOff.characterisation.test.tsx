@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { Toaster } from "sonner";
 import { afterEach, expect, it, vi } from "vitest";
 import { AuthProvider, type Role } from "../../../contexts/AuthContext";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
 import { LiveProvider } from "../../../contexts/LiveContext";
 import { createFakeLiveConnection } from "../../../contexts/testing/fakeLiveConnection";
 import { apiClient } from "../../../services/apiClient";
@@ -27,7 +28,7 @@ const writeHeaders = {
 const readHeaders = { Accept: "application/json, text/plain, */*", Authorization: bearer };
 type CapturedRead = { method: string | undefined; url: string | undefined; headers: object };
 const readRequest = (url: string) => ({ method: "get", url, headers: readHeaders });
-const signedTitle = "21 CFR Part 11 Electronic Signature";
+const signedTitle = /^Electronic signature\s*Approve document revision$/;
 const historicalVoidRefusal = "A Document Master that has held an effective revision cannot be voided. It must be retired through obsolescence.";
 const authorRefusal = "Segregation of Duties Violation: The author of a document revision cannot approve or decide upon their own revision.";
 const reviewerRefusal = "Segregation of Duties Violation: A technical reviewer for this revision cannot approve or decide upon this revision.";
@@ -36,6 +37,8 @@ const staleRefusal = "This record was changed by someone else while you were wor
 
 afterEach(() => {
   cleanup();
+  // The signature sentences are cached for the signed-in session.
+  startNewLabsSession();
   vi.useRealTimers();
   apiClient.defaults.adapter = adapter;
   localStorage.clear();
@@ -127,6 +130,7 @@ function mount(id: number, options: { role?: Role; userId?: number } = {}) {
       action: "document.approve", allowed: network.nextAvailabilityRefusal === null, reason: network.nextAvailabilityRefusal
     }]));
     if (url === "/document-control/approvals") return Promise.resolve(response(200, [network.task]));
+    if (url === "/signature-meanings") return Promise.resolve(response(200, { "Approved:DocumentRevision": "I approve this document revision." }));
     return Promise.resolve(response(200, []));
   };
 
@@ -158,7 +162,7 @@ function mount(id: number, options: { role?: Role; userId?: number } = {}) {
 
 const workspace = () => within(screen.getByRole("dialog", { name: /Approval Workspace: WI-018 Rev 02/ }));
 const signature = () => within(screen.getByRole("dialog", { name: signedTitle }));
-const password = () => signature().getByLabelText(/^Re-enter Your Password to Authenticate/);
+const password = () => signature().getByLabelText(/^Password/);
 const lifecycle = () => within(screen.getByRole("list", { name: "Revision lifecycle", hidden: true }));
 const currentStep = () => within(lifecycle().getByRole("listitem", { current: "step", hidden: true }));
 const availabilityReads = (reads: CapturedRead[]) =>
@@ -202,14 +206,15 @@ it.each([
   const page = renderPage();
   await openControls(user);
   await openSignature(user, row.notes);
-  expect(signature().getByText("Signer Name:").parentElement?.textContent).toBe("Signer Name:Acting Controller");
-  expect(signature().getByText("Username:").parentElement?.textContent).toBe("Username:acting.controller");
-  expect(signature().getByText("Signer Role:").parentElement?.textContent).toBe("Signer Role:Document Controller");
-  expect(signature().getByText("Signature Meaning:").parentElement?.textContent).toBe("Signature Meaning:Approved");
+  // The signer card names the person signing; the meaning is the server's sentence.
+  expect(signature().getByText("Acting Controller")).toBeInstanceOf(HTMLElement);
+  expect(signature().getByText("acting.controller")).toBeInstanceOf(HTMLElement);
+  expect(signature().getByText("Document Controller")).toBeInstanceOf(HTMLElement);
+  expect(await signature().findByText("I approve this document revision.")).toBeInstanceOf(HTMLElement);
   expect(signature().getByRole("note").textContent).toBe(
     "Assigned to Assigned Approver (assigned.approver); you are signing as Acting Controller (acting.controller)."
   );
-  expect(signature().getAllByLabelText(/password to authenticate/i)).toHaveLength(1);
+  expect(signature().getAllByLabelText(/^Password/)).toHaveLength(1);
   expect(password().getAttribute("autocomplete")).toBe("current-password");
   const sign = () => signature().getByRole("button", { name: "Sign & Approve" });
   expect(sign()).toHaveProperty("disabled", true);
@@ -221,7 +226,7 @@ it.each([
   await user.click(sign());
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes).toStrictEqual([{ method: "post", url: row.url, headers: writeHeaders, body: row.body }]);
-  expect(signature().getByRole("button", { name: "Authenticating & Signing..." })).toHaveProperty("disabled", true);
+  expect(signature().getByRole("button", { name: "Signing..." })).toHaveProperty("disabled", true);
   expect(signature().getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", true);
   expect(currentStep().getByText("Awaiting Approval").textContent).toBe("Awaiting Approval");
   expect(screen.getByText(/Current Revision:/).textContent).toContain("AwaitingApproval");
@@ -230,7 +235,7 @@ it.each([
 
   const activeSignature: ElectronicSignatureDto = {
     id: 45, userId: 33, userFullNameSnapshot: "Acting Controller", usernameSnapshot: "acting.controller",
-    roleSnapshot: "SectionHead", roleNameSnapshot: "Document Controller", meaningOfSignature: "Approved",
+    roleSnapshot: "SectionHead", roleNameSnapshot: "Document Controller", meaningOfSignature: "Approved", meaningText: "I approve this document revision.",
     entityType: "DocumentRevision", entityId: network.revision.id, signedAt: "2026-06-05T15:20:30+02:00"
   };
   network.task = { ...network.task, status: "Approved", decision: "Approve", decisionByUserId: 33 };
@@ -260,7 +265,7 @@ it.each([
   renderPage(true);
   const applied = await screen.findByText("21 CFR Part 11 Electronic Signature Applied");
   expect(applied.closest('[role="alert"]')?.textContent).toContain(
-    "Signed by Acting Controller (acting.controller), Role: Document Controller, Meaning: Approved, Timestamp: Fri, 05 Jun 2026 13:20:30 GMT"
+    "Signed by Acting Controller (acting.controller), Role: Document Controller, Meaning: I approve this document revision., Timestamp: Fri, 05 Jun 2026 13:20:30 GMT"
   );
   await waitFor(() => expect(reads.filter(request =>
     request.url?.includes("/dossier") || request.url?.startsWith("/actions/")
@@ -268,7 +273,8 @@ it.each([
     readRequest(row.dossierUrl), readRequest(row.availabilityUrl),
     readRequest(row.dossierUrl), readRequest(row.availabilityUrl)
   ]));
-  expect(reads.filter(request => request.url?.includes("signature-meanings"))).toEqual([]);
+  // The sentence comes from the server catalogue.
+  expect(reads.filter(request => request.url?.includes("signature-meanings")).length).toBeGreaterThan(0);
   expect(writes).toHaveLength(1);
 });
 
@@ -305,11 +311,12 @@ it.each([
     signUrl: "/document-control/approvals/1015/sign", availabilityUrl: "/actions/document-revision/915" },
   { id: 816, role: "SectionHead", userId: 33, status: 400, message: wrongPassword,
     signUrl: "/document-control/approvals/1016/sign", availabilityUrl: "/actions/document-revision/916" }
-] as const)("GMP RISK (pinned): the signature dialog retains the password after approval refusal ($id)", async row => {
+] as const)("the signature dialog clears the password and keeps the refusal after approval refusal ($id)", async row => {
   const { network, user, reads, writes, pendingWrites, refetches, renderPage } = mount(row.id, row);
   renderPage();
   await openControls(user);
   await openSignature(user, " Retain this note ");
+  await signature().findByText("I approve this document revision.");
   await user.type(password(), fixturePassword);
   await user.click(signature().getByRole("button", { name: "Sign & Approve" }));
   await waitFor(() => expect(writes).toHaveLength(1));
@@ -317,9 +324,8 @@ it.each([
     method: "post", url: row.signUrl, headers: writeHeaders,
     body: { password: fixturePassword, decisionNotes: "Retain this note" }
   }]);
-  expect(signature().getByRole("button", { name: "Authenticating & Signing..." })).toHaveProperty("disabled", true);
+  expect(signature().getByRole("button", { name: "Signing..." })).toHaveProperty("disabled", true);
   expect(signature().getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", true);
-  expect(password()).toHaveProperty("disabled", true);
   expect(refetches).toHaveLength(0);
   expectNoToast();
   network.nextAvailabilityRefusal = row.status === 403 ? row.message : null;
@@ -329,8 +335,8 @@ it.each([
   expect(availabilityReads(reads)).toStrictEqual([readRequest(row.availabilityUrl), readRequest(row.availabilityUrl)]);
   await advanceOneMinute();
   expect(signature().getByText(row.message).closest('[role="alert"]')?.textContent).toBe(row.message);
-  expect(password()).toHaveProperty("value", fixturePassword);
-  expect(signature().getByRole("button", { name: "Sign & Approve" })).toHaveProperty("disabled", false);
+  expect(password()).toHaveProperty("value", "");
+  expect(signature().getByRole("button", { name: "Sign & Approve" })).toHaveProperty("disabled", true);
   await user.click(signature().getByRole("button", { name: "Cancel" }));
   await waitFor(() => expect(screen.queryByRole("dialog", { name: signedTitle })).toBeNull());
   // Retaining approval notes is the expected behavior after refusal.

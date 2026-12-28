@@ -215,18 +215,19 @@ describe("G62 regulated FloatingDialog callers block Escape during pending write
     const user = userEvent.setup();
     const deferred = createDeferred<void>();
     const onCancel = vi.fn();
+    localStorage.setItem("microlims_username", "qauser");
     renderWithProviders(
       <QaApprovalDialog
         title="QA Release"
         meaning="I release this ERP message."
+        ownSignature
         onCancel={onCancel}
         onConfirm={() => deferred.promise}
       />
     );
-    await user.type(screen.getByLabelText(/username/i), "qauser");
-    await user.type(screen.getByLabelText(/password/i), "qapass");
+    await user.type(screen.getByLabelText(/^Password/), "qapass");
     await user.type(screen.getByLabelText(/reason/i), "Verified ERP lot");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and release" }));
     await assertPendingBlocksEscape(user, onCancel);
     await act(async () => {
       deferred.resolve();

@@ -14,6 +14,7 @@ public static partial class MessageCodes
     public const string MonitoringDepartmentInactive = "Monitoring.DepartmentInactive";
     public const string MonitoringDepartmentNotFound = "Monitoring.DepartmentNotFound";
     public const string MonitoringDeviationAlreadyClosed = "Monitoring.DeviationAlreadyClosed";
+    public const string MonitoringDeviationAwaitingSignature = "Monitoring.DeviationAwaitingSignature";
     public const string MonitoringDeviationClosureNotAllowed = "Monitoring.DeviationClosureNotAllowed";
     public const string MonitoringDeviationOccurrenceAlreadySkippedOrRetired = "Monitoring.DeviationOccurrenceAlreadySkippedOrRetired";
     public const string MonitoringDeviationTestAlreadyStarted = "Monitoring.DeviationTestAlreadyStarted";
@@ -116,9 +117,6 @@ public static partial class MessageCodes
     public const string MonitoringSamplingPointInUse = "Monitoring.SamplingPointInUse";
     public const string MonitoringSamplingPointNotFound = "Monitoring.SamplingPointNotFound";
     public const string MonitoringSamplingTimeAfterReceipt = "Monitoring.SamplingTimeAfterReceipt";
-    public const string MonitoringSecondSignerLacksPermission = "Monitoring.SecondSignerLacksPermission";
-    public const string MonitoringSecondSignerMustBeDifferent = "Monitoring.SecondSignerMustBeDifferent";
-    public const string MonitoringSecondSignerRequired = "Monitoring.SecondSignerRequired";
     public const string MonitoringTargetDateInPast = "Monitoring.TargetDateInPast";
     public const string MonitoringTargetDateNotWorkingDay = "Monitoring.TargetDateNotWorkingDay";
     public const string MonitoringTargetDateOutsideWindow = "Monitoring.TargetDateOutsideWindow";
@@ -158,6 +156,7 @@ public static partial class MessageCodes
         [MonitoringDepartmentInactive] = ["department"],
         [MonitoringDepartmentNotFound] = ["departmentId"],
         [MonitoringDeviationAlreadyClosed] = ["number"],
+        [MonitoringDeviationAwaitingSignature] = ["number"],
         [MonitoringDeviationClosureNotAllowed] = ["number", "closure"],
         [MonitoringDeviationOccurrenceAlreadySkippedOrRetired] = ["number"],
         [MonitoringDeviationTestAlreadyStarted] = ["number"],
@@ -260,9 +259,6 @@ public static partial class MessageCodes
         [MonitoringSamplingPointInUse] = ["code", "configCount", "locationCount", "sampleCount"],
         [MonitoringSamplingPointNotFound] = ["id"],
         [MonitoringSamplingTimeAfterReceipt] = [],
-        [MonitoringSecondSignerLacksPermission] = ["username"],
-        [MonitoringSecondSignerMustBeDifferent] = [],
-        [MonitoringSecondSignerRequired] = [],
         [MonitoringTargetDateInPast] = [],
         [MonitoringTargetDateNotWorkingDay] = ["date"],
         [MonitoringTargetDateOutsideWindow] = [],

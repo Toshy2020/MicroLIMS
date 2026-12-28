@@ -11,26 +11,6 @@ vi.mock("../services/OverviewService", () => ({
   OverviewService: { getOverviewData: vi.fn() }
 }));
 
-// Heavy chart library cannot measure in jsdom; tests assert on KPI card text and tooltips, never on SVG charts.
-vi.mock("recharts", async () => {
-  const { createElement, Fragment } = await import("react");
-  const Pass = ({ children }: { children?: unknown }) => createElement(Fragment, null, children as never);
-  const Nil = () => null;
-  return {
-    ResponsiveContainer: Pass,
-    PieChart: Pass,
-    Pie: Nil,
-    Cell: Nil,
-    BarChart: Pass,
-    Bar: Nil,
-    XAxis: Nil,
-    YAxis: Nil,
-    CartesianGrid: Nil,
-    Tooltip: Nil,
-    LabelList: Nil
-  };
-});
-
 afterEach(cleanup);
 
 const DATA: OverviewDashboardData = {
@@ -70,8 +50,7 @@ const DATA: OverviewDashboardData = {
   categoryDistribution: [],
   testDistribution: [],
   locationDistribution: [],
-  recentResults: [],
-  qualitySignals: { outOfSpecCount: 2, alertActionCount: 3, pendingReviewCount: 7, pendingApprovalCount: 5 }
+  recentResults: []
 };
 
 function tileOf(label: string): HTMLElement {

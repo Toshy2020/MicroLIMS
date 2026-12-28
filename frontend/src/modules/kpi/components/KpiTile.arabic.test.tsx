@@ -37,7 +37,7 @@ describe("KpiTile in Arabic", () => {
     await renderInArabic(<KpiTile entry={entry} onOpenRecords={() => {}} />, ["common", "kpi"]);
 
     expect(document.documentElement.dir).toBe("rtl");
-    expect(screen.getByRole("button", { name: "صحيح من أول مرة: 87.5%. عرض السجلات" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^صحيح من أول مرة\s*87\.5%\s*ن = 8\s*عرض السجلات$/ })).toBeTruthy();
     expect(screen.getByText("صحيح من أول مرة")).toBeTruthy();
     expect(screen.queryByText("Right first time")).toBeNull();
     expect(screen.getByText("ن = 8")).toBeTruthy();

@@ -13,6 +13,7 @@ import { Trans } from "react-i18next";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { DialogBusyContext, DialogBusyStateContext, useDialogBusyCounter } from "../../components/DialogBusyContext";
 import { RecordChangedBanner } from "../../components/RecordChangedBanner";
+import { SignatureRequestNotice } from "../signatureRequests/SignatureRequestNotice";
 import { noteOwnSave } from "../../hooks/useRecordChanged";
 import { Ltr } from "../../components/Ltr";
 import { i18n, useTranslation } from "../../i18n";
@@ -31,7 +32,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
 import { useActionAvailability } from "../../hooks/useActionAvailability";
 import { SampleSummaryService, SampleApprovalDecision } from "./services/SampleSummaryService";
-import { isRawMaterialPhyschemReview, isRetentionValid } from "./utils/moistureRetentionHelpers";
+import { isRawMaterialPhyschemReview } from "./utils/moistureRetentionHelpers";
 import { SampleSummary, TestOrderSummaryDetail } from "./types/sampleSummaryTypes";
 import { PathogenSessionDialog } from "./pathogenSession/PathogenSessionDialog";
 import { UserService, UserRecord } from "../users/services/UserService";
@@ -166,6 +167,38 @@ function WorkflowHistoryStrip({ summary }: { summary: SampleSummary }) {
   );
 }
 
+type FrozenReview = {
+  sampleId: number;
+  referenceNumber: string;
+  displayName?: string | null;
+  sectionId?: number;
+  sectionName?: string;
+  showRetention: boolean;
+  retentionQuantity?: number;
+  retentionQuantityUnit?: string;
+  sampleVersion?: number;
+  comment: string;
+  meaningStatement: string;
+  meaningCode?: string;
+};
+
+type FrozenDecision = {
+  sampleId: number;
+  referenceNumber: string;
+  displayName?: string | null;
+  sectionId?: number;
+  sectionName?: string;
+  decision: SampleApprovalDecision;
+  certificateRemarks: string;
+  selectedTestOrderIds: number[];
+  analystOneId?: number;
+  analystTwoId?: number;
+  analystNames: string[];
+  comment: string;
+  meaningStatement: string;
+  meaningCode?: string;
+};
+
 export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   const { t } = useTranslation("testingWorkspace");
   const { permissions } = useAuth();
@@ -174,7 +207,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   const [reloadCount, setReloadCount] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [comment, setComment] = useState("");
-  const [decision, setDecision] = useState<SampleApprovalDecision>("Approve");
+  const [decision, setDecision] = useState<SampleApprovalDecision | "">("Approve");
   const [certificateRemarks, setCertificateRemarks] = useState("");
   const [selectedTestOrderIds, setSelectedTestOrderIds] = useState<number[]>([]);
   const [analysts, setAnalysts] = useState<UserRecord[]>([]);
@@ -183,6 +216,8 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   const [newSampleAnalystTwoId, setNewSampleAnalystTwoId] = useState<number | "">("");
   const [confirmingReview, setConfirmingReview] = useState(false);
   const [confirmingDecision, setConfirmingDecision] = useState(false);
+  const [frozenReview, setFrozenReview] = useState<FrozenReview | null>(null);
+  const [frozenDecision, setFrozenDecision] = useState<FrozenDecision | null>(null);
   const [returningTestOrder, setReturningTestOrder] = useState<TestOrderSummaryDetail | null>(null);
   const [openPathogenDialog, setOpenPathogenDialog] = useState(false);
   const [exporting, setExporting] = useState<"pdf" | null>(null);
@@ -232,9 +267,11 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     [summary?.sections]
   );
 
-  const translationFor = (code?: string): string | undefined => code
-    ? i18n.getResource("ar", "testingWorkspace", `sampleSummary.signatureMeanings.${code}`)
-    : undefined;
+  const translationFor = (code?: string): string | undefined => {
+    // Arabic NewSampleRequested ("طُلبت عينة جديدة") does not match the server English sentence ("I request a new sample.").
+    if (!code || code === "NewSampleRequested") return undefined;
+    return i18n.getResource("ar", "testingWorkspace", `sampleSummary.signatureMeanings.${code}`);
+  };
 
   const effectiveReviewSectionId =
     reviewableSections.length === 1
@@ -254,6 +291,18 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
   // it is left out rather than shown as an empty "Section:" label.
   const reviewSectionName = reviewableSections.find((s) => s.sectionId === effectiveReviewSectionId)?.sectionName;
   const decisionSectionName = approvableSections.find((s) => s.sectionId === effectiveApprovalSectionId)?.sectionName;
+  // The server lists the waiting replacements the viewer may read; a section review shows its own section's.
+  // Split into replacements waiting for QA vs waiting for a Section Head's signature.
+  const replacementWarning = (sectionId?: number) => {
+    const visible = (summary?.pendingReplacements ?? [])
+      .filter((p) => sectionId === undefined || p.sectionId === sectionId);
+    const forQa = visible.filter((p) => p.waitingForQa).map((p) => p.isolateNumber);
+    const forHead = visible.filter((p) => !p.waitingForQa).map((p) => p.isolateNumber);
+    const parts: string[] = [];
+    if (forHead.length) parts.push(t("sampleSummary.replacementWaiting", { isolates: forHead.join(", ") }));
+    if (forQa.length) parts.push(t("sampleSummary.replacementWaitingForQa", { isolates: forQa.join(", ") }));
+    return parts.length ? parts.join(" ") : undefined;
+  };
 
   // The server's answer about each action, with its own reason. The section a review or a decision is for is
   // part of the question, so each has its own.
@@ -479,28 +528,75 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     else onClose();
   };
 
-  const handleReviewConfirm = async (password: string) => {
-    if (!sampleId) return;
+  const openReviewSignature = () => {
+    if (!summary || !sampleId) return;
     const activeSec = reviewableSections.find((s) => s.sectionId === effectiveReviewSectionId);
     const retentionCheck = reviewAvailability.get("review.complete")?.retention;
     const showRetention = retentionCheck
       ? retentionCheck.code !== "Sample.RetentionNotApplicable" && retentionCheck.code !== "Sample.RetentionAlreadyInUse"
-      : isRawMaterialPhyschemReview(summary?.category, activeSec?.sectionCode);
-    if (showRetention && !isRetentionValid(retentionQuantity, retentionQuantityUnit)) {
+      : isRawMaterialPhyschemReview(summary.category, activeSec?.sectionCode);
+    setFrozenReview({
+      sampleId,
+      referenceNumber: summary.referenceNumber,
+      displayName: summary.displayName,
+      sectionId: effectiveReviewSectionId,
+      sectionName: reviewSectionName,
+      showRetention,
+      retentionQuantity: showRetention && retentionQuantity ? Number(retentionQuantity) : undefined,
+      retentionQuantityUnit: showRetention && retentionQuantityUnit ? retentionQuantityUnit : undefined,
+      sampleVersion: showRetention && summary.version != null ? summary.version : undefined,
+      comment: comment.trim(),
+      meaningStatement: summary.reviewSignature?.meaningText ?? "",
+      meaningCode: summary.reviewSignature?.meaning
+    });
+    setConfirmingReview(true);
+  };
+
+  const openDecisionSignature = () => {
+    if (!summary || !sampleId || !decision) return;
+    const analystNames = decision === "NewSampleRequest"
+      ? [newSampleAnalystOneId, newSampleAnalystTwoId]
+          .filter((id): id is number => id !== "")
+          .map((id) => analysts.find((a) => a.id === id)?.fullName)
+          .filter((n): n is string => Boolean(n))
+      : [];
+    setFrozenDecision({
+      sampleId,
+      referenceNumber: summary.referenceNumber,
+      displayName: summary.displayName,
+      sectionId: effectiveApprovalSectionId,
+      sectionName: decisionSectionName,
+      decision,
+      certificateRemarks: decision === "Approve" ? certificateRemarks.trim() : "",
+      selectedTestOrderIds: decision === "RetestRetainedSample" || decision === "NewSampleRequest" ? [...selectedTestOrderIds] : [],
+      analystOneId: decision === "NewSampleRequest" && newSampleAnalystOneId !== "" ? newSampleAnalystOneId : undefined,
+      analystTwoId: decision === "NewSampleRequest" && newSampleAnalystTwoId !== "" ? newSampleAnalystTwoId : undefined,
+      analystNames,
+      comment: comment.trim(),
+      meaningStatement: summary.decisionSignatures?.[decision]?.meaningText ?? "",
+      meaningCode: summary.decisionSignatures?.[decision]?.meaning
+    });
+    setConfirmingDecision(true);
+  };
+
+  const handleReviewConfirm = async (password: string) => {
+    const snap = frozenReview;
+    if (!snap) return;
+    if (snap.showRetention && (snap.retentionQuantity == null || !snap.retentionQuantityUnit)) {
       return;
     }
     try {
       const reviewArgs: Parameters<typeof SampleSummaryService.completeReview> = [
-        sampleId,
+        snap.sampleId,
         password,
-        comment || undefined,
-        effectiveReviewSectionId,
-        showRetention ? Number(retentionQuantity) : undefined,
-        showRetention ? retentionQuantityUnit : undefined
+        snap.comment || undefined,
+        snap.sectionId,
+        snap.showRetention ? snap.retentionQuantity : undefined,
+        snap.showRetention ? snap.retentionQuantityUnit : undefined
       ];
-      if (showRetention && summary?.version != null) reviewArgs[6] = summary.version;
+      if (snap.showRetention && snap.sampleVersion != null) reviewArgs[6] = snap.sampleVersion;
       await SampleSummaryService.completeReview(...reviewArgs);
-      noteOwnSave("sample", sampleId);
+      noteOwnSave("sample", snap.sampleId);
     } catch (e) {
       // The server found exceptions this reviewer has not seen (one was added since the list was read). Show the
       // fresh list with the unseen ones marked, instead of the server's sentence with its keys.
@@ -513,26 +609,29 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
       refreshReviewAvailability();
     }
     setConfirmingReview(false);
+    setFrozenReview(null);
     onClose();
   };
 
   const handleDecisionConfirm = async (password: string) => {
-    if (!sampleId) return;
-    const isRetestDecision = decision === "RetestRetainedSample" || decision === "NewSampleRequest";
+    const snap = frozenDecision;
+    if (!snap) return;
+    const isRetestDecision = snap.decision === "RetestRetainedSample" || snap.decision === "NewSampleRequest";
     try {
       await SampleSummaryService.decideApproval(
-        sampleId, password, decision, comment || undefined,
-        decision === "Approve" ? (certificateRemarks || undefined) : undefined,
-        isRetestDecision ? selectedTestOrderIds : undefined,
-        decision === "NewSampleRequest" && newSampleAnalystOneId !== "" ? newSampleAnalystOneId : undefined,
-        decision === "NewSampleRequest" && newSampleAnalystTwoId !== "" ? newSampleAnalystTwoId : undefined,
-        effectiveApprovalSectionId
+        snap.sampleId, password, snap.decision, snap.comment || undefined,
+        snap.decision === "Approve" ? (snap.certificateRemarks || undefined) : undefined,
+        isRetestDecision ? snap.selectedTestOrderIds : undefined,
+        snap.decision === "NewSampleRequest" ? snap.analystOneId : undefined,
+        snap.decision === "NewSampleRequest" ? snap.analystTwoId : undefined,
+        snap.sectionId
       );
-      noteOwnSave("sample", sampleId);
+      noteOwnSave("sample", snap.sampleId);
     } finally {
       refreshApprovalAvailability();
     }
     setConfirmingDecision(false);
+    setFrozenDecision(null);
     onClose();
   };
 
@@ -557,15 +656,18 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
     return investigations.filter((i) => i.sectionId === effectiveApprovalSectionId);
   }, [investigations, effectiveApprovalSectionId]);
 
+  // Never change the choice while the signature window is open; once closed, clear it rather than
+  // silently falling back to Approve.
   useEffect(() => {
+    if (confirmingDecision) return;
     if (decision === "RetestRetainedSample") {
       const entry = approvalAvailability.get("approval.retestRetainedSample");
-      if (entry && !entry.allowed) setDecision("Approve");
+      if (entry && !entry.allowed) setDecision("");
     } else if (decision === "NewSampleRequest") {
       const entry = approvalAvailability.get("approval.newSampleRequest");
-      if (entry && !entry.allowed) setDecision("Approve");
+      if (entry && !entry.allowed) setDecision("");
     }
-  }, [approvalAvailability, decision]);
+  }, [approvalAvailability, decision, confirmingDecision]);
 
   const handleOpenInvestigation = async () => {
     if (!sampleId || effectiveApprovalSectionId == null) return;
@@ -801,7 +903,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
               <Chip
                 size="small"
                 component={Link}
-                to={`/retention/samples?id=${retainedSample.id}`}
+                to={`/retention/samples/${retainedSample.id}`}
                 clickable
                 label={t("registerPortion.chip", {
                   ns: "retention",
@@ -859,6 +961,7 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
             )}
 
             {/* 1. Sample Identity */}
+            <SignatureRequestNotice requests={summary.waitingRequests} />
             {!canApprove && investigations.length > 0 && (
               <OosBanner investigations={investigations} />
             )}
@@ -922,8 +1025,8 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
               setNewSampleAnalystOneId={setNewSampleAnalystOneId}
               newSampleAnalystTwoId={newSampleAnalystTwoId}
               setNewSampleAnalystTwoId={setNewSampleAnalystTwoId}
-              onReviewClick={() => setConfirmingReview(true)}
-              onApproveClick={() => setConfirmingDecision(true)}
+              onReviewClick={openReviewSignature}
+              onApproveClick={openDecisionSignature}
               reviewableSections={reviewableSections}
               reviewSectionId={reviewSectionId}
               onReviewSectionChange={setReviewSectionId}
@@ -1046,25 +1149,57 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
       )}
 
       {/* Signature Confirmation Dialogs */}
-      {summary && (
+      {frozenReview && (
         <SignatureDialog
           open={confirmingReview}
-          context={reviewSectionName ? t("sampleSummary.reviewContext", { section: reviewSectionName }) : undefined}
-          meaningStatement={summary.reviewSignature?.meaningText ?? ""}
-          meaningStatementTranslation={translationFor(summary.reviewSignature?.meaning)}
-          onCancel={() => setConfirmingReview(false)}
+          stepName={t("signature.reviewStep")}
+          confirmLabel={t("signature.reviewConfirm")}
+          details={{
+            facts: [
+              { label: t("signature.sample"), value: frozenReview.referenceNumber },
+              ...(frozenReview.displayName ? [{ label: t("signature.item"), value: frozenReview.displayName }] : []),
+              ...(frozenReview.sectionName ? [{ label: t("signature.section"), value: frozenReview.sectionName }] : []),
+              ...(frozenReview.showRetention && frozenReview.retentionQuantity != null && frozenReview.retentionQuantityUnit
+                ? [{ label: t("signature.retentionQuantity"), value: `${frozenReview.retentionQuantity} ${frozenReview.retentionQuantityUnit}` }]
+                : []),
+              ...(frozenReview.comment ? [{ label: t("signature.comment"), value: frozenReview.comment }] : [])
+            ]
+          }}
+          warning={replacementWarning(frozenReview.sectionId)}
+          meaningStatement={frozenReview.meaningStatement}
+          meaningStatementTranslation={translationFor(frozenReview.meaningCode)}
+          onCancel={() => { setConfirmingReview(false); setFrozenReview(null); }}
           onConfirm={handleReviewConfirm}
         />
       )}
-      {summary && (
+      {frozenDecision && (
         <SignatureDialog
           open={confirmingDecision}
-          context={decisionSectionName
-            ? t("sampleSummary.decisionContext", { section: decisionSectionName, decision: t(`sampleSummary.decisions.${decision}`) })
-            : t(`sampleSummary.decisions.${decision}`)}
-          meaningStatement={summary.decisionSignatures?.[decision]?.meaningText ?? ""}
-          meaningStatementTranslation={translationFor(summary.decisionSignatures?.[decision]?.meaning)}
-          onCancel={() => setConfirmingDecision(false)}
+          stepName={t("signature.decisionStep")}
+          confirmLabel={t("signature.decisionConfirm")}
+          confirmColor={frozenDecision.decision === "Reject" ? "error" : "primary"}
+          details={{
+            facts: [
+              { label: t("signature.sample"), value: frozenDecision.referenceNumber },
+              ...(frozenDecision.displayName ? [{ label: t("signature.item"), value: frozenDecision.displayName }] : []),
+              ...(frozenDecision.sectionName ? [{ label: t("signature.section"), value: frozenDecision.sectionName }] : []),
+              { label: t("signature.decision"), value: t(`sampleSummary.decisions.${frozenDecision.decision}`) },
+              ...(frozenDecision.decision === "Approve" && frozenDecision.certificateRemarks
+                ? [{ label: t("signature.certificateRemarks"), value: frozenDecision.certificateRemarks }]
+                : []),
+              ...((frozenDecision.decision === "RetestRetainedSample" || frozenDecision.decision === "NewSampleRequest") && frozenDecision.selectedTestOrderIds.length > 0
+                ? [{ label: t("signature.selectedTests"), value: String(frozenDecision.selectedTestOrderIds.length) }]
+                : []),
+              ...(frozenDecision.decision === "NewSampleRequest" && frozenDecision.analystNames.length > 0
+                ? [{ label: t("signature.analysts"), value: frozenDecision.analystNames.join(", ") }]
+                : []),
+              ...(frozenDecision.comment ? [{ label: t("signature.comment"), value: frozenDecision.comment }] : [])
+            ]
+          }}
+          warning={replacementWarning()}
+          meaningStatement={frozenDecision.meaningStatement}
+          meaningStatementTranslation={translationFor(frozenDecision.meaningCode)}
+          onCancel={() => { setConfirmingDecision(false); setFrozenDecision(null); }}
           onConfirm={handleDecisionConfirm}
         />
       )}
@@ -1073,6 +1208,8 @@ export function SampleSummaryDialog({ open, sampleId, onClose }: Props) {
       <CloseTestingDialog
         open={confirmingClose}
         sampleId={sampleId}
+        sampleReference={summary?.referenceNumber}
+        sampleName={summary?.displayName}
         sectionId={effectiveClosingSectionId ?? null}
         sectionName={closingSection?.sectionName}
         rejectingLabName={rejectingSection?.sectionName}

@@ -6,6 +6,7 @@ import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { evidencePhotoService } from "../../services/evidencePhotoService";
 import { SampleCoaPage } from "./SampleCoaPage";
 import { oosInvestigationService } from "../../services/oosInvestigationService";
+import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 
 const mockGetSummary = vi.fn();
 
@@ -82,7 +83,10 @@ const renderPage = () =>
     </PinnedLightTheme>
   );
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 it("prints the certificate without fetching or displaying evidence photos", async () => {
   const listPhotos = vi.spyOn(evidencePhotoService, "listForSample").mockResolvedValue([]);
@@ -292,5 +296,138 @@ describe("SampleCoaPage supporting rows", () => {
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Failed to load the certificate of analysis.");
     expect(oosInvestigationService.getForSample).toHaveBeenCalledWith(1, expect.any(AbortSignal));
+  });
+});
+
+describe("SampleCoaPage signature times in UTC", () => {
+  it("renders single-section reviewer, approver and retest signature times in UTC under Asia/Tokyo", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    expect(formatDateTimeWithTimeZone("2026-11-17T09:41:07Z")).toBe("17 Nov 2026, 18:41 GMT+9");
+
+    mockGetSummary.mockResolvedValue({
+      ...base,
+      reviewedByName: "Rana Reviewer",
+      reviewedAt: "2026-11-17T09:41:07Z",
+      approvedByName: "Sami Head",
+      approvedAt: "2026-11-17T10:41:07Z",
+      signatures: [
+        {
+          role: "Reviewer",
+          printedName: "Rana Reviewer",
+          username: "rana",
+          meaning: "Reviewed",
+          meaningText: "I reviewed this record.",
+          signedAt: "2026-11-17T09:41:07Z",
+          comment: null
+        },
+        {
+          role: "SectionHead",
+          printedName: "Sami Head",
+          username: "sami",
+          meaning: "Approved",
+          meaningText: "I approve this sample.",
+          signedAt: "2026-11-17T10:41:07Z",
+          comment: null
+        }
+      ],
+      sections: [],
+      testOrders: [],
+      certificate: {
+        sections: [],
+        sample: {
+          matrix: null,
+          complies: true,
+          conclusionText: "Conforms",
+          resultDate: "2026-11-17T08:00:00Z",
+          supportingRows: [],
+          simple: {
+            overallComplies: true,
+            rows: [
+              row({
+                testOrderId: 1,
+                testCode: "TAMC",
+                testDisplayName: "TAMC",
+                result: "10 CFU/g",
+                analystName: "Amina Analyst",
+                analystAt: "2026-11-17T08:00:00Z",
+                reportableRetest: {
+                  referenceNumber: "FP-R1",
+                  retestNumber: 1,
+                  planRevision: 2,
+                  meaningText: "I approve reporting retest results.",
+                  signerFullName: "Sami Head",
+                  signedAtUtc: "2026-11-17T11:15:00Z"
+                }
+              })
+            ]
+          }
+        }
+      }
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("17 Nov 2026, 09:41 UTC")).toBeTruthy();
+    expect(screen.getByText("17 Nov 2026, 10:41 UTC")).toBeTruthy();
+    expect(screen.getByText(/17 Nov 2026, 11:15 UTC/)).toBeTruthy();
+    expect(screen.getByText("17 Nov 2026, 17:00 GMT+9")).toBeTruthy();
+  });
+
+  it("renders combined multi-section signature block times in UTC under Asia/Tokyo", async () => {
+    vi.stubEnv("TZ", "Asia/Tokyo");
+    expect(formatDateTimeWithTimeZone("2026-11-17T10:41:07Z")).toBe("17 Nov 2026, 19:41 GMT+9");
+
+    mockGetSummary.mockResolvedValue({
+      ...base,
+      sections: [
+        {
+          ...section(1, "Microbiology"),
+          approvedByName: "Sami Head",
+          approvedAt: "2026-11-17T10:41:07Z",
+          signatures: [
+            {
+              role: "SectionHead",
+              printedName: "Sami Head",
+              username: "sami",
+              meaning: "Approved",
+              meaningText: "Recorded meaning.",
+              signedAt: "2026-11-17T10:41:07Z",
+              comment: null
+            }
+          ]
+        },
+        {
+          ...section(2, "Chemistry"),
+          status: "Closed",
+          closedByName: "Kareem Chem",
+          closedAt: "2026-11-17T20:30:00Z",
+          closeReason: "No further testing",
+          signatures: [
+            {
+              role: "SectionHead",
+              printedName: "Kareem Chem",
+              username: "kareem",
+              meaning: "TestingClosed",
+              meaningText: "Recorded meaning.",
+              signedAt: "2026-11-17T20:30:00Z",
+              comment: null
+            }
+          ]
+        }
+      ],
+      testOrders: [testOrder(1, 1, "TAMC"), testOrder(2, 2, "Assay")],
+      certificate: {
+        sample: scope("TAMC", []),
+        sections: [
+          { sectionId: 1, sectionName: "Microbiology", scope: scope("TAMC", []) },
+          { sectionId: 2, sectionName: "Chemistry", scope: scope("Assay", []) }
+        ]
+      }
+    });
+
+    renderPage();
+
+    expect(await screen.findByText("17 Nov 2026, 10:41 UTC")).toBeTruthy();
+    expect(screen.getByText("17 Nov 2026, 20:30 UTC")).toBeTruthy();
   });
 });

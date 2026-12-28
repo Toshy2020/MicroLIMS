@@ -149,15 +149,16 @@ it("gates early pull and expired calibration without manage permission through P
     makeInventory({ ...pull, canPullNow: false, pullBlockedReason: "Stability.PullNotOpen" })
   );
   const { unmount } = renderProtocol(["Stability.View", "Stability.Pull"]);
-  expect(await screen.findByText("2036-09-09")).toBeTruthy();
-  expect(screen.getByText("2036-09-08 to 2036-09-10")).toBeTruthy();
+  expect(await screen.findByText("09 Sept 2036")).toBeTruthy();
+  expect(screen.getByText("08 Sept 2036 to 10 Sept 2036")).toBeTruthy();
   await user.click(await screen.findByRole("button", { name: "View pull window" }));
   const earlyDlg = within(await screen.findByRole("dialog"));
   expect(earlyDlg.getByText("The pull is unavailable until the window opens.")).toBeTruthy();
-  expect(earlyDlg.getByText("2036-09-08 to 2036-09-10")).toBeTruthy();
-  await user.selectOptions(earlyDlg.getByRole("combobox", { name: /^Chamber/i }), "24");
-  await user.type(earlyDlg.getByRole("spinbutton", { name: /Units taken/i }), "2");
-  expect(earlyDlg.getByRole("button", { name: "Record pull" })).toHaveProperty("disabled", true);
+  expect(earlyDlg.getByText("08 Sept 2036 to 10 Sept 2036")).toBeTruthy();
+  // Nothing can be entered or sent before the window opens.
+  expect(earlyDlg.queryByRole("combobox")).toBeNull();
+  expect(earlyDlg.queryByRole("spinbutton")).toBeNull();
+  expect(earlyDlg.queryByRole("button", { name: "Record pull" })).toBeNull();
   expect(earlyNet.requests).toEqual([]);
   unmount();
 
@@ -242,11 +243,11 @@ it("GMP RISK (pinned): expired-calibration pull via ProtocolPage checks missing 
   await user.selectOptions(missingDlg.getByRole("combobox", { name: /^Chamber/i }), "24");
   await user.type(missingDlg.getByRole("spinbutton", { name: /Units taken/i }), "2");
   await user.click(missingDlg.getByRole("button", { name: "Record pull" }));
-  const blockedSig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(blockedSig.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
+  const blockedSig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+  expect(blockedSig.getAllByRole("alert").some((a) => a.textContent === "The recorded signature statement is unavailable. Close and reload before signing.")).toBe(true);
   await user.type(blockedSig.getByLabelText(/Calibration justification/i), "Log verified");
   await user.type(blockedSig.getByLabelText(/^Password/), "secret");
-  expect(blockedSig.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(blockedSig.getByRole("button", { name: "Sign and record pull" })).toHaveProperty("disabled", true);
   expect(missingNet.requests).toEqual([]);
   unmount();
 
@@ -258,13 +259,13 @@ it("GMP RISK (pinned): expired-calibration pull via ProtocolPage checks missing 
   await user.type(form.getByRole("spinbutton", { name: /Units taken/i }), "2");
   await user.click(form.getByRole("button", { name: "Record pull" }));
 
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   expect(document.activeElement).toBe(sig.getByRole("button", { name: "Cancel" }));
-  expect(sig.getByRole("alert").textContent).toBe("Server calibration statement");
+  expect(sig.getByText("Server calibration statement")).toBeTruthy();
   await user.type(sig.getByLabelText(/Calibration justification/i), "  Reviewed log");
   expect(sig.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("current-password");
   await user.type(sig.getByLabelText(/^Password/), "sec-pass");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and record pull" }));
 
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
@@ -285,7 +286,7 @@ it("GMP RISK (pinned): expired-calibration pull via ProtocolPage checks missing 
   expect(sig.getByLabelText(/Calibration justification/i)).toHaveProperty("value", "  Reviewed log");
 
   await user.type(sig.getByLabelText(/^Password/), "sec-pass-2");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and record pull" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual({
     method: "post",

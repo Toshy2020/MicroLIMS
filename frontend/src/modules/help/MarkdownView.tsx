@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import Markdown from "react-markdown";
 import type { Components } from "react-markdown";
@@ -7,6 +7,9 @@ import type { Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
+import { visuallyHidden } from "@mui/utils";
+import { useTranslation } from "../../i18n";
+import { monospaceFontFamily } from "../../theme/palette";
 
 export interface MarkdownViewProps {
   markdown: string;
@@ -24,9 +27,11 @@ export function rewriteImageSrc(src: string): string {
   return match ? `/help/screenshots/${match[1]}` : src;
 }
 
+const OTHER_SITE = /^(?:https?:)?\/\//i;
+
 const REMARK_PLUGINS = [remarkGfm];
 
-type HeadingTag ="h2" | "h3" | "h4" | "h5" | "h6";
+type HeadingTag = "h2" | "h3" | "h4" | "h5" | "h6";
 type HeadingVariant = "h5" | "h6" | "subtitle1" | "subtitle2";
 
 // The chapter title (## N. Title) becomes h2 and deeper levels follow, capped
@@ -34,7 +39,7 @@ type HeadingVariant = "h5" | "h6" | "subtitle1" | "subtitle2";
 function headingRenderer(tag: HeadingTag, variant: HeadingVariant) {
   return function GuideHeading({ children }: { children?: ReactNode } & ComponentPropsWithoutRef<"h2">) {
     return (
-      <Typography component={tag} variant={variant} sx={{ mt: 2, mb: 1, fontWeight: 600 }}>
+      <Typography component={tag} variant={variant} sx={{ mt: 2, mb: 1, fontWeight: 600, scrollMarginTop: 16 }}>
         {children}
       </Typography>
     );
@@ -50,7 +55,47 @@ const HEADINGS = {
   h6: headingRenderer("h6", "subtitle2")
 };
 
+// A wide table or code block scrolls sideways in its own box. Only while it
+// overflows is the box a named tab stop, so the keyboard can scroll it.
+function ScrollRegion({ kind, children }: { kind: "table" | "code"; children: ReactNode }) {
+  const { t } = useTranslation("help");
+  const ref = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  const [columns, setColumns] = useState("");
+
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    const measure = () => {
+      setOverflows(box.scrollWidth > box.clientWidth);
+      setColumns(Array.from(box.querySelectorAll("th"), (th) => th.textContent?.trim()).filter(Boolean).join(", "));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [children]);
+
+  let label: string;
+  if (kind === "code") label = t("content.codeAria");
+  else label = columns ? t("content.tableAria", { columns }) : t("content.tableUnnamedAria");
+
+  return (
+    <Box
+      ref={ref}
+      role={overflows ? "region" : undefined}
+      aria-label={overflows ? label : undefined}
+      tabIndex={overflows ? 0 : undefined}
+      sx={{ overflowX: "auto", my: 1 }}
+    >
+      {children}
+    </Box>
+  );
+}
+
 export function MarkdownView({ markdown, onNavigate }: MarkdownViewProps) {
+  const { t } = useTranslation("help");
   const components = useMemo<Components>(
     () => ({
       ...HEADINGS,
@@ -61,6 +106,8 @@ export function MarkdownView({ markdown, onNavigate }: MarkdownViewProps) {
             <a
               href={`/help/${chapter[1]}`}
               onClick={(event) => {
+                // A modified click opens a new tab or window: the browser's job.
+                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
                 event.preventDefault();
                 onNavigate(chapter[1], chapter[2] || undefined);
               }}
@@ -72,7 +119,22 @@ export function MarkdownView({ markdown, onNavigate }: MarkdownViewProps) {
         return (
           <a href={href} target="_blank" rel="noopener noreferrer">
             {children}
+            {href && OTHER_SITE.test(href) && <>{" "}<span style={visuallyHidden}>{t("content.opensNewTab")}</span></>}
           </a>
+        );
+      },
+      table({ children }) {
+        return (
+          <ScrollRegion kind="table">
+            <table>{children}</table>
+          </ScrollRegion>
+        );
+      },
+      pre({ children }) {
+        return (
+          <ScrollRegion kind="code">
+            <pre>{children}</pre>
+          </ScrollRegion>
         );
       },
       img({ src, alt }) {
@@ -82,22 +144,24 @@ export function MarkdownView({ markdown, onNavigate }: MarkdownViewProps) {
             src={typeof src === "string" ? rewriteImageSrc(src) : undefined}
             alt={alt ?? ""}
             loading="lazy"
-            sx={{ maxWidth: "100%", height: "auto", display: "block", my: 1 }}
+            sx={{ maxWidth: "100%", height: "auto", display: "block", my: 1, border: 1, borderColor: "divider", boxSizing: "border-box" }}
           />
         );
       }
     }),
-    [onNavigate]
+    [onNavigate, t]
   );
 
   return (
     <Box
       sx={{
         overflowWrap: "anywhere",
-        "& table": { borderCollapse: "collapse", display: "block", overflowX: "auto" },
-        "& th, & td": { border: 1, borderColor: "divider", px: 1, py: 0.5, textAlign: "left" },
-        "& code": { fontFamily: "monospace" },
-        "& pre": { overflowX: "auto" }
+        "& table": { borderCollapse: "collapse" },
+        // break-word, not anywhere: a wide table scrolls instead of squeezing its columns to single letters.
+        "& th, & td": { border: 1, borderColor: "divider", px: 1, py: 0.5, textAlign: "start", overflowWrap: "break-word", verticalAlign: "top" },
+        "& th": { bgcolor: "action.hover" },
+        "& code": { fontFamily: monospaceFontFamily },
+        "& pre": { m: 0 }
       }}
     >
       <Markdown remarkPlugins={REMARK_PLUGINS} components={components}>{markdown}</Markdown>

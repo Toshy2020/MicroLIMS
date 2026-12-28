@@ -48,29 +48,29 @@
 ## 6. Laboratory report (Section Head or QC Manager)
 
 1. The signer opens the complaint. The signature is refused if the signer is the owner, or if the findings are empty.
-2. The signer enters the password and signs **Laboratory conclusion signed** (the laboratory report). The status becomes LabReported. The findings and the linked records at that time are kept in the signed snapshot.
+2. The signer enters the password and signs **"I sign the laboratory conclusion of this quality record."** (the laboratory report). The status becomes LabReported. The findings and the linked records at that time are kept in the signed snapshot.
 
 ## 7. Conclusion (QA)
 
 1. QA concludes the complaint only after the laboratory report is signed. QA cannot conclude a complaint the QA user received or owns.
 2. QA selects the outcome: **Justified**, **Not justified** or **Inconclusive**. QA enters a summary (1 to 4000 characters).
-3. QA signs **Complaint concluded**. The status becomes Concluded.
+3. QA signs **"I conclude this complaint."** The status becomes Concluded.
 4. A conclusion of **Justified** needs a linked, non-cancelled deviation or CAPA (CONF-234). QA can name an existing deviation or CAPA when concluding; it is then linked to the complaint. Other outcomes do not need one. [SITE: state how the follow-up deviation or CAPA is raised, and who decides it.]
 
 ## 8. Closure (QA)
 
 1. QA closes the complaint when no action of the complaint is unfinished. The system names the first unfinished action and refuses otherwise.
-2. QA enters the password and signs **Quality record closed**. The status becomes Closed.
+2. QA enters the password and signs **"I close this quality record."** The status becomes Closed.
 
 ## 9. Cancellation (QA)
 
-1. QA may cancel a complaint that is Received, Investigation, LabReported or Concluded. QA gives a reason and signs **Quality record cancelled**. The complaint stays visible with status Cancelled.
+1. QA may cancel a complaint that is Received, Investigation, LabReported or Concluded. QA gives a reason and signs **"I cancel this quality record."** The complaint stays visible with status Cancelled.
 2. A closed complaint cannot be cancelled.
 3. The user who received the complaint and its owner cannot cancel it (CONF-229).
 
 ## 10. Due dates and extensions
 
-1. The owner may ask for an extension of the complaint's due date with a reason and a later date. QA approves or refuses it and signs **Due-date extension decided**. A request cannot be decided by the person who requested it, or by the complaint's raiser (the user who received it) or owner (CONF-228).
+1. The owner may ask for an extension of the complaint's due date with a reason and a later date. QA approves or refuses it and signs **"I sign the recorded decision on this due date extension."** A request cannot be decided by the person who requested it, or by the complaint's raiser (the user who received it) or owner (CONF-228).
 2. On approval the new date replaces the due date. Every request stays in the history.
 
 ## 11. Records and evidence

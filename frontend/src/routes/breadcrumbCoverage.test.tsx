@@ -19,7 +19,10 @@ vi.mock("../services/apiClient", () => {
 });
 
 vi.mock("../services/laboratorySectionService", () => ({
-  laboratorySectionService: { getMySections: vi.fn().mockResolvedValue([]) }
+  laboratorySectionService: {
+    getMySections: vi.fn().mockResolvedValue([]),
+    getSections: vi.fn(() => new Promise(() => {}))
+  }
 }));
 
 vi.mock("../modules/authentication/services/mfaService", () => ({

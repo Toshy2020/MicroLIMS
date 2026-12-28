@@ -186,13 +186,11 @@
     "defaultTitle": "Electronic Signature",
     "defaultConfirm": "Sign",
     "reviewTitle": "Review Qualification {{code}}",
-    "reviewMeaning": "I confirm that I have reviewed this working standard qualification record and verified the analytical results.",
     "reviewConfirm": "Sign & Review",
     "approveTitle": "Approve Qualification {{code}}",
     "approveMeaning": "I approve this working standard qualification and release the standard for analytical testing use.",
     "approveConfirm": "Sign & Approve",
     "rejectTitle": "Reject Qualification {{code}}",
-    "rejectMeaning": "I am rejecting this working standard qualification. A detailed justification is required.",
     "rejectConfirm": "Sign & Reject",
     "returnTitle": "Return Qualification {{code}}",
     "returnMeaning": "Return qualification to Draft status for correction. Please provide a reason.",
@@ -205,6 +203,10 @@
     "toastApproved": "Qualification {{code}} approved successfully",
     "toastRejected": "Qualification {{code}} rejected",
     "toastReturned": "Qualification {{code}} returned to Draft",
-    "actionFailed": "Action failed. Please check your credentials and try again."
+    "actionFailed": "Action failed. Please check your credentials and try again.",
+    "codeFact": "Qualification",
+    "materialFact": "Standard material",
+    "batchFact": "Source batch",
+    "potencyFact": "Potency"
   }
 }

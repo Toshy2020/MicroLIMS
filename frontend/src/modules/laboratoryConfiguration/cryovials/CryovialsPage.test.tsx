@@ -179,7 +179,7 @@ beforeEach(() => {
   startNewLabsSession();
   vi.mocked(getSignatureMeanings).mockResolvedValue({
     Approved: "I approve the release of this record for its intended use.",
-    Rejected: "I reject this record; it does not conform to specification."
+    "Rejected:Cryovial": "I reject this record; it does not conform to specification."
   } as SignatureMeaningCatalogue);
   vi.mocked(uiStateService.getAll).mockResolvedValue({});
   vi.mocked(uiStateService.set).mockResolvedValue(undefined);
@@ -358,7 +358,7 @@ describe("CryovialsPage approval signatures", () => {
     vi.mocked(CryovialService.approve).mockResolvedValue(preparedCryovial);
     vi.mocked(getSignatureMeanings).mockResolvedValue({
       Approved: "I approve the release of this record for its intended use.",
-      Rejected: "I reject this record; it does not conform to specification."
+      "Rejected:Cryovial": "I reject this record; it does not conform to specification."
     } as SignatureMeaningCatalogue);
   });
 
@@ -376,13 +376,21 @@ describe("CryovialsPage approval signatures", () => {
 
     await user.click(screen.getByRole("button", { name: /Row actions/i }));
     await user.click(await screen.findByRole("menuitem", { name: "Approve batch" }));
-    expect((await screen.findByText("I approve the release of this record for its intended use.")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am approving Cryovial Batch CRY-2026-0042 for laboratory testing and media evaluation.")).toBeTruthy();
+    const approveDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve cryovial batch$/ });
+    expect(approveDialog.textContent).toContain("I approve the release of this record for its intended use.");
+    expect(approveDialog.textContent).toContain("CRY-2026-0042");
+    expect(approveDialog.textContent).toContain("Escherichia coli");
+    expect(approveDialog.textContent).toContain("15");
+    expect(approveDialog.textContent).toContain("30 Jun 2027");
+    expect(approveDialog.textContent).not.toContain("I am approving Cryovial Batch");
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     await user.click(await screen.findByRole("button", { name: /Row actions/i }));
     await user.click(await screen.findByRole("menuitem", { name: "Reject batch" }));
-    expect((await screen.findByText("I reject this record; it does not conform to specification.")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am rejecting and decommissioning Cryovial Batch CRY-2026-0042.")).toBeTruthy();
+    const rejectDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Reject cryovial batch$/ });
+    expect(rejectDialog.textContent).toContain("I reject this record; it does not conform to specification.");
+    expect(rejectDialog.textContent).toContain("CRY-2026-0042");
+    expect(rejectDialog.textContent).toContain("Rejecting decommissions this cryovial batch.");
+    expect(rejectDialog.textContent).not.toContain("I am rejecting and decommissioning");
   });
 });

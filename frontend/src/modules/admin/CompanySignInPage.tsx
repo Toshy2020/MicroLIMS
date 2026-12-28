@@ -1,25 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  Alert, Box, Button, MenuItem, Paper, Select, Skeleton, Stack, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, TextField, Typography
+  Alert, Box, Button, MenuItem, Paper, Select, Skeleton, Stack, TextField, Typography
 } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
 import { toast } from "sonner";
 import { PageHeader } from "../../components/PageHeader";
 import { SectionTitle } from "../../components/SectionTitle";
+import { LoadErrorAlert } from "../../components/LoadErrorAlert";
+import { DetailTable, type DetailColumn } from "../../components/lab";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { EmptyState } from "../../components/lab/EmptyState";
 import { PartialOutageBanner } from "../../components/lab/PartialOutageBanner";
 import { FloatingDialog } from "../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { ToneBadge } from "../../components/StatusBadge";
-import { tableHeadSx } from "../../theme";
-import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
+import { formatUtcDateTime } from "../../utils/formatDate";
 import { formatRoleName } from "../../utils/userDisplay";
 import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
 import type { TFunction } from "i18next";
 import { SettingsService, type SystemSetting } from "./services/SettingsService";
-import { SsoAdminService, type SsoAdminOverview } from "./services/SsoAdminService";
+import { SsoAdminService, type SsoAdminOverview, type SsoUnlinkedUser } from "./services/SsoAdminService";
 import { ImportDirectoryLinksDialog } from "./ImportDirectoryLinksDialog";
 import { i18n, useTranslation } from "../../i18n";
 import { SERVER_MESSAGES_NAMESPACE, translateServerDetail } from "../../i18n/serverMessages";
@@ -38,7 +38,6 @@ export function CompanySignInPage() {
   const { t } = useTranslation("admin");
   const { t: tc } = useTranslation("common");
   useTranslation(SERVER_MESSAGES_NAMESPACE, { useSuspense: false });
-  const theme = useTheme();
   const [overview, setOverview] = useState<SsoAdminOverview | null>(null);
   const [setting, setSetting] = useState<SystemSetting | null>(null);
   const [settingFailed, setSettingFailed] = useState(false);
@@ -53,6 +52,8 @@ export function CompanySignInPage() {
   const [switchReason, setSwitchReason] = useState("");
   const [switchError, setSwitchError] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const closeSwitch = () => { setSwitchOpen(false); setSigning(false); setSwitchReason(""); setSwitchError(null); };
+  const switchGuard = useDiscardGuard(switchReason !== "", closeSwitch);
 
   const load = useCallback((signal?: AbortSignal) => {
     setLoading(true);
@@ -83,7 +84,7 @@ export function CompanySignInPage() {
     setTestAlert(null);
     try {
       const res = await SsoAdminService.testConnection();
-      setTestAlert({ severity: "success", message: t("companySignIn.testPassed", { time: formatDateTimeWithTimeZone(res.testedAt) }) });
+      setTestAlert({ severity: "success", message: t("companySignIn.testPassed", { time: formatUtcDateTime(res.testedAt) }) });
       setOverview((o) => (o ? { ...o, lastTestPassedAt: res.testedAt } : o));
     } catch (err: unknown) {
       setTestAlert({ severity: "error", message: serverMessage(err) ?? getErrorMessage(err, t("companySignIn.testFailed")) });
@@ -134,9 +135,7 @@ export function CompanySignInPage() {
     return (
       <>
         {header}
-        <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => load()}>{tc("actions.retry")}</Button>}>
-          {loadError ?? t("companySignIn.loadError")}
-        </Alert>
+        <LoadErrorAlert message={loadError ?? t("companySignIn.loadError")} onRetry={() => load()} />
       </>
     );
   }
@@ -150,6 +149,15 @@ export function CompanySignInPage() {
       ? t("companySignIn.gateSetting")
       : null;
   const configEntries = Object.entries(overview.configuration);
+  const configColumns: DetailColumn<(typeof configEntries)[number]>[] = [
+    { key: "setting", label: t("companySignIn.setting"), rowHeader: true, render: ([key]) => key },
+    { key: "value", label: t("common.value"), render: ([, value]) => showValue(value, t) }
+  ];
+  const userColumns: DetailColumn<SsoUnlinkedUser>[] = [
+    { key: "username", label: t("companySignIn.username"), render: (u) => u.username },
+    { key: "fullName", label: t("companySignIn.fullName"), render: (u) => u.fullName },
+    { key: "role", label: t("common.role"), render: (u) => formatRoleName(u.role, undefined, tc) }
+  ];
 
   return (
     <>
@@ -163,7 +171,7 @@ export function CompanySignInPage() {
               <Box>
                 <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 700 }}>{t("companySignIn.mode", { mode: overview.mode })}</Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
-                  {t("companySignIn.lastTest", { time: overview.lastTestPassedAt ? formatDateTimeWithTimeZone(overview.lastTestPassedAt) : t("companySignIn.neverTested") })}
+                  {t("companySignIn.lastTest", { time: overview.lastTestPassedAt ? formatUtcDateTime(overview.lastTestPassedAt) : t("companySignIn.neverTested") })}
                 </Typography>
               </Box>
               <Button variant="outlined" onClick={testConnection} disabled={testing}>
@@ -215,61 +223,43 @@ export function CompanySignInPage() {
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
             {t("companySignIn.configNote")}
           </Typography>
-          <TableContainer component={Paper}>
-            <Table size="small" aria-label={t("companySignIn.configTable")}>
-              <TableHead>
-                <TableRow sx={tableHeadSx(theme)}><TableCell>{t("companySignIn.setting")}</TableCell><TableCell>{t("common.value")}</TableCell></TableRow>
-              </TableHead>
-              <TableBody>
-                {configEntries.length === 0 ? (
-                  <TableRow><TableCell colSpan={2}>{t("companySignIn.noConfig")}</TableCell></TableRow>
-                ) : configEntries.map(([key, value]) => (
-                  <TableRow key={key}>
-                    <TableCell sx={{ fontWeight: 600 }}>{key}</TableCell>
-                    <TableCell>{showValue(value, t)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
+          <DetailTable
+            label={t("companySignIn.configTable")}
+            columns={configColumns}
+            rows={configEntries}
+            getRowId={([key]) => key}
+            emptyTitle={t("companySignIn.noConfig")}
+            hover={false}
+          />
         </Box>
 
         <Box>
-          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
             <SectionTitle>{t("companySignIn.unlinked")}</SectionTitle>
             <Button variant="outlined" size="small" onClick={() => setImportOpen(true)}>{t("companySignIn.importLinks")}</Button>
           </Box>
           {overview.unlinkedUsers.length === 0 ? (
             <EmptyState title={t("companySignIn.noUnlinked")} description={t("companySignIn.noUnlinkedDescription")} />
           ) : (
-            <TableContainer component={Paper}>
-              <Table size="small" aria-label={t("companySignIn.unlinkedTable")}>
-                <TableHead>
-                  <TableRow sx={tableHeadSx(theme)}><TableCell>{t("companySignIn.username")}</TableCell><TableCell>{t("companySignIn.fullName")}</TableCell><TableCell>{t("common.role")}</TableCell></TableRow>
-                </TableHead>
-                <TableBody>
-                  {overview.unlinkedUsers.map((u) => (
-                    <TableRow key={u.id}>
-                      <TableCell>{u.username}</TableCell>
-                      <TableCell>{u.fullName}</TableCell>
-                      <TableCell>{formatRoleName(u.role, undefined, tc)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <DetailTable
+              label={t("companySignIn.unlinkedTable")}
+              columns={userColumns}
+              rows={overview.unlinkedUsers}
+              getRowId={(u) => u.id}
+              hover={false}
+            />
           )}
         </Box>
       </Stack>
 
       <FloatingDialog
         open={switchOpen}
-        onClose={() => { setSwitchOpen(false); setSigning(false); }}
+        onClose={switchGuard.requestClose}
         maxWidth="xs"
         title={t("companySignIn.dialogTitle")}
         actions={
           <>
-            <Button onClick={() => setSwitchOpen(false)} autoFocus>{tc("actions.cancel")}</Button>
+            <Button onClick={switchGuard.requestClose} autoFocus>{tc("actions.cancel")}</Button>
             <Button variant="contained" onClick={onConfirmSwitch} disabled={!switchReason.trim()}>
               {setting?.requiresSignature ? t("settings.continueToSign") : t("companySignIn.switchOnShort")}
             </Button>
@@ -285,11 +275,20 @@ export function CompanySignInPage() {
           />
         </Stack>
       </FloatingDialog>
+      {switchGuard.confirmation}
 
       <SignatureDialog
         open={signing}
+        stepName={t("companySignIn.dialogTitle")}
+        confirmLabel={t("companySignIn.signSwitchOn")}
         meaningStatement={meaning.text ?? ""}
-        context={t("companySignIn.meaning", { key: SSO_MODE_SETTING_KEY, oldValue: overview.mode, newValue: selectedMode, reason: switchReason.trim() })}
+        details={{
+          facts: [
+            { label: t("companySignIn.setting"), value: SSO_MODE_SETTING_KEY },
+            { label: t("settings.changeLabel"), value: `${overview.mode} → ${selectedMode}` }
+          ],
+          ...(switchReason.trim() ? { reason: { label: t("common.reasonForChange"), value: switchReason.trim() } } : {})
+        }}
         onCancel={() => setSigning(false)}
         onConfirm={save}
       />

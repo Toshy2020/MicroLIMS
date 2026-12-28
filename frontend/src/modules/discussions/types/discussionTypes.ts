@@ -12,6 +12,11 @@ export enum DiscussionCategory {
   Other = 11
 }
 
+// The server sends a category by name ("Water") and takes a number: forms work with the number.
+export function categoryNumber(category: DiscussionCategory | keyof typeof DiscussionCategory): DiscussionCategory {
+  return typeof category === "string" ? DiscussionCategory[category] : category;
+}
+
 export interface CategoryOption {
   id: DiscussionCategory;
   name: string;

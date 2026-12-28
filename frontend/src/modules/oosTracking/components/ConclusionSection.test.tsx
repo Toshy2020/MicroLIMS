@@ -4,10 +4,16 @@ import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { ConclusionSection } from "./ConclusionSection";
+import { startNewLabsSession } from "../../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../../services/signatureMeaningService";
 import type {
   OosCategoryDto,
   OosInvestigationDetailDto
 } from "../../../services/oosInvestigationService";
+
+vi.mock("../../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 
 const baseDetail: OosInvestigationDetailDto = {
   id: 30,
@@ -58,6 +64,12 @@ const categories: OosCategoryDto[] = [
 ];
 
 function setupAuth() {
+  startNewLabsSession();
+  vi.mocked(getSignatureMeanings).mockResolvedValue({
+    OosInvestigationConcluded: "I conclude this investigation.",
+    ExcursionReviewClosed: "I close this excursion review.",
+    OosInvestigationReopened: "I reopen this investigation."
+  } as SignatureMeaningCatalogue);
   localStorage.setItem("microlims_username", "head1");
   localStorage.setItem("microlims_role", "SectionHead");
   localStorage.setItem("microlims_full_name", "Sam Head");
@@ -133,9 +145,14 @@ describe("ConclusionSection", () => {
     await user.click(screen.getByRole("button", { name: "Sign & Conclude" }));
 
     const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toContain("Investigation concluded");
-    await user.type(screen.getByLabelText(/Signing Password|Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    expect(await screen.findByText("I conclude this investigation.")).toBeTruthy();
+    expect(dialog.textContent).not.toContain("Investigation concluded");
+    expect(dialog.textContent).toContain("OOS1126030");
+    expect(dialog.textContent).toContain("S-2026-0005");
+    expect(dialog.textContent).toContain("Amoxicillin");
+    expect(dialog.textContent).toContain("Confirmed OOS result");
+    await user.type(screen.getByLabelText(/^Password/i), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign and conclude" }));
 
     await waitFor(() => {
       expect(screen.getByText("You performed a test in this investigation, so you cannot sign it.")).toBeTruthy();
@@ -179,9 +196,12 @@ describe("ConclusionSection", () => {
     await user.click(screen.getByRole("button", { name: "Sign & Close Excursion" }));
 
     const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toContain("Excursion review closed");
-    await user.type(screen.getByLabelText(/Signing Password|Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    expect(await screen.findByText("I close this excursion review.")).toBeTruthy();
+    expect(dialog.textContent).not.toContain("Excursion review closed");
+    expect(dialog.textContent).toContain("OOS1126030");
+    expect(dialog.textContent).toContain("Replaced HEPA filter");
+    await user.type(screen.getByLabelText(/^Password/i), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign and close" }));
 
     await waitFor(() => {
       expect(onCloseExcursion).toHaveBeenCalledWith(
@@ -238,17 +258,20 @@ describe("ConclusionSection", () => {
     await user.type(reasonInput, "New stability data received");
     await user.click(screen.getByRole("button", { name: "Reopen Investigation" }));
 
-    await screen.findByRole("dialog");
-    await user.type(screen.getByLabelText(/Signing Password|Password/i), "WrongPass!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await screen.findByText("I reopen this investigation.")).toBeTruthy();
+    expect(dialog.textContent).toContain("OOS1126030");
+    expect(dialog.textContent).toContain("New stability data received");
+    await user.type(screen.getByLabelText(/^Password/i), "WrongPass!");
+    await user.click(screen.getByRole("button", { name: "Sign and reopen" }));
 
     await waitFor(() => {
       expect(screen.getByText("Invalid signing password.")).toBeTruthy();
     });
     expect(screen.getByRole("dialog")).toBeTruthy();
 
-    await user.type(screen.getByLabelText(/Signing Password|Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(screen.getByLabelText(/^Password/i), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign and reopen" }));
 
     await waitFor(() => {
       expect(onReopen).toHaveBeenCalledWith("New stability data received", "Secret123!", 8);

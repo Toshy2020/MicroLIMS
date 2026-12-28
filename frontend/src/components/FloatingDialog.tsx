@@ -1,5 +1,5 @@
 import { DialogProps, SxProps, Theme } from "@mui/material";
-import { ReactNode } from "react";
+import { ReactNode, RefObject } from "react";
 import { AppDialog } from "./AppDialog";
 
 interface FloatingDialogProps {
@@ -28,6 +28,8 @@ interface FloatingDialogProps {
   // In bench mode (a shared touch tablet) the dialog takes the whole screen.
   // Opt-in so existing dialogs keep their size.
   benchFullScreen?: boolean;
+  // Focused once the dialog has finished opening, unless a control in the body already has focus.
+  initialFocusRef?: RefObject<HTMLElement | null>;
   // Runs once the dialog has finished opening. A destructive dialog uses it to put focus on Cancel.
   onEntered?: () => void;
   // Runs once the dialog's exit transition finishes. Useful for restoring focus to the opener.
@@ -54,6 +56,7 @@ export function FloatingDialog({
   paperSx,
   subHeader,
   benchFullScreen,
+  initialFocusRef,
   onEntered,
   onExited,
   disableRestoreFocus,
@@ -77,6 +80,7 @@ export function FloatingDialog({
       mobileFullScreen
       benchFullScreen={benchFullScreen}
       busy={busy}
+      initialFocusRef={initialFocusRef}
       onEntered={onEntered}
       onExited={onExited}
       disableRestoreFocus={disableRestoreFocus}

@@ -16,13 +16,28 @@ afterEach(cleanup);
 
 it("shows the recorded meaning and the details of the action", async () => {
   const user = userEvent.setup();
-  const entry = { sampleNumber: "S-1", testCode: "HPLC", canSubmit: true, sstStatus: "Passed", evidence: [], replicates: [] } as unknown as HplcSampleEntryDto;
+  const entry = {
+    runCode: "RUN-1",
+    sstCode: "SST-1",
+    sampleNumber: "S-1",
+    testCode: "HPLC",
+    canSubmit: true,
+    sstStatus: "Passed",
+    evidence: [],
+    replicates: []
+  } as unknown as HplcSampleEntryDto;
   render(
     <MemoryRouter><AuthProvider><PinnedLightTheme>
       <SendForReviewDialog open sampleEntry={entry} onClose={vi.fn()} onSuccess={vi.fn()} />
     </PinnedLightTheme></AuthProvider></MemoryRouter>
   );
   await user.click(screen.getByRole("button", { name: /proceed to sign/i }));
-  expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
-  expect(screen.getByText("I confirm that chromatographic replicate data and evidence for sample S-1 (HPLC) are complete, accurate, and ready for review.").closest('[role="alert"]')).toBeNull();
+  const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Send sample for review$/ });
+  expect(dialog.textContent).toContain("Recorded ResultRecorded");
+  expect(dialog.textContent).toContain("S-1");
+  expect(dialog.textContent).toContain("HPLC");
+  expect(dialog.textContent).toContain("RUN-1");
+  expect(dialog.textContent).toContain("SST-1 (Passed)");
+  expect(dialog.textContent).not.toContain("I confirm that chromatographic replicate data");
+  expect(screen.getByRole("button", { name: "Sign and submit" })).toBeTruthy();
 });

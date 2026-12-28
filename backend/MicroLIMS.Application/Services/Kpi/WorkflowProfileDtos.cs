@@ -6,7 +6,9 @@ public sealed record WorkflowProfileVersionDto(
     int Id, WorkflowType WorkflowType, string? TestCode, string? TestName,
     decimal? WorkUnits, decimal? TargetAnalystDays, DateOnly EffectiveFrom, WorkflowProfileStatus Status,
     string ReasonForChange, int? ElectronicSignatureId, int CreatedByUserId, string CreatedByName,
-    DateTime CreatedAt, DateTime? SignedAt, uint Version);
+    DateTime CreatedAt, DateTime? SignedAt, uint Version,
+    // Who signed, as printed at the moment of signing, and what the signature means. Null while unsigned.
+    string? SignedByName, string? SignatureMeaningText);
 
 // WorkUnits / TargetAnalystDays are spelled identically on the wire and here: the
 // legacy PUT bound "weight" to a differently named property and silently saved 0.

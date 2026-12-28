@@ -618,14 +618,14 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
         var readSvc = TestServiceFactory.OosInvestigation(assertAct, actor: head.Id);
         var oosDetail = await readSvc.GetByIdAsync(oosId);
         Assert.Equal(4, oosDetail.Timeline.Count);
-        Assert.Contains(oosDetail.Timeline, e => e.MeaningText == "Phase I concluded" && e.SignerFullName == head.FullName && e.SignedAtUtcText.Contains("UTC"));
-        Assert.Contains(oosDetail.Timeline, e => e.MeaningText == "Retest plan approved" && e.SignerFullName == head.FullName && e.SignedAtUtcText.Contains("UTC"));
-        Assert.Contains(oosDetail.Timeline, e => e.MeaningText == "Investigation concluded" && e.SignerFullName == head.FullName && e.SignedAtUtcText.Contains("UTC"));
-        Assert.Contains(oosDetail.Timeline, e => e.MeaningText == "Investigation reopened" && e.SignerFullName == head.FullName && e.SignedAtUtcText.Contains("UTC"));
+        Assert.Contains(oosDetail.Timeline, e => e.MeaningText == "I conclude phase I of this investigation." && e.SignerFullName == head.FullName && e.SignedAtUtcText.Contains("UTC"));
+        Assert.Contains(oosDetail.Timeline, e => e.MeaningText == "I approve this retest plan." && e.SignerFullName == head.FullName && e.SignedAtUtcText.Contains("UTC"));
+        Assert.Contains(oosDetail.Timeline, e => e.MeaningText == "I conclude this investigation." && e.SignerFullName == head.FullName && e.SignedAtUtcText.Contains("UTC"));
+        Assert.Contains(oosDetail.Timeline, e => e.MeaningText == "I reopen this investigation." && e.SignerFullName == head.FullName && e.SignedAtUtcText.Contains("UTC"));
 
         var excDetail = await readSvc.GetByIdAsync(excId);
         var excSig = Assert.Single(excDetail.Timeline);
-        Assert.Equal("Excursion review closed", excSig.MeaningText);
+        Assert.Equal("I close this excursion review.", excSig.MeaningText);
         Assert.Equal(head.FullName, excSig.SignerFullName);
         Assert.Contains("UTC", excSig.SignedAtUtcText);
 
@@ -635,10 +635,10 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
         var pdfText = string.Join("\n", pdf.GetPages().Select(p => string.Join(" ", p.GetWords().Select(w => w.Text))));
         Assert.Contains(head.FullName, pdfText);
         Assert.Contains("UTC", pdfText);
-        Assert.Contains("Phase I concluded", pdfText);
-        Assert.Contains("Retest plan approved", pdfText);
-        Assert.Contains("Investigation concluded", pdfText);
-        Assert.Contains("Investigation reopened", pdfText);
+        Assert.Contains("I conclude phase I of this investigation.", pdfText);
+        Assert.Contains("I approve this retest plan.", pdfText);
+        Assert.Contains("I conclude this investigation.", pdfText);
+        Assert.Contains("I reopen this investigation.", pdfText);
 
         await using var assertDb = fixture.CreateDbContext();
         var exportLog = await assertDb.DataExportLogs.AsNoTracking()
@@ -1281,7 +1281,7 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
         Assert.Equal(2, row.ReportableRetest.RetestNumber);
         Assert.Equal(1, row.ReportableRetest.PlanRevision);
         Assert.Equal(head.FullName, row.ReportableRetest.SignerFullName);
-        Assert.Equal("Retest plan approved", row.ReportableRetest.MeaningText);
+        Assert.Equal("I approve this retest plan.", row.ReportableRetest.MeaningText);
 
         var doc = ReportDocumentMapper.ForSample(summary);
         var cards = doc.Blocks.OfType<CardBlock>().ToList();
@@ -1289,7 +1289,7 @@ public sealed class OosReadAndReportPostgresTests(PostgresTestFixture fixture) :
         var line = Assert.Single(card.MetaLines, m => m.Contains("Reportable retest"));
         Assert.Contains(retest2Ref, line);
         Assert.Contains("retest 2, plan revision 1", line);
-        Assert.Contains("Retest plan approved by", line);
+        Assert.Contains($"Signed by {head.FullName}: I approve this retest plan. ·", line);
         Assert.Contains(head.FullName, line);
         Assert.EndsWith(signedAt.ToString("dd-MMM-yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " +00:00", line);
     }

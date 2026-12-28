@@ -217,8 +217,8 @@ describe("QualificationMatrixPage", () => {
     await user.click(withdrawBtn);
 
     await user.type(await screen.findByLabelText(/Reason for withdrawal/i), "Retraining");
-    await user.type(screen.getByLabelText(/Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(screen.getByLabelText(/^Password/i), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign and withdraw" }));
 
     await waitFor(() =>
       expect(competencyService.withdraw).toHaveBeenCalledWith(

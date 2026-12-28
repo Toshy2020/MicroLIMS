@@ -4,6 +4,7 @@ import { useTranslation } from "../../../i18n";
 import { PanelFrame } from "../components/PanelFrame";
 import { qualityService, type QualityRecordDetailDto } from "../../../services/qualityService";
 import { useClassificationOptions, useUserOptions } from "../steps/lookups";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { DestructiveSignAction, GatedButton, LookupSelect, SignStepDialog, StepForm } from "../steps/stepKit";
 
 interface AssessDeviationFormProps {
@@ -37,10 +38,14 @@ export function AssessDeviationForm({ record, onChanged }: AssessDeviationFormPr
             />
             <DestructiveSignAction
               label={t("steps.deviation.assess.reject")}
+              confirmLabel={t("steps.deviation.assess.rejectConfirm")}
               confirmTitle={t("steps.deviation.assess.rejectConfirmTitle")}
               confirmMessage={t("steps.deviation.assess.rejectConfirmMessage", { number: record.number })}
               reasonLabel={t("steps.deviation.assess.rejectReason")}
               meaning="DeviationRejected"
+              recordNumber={record.number}
+              recordTitle={record.title}
+              step={t("steps.deviation.assess.reject")}
               onSign={async (password, reason) => {
                 await qualityService.rejectDeviation(record.id, { reason, password }, record.version);
                 await onChanged();
@@ -72,6 +77,25 @@ export function AssessDeviationForm({ record, onChanged }: AssessDeviationFormPr
       <SignStepDialog
         open={signing}
         meaning="DeviationAssessed"
+        recordNumber={record.number}
+        recordTitle={record.title}
+        step={t("steps.deviation.assess.title")}
+        confirmLabel={t("steps.deviation.assess.acceptConfirm")}
+        facts={[
+          ...(classificationId !== ""
+            ? [{
+                label: t("steps.deviation.assess.classification"),
+                value: classifications.options.find((o) => o.id === classificationId)?.label ?? String(classificationId)
+              }]
+            : []),
+          ...(ownerUserId !== ""
+            ? [{
+                label: t("steps.deviation.assess.owner"),
+                value: users.options.find((o) => o.id === ownerUserId)?.label ?? String(ownerUserId)
+              }]
+            : []),
+          ...(dueDate ? [{ label: t("steps.deviation.assess.dueDate"), value: formatLabCalendarDate(dueDate) }] : [])
+        ]}
         onCancel={() => setSigning(false)}
         onSign={async (password) => {
           if (classificationId === "" || ownerUserId === "") return;

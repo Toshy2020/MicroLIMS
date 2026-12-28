@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { startNewLabsSession } from "../../hooks/myLabsCache";
@@ -10,6 +10,7 @@ import { signInForTest } from "../../services/drafts/draftTestUtils";
 import type { RetainedSampleDetailDto, RetainedSampleSummaryDto } from "../../services/retentionService";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { RetainedSamplesPage } from "./RetainedSamplesPage";
+import { RetainedSamplePage } from "./RetainedSamplePage";
 
 const originalAdapter = apiClient.defaults.adapter;
 afterEach(() => {
@@ -173,21 +174,26 @@ it("renders out-too-long and custody event timestamps with explicit UTC zone and
   render(
     <PinnedLightTheme>
       <AuthProvider>
-        <MemoryRouter initialEntries={["/retention/samples?id=10"]}>
-          <RetainedSamplesPage />
+        <MemoryRouter initialEntries={["/retention/samples"]}>
+          <Routes>
+            <Route path="/retention/samples" element={<RetainedSamplesPage />} />
+            <Route path="/retention/samples/:id" element={<RetainedSamplePage />} />
+          </Routes>
         </MemoryRouter>
       </AuthProvider>
     </PinnedLightTheme>
   );
 
   // Near-midnight UTC checked-out timestamp and event timestamp keep explicit UTC suffix
-  expect(await screen.findByText("2026-07-01 23:59:30 UTC")).toBeTruthy();
-  expect(await screen.findByText("2026-07-01 23:59:40 UTC")).toBeTruthy();
+  expect(await screen.findByText("01 Jul 2026, 23:59:30 UTC")).toBeTruthy();
+  await user.click((await screen.findAllByRole("link", { name: "RS-2026-00010" }))[0]);
+  expect(await screen.findByText("01 Jul 2026, 23:59:40 UTC")).toBeTruthy();
   expect(screen.getAllByText("40 / 50 g").length).toBeGreaterThan(0);
 
-  // Withdraw 5 g: quantity must NOT change optimistically while pending
+  // Withdraw 5 g: action sits in record header (above custody history); quantity must NOT change optimistically while pending
   const historyRegion = within(screen.getByRole("region", { name: "Custody history" }));
-  await user.click(historyRegion.getByRole("button", { name: "Withdraw" }));
+  expect(historyRegion.queryByRole("button", { name: "Withdraw" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Withdraw" }));
   const dlg = within(await screen.findByRole("dialog", { name: /Withdraw from RS-2026-00010/i }));
   await user.type(dlg.getByLabelText(/Quantity to withdraw/i), "5");
   await user.type(dlg.getByLabelText(/Purpose \/ Reason/i), "Retest portion");
@@ -203,7 +209,7 @@ it("renders out-too-long and custody event timestamps with explicit UTC zone and
   expect(dlg.getByRole("button", { name: "Record withdrawal" })).toHaveProperty("disabled", true);
   expect(dlg.getByRole("progressbar")).toBeTruthy();
   expect(screen.queryByText("31.25 / 50 g")).toBeNull();
-  expect(screen.queryByText("2031-03-04")).toBeNull();
+  expect(screen.queryByText("04 Mar 2031")).toBeNull();
 
   // Non-derivable server values (40 - 5 would be 35; server returns 31.25, Out, 2031-03-04, -8.75)
   const updatedSummary: RetainedSampleSummaryDto = {
@@ -232,7 +238,7 @@ it("renders out-too-long and custody event timestamps with explicit UTC zone and
   net.pending[0].resolve(200, { data: updatedDetail });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect((await screen.findAllByText("31.25 / 50 g")).length).toBeGreaterThan(0);
-  expect(screen.getAllByText("2031-03-04").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("04 Mar 2031").length).toBeGreaterThan(0);
   expect(screen.getByText("-8.75")).toBeTruthy();
-  expect(screen.getByText("2026-07-02 00:00:05 UTC")).toBeTruthy();
+  expect(screen.getByText("02 Jul 2026, 00:00:05 UTC")).toBeTruthy();
 });

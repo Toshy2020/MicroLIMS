@@ -307,7 +307,7 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 ### CONF-035
 - **Area:** AUD
 - **Status:** Open
-- **What the code does:** Reading the audit trail, the traceability graph, the CSV export and the signature trail needs only the permission (`Audit.View`, `Signatures.Manage`). No method checks the laboratory section of the record. In the first-run seed the System Administrator and the Section Head hold `Audit.View` and `Signatures.Manage`. Location: `backend/MicroLIMS.Application/Services/AuditSearchService.cs` — `ApplyFilters`, `GetForEntityAsync`; `backend/MicroLIMS.Application/Services/AuditExportService.cs` — `PrepareAsync`; `backend/MicroLIMS.Application/Services/AuditTraceabilityService.cs` — `GetTraceabilityForEntityAsync`; `backend/MicroLIMS.Application/Services/ElectronicSignatureService.cs` — `GetTrailAsync`.
+- **What the code does:** Reading the audit trail, the traceability graph, the CSV export and the signature trail needs only the permission (`Audit.View`, `Signatures.Manage`). No method checks the laboratory section of the record, except that the signature trail (since 2026-12-26) limits signature requests, identification attempts and request signatures to what the reader may see (FS-SIG-004). In the first-run seed the System Administrator and the Section Head hold `Audit.View` and `Signatures.Manage`. Location: `backend/MicroLIMS.Application/Services/AuditSearchService.cs` — `ApplyFilters`, `GetForEntityAsync`; `backend/MicroLIMS.Application/Services/AuditExportService.cs` — `PrepareAsync`; `backend/MicroLIMS.Application/Services/AuditTraceabilityService.cs` — `GetTraceabilityForEntityAsync`; `backend/MicroLIMS.Application/Services/ElectronicSignatureService.cs` — `GetTrailAsync`.
 - **What the other source says:** CLAUDE.md line 175 (Rule 5.2, anti-IDOR): services must also check resource and laboratory-section scope before reading or changing a record by ID.
 - **Question:** Should audit and signature reads be limited to the sections of the user (with `Sections.ViewAll` as the wider right), or is a global read right intended for these two permissions?
 - **Decision:** Not decided.
@@ -460,12 +460,12 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 
 ### CONF-071
 - **Area:** MON
-- **Status:** Open
+- **Status:** Resolved
 - **What the code does:** When several deviations are closed in one request, one pair of signatures is created and bound to the first deviation's ID only; the other deviations link to the same two signatures. Location: `backend/MicroLIMS.Application/Services/Monitoring/MonitoringDeviationService.cs` — `CloseAsync`; `backend/MicroLIMS.Application/Services/Monitoring/DualSignature.cs` — `SignAsync`.
 - **What the other source says:** `CLAUDE.md` Rule 3.3 item 5 says a signature must be permanently bound to the exact signed record version and not be transferable to another record. The same pair of signatures covers up to 500 deviations.
 - **Question:** Is one signature pair for a batch of deviations acceptable, or must each deviation carry its own signature?
-- **Decision:** Not decided.
-- **Date:** Not applicable
+- **Decision:** Resolved by the user decision of 2026-12-26 that the second person signs on their own screen, as built: one signature pair is bound to the signature request, which lists every deviation of the closure with its version (`SignatureRequestTargets`), and cannot be changed or moved to other records. `DualSignature` no longer exists; the closure code is `MonitoringDeviationService.CloseAsync` and `MonitoringSignatureRequests` (FS-MON-010).
+- **Date:** 2026-12-26
 
 ### CONF-072
 - **Area:** ENV
@@ -1465,6 +1465,9 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Question:** Which other dialogs should show the recorded statement with the action details displayed separately as context?
 - **Decision:** All 56 differing dialogs now show the recorded `ReportVocabulary` meaning of the code their endpoint records, served by `GET api/signature-meanings`; the sentence each dialog composed before (record, values, reason) is shown as context, and signing is disabled while the meaning cannot be loaded. The due-titrant path shows both recorded meanings. User decision, 2026-12-15.
 - **Date:** 2026-12-15
+- **Follow-up (W5-3.6 part 1):** Each signature kind now has one full sentence served by the server and shown the same in the signing window, history and reports; Approved, Rejected and Reviewed read by record type. The common signature window shows the record and its key values above the password, and document approval and working standard sign-off use it. Sentences written only in the screen are removed as each window moves to it (part 1: audit trail review, disposal, document approval, working standard sign-off; the other windows follow in part 2). User decision, 2026-12-26.
+- **Follow-up (W5-3.6 part 2):** All remaining signature windows have moved to the shared detailed layout and server-served sentence, except the six excluded windows (identification, ERP, void sample, add laboratory, change customer, occurrence/deviations dialogs), which follow after the own-screen batch. 2026-12-26.
+- **Follow-up (W5-3.6 part 3):** The windows left after the own-screen batch now use the shared detailed layout: identification confirm, reject and replace; monitoring occurrence skip and window change; monitoring deviation closure; add laboratory; void sample; signing a signature request; and release of a held ERP message. Each shows the record and the values that are sent, names the step, and its sign button names the action. The sentences those screens composed themselves are removed. User decision (same window everywhere), 2026-12-26.
 
 ### CONF-252
 - **Area:** RPT
@@ -1483,3 +1486,14 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Question:** Must the approver of a revision differ from the user who generated the draft?
 - **Decision:** Yes. The approver must differ from the user who generated the current draft; regeneration records the regenerating user, so the original generator may approve a draft that someone else regenerated. The service refuses with `Monitoring.PlanApprovalRequiresDifferentUser`. User decision (G32/G33), 2026-12-18, `docs/ui-modernization/10-execution-plan.md` section 6.
 - **Date:** 2026-12-18
+
+### CONF-254
+- **Area:** INV (Materials Stock, W5-3.7a)
+- **Status:** Decided
+- **What the code did:** `MaterialService.UpdateAsync` accepted edits to released stock lots without a change reason. `MaterialService.GetForPrintAsync` filtered only by `StockStatus.InStock`, so waiting-for-release, rejected, and COA-missing lots appeared unmarked in the stock print list. No single server status combined approval state, expiry, quantity tracking, remaining stock, and COA state.
+- **What the other source says:** Design review `w5-3-7-inventory-design-review.md` (P1, P2, P3, P7, P11) flagged the mismatch between displayed status, print output, `ConsumeAsync`, and unreasoned edits to released lots.
+- **Question:** How should stock lot status, the print list, and editing a released stock lot work?
+- **Decision:** User decisions, 2026-12-26: (1) One server-computed status (`MaterialUseStatus`) everywhere, with missing required COA as its own status (`CertificateMissing`, added by lead so it agrees with `ConsumeAsync`): `Rejected > Expired > UsedUp (when quantity tracked) > WaitingForRelease > CertificateMissing > Low (when quantity tracked and minimum > 0) > ReadyToUse`. (2) Stock print list (`GET api/inventory/materials/print?includeHeld=false`) defaults to `ReadyToUse` and `Low` only; `includeHeld=true` adds `WaitingForRelease`, `Rejected`, and `CertificateMissing` (with every row carrying `UseStatus` so included held lots are marked); `Expired` and `UsedUp` are always excluded. (3) Editing any stock lot (including a released lot) requires a non-empty `X-Change-Reason` header recorded in `AuditLog.Reason`, and the lot's release status, approver, and approval time stay valid without re-release. (4) Dedicated lot page follows in Part B. Part A (server and documents) is built on branch `ui/w5-3-7a-materials`.
+- **Where the one status applies:** the stock register and its tiles and filters, the lot page, the stock print list, the audit traceability chain (material lot and media preparation chains), and the consumption guard agrees with it. The release window shows the facts and offers a decision whenever `ApprovalStatus` is `PendingReview`.
+- **Open:** the report dataset `StockDataset` keeps its own status and approval columns and does not use `MaterialUseStatus`.
+- **Date:** 2026-12-26

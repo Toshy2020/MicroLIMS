@@ -104,7 +104,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     permissionClauses: [],
     routeLabGuard: { type: "none" },
     wrapper: "PublicRoutes",
-    expectedOutcome: { kind: "heading", name: /^Password Recovery$/i },
+    expectedOutcome: { kind: "heading", name: /^Reset password$/i },
     menuEntries: [],
     parity: "no menu entry",
     finding: null,
@@ -236,6 +236,36 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     parity: "same",
     finding: null,
     notes: "Empty first load with dashboard permission redirects once per session to /dashboard."
+  },
+  {
+    path: "/signature-requests",
+    samplePath: "/signature-requests",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > AppErrorBoundary",
+    expectedOutcome: { kind: "heading", name: /^Signature requests$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
+    finding: null,
+    notes: "Reached from My Work. The server returns only the requests the user made or may decide."
+  },
+  {
+    path: "/signature-requests/:id",
+    samplePath: "/signature-requests/1",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > AppErrorBoundary",
+    expectedOutcome: { kind: "heading", name: /^Request #1$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
+    finding: null,
+    notes: "Record page. The server refuses a request the user may not see."
   },
   {
     path: "/notifications",
@@ -1089,6 +1119,21 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     notes: ""
   },
   {
+    path: "/retention/samples/:id",
+    samplePath: "/retention/samples/12",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [[P.RETENTION_VIEW]],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Retention.View) > RetentionRoute",
+    expectedOutcome: { kind: "heading", name: /^Retained sample$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
+    finding: null,
+    notes: ""
+  },
+  {
     path: "/retention/locations",
     samplePath: "/retention/locations",
     kind: "page",
@@ -1115,6 +1160,21 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     expectedOutcome: { kind: "heading", name: /^Retained sample disposal$/i, level: 1 },
     menuEntries: [{ label: "Disposal", path: "/retention/disposal", group: "SAMPLES", permissionAnyOf: [P.RETENTION_VIEW] }],
     parity: "same",
+    finding: null,
+    notes: ""
+  },
+  {
+    path: "/retention/disposal/:requestId",
+    samplePath: "/retention/disposal/30",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [[P.RETENTION_VIEW]],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Retention.View) > RetentionRoute",
+    expectedOutcome: { kind: "heading", name: /^Disposal request$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
     finding: null,
     notes: ""
   },
@@ -1810,6 +1870,21 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     parity: "menu stricter",
     finding: "NEW FINDING",
     notes: "Menu requires MICRO or FP lab membership + Materials.Manage; route only checks Materials.Manage."
+  },
+  {
+    path: "/inventory/materials/:materialId",
+    samplePath: "/inventory/materials/12",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [[P.MATERIALS_MANAGE]],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Materials.Manage)",
+    expectedOutcome: { kind: "heading", name: /^Stock lot$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
+    finding: null,
+    notes: "One stock lot; the server answers 403 for another laboratory."
   },
   {
     path: "/inventory/equipment",

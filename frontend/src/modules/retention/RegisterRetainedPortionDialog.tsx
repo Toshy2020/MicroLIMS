@@ -6,6 +6,7 @@ import { useTranslation } from "../../i18n";
 import { PERMISSIONS } from "../../routes/routes";
 import { retentionService } from "../../services/retentionService";
 import type { RetentionSectionOptionDto, StorageLocationDto } from "../../services/retentionService";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { serverMessage } from "../../utils/errorMessage";
 import { RETENTION_UNITS } from "../testingWorkspace/utils/moistureRetentionHelpers";
 import type { SampleSectionSummaryDetail } from "../testingWorkspace/types/sampleSummaryTypes";
@@ -42,6 +43,16 @@ export function RegisterRetainedPortionDialog({
   const [locationsLoadError, setLocationsLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // The only section (filled in by the window itself) and the default unit are not entries.
+  const guard = useDiscardGuard(
+    quantity !== "" ||
+      unit !== "g" ||
+      locationId !== "" ||
+      position !== "" ||
+      sectionId !== (writableSections.length === 1 ? String(writableSections[0].id) : ""),
+    onClose
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -146,10 +157,11 @@ export function RegisterRetainedPortionDialog({
   }
 
   return (
+    <>
     <FormDialog
       open={open}
       title={t("registerPortion.title")}
-      onClose={onClose}
+      onClose={guard.requestClose}
       onSubmit={handleSubmit}
       submitLabel={t("registerPortion.submit")}
       submitting={submitting}
@@ -232,5 +244,7 @@ export function RegisterRetainedPortionDialog({
         )}
       </Stack>
     </FormDialog>
+    {guard.confirmation}
+    </>
   );
 }

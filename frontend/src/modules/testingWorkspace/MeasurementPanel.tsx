@@ -17,6 +17,7 @@ import { DateTimeField24, getLocalIsoString } from "../../components/DateTimeFie
 import { SignatureDialog } from "../../components/SignatureDialog";
 import { useSignatureMeaning } from "../../hooks/useSignatureMeaning";
 import { Ltr } from "../../components/Ltr";
+import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import { useTranslation } from "../../i18n";
 import { hasServerErrorCodePrefix } from "../../i18n/serverMessages";
 import { CriteriaCard, ResultSection, VerdictBanner, verdictFromServerStatus } from "../../components/lab";
@@ -33,6 +34,7 @@ import { getSections, LaboratorySection } from "../../services/laboratorySection
 interface Props {
   testOrderId: number;
   displayName: string;
+  sampleReferenceNumber?: string | null;
   testCode?: string;
   itemId?: number | null;
   sampleId?: number | null;
@@ -41,6 +43,7 @@ interface Props {
     testName?: string;
     sampleContext?: {
       sampleName?: string;
+      systemReferenceNumber?: string | null;
       [key: string]: unknown;
     };
     allStepsComplete?: boolean;
@@ -60,6 +63,7 @@ const specCriterion = (s: SpecificationDto): string | null =>
 export function MeasurementPanel({
   testOrderId,
   displayName,
+  sampleReferenceNumber,
   testCode,
   itemId,
   current,
@@ -392,8 +396,40 @@ export function MeasurementPanel({
 
       <SignatureDialog
         open={signing}
+        stepName={t("signature.measurementStep")}
+        confirmLabel={t("signature.signAndRecord")}
+        details={{
+          facts: (() => {
+            const sampleRef = sampleReferenceNumber || current.sampleContext?.systemReferenceNumber || undefined;
+            const testLabel = testDef?.displayName || effectiveTestCode;
+            const selectedEq = fpEquipment.find((eq) => eq.id === selectedEquipmentId);
+            const parsedTime = analysedAt ? new Date(analysedAt) : null;
+            const singleSpec = specs.length === 1 ? specs[0] : null;
+            return [
+              ...(sampleRef ? [{ label: t("signature.sample"), value: sampleRef }] : []),
+              ...(displayName ? [{ label: t("signature.item"), value: displayName }] : []),
+              ...(testLabel ? [{ label: t("signature.test"), value: testLabel }] : []),
+              {
+                label: t("signature.parameters"),
+                value: singleSpec ? (singleSpec.parameterName || singleSpec.testCode) : String(specs.length)
+              },
+              ...(singleSpec && replicateCount <= 6
+                ? [{
+                    label: t("signature.readings"),
+                    value: values
+                      .map((row) => row[String(singleSpec.id)] ?? "—")
+                      .join(", ") + (singleSpec.unit ? ` ${singleSpec.unit}` : "")
+                  }]
+                : [{ label: t("signature.replicates"), value: String(replicateCount) }]),
+              ...(selectedEq ? [{ label: t("signature.equipment"), value: `${selectedEq.code}: ${selectedEq.name}` }] : []),
+              ...(parsedTime && !isNaN(parsedTime.getTime())
+                ? [{ label: t("signature.analysisTime"), value: formatDateTimeWithTimeZone(parsedTime) }]
+                : []),
+              ...(comment.trim() ? [{ label: t("signature.comment"), value: comment.trim() }] : [])
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("measurement.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={submit}
       />

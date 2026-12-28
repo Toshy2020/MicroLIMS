@@ -1,8 +1,11 @@
 import { useCallback, useState } from "react";
-import { Alert, Button, Stack, TextField } from "@mui/material";
+import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
+import { isAxiosError } from "axios";
 import { ConfirmationDialog } from "../../components/ConfirmationDialog";
 import { FormDialog, RegisterTable } from "../../components/lab";
 import { useAuth } from "../../contexts/AuthContext";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
+import { formatUtcDateTime } from "../../utils/formatDate";
 import { useTranslation } from "../../i18n";
 import { PERMISSIONS } from "../../routes/routes";
 import { identificationService, type IsolateDto } from "../../services/identificationService";
@@ -33,6 +36,7 @@ export function IsolatesPanel({ sampleLocationId, entered, testOrderId, workflow
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const load = useCallback((signal: AbortSignal) =>
     sampleLocationId !== undefined
       ? identificationService.listForLocation(sampleLocationId, page, 25, signal)
@@ -41,12 +45,19 @@ export function IsolatesPanel({ sampleLocationId, entered, testOrderId, workflow
   const { result, retry } = useRetentionRead(load);
   const rows = result?.data ?? [];
 
+  // The isolate the void window is about, as last read: a reload brings its new version.
+  const target = edit?.kind === "void" ? rows.find((row) => row.id === edit.isolate.id) ?? edit.isolate : undefined;
+  const alreadyVoided = !!target?.voidedAtUtc;
+
+  const guard = useDiscardGuard(!!(medium || plateRef || description || reason), () => setEdit(undefined));
+
   function start(operation: Edit) {
     setMedium("");
     setPlateRef("");
     setDescription("");
     setReason("");
     setError(undefined);
+    setConflict(false);
     setEdit(operation);
   }
 
@@ -54,6 +65,7 @@ export function IsolatesPanel({ sampleLocationId, entered, testOrderId, workflow
     if (!edit || submitting) return;
     setSubmitting(true);
     setError(undefined);
+    setConflict(false);
     const input = { medium: medium.trim() || null, plateRef: plateRef.trim() || null, colonyDescription: description.trim() };
     try {
       if (edit.kind === "add") {
@@ -61,12 +73,13 @@ export function IsolatesPanel({ sampleLocationId, entered, testOrderId, workflow
       } else if (edit.kind === "subculture") {
         await identificationService.subCulture(edit.isolate.id, input);
       } else {
-        await identificationService.voidIsolate(edit.isolate.id, edit.isolate.version, reason.trim());
+        await identificationService.voidIsolate(edit.isolate.id, target?.version ?? edit.isolate.version, reason.trim());
       }
       setEdit(undefined);
       retry();
     } catch (failure) {
       setError(getErrorMessage(failure, t("writeError")));
+      setConflict(isAxiosError(failure) && failure.response?.status === 409);
     } finally {
       setSubmitting(false);
     }
@@ -83,6 +96,8 @@ export function IsolatesPanel({ sampleLocationId, entered, testOrderId, workflow
       ) : (
         <RegisterTable
           tableKey="identification.isolates"
+          label={t("isolates")}
+          scrollableRegionLabel={t("isolates")}
           rows={rows}
           loading={!result}
           getRowId={(row) => row.id}
@@ -95,7 +110,7 @@ export function IsolatesPanel({ sampleLocationId, entered, testOrderId, workflow
             { key: "colonyDescription", label: t("colonyDescription"), render: (row) => <Ellipsis value={row.colonyDescription} /> },
             { key: "pickedByName", label: t("pickedBy") },
             { key: "pickedAtUtc", label: t("pickedAt"), numeric: true,
-              render: (row) => t("utc", { time: new Date(row.pickedAtUtc).toISOString() }) },
+              render: (row) => formatUtcDateTime(row.pickedAtUtc) },
             { key: "finalAttemptId", label: t("finalIdentity"), render: (row) =>
               row.finalAttemptId === null ? t("noFinalIdentity") : (
                 <Stack>
@@ -120,9 +135,10 @@ export function IsolatesPanel({ sampleLocationId, entered, testOrderId, workflow
         <Button disabled={rows.length < 25} onClick={() => setPage(page + 1)}>{t("next")}</Button>
       </Stack>
       {edit && edit.kind !== "void" && (
-        <FormDialog open title={t(edit.kind === "add" ? "addIsolate" : "subculture")} onClose={() => setEdit(undefined)}
+        <FormDialog open title={t(edit.kind === "add" ? "addIsolate" : "subculture")} onClose={guard.requestClose}
           onSubmit={save} submitLabel={t("save")} submitting={submitting} error={error} submitDisabled={!description.trim()}>
           <Stack spacing={2}>
+            {edit.kind === "subculture" && <Typography>{t("isolateNamed", { number: edit.isolate.number })}</Typography>}
             <TextField label={t("medium")} value={medium} onChange={(event) => setMedium(event.target.value)} />
             <TextField label={t("plateRef")} value={plateRef} onChange={(event) => setPlateRef(event.target.value)} />
             <TextField label={t("colonyDescription")} value={description} onChange={(event) => setDescription(event.target.value)} required />
@@ -133,22 +149,32 @@ export function IsolatesPanel({ sampleLocationId, entered, testOrderId, workflow
         <ConfirmationDialog
           open
           destructive
-          loading={submitting}
+          loading={submitting || !result}
           title={t("voidIsolate")}
           confirmText={t("voidIsolate")}
-          onCancel={() => setEdit(undefined)}
+          onCancel={guard.requestClose}
           onConfirm={() => {
-            if (reason.trim()) void save();
+            if (alreadyVoided) setError(t("alreadyVoided"));
+            else if (reason.trim()) void save();
             else setError(t("reasonRequired"));
           }}
           message={(
             <Stack spacing={2}>
-              {error && <Alert severity="error">{error}</Alert>}
+              <Typography>{t("isolateNamed", { number: edit.isolate.number })}</Typography>
+              {error && (
+                <Alert severity="error" action={conflict
+                  ? <Button color="inherit" onClick={() => { setError(undefined); setConflict(false); retry(); }}>{t("reload")}</Button>
+                  : undefined}>
+                  {error}
+                </Alert>
+              )}
+              {alreadyVoided && <Alert severity="warning" role="status">{t("alreadyVoided")}</Alert>}
               <TextField required label={t("voidReason")} value={reason} onChange={(event) => setReason(event.target.value)} />
             </Stack>
           )}
         />
       )}
+      {guard.confirmation}
       {selectedId !== undefined && <IsolateDetail key={selectedId} id={selectedId} canRecord={canRecord}
         onClose={() => { setSelectedId(undefined); retry(); }} />}
     </Stack>

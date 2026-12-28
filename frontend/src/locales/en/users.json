@@ -15,6 +15,7 @@
     "emailHelper": "Password reset destination",
     "passwordHelper": "Min 8 chars",
     "selectRole": "Select Role *",
+    "rolesLoadError": "The role list could not be loaded.",
     "reasonHelper": "Why this account is needed"
   },
   "fields": {
@@ -46,16 +47,18 @@
   },
   "list": {
     "sectionTitle": "System Users",
+    "loadError": "The user list could not be loaded.",
+    "empty": "No users to show.",
     "tabsLabel": "User status",
     "tabActive": "Active",
     "tabInactive": "Inactive",
     "columns": {
-      "user": "User",
+      "user": "User / Email",
       "email": "Email",
       "role": "Role",
       "signIn": "Sign-in",
       "status": "Status",
-      "securityPassword": "Security / Password",
+      "securityPassword": "Security / 2FA",
       "secondFactor": "Second factor",
       "lastLogin": "Last Login",
       "actions": "Actions"
@@ -72,6 +75,7 @@
   },
   "rowActions": {
     "reactivateAccount": "Reactivate Account",
+    "named": "{{action}}: {{username}}",
     "editProfile": "Edit Profile",
     "laboratorySections": "Laboratory Sections",
     "sessions": "Sessions",
@@ -111,13 +115,16 @@
     "selectNewRole": "Select New Role",
     "required": "Selected Role and a Reason are required for role change.",
     "success": "Role changed for {{username}}.",
-    "signatureMeaning": "I am changing the role of {{username}} to {{roleName}}. Reason: {{reason}}",
     "thisUser": "this user",
-    "theSelectedRole": "the selected role"
+    "theSelectedRole": "the selected role",
+    "stepName": "Change role",
+    "userLabel": "User",
+    "changeLabel": "Role change",
+    "confirmLabel": "Sign and change role"
   },
   "statusDialog": {
-    "disableTitle": "Disable User Account",
-    "reactivateTitle": "Reactivate User Account",
+    "disableTitle": "Disable account: {{username}}",
+    "reactivateTitle": "Reactivate account: {{username}}",
     "disableButton": "Disable Account",
     "reactivateButton": "Reactivate Account",
     "disableConfirm": "Are you sure you want to disable account <user>{{fullName}} (<ltr>@{{username}}</ltr>)</user>?",
@@ -131,7 +138,7 @@
     "error": "Could not update account status."
   },
   "unlock": {
-    "title": "Unlock User Account",
+    "title": "Unlock account: {{username}}",
     "submit": "Unlock Account",
     "confirm": "Unlock account for <user>{{fullName}} (<ltr>@{{username}}</ltr>)</user>? This will clear failed login attempts and reset account lock.",
     "reasonLabel": "Reason for Unlock",
@@ -140,7 +147,7 @@
     "error": "Could not unlock account."
   },
   "emailReset": {
-    "title": "Initiate Email Password Reset",
+    "title": "Initiate email password reset: {{username}}",
     "submit": "Send Reset Link",
     "confirm": "Send password reset instructions to <user>{{fullName}} ({{email}})</user>?",
     "noEmailOnFile": "No email on file",
@@ -151,7 +158,7 @@
     "error": "Could not initiate password reset."
   },
   "adminRecovery": {
-    "title": "Administrator-Assisted Password Recovery",
+    "title": "Administrator-assisted password recovery: {{username}}",
     "generate": "Generate Recovery Code",
     "closeDone": "Close & Done",
     "intro": "Initiate administrator-assisted password recovery for user <user>{{fullName}} (<ltr>@{{username}}</ltr>)</user>.",
@@ -166,11 +173,14 @@
     "provideCodeTo": "Provide this recovery code to <user>{{fullName}}</user>:",
     "copied": "Copied!",
     "copyCode": "Copy Code",
+    "secretCloseTitle": "Close this window?",
+    "secretCloseMessage": "This value is shown once and cannot be retrieved after you close it.",
+    "secretCloseConfirm": "Close anyway",
     "expiresChip": "Expires in 15 minutes",
     "importantNote": "<bold>IMPORTANT:</bold> This code will NOT be displayed again after closing this dialog. Ensure the code is transmitted securely to the user."
   },
   "forcePassword": {
-    "title": "Force Password Change",
+    "title": "Force password change: {{username}}",
     "submit": "Force Password Change",
     "confirm": "Require <user>{{fullName}} (<ltr>@{{username}}</ltr>)</user> to change their password on next login?",
     "reasonRequired": "A reason is required to force a password change.",
@@ -209,7 +219,7 @@
     "revokeAria": "Revoke {{browser}} ({{ip}})",
     "revokeDeviceSuccess": "Trusted computer revoked.",
     "revokeDeviceError": "Could not revoke trusted computer.",
-    "revokeDeviceTitle": "Revoke trusted computer",
+    "revokeDeviceTitle": "Revoke trusted computer: {{browser}} ({{ip}})",
     "revokeDeviceMessage": "Next time {{username}} signs in from {{browser}} ({{ip}}), a 6-digit code will be required.",
     "thisUser": "this user"
   },
@@ -229,7 +239,7 @@
     "areaBoth": "Both"
   },
   "relink": {
-    "title": "Re-link company account",
+    "title": "Re-link company account: {{username}}",
     "submit": "Re-link",
     "message": "Re-linking <user>{{fullName}} (<ltr>@{{username}}</ltr>)</user> removes the current link to the company account. The user must be linked again before signing in with the company login.",
     "reasonPlaceholder": "Why the link is being reset",
@@ -237,7 +247,7 @@
     "error": "Could not re-link the user."
   },
   "resetMfa": {
-    "title": "Reset second factor",
+    "title": "Reset second factor: {{username}}",
     "submit": "Reset second factor",
     "message": "Resetting the second factor for <user>{{fullName}} (<ltr>@{{username}}</ltr>)</user> removes their authenticator app or hardware token, deletes all recovery codes, forgets all trusted computers, and signs out all active sessions. They will have to set up a new second factor at next sign-in with no fresh grace period.",
     "reasonPlaceholder": "Why the second factor is being reset",
@@ -245,7 +255,7 @@
     "error": "Could not reset the second factor."
   },
   "hardwareToken": {
-    "title": "Assign hardware token",
+    "title": "Assign hardware token: {{username}}",
     "submit": "Assign hardware token",
     "intro": "Assign a hardware token to <user>{{fullName}} (<ltr>@{{username}}</ltr>)</user>. At next sign-in the user will enter a code from the token to confirm it.",
     "serialNumber": "Serial number",

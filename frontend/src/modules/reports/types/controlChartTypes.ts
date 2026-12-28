@@ -51,6 +51,15 @@ export interface ProposedLimits {
   actionLower: number | null;
 }
 
+// For information only: the server uses them in no rule and no result level.
+export interface ReferencePercentiles {
+  p95: number | null;
+  p99: number | null;
+  resultCount: number;
+  p95NearMaximum: boolean;
+  p99NearMaximum: boolean;
+}
+
 export interface CapabilityIndices {
   lsl: number | null;
   usl: number | null;
@@ -97,10 +106,12 @@ export interface ControlChartComputation {
   belowMinimumPoints: boolean;
   limits: ProposedLimits;
   movingRanges: (number | null)[];
+  movingRangeOutsideLimits?: boolean[];
   ruleViolations: number[][];
   capability: CapabilityIndices;
   histogram: HistogramBin[];
   box: BoxSummary | null;
+  referencePercentiles?: ReferencePercentiles | null;
 }
 
 export interface ControlChartPoint {
@@ -117,6 +128,7 @@ export interface ControlChartPoint {
   alertLimit: number | null;
   actionLimit: number | null;
   specLimit: number | null;
+  movingRangeOutsideLimits?: boolean;
 }
 
 export interface MonthlyBox {

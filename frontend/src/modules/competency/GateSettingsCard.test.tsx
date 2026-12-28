@@ -105,12 +105,13 @@ describe("GateSettingsCard", () => {
 
     await user.click(screen.getByRole("button", { name: "Turn Gate On" }));
 
-    expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Competency gate changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am enabling the competency gate for this laboratory section.")).toBeTruthy();
+    expect(await screen.findByText("Electronic signature")).toBeTruthy();
+    expect(await screen.findByText("Competency gate changed")).toBeTruthy();
+    expect(screen.queryByText("I am enabling the competency gate for this laboratory section.")).toBeNull();
+    expect(screen.getByText("Gate Disabled → Gate Enabled")).toBeTruthy();
     await user.type(screen.getByLabelText(/Reason for changing gate/i), "All analysts qualified");
-    await user.type(screen.getByLabelText(/Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(screen.getByLabelText(/^Password/i), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign and turn on" }));
 
     await waitFor(() =>
       expect(competencyService.setGate).toHaveBeenCalledWith(1, {
@@ -149,8 +150,8 @@ describe("GateSettingsCard", () => {
     await user.click(screen.getByRole("button", { name: "Turn Gate On" }));
 
     await user.type(await screen.findByLabelText(/Reason for changing gate/i), "Enabling");
-    await user.type(screen.getByLabelText(/Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(screen.getByLabelText(/^Password/i), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign and turn on" }));
 
     expect(await screen.findByText("Gate settings changed by another user. Reload and try again.")).toBeTruthy();
   });

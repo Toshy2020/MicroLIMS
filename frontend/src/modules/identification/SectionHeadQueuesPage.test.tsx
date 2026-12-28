@@ -24,7 +24,7 @@ const meaning = "Server identification confirmation wording";
 
 const queued: IdentificationQueueItem = {
   sampleId: 1, sampleVersion: 44, testOrderId: 7, sectionId: 8, isolateId: 8, isolateNumber: "ISO-001",
-  attemptId: 14, method: "SimpleTests", reportedName: null, status: "AwaitingConfirmation", signatureMeaning: meaning
+  attemptId: 14, method: "SimpleTests", reportedName: null, status: "AwaitingConfirmation", signatureMeaning: meaning, rejectSignatureMeaning: meaning
 };
 
 function attemptFixture(): AttemptDto {
@@ -52,19 +52,18 @@ const noReplacement = { signatureRequired: false, qaApprovalRequired: false, sam
 
 it("opens the queued isolate and signs its choice using the server meaning and both versions", async () => {
   const user = userEvent.setup();
-  vi.mocked(identificationService.listQueue).mockResolvedValueOnce([queued]);
+  vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
   vi.mocked(identificationService.getIsolate).mockResolvedValue(detailsFixture(noReplacement));
-  vi.mocked(identificationService.confirm).mockResolvedValueOnce(undefined);
+  vi.mocked(identificationService.confirm).mockResolvedValueOnce({ kind: "done", data: undefined });
   renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
   await user.click(await screen.findByRole("button", { name: "ISO-001" }));
   const detail = await screen.findByRole("dialog");
   await within(detail).findByText("Reviewed evidence");
-  await user.click(within(detail).getByRole("button", { name: /row actions/i }));
-  await user.click(await screen.findByRole("menuitem", { name: "Confirm choice" }));
+  await user.click(within(detail).getByRole("button", { name: "Confirm choice" }));
   expect(await screen.findByText(meaning)).toBeTruthy();
-  await user.type(screen.getByRole("textbox", { name: "Choice reason" }), "Reviewed the result");
+  await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Reviewed the result");
   await user.type(screen.getByLabelText(/^Password/), "signing password");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(screen.getByRole("button", { name: "Sign and confirm" }));
   expect(identificationService.confirm).toHaveBeenCalledWith(14, 42, {
     approve: true, password: "signing password", comment: "Reviewed the result", attemptVersion: 24, replacement: null
   });
@@ -74,62 +73,128 @@ async function openConfirmation(user: ReturnType<typeof userEvent.setup>, action
   await user.click(await screen.findByRole("button", { name: "ISO-001" }));
   const detail = await screen.findByRole("dialog");
   await within(detail).findByText("Reviewed evidence");
-  await user.click(within(detail).getByRole("button", { name: /row actions/i }));
-  await user.click(await screen.findByRole("menuitem", { name: action }));
+  await user.click(within(detail).getByRole("button", { name: action }));
 }
 
 it("rejects a choice with a reason, the signing password and both versions, without a replacement", async () => {
   const user = userEvent.setup();
-  vi.mocked(identificationService.listQueue).mockResolvedValueOnce([queued]);
+  vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
   vi.mocked(identificationService.getIsolate).mockResolvedValue(detailsFixture(noReplacement));
-  vi.mocked(identificationService.confirm).mockResolvedValueOnce(undefined);
+  vi.mocked(identificationService.confirm).mockResolvedValueOnce({ kind: "done", data: undefined });
   renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
   await openConfirmation(user, "Reject choice");
-  await user.type(screen.getByRole("textbox", { name: "Choice reason" }), "Evidence does not support it");
+  await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Evidence does not support it");
   await user.type(screen.getByLabelText(/^Password/), "signing password");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(screen.getByRole("button", { name: "Sign and reject" }));
   expect(identificationService.confirm).toHaveBeenCalledWith(14, 42, {
     approve: false, password: "signing password", comment: "Evidence does not support it", attemptVersion: 24, replacement: null
   });
 });
 
-it("opens the replacement and QA signing step up front and signs once with the Section Head username", async () => {
+it("submits replacement with own Section Head signature only and shows Sent for signature on 202 Waiting", async () => {
   const user = userEvent.setup();
   localStorage.setItem("microlims_username", "head.user");
-  vi.mocked(identificationService.listQueue).mockResolvedValueOnce([queued]);
+  vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
   vi.mocked(identificationService.getIsolate).mockResolvedValue(detailsFixture(
     { signatureRequired: true, qaApprovalRequired: true, sampleVersion: 91, signatureMeaning: meaning }, 13));
-  vi.mocked(identificationService.confirm).mockResolvedValueOnce(undefined);
+  vi.mocked(identificationService.confirm).mockResolvedValueOnce({
+    kind: "waiting",
+    requestId: 88,
+    deliveryWarning: "Message 2 may already have been sent.",
+    request: {
+      id: 88, version: 1, kind: "IdentificationReplacement", status: "Waiting", requiredSigner: "Qa"
+    } as import("../../services/signatureRequestService").SignatureRequestDto
+  });
   renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
   await openConfirmation(user, "Confirm choice");
-  // The QA fields are present before anything is signed: no failed attempt is needed to discover them.
-  expect(await screen.findByRole("textbox", { name: "QA approval reason" })).toBeTruthy();
-  expect(identificationService.confirm).not.toHaveBeenCalled();
-  await user.type(screen.getByRole("textbox", { name: "Choice reason" }), "Newer evidence");
+  expect(await screen.findByText(/QA approval is required\. Nothing changes until QA signs on their own screen\./)).toBeTruthy();
+  expect(screen.queryByRole("textbox", { name: "QA approval reason" })).toBeNull();
+  expect(screen.queryByLabelText(/^Second signer password/)).toBeNull();
+  await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Newer evidence");
   await user.type(screen.getByLabelText(/^Password/), "head password");
-  await user.type(screen.getByRole("textbox", { name: /^Second signer username/i }), "qa.user");
-  await user.type(screen.getByLabelText(/^Second signer password/), "qa password");
-  await user.type(screen.getByRole("textbox", { name: "QA approval reason" }), "Reviewed correction");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
   expect(identificationService.confirm).toHaveBeenCalledTimes(1);
   expect(identificationService.confirm).toHaveBeenCalledWith(14, 42, {
     approve: true, password: "head password", comment: null, attemptVersion: 24,
     replacement: {
-      sectionHeadUsername: "head.user", password: "head password", reason: "Newer evidence", sampleVersion: 91,
-      qaApproval: { qaUsername: "qa.user", qaPassword: "qa password", reason: "Reviewed correction" }
+      sectionHeadUsername: "head.user", password: "head password", reason: "Newer evidence", sampleVersion: 91
     }
   });
+  expect(await screen.findByText(/Sent for signature\. Nothing has changed yet\./)).toBeTruthy();
+  expect(screen.getByText("Message 2 may already have been sent.")).toBeTruthy();
+});
+
+it("sends expectedMeaning when server provides signatureMeaningCode on identity replacement", async () => {
+  const user = userEvent.setup();
+  localStorage.setItem("microlims_username", "head.user");
+  vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
+  vi.mocked(identificationService.getIsolate).mockResolvedValue(detailsFixture(
+    {
+      signatureRequired: true,
+      qaApprovalRequired: true,
+      sampleVersion: 91,
+      signatureMeaningCode: "IdentificationReplacementRequested",
+      signatureMeaning: "I request replacing the final identity of this isolate. It takes effect only after QA signs."
+    },
+    13
+  ));
+  vi.mocked(identificationService.confirm).mockResolvedValueOnce({
+    kind: "waiting",
+    requestId: 89,
+    deliveryWarning: null,
+    request: {
+      id: 89, version: 1, kind: "IdentificationReplacement", status: "Waiting", requiredSigner: "Qa"
+    } as import("../../services/signatureRequestService").SignatureRequestDto
+  });
+  renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
+  await openConfirmation(user, "Confirm choice");
+  expect(await screen.findByText("I request replacing the final identity of this isolate. It takes effect only after QA signs.")).toBeTruthy();
+  await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Newer evidence");
+  await user.type(screen.getByLabelText(/^Password/), "head password");
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
+  expect(identificationService.confirm).toHaveBeenCalledWith(14, 42, {
+    approve: true, password: "head password", comment: null, attemptVersion: 24,
+    replacement: {
+      sectionHeadUsername: "head.user", password: "head password", reason: "Newer evidence", sampleVersion: 91
+    },
+    expectedMeaning: "IdentificationReplacementRequested"
+  });
+});
+
+it("disables Confirm and Reject and shows the reason while a replacement request waits for QA", async () => {
+  const user = userEvent.setup();
+  vi.mocked(identificationService.listQueue).mockResolvedValueOnce({ items: [queued], totalCount: 1 });
+  vi.mocked(identificationService.getIsolate).mockResolvedValue({
+    ...detailsFixture({ signatureRequired: true, qaApprovalRequired: true, sampleVersion: 91, signatureMeaning: meaning }, 13),
+    waitingRequests: [
+      {
+        requestId: 90,
+        kind: "IdentificationReplacement",
+        requestedByUserId: 7,
+        requestedBy: "Head One",
+        requestedAtUtc: "2026-12-26T10:00:00Z",
+        entityType: "IdentificationAttempt",
+        entityId: 14
+      }
+    ]
+  });
+  renderRetention(<SectionHeadQueuesPage />, [PERMISSIONS.IDENTIFICATION_CONFIRM]);
+  await user.click(await screen.findByRole("button", { name: "ISO-001" }));
+  expect((await screen.findByRole("button", { name: "Confirm choice" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "Reject choice" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText(/Confirm and Reject are unavailable while a replacement request is waiting for QA\./)).toBeTruthy();
+  expect(screen.getByText(/Replace final identity requested by Head One/)).toBeTruthy();
 });
 
 it("saves a name mapping, shows the mapped organism by name, and saves and deletes thresholds", async () => {
   const user = userEvent.setup();
-  vi.mocked(identificationService.listQueue).mockResolvedValue([{
+  vi.mocked(identificationService.listQueue).mockResolvedValue({ items: [{
     ...queued, attemptId: 15, method: "Vitek2", reportedName: "Reported organism", status: "HeldUnmapped"
-  }]);
-  vi.mocked(identificationService.listThresholds).mockResolvedValue([{ id: 5, method: "ManualKit", cardType: null, minConfidence: 80 }]);
-  vi.mocked(identificationService.listMappings).mockResolvedValue([{
+  }], totalCount: 1 });
+  vi.mocked(identificationService.listThresholds).mockResolvedValue({ items: [{ id: 5, method: "ManualKit", cardType: null, minConfidence: 80 }], totalCount: 1 });
+  vi.mocked(identificationService.listMappings).mockResolvedValue({ items: [{
     id: 3, method: "Vitek2", reportedName: "Known name", organismId: 21, genusOnly: null, organismName: "Mapped species"
-  }]);
+  }], totalCount: 1 });
   vi.mocked(identificationService.map).mockResolvedValue({
     id: 4, method: "Vitek2", reportedName: "Reported organism", organismId: null, genusOnly: "Mapped genus"
   });

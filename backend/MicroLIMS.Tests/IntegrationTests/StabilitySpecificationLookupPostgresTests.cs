@@ -256,7 +256,7 @@ public class StabilitySpecificationLookupPostgresTests(PostgresTestFixture fixtu
 
         await using (var act = fixture.CreateDbContext())
         {
-            var service = new AddLaboratoryService(act, TestServiceFactory.ReviewGate(act));
+            var service = new AddLaboratoryService(act, TestServiceFactory.ReviewGate(act), TestServiceFactory.SignatureRequests(act));
             var error = await Assert.ThrowsAsync<BusinessRuleException>(() =>
                 service.AddAsync(world.RoutineSampleId, sectionId, world.Actor, Password, "Add a laboratory", null));
             Assert.Equal(MessageCodes.ReceivingItemHasNoTestsForSection, error.Code);

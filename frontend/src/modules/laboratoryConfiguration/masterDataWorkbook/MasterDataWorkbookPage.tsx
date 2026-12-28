@@ -12,7 +12,7 @@ import { masterDataWorkbookService as api } from "./masterDataWorkbookService";
 import { WorkbookReportTable } from "./WorkbookReportTable";
 import { canLoad } from "./types";
 import type { MasterDataImport, WorkbookReport } from "./types";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatDateTimeWithTimeZone, formatUtcDateTime } from "../../../utils/formatDate";
 
 const QUALITY_VIEW_PERMISSION = "Quality.View";
 
@@ -28,7 +28,7 @@ export function MasterDataWorkbookPage() {
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [imports, setImports] = useState<MasterDataImport[]>([]);
   const [signing, setSigning] = useState<"load" | MasterDataImport | null>(null);
-  const meaning = useSignatureMeaning(signing === "load" ? "MasterDataChanged" : signing !== null ? "Reviewed" : null);
+  const meaning = useSignatureMeaning(signing === "load" ? "MasterDataChanged" : signing !== null ? "Reviewed:MasterDataImport" : null);
   const [comment, setComment] = useState("");
   // Optional approved change control for a laboratory whose gate is on (CONF-227); sent with the import only.
   const [changeControlInput, setChangeControlInput] = useState("");
@@ -78,11 +78,6 @@ export function MasterDataWorkbookPage() {
     },
   ];
 
-  const verifyStatement = (i: MasterDataImport) =>
-    i.itemsWithoutSpecifications.length > 0
-      ? t("masterDataWorkbook.verifyStatementNote", { items: i.itemsWithoutSpecifications.join(", ") })
-      : t("masterDataWorkbook.verifyStatement");
-
   return (
     <LabPage
       title={t("masterDataWorkbook.title")}
@@ -125,10 +120,32 @@ export function MasterDataWorkbookPage() {
 
       <SignatureDialog
         open={signing !== null}
+        stepName={signing === "load" || signing === null ? t("masterDataWorkbook.loadAndSign") : t("masterDataWorkbook.verify")}
+        confirmLabel={signing === "load" || signing === null ? t("masterDataWorkbook.signAndLoad") : t("masterDataWorkbook.signAndVerify")}
         meaningStatement={meaning.text ?? ""}
-        context={signing === "load" || signing === null
-          ? t("masterDataWorkbook.loadStatement")
-          : verifyStatement(signing)}
+        details={{
+          facts: signing === "load"
+            ? [
+                ...(file ? [{ label: t("masterDataWorkbook.columns.file"), value: file.name }] : []),
+                ...(report ? [{ label: t("masterDataWorkbook.columns.newRecords"), value: String(report.sheets.reduce((n, s) => n + s.created, 0)) }] : []),
+                ...(changeControl.valid && changeControl.number ? [{ label: t("masterDataWorkbook.changeControlLabel"), value: changeControl.number }] : [])
+              ]
+            : signing
+              ? [
+                  { label: t("masterDataWorkbook.columns.file"), value: signing.fileName },
+                  { label: t("masterDataWorkbook.columns.loadedBy"), value: signing.importedBy },
+                  { label: t("masterDataWorkbook.columns.loaded"), value: formatUtcDateTime(signing.importedAt) },
+                  { label: t("masterDataWorkbook.columns.newRecords"), value: String(signing.sheets.reduce((n, s) => n + s.created, 0)) }
+                ]
+              : [],
+          warning: signing && signing !== "load" && signing.itemsWithoutSpecifications.length > 0
+            ? t("masterDataWorkbook.noSpecsWarning", {
+                items: signing.itemsWithoutSpecifications.length <= 5
+                  ? signing.itemsWithoutSpecifications.join(", ")
+                  : t("masterDataWorkbook.noSpecsCount", { count: signing.itemsWithoutSpecifications.length })
+              })
+            : undefined
+        }}
         showComment
         comment={comment}
         onCommentChange={setComment}

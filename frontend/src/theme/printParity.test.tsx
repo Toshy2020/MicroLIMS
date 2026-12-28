@@ -105,22 +105,22 @@ function styleText(root: Element) {
 
 const EXPECTED_SNAPSHOT_HASHES: Record<"light" | "dark", Record<string, string>> = {
   light: {
-    CoA: "751dec6ce933125eb83d4ccc653ea3c79280808346bb1e07e428711cbd481dd5",
+    CoA: "00fc3a706879524222e599b02c730851ac4f7b47a078c30e059b04777bb98771",
     "Sample report": "2e07e8d8269c81ea991b18169d23ad6e7f73bd6fe54e92177196998f839ff121",
     "Media report": "508153d1e575486ead5d7e9eb3eddaff3315996dcf4f6419042f0fe7051b68d4",
     "Cryovial report": "fff42ee9e1f19c96672c85b2e68071b0a19c094c6860db74815bbff9e783ef1f",
     "Printable table": "a1d2f0b8686c5869c6319546d4291dfe9349273eff9b51c7d89ab66339e47d3b",
     "Equipment history": "6b10e6d1bfd9a10cd6088b05725aedb23969fd337a6ff665163cc3abe50ca9e5",
-    "Control chart capture": "c4b0cb534dfda6a42fe87b2a75d239449211bc5cf7e6f32f3987ed71a85673db"
+    "Control chart capture": "f6e16c43c4c4366ff0d93b913cee4f602e30c043eadb65aff18425e0929bf852"
   },
   dark: {
-    CoA: "751dec6ce933125eb83d4ccc653ea3c79280808346bb1e07e428711cbd481dd5",
+    CoA: "00fc3a706879524222e599b02c730851ac4f7b47a078c30e059b04777bb98771",
     "Sample report": "2e07e8d8269c81ea991b18169d23ad6e7f73bd6fe54e92177196998f839ff121",
     "Media report": "508153d1e575486ead5d7e9eb3eddaff3315996dcf4f6419042f0fe7051b68d4",
     "Cryovial report": "fff42ee9e1f19c96672c85b2e68071b0a19c094c6860db74815bbff9e783ef1f",
     "Printable table": "a2b122bbeeafabce265fff9ff5f839bd62f091db29d870aa8fc0f150e981abc0",
     "Equipment history": "a82a0999da0078e425466e98005e70c01dc28c3c26058b3cf8199b561d2c2085",
-    "Control chart capture": "7d661a3744dade097fbaacaab5f36adb626013d82fafd26611f5540b21b71f0f"
+    "Control chart capture": "4c493b57b1e914e541820fbf54ae904ce11a8954372fa1430fa29d37134199ca"
   }
 };
 

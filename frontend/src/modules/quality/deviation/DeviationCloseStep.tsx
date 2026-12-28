@@ -61,6 +61,16 @@ export function DeviationCloseStep({ record, permissions, currentUserId, onChang
       <SignStepDialog
         open={signing}
         meaning="QualityClosed"
+        recordNumber={record.number}
+        recordTitle={record.title}
+        step={t("steps.deviation.close.title")}
+        confirmLabel={t("steps.deviation.close.closeConfirm")}
+        facts={[
+          {
+            label: t("details.deviation.capaRequired"),
+            value: capaRequired ? t("details.yes") : t("details.no")
+          }
+        ]}
         onCancel={() => setSigning(false)}
         onSign={async (password) => {
           await qualityService.closeDeviation(record.id, { password }, record.version);

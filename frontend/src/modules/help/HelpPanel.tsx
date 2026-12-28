@@ -1,47 +1,35 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import {
-  Alert, Box, Button, IconButton, Link, List, ListItemButton, ListItemText, Skeleton, TextField, Typography, useMediaQuery
-} from "@mui/material";
-import { keyframes } from "@mui/material/styles";
+import { Alert, Box, Button, IconButton, Link, Skeleton, Typography, useMediaQuery } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { Link as RouterLink, useLocation } from "react-router-dom";
 import { useTranslation } from "../../i18n";
 import { chapterForPath } from "./content/helpMap";
 import { loadChapterText } from "./content/guideLoader";
 import { searchGuide } from "./content/searchIndex";
+import { GuideSearchField, GuideSearchResults, searchTakesOver, useGuideSearch } from "./GuideSearch";
 import { MarkdownView } from "./MarkdownView";
-import { HELP_GUIDANCE, useHelpPanel } from "./HelpPanelContext";
+import { HELP_GUIDANCE, isTextEntry, useHelpPanel } from "./HelpPanelContext";
 import type { HelpPanelServices, HelpSearchResult, HelpTarget } from "./HelpPanelContext";
-import { scrollToHeading } from "./scrollToHeading";
+import { HelpPanelFrame } from "./HelpPanelFrame";
+import { focusHeading, scrollToHeading } from "./scrollToHeading";
 import { useChapterText } from "./useChapterText";
 
 export { HELP_GUIDANCE };
-const PANEL_WIDTH = 420;
-const SEARCH_DELAY_MS = 250;
-
-const slideIn = keyframes`
-  from { transform: translateX(24px); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
-`;
-
-type SearchState =
-  | { status: "idle" }
-  | { status: "searching" }
-  | { status: "done"; query: string; results: HelpSearchResult[] }
-  | { status: "error" };
-
 export function HelpPanel({ services }: { services?: HelpPanelServices }) {
   const { t } = useTranslation("help");
   const { closePanel, request } = useHelpPanel();
   const location = useLocation();
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const loadChapter = services?.loadChapter ?? loadChapterText;
-  const search = services?.search ?? searchGuide;
+  const { query, setQuery, found, retry: retrySearch } = useGuideSearch(services?.search ?? searchGuide);
   const resolveTarget = services?.resolveTarget ?? chapterForPath;
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  // Set when the reader chooses a chapter: its heading takes focus once shown.
+  const focusChosen = useRef(false);
 
   // What the panel shows: the chapter for the page, until the reader picks
   // another; a route change resets it to the new page's chapter.
@@ -63,9 +51,14 @@ export function HelpPanel({ services }: { services?: HelpPanelServices }) {
 
   // A field hint's "Read more" (or any openPanel with a target) shows that
   // chapter and heading, including when the panel is already open.
+  // Search results must not hide it, and the control that asked for it may be gone.
   useEffect(() => {
-    if (request) setTarget(request.target);
-  }, [request]);
+    if (!request) return;
+    focusChosen.current = false;
+    setTarget(request.target);
+    setQuery("");
+    headingRef.current?.focus();
+  }, [request, setQuery]);
 
   // Escape closes only from inside the panel: the page behind stays usable, so
   // Escape there (closing a list, clearing a field) must not take focus away.
@@ -76,75 +69,51 @@ export function HelpPanel({ services }: { services?: HelpPanelServices }) {
     }
   };
 
+  const takesOver = searchTakesOver(found);
+
   useLayoutEffect(() => {
     const body = bodyRef.current;
-    if (state.status !== "ready" || !body) return;
-    if (target.heading && scrollToHeading(body, target.heading, !reducedMotion)) return;
-    body.scrollTop = 0;
-  }, [state, target, reducedMotion]);
+    if (takesOver || state.status !== "ready" || !body) return;
+    const section = target.heading ? scrollToHeading(body, target.heading, !reducedMotion) : null;
+    if (!section) body.scrollTop = 0;
+    if (!focusChosen.current) return;
+    focusChosen.current = false;
+    // Not if the reader has gone back to the page, or is typing a new search.
+    const active = document.activeElement;
+    const inPanel = headingRef.current?.closest("section")?.contains(active) && !isTextEntry(active);
+    if (active === document.body || inPanel) focusHeading(section ?? body.querySelector("h2"), { preventScroll: true });
+  }, [state, target, takesOver, reducedMotion]);
 
-  // Search: debounced, latest query wins.
-  const [query, setQuery] = useState("");
-  const [found, setFound] = useState<SearchState>({ status: "idle" });
-  useEffect(() => {
-    const text = query.trim();
-    if (text.length < 2) {
-      setFound({ status: "idle" });
-      return;
-    }
-    let current = true;
-    setFound({ status: "searching" });
-    const timer = window.setTimeout(() => {
-      search(text).then(
-        (results) => {
-          if (current) setFound({ status: "done", query: text, results });
-        },
-        () => {
-          if (current) setFound({ status: "error" });
-        }
-      );
-    }, SEARCH_DELAY_MS);
-    return () => {
-      current = false;
-      window.clearTimeout(timer);
-    };
-  }, [query, search]);
+  // The chosen control goes away: hold focus on the panel until the chapter is shown.
+  const holdFocus = useCallback(() => {
+    focusChosen.current = true;
+    headingRef.current?.focus();
+  }, []);
 
-  const openResult = useCallback((result: HelpSearchResult) => {
-    setTarget({ chapterId: result.chapterId, heading: result.heading });
+  const onNavigate = useCallback(
+    (chapterId: string, heading?: string) => {
+      holdFocus();
+      setTarget({ chapterId, heading });
+    },
+    [holdFocus]
+  );
+
+  const openResult = (result: HelpSearchResult) => {
+    onNavigate(result.chapterId, result.heading);
     setQuery("");
-  }, []);
-
-  const onNavigate = useCallback((chapterId: string, heading?: string) => {
-    setTarget({ chapterId, heading });
-  }, []);
-
-  let announcement = "";
-  if (found.status === "searching") announcement = t("panel.searching");
-  else if (found.status === "error") announcement = t("panel.searchFailed");
-  else if (found.status === "done") {
-    announcement =
-      found.results.length === 0
-        ? t("panel.noResults", { query: found.query })
-        : t("panel.results", { count: found.results.length, query: found.query });
-  }
+  };
 
   let content;
-  if (found.status === "done" && found.results.length > 0) {
+  if (takesOver) {
     content = (
-      <List aria-label={t("panel.searchResultsAria")} dense disablePadding>
-        {found.results.map((r) => (
-          <li key={`${r.chapterId}:${r.heading}`}>
-            <ListItemButton onClick={() => openResult(r)}>
-              <ListItemText
-                primary={`${r.title}: ${r.heading}`}
-                secondary={r.excerpt}
-                slotProps={{ secondary: { sx: { overflowWrap: "anywhere" } } }}
-              />
-            </ListItemButton>
-          </li>
-        ))}
-      </List>
+      <GuideSearchResults
+        found={found}
+        onOpen={openResult}
+        onRetry={() => {
+          searchRef.current?.focus();
+          retrySearch();
+        }}
+      />
     );
   } else if (state.status === "loading") {
     content = (
@@ -158,7 +127,7 @@ export function HelpPanel({ services }: { services?: HelpPanelServices }) {
     );
   } else if (state.status === "error") {
     content = (
-      <Alert severity="error" action={<Button color="inherit" size="small" onClick={retry}>{t("shared.retry")}</Button>}>
+      <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => { holdFocus(); retry(); }}>{t("shared.retry")}</Button>}>
         {t("shared.chapterLoadFailed")}
       </Alert>
     );
@@ -167,27 +136,13 @@ export function HelpPanel({ services }: { services?: HelpPanelServices }) {
   }
 
   return (
-    <Box
+    <HelpPanelFrame
       component="section"
       role="region"
       aria-labelledby="help-panel-heading"
       data-motion={reducedMotion ? "none" : "slide"}
+      slide={!reducedMotion}
       onKeyDown={onPanelKeyDown}
-      sx={(theme) => ({
-        position: { xs: "absolute", md: "static" },
-        inset: { xs: 0, md: "auto" },
-        zIndex: { xs: theme.zIndex.drawer + 1, md: "auto" },
-        flex: { md: `0 0 ${PANEL_WIDTH}px` },
-        width: { xs: "100%", md: PANEL_WIDTH },
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        bgcolor: "background.paper",
-        color: "text.primary",
-        borderLeft: { md: 1 },
-        borderColor: "divider",
-        animation: reducedMotion ? "none" : `${slideIn} 180ms ease-out`
-      })}
     >
       <Box sx={{ px: 2, pt: 1.5, pb: 1, borderBottom: 1, borderColor: "divider" }}>
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -197,7 +152,6 @@ export function HelpPanel({ services }: { services?: HelpPanelServices }) {
             variant="h6"
             tabIndex={-1}
             ref={headingRef}
-            sx={{ outline: "none" }}
           >
             {t("panel.title")}
           </Typography>
@@ -209,29 +163,29 @@ export function HelpPanel({ services }: { services?: HelpPanelServices }) {
         <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
           {t("panel.version", { version: __APP_VERSION__ })}
         </Typography>
-        <TextField
-          type="search"
-          label={t("panel.search")}
-          size="small"
-          fullWidth
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          sx={{ mt: 1 }}
-        />
-        <Box role="status" aria-live="polite" sx={{ minHeight: 20, mt: 0.5 }}>
-          <Typography variant="caption" color="text.secondary">{announcement}</Typography>
-        </Box>
+        <GuideSearchField query={query} onChange={setQuery} found={found} inputRef={searchRef} />
       </Box>
 
-      <Box ref={bodyRef} sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 2, py: 1 }}>
+      {/* A tab stop, so the text can be scrolled by keyboard in every browser. */}
+      <Box
+        ref={bodyRef}
+        role="group"
+        aria-label={t("page.userGuide")}
+        tabIndex={0}
+        sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 2, py: 1 }}
+      >
         {content}
       </Box>
 
       <Box sx={{ px: 2, py: 1, borderTop: 1, borderColor: "divider" }}>
-        <Link component={RouterLink} to={`/help/${target.chapterId}`}>
+        <Link
+          component={RouterLink}
+          to={`/help/${target.chapterId}`}
+          state={target.heading ? { heading: target.heading } : null}
+        >
           {t("panel.openFullGuide")}
         </Link>
       </Box>
-    </Box>
+    </HelpPanelFrame>
   );
 }

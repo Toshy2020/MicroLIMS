@@ -190,6 +190,7 @@ interface Props extends TestOrderSop {
   testCode: string;
   category: string;
   displayName: string;
+  sampleReferenceNumber?: string | null;
   itemId?: number | null;
   sampleId?: number | null;
   // The order's status and external lab, from the workspace list.
@@ -247,7 +248,7 @@ export function TestWorkflowDialog(props: Props) {
 }
 
 function TestWorkflowDialogBody({
-  testOrderId, testCode, category, displayName, itemId, sampleId, status, outsourcedToLab, onClose, onSopLoaded, onReload
+  testOrderId, testCode, category, displayName, sampleReferenceNumber, itemId, sampleId, status, outsourcedToLab, onClose, onSopLoaded, onReload
 }: Props & { onSopLoaded: (sop: TestOrderSop & { testOrderId: number }) => void; onReload: () => void }) {
   const recordChange = useRecordChanged("testOrder", testOrderId);
   const { t } = useTranslation("testingWorkspace");
@@ -833,12 +834,15 @@ function TestWorkflowDialogBody({
   // Delegated forms own their edits. Ask before remounting any of them on reload.
   const withEditablePanel = (panel: ReactNode) => <>{banner(true)}{panel}</>;
 
+  const effectiveSampleRef = current?.sampleContext?.systemReferenceNumber || sampleReferenceNumber || undefined;
+
   if (outsourcedLab) {
     return withEditablePanel(
       <OutsourcedPanel
         key={testOrderId}
         testOrderId={testOrderId}
         displayName={displayName}
+        sampleReferenceNumber={effectiveSampleRef}
         testCode={testCode}
         outsourcedToLab={outsourcedLab}
         sampleId={sampleId}
@@ -860,10 +864,18 @@ function TestWorkflowDialogBody({
   // Physicochemical tests can be sent to an outside laboratory instead.
   const withOutsource = (panel: ReactNode) => withEditablePanel(
     <>
-      <OutsourceTestAction testOrderId={testOrderId} status={orderStatus} onOutsourced={(lab) => {
-        noteOwnSave("testOrder", testOrderId);
-        setNewOutsourcedLab(lab);
-      }} />
+      <OutsourceTestAction
+        testOrderId={testOrderId}
+        testCode={testCode}
+        testDisplayName={current.testName}
+        sampleReferenceNumber={effectiveSampleRef}
+        sampleName={displayName}
+        status={orderStatus}
+        onOutsourced={(lab) => {
+          noteOwnSave("testOrder", testOrderId);
+          setNewOutsourcedLab(lab);
+        }}
+      />
       {panel}
     </>
   );
@@ -894,6 +906,7 @@ function TestWorkflowDialogBody({
       <MeasurementPanel
         testOrderId={testOrderId}
         displayName={displayName}
+        sampleReferenceNumber={effectiveSampleRef}
         testCode={testCode}
         itemId={itemId}
         sampleId={sampleId}
@@ -910,6 +923,7 @@ function TestWorkflowDialogBody({
       <GravimetricPanel
         testOrderId={testOrderId}
         displayName={displayName}
+        sampleReferenceNumber={effectiveSampleRef}
         testCode={testCode}
         itemId={itemId}
         sampleId={sampleId}
@@ -926,6 +940,7 @@ function TestWorkflowDialogBody({
       <TitrationPanel
         testOrderId={testOrderId}
         displayName={displayName}
+        sampleReferenceNumber={effectiveSampleRef}
         testCode={testCode}
         itemId={itemId}
         sampleId={sampleId}
@@ -943,6 +958,7 @@ function TestWorkflowDialogBody({
         key={testOrderId}
         testOrderId={testOrderId}
         displayName={displayName}
+        sampleReferenceNumber={effectiveSampleRef}
         testCode={testCode}
         itemId={itemId}
         sampleId={sampleId}
@@ -959,6 +975,7 @@ function TestWorkflowDialogBody({
       <QualitativePanel
         testOrderId={testOrderId}
         displayName={displayName}
+        sampleReferenceNumber={effectiveSampleRef}
         testCode={testCode}
         itemId={itemId}
         sampleId={sampleId}
@@ -975,6 +992,7 @@ function TestWorkflowDialogBody({
       <DissolutionPanel
         testOrderId={testOrderId}
         displayName={displayName}
+        sampleReferenceNumber={effectiveSampleRef}
         testCode={testCode}
         itemId={itemId}
         sampleId={sampleId}
@@ -991,6 +1009,7 @@ function TestWorkflowDialogBody({
       <DisintegrationPanel
         testOrderId={testOrderId}
         displayName={displayName}
+        sampleReferenceNumber={effectiveSampleRef}
         testCode={testCode}
         itemId={itemId}
         sampleId={sampleId}
@@ -1007,6 +1026,7 @@ function TestWorkflowDialogBody({
       <WeightVariationPanel
         testOrderId={testOrderId}
         displayName={displayName}
+        sampleReferenceNumber={effectiveSampleRef}
         testCode={testCode}
         itemId={itemId}
         sampleId={sampleId}

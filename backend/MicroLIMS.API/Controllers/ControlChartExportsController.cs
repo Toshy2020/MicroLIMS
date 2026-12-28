@@ -23,15 +23,18 @@ public sealed class ControlChartExportsController(
     public async Task<IActionResult> ExportPoints(ControlChartQuery query, CancellationToken ct)
     {
         var result = await charts.GetChartAsync(query, await scopes.GetReadableSectionIdsAsync(UserId, ct), ct);
+        var percentiles = result.Statistics.ReferencePercentiles;
+        var basis = PercentileBasis(percentiles);
         var rows = result.Points.Select(p => new[]
         {
             p.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), p.ReferenceNumber, p.ReportedValue, Number(p.Value),
             p.MovingRange is { } range ? Number(range) : "", p.ResultLevel.ToString(),
-            string.Join(" ", p.Rules), p.InCalculation ? "Yes" : "No"
+            string.Join(" ", p.Rules), p.InCalculation ? "Yes" : "No",
+            percentiles?.P95 is { } p95 ? Number(p95) : "", percentiles?.P99 is { } p99 ? Number(p99) : "", basis
         }).ToArray();
         var filters = DescribeFilters(query.TestCode, query.SubjectName, query.Category, query.FromDate, query.ToDate, query.ApprovedOnly);
         return await Export(query, "Control chart", "control-chart", filters,
-            ["Date", "Reference", "Reported", "Plotted value", "Moving range", "Result level", "Failed tests", "In calculation"],
+            ["Date", "Reference", "Reported", "Plotted value", "Moving range", "Result level", "Failed tests", "In calculation", "P95", "P99", "Percentile basis"],
             rows, rows.Length, "ControlChartCsv", $"control_chart_{query.TestCode}_{query.SubjectName}.csv", ct);
     }
 
@@ -74,6 +77,10 @@ public sealed class ControlChartExportsController(
         if (approvedOnly) parts.Add("Approved only");
         return string.Join(" | ", parts);
     }
+
+    private static string PercentileBasis(ReferencePercentiles? p) => p is null ? "" :
+        $"{p.ResultCount} result(s)" + (p.P95NearMaximum && p.P99NearMaximum ? "; P95 and P99 are close to the highest result"
+            : p.P99NearMaximum ? "; P99 is close to the highest result" : "");
 
     private static string Number(double value) => value.ToString(CultureInfo.InvariantCulture);
     private static string Fixed(double? value) => value is { } number && !double.IsNaN(number)

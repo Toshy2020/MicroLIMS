@@ -14,6 +14,8 @@ import type { ItemPreparationConfiguration } from "./services/ItemPreparationCon
 interface Props {
   sample: {
     sampleId: number;
+    referenceNumber?: string | null;
+    itemName?: string | null;
     // Every analyst on the sample's tests - any of them may prepare it.
     assignedAnalystIds?: number[];
     assignedAnalystNames?: string[];
@@ -59,6 +61,28 @@ export function ConfirmPreparationForm({ sample, config, onSaved }: Props) {
   const assignedIds = sample.assignedAnalystIds ?? [];
   const isAssignedToOther =
     assignedIds.length > 0 && !assignedIds.includes(userId as number);
+
+  const diluentLotCode = needsDiluentLot ? lots?.diluent.options.find((o) => o.id === diluentLotId)?.code : undefined;
+  const neutralizerLotCode = needsNeutralizerLot ? lots?.neutralizer.options.find((o) => o.id === neutralizerLotId)?.code : undefined;
+  const techniqueLabel = t(`techniques.${config.technique}`, { defaultValue: config.technique });
+  const signatureFacts = [
+    ...(sample.referenceNumber ? [{ label: t("signature.sample"), value: sample.referenceNumber }] : []),
+    ...(sample.itemName ? [{ label: t("signature.item"), value: sample.itemName }] : []),
+    { label: t("fields.technique"), value: techniqueLabel },
+    { label: t("fields.sampleAmount"), value: String(config.amount) },
+    ...(config.technique === "Filtration" && config.filtrationVolume != null
+      ? [{ label: t("fields.filtrationVolume"), value: t("fields.unitMl", { value: config.filtrationVolume }) }]
+      : []),
+    ...(config.technique === "Filtration" && config.washingVolume != null
+      ? [{ label: t("fields.washingVolume"), value: t("fields.unitMl", { value: config.washingVolume }) }]
+      : []),
+    ...(config.diluent
+      ? [{ label: t("fields.diluent"), value: diluentLotCode ? t("withLot", { name: config.diluent, lotCode: diluentLotCode }) : config.diluent }]
+      : []),
+    ...(config.neutralizer
+      ? [{ label: t("fields.neutralizer"), value: neutralizerLotCode ? t("withLot", { name: config.neutralizer, lotCode: neutralizerLotCode }) : config.neutralizer }]
+      : [])
+  ];
 
   // Errors propagate to SignatureDialog, which surfaces the server message
   // and keeps itself open with the password cleared.
@@ -142,8 +166,10 @@ export function ConfirmPreparationForm({ sample, config, onSaved }: Props) {
 
       <SignatureDialog
         open={signing}
+        stepName={t("confirm.stepName")}
+        confirmLabel={t("confirm.confirmLabel")}
+        details={{ facts: signatureFacts }}
         meaningStatement={meaning.text ?? ""}
-        context={t("confirm.signatureMeaning")}
         onCancel={() => setSigning(false)}
         onConfirm={confirm}
       />

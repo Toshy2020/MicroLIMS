@@ -462,7 +462,7 @@ IcpWorkspaceController.StartRun(StartIcpRunRequest): SectionHead,Analyst
 IcpWorkspaceController.Submit(Int32, SubmitHplcSampleRequest, CancellationToken): SectionHead,Analyst
 IcpWorkspaceController.SupersedeEvidence(Int32, IFormFile, String): SectionHead,Analyst
 IcpWorkspaceController.UploadEvidence(Int32, IFormFile, IcpEvidenceContext, IcpEvidenceKind, Nullable`1): SectionHead,Analyst
-IdentificationController.Accept(Int32, AcceptIdentificationRequest, CancellationToken): SectionHead,Reviewer,Analyst
+IdentificationController.Accept(Int32, CancellationToken): SectionHead,Reviewer,Analyst
 IdentificationController.AllowedSimpleTests(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 IdentificationController.Choose(Int32, ChooseIdentificationRequest, CancellationToken): SectionHead,Reviewer,Analyst
 IdentificationController.Confirm(Int32, ConfirmIdentificationRequest, CancellationToken): SectionHead
@@ -555,7 +555,8 @@ MaterialCategoryController.Update(Int32, SaveMaterialCategoryRequest): SectionHe
 MaterialController.Create(SaveMaterialHttpRequest): SectionHead,Analyst
 MaterialController.GetAll(Nullable`1): SectionHead,Analyst
 MaterialController.GetDefaultUnit(MaterialType): SectionHead,Analyst
-MaterialController.GetForPrint(): SectionHead,Analyst
+MaterialController.GetById(Int32): SectionHead,Analyst
+MaterialController.GetForPrint(Boolean): SectionHead,Analyst
 MaterialController.GetTypeOptions(Nullable`1): SectionHead,Analyst
 MaterialController.GetUsableReferenceStandards(): SectionHead,Analyst
 MaterialController.Update(Int32, SaveMaterialHttpRequest): SectionHead,Analyst
@@ -872,6 +873,7 @@ SampleController.AssignTestAnalysts(Int32, AssignTestAnalystsRequest, Cancellati
 SampleController.AssignmentOptions(Int32, CancellationToken): SectionHead
 SampleController.BulkAssign(BulkAssignRequest, CancellationToken): SectionHead
 SampleController.Correct(Int32, CorrectSampleRequest, CancellationToken): SectionHead,Reviewer
+SampleController.GetChangeApproval(Int32, PostDecisionChangeKind, PermissionService, SignatureRequestService, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleController.GetTestSelection(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleController.ReceiptLabs(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleController.Receive(ReceiveItemBasedSampleRequest, CancellationToken): SectionHead,Reviewer,Analyst
@@ -924,6 +926,12 @@ ServiceAccountsController.RevokeKey(Int32, Int32, RevokeServiceAccountRequest, C
 ServiceAccountsController.RotateKey(Int32, Int32, RotateServiceAccountKeyRequest, CancellationToken): SystemAdministrator
 ServiceAccountsController.Update(Int32, ServiceAccountSettings, CancellationToken): SystemAdministrator
 SignatureMeaningsController.Get(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.ForRecord(String, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.Get(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.List(Nullable`1, Int32, Int32, String, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.Refuse(Int32, SignatureRequestReasonBody, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.Sign(Int32, SignSignatureRequestBody, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SignatureRequestsController.Withdraw(Int32, SignatureRequestReasonBody, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SignaturesController.GetTrail(String, Int32): SystemAdministrator,SectionHead
 SolutionMasterController.Create(SaveSolutionMasterRequest): SystemAdministrator,SectionHead
 SolutionMasterController.CreateBatch(List`1, CancellationToken): SystemAdministrator,SectionHead

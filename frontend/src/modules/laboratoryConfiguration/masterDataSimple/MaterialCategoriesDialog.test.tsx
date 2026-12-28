@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../../contexts/AuthContext";
@@ -95,10 +95,10 @@ describe("MaterialCategoriesDialog", () => {
     expect(next().disabled).toBe(false);
     await userEvent.click(next());
 
-    expect(await screen.findByText("Electronic Signature")).toBeTruthy();
+    const sigDialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Add Material Category$/ }));
     expect(MaterialCategoryService.create).not.toHaveBeenCalled();
-    await userEvent.type(await screen.findByLabelText(/Password/), "secret");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await userEvent.type(sigDialog.getByLabelText(/^Password/), "secret");
+    await userEvent.click(sigDialog.getByRole("button", { name: "Sign and create category" }));
 
     await waitFor(() => expect(MaterialCategoryService.create).toHaveBeenCalledTimes(1));
     expect(MaterialCategoryService.create).toHaveBeenCalledWith(
@@ -117,7 +117,7 @@ describe("MaterialCategoriesDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Continue to sign" }));
 
     expect(await screen.findByText("Use 2 to 5 capital letters.")).toBeTruthy();
-    expect(screen.queryByText("Electronic Signature")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull();
   });
 
   it("freezes the prefix of a category that has master entries", async () => {

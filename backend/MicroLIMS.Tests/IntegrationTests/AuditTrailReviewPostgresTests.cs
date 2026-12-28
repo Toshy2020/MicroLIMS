@@ -372,6 +372,8 @@ public class AuditTrailReviewPostgresTests
                 new StartAuditTrailReviewRequest($"Sign finding {tag}", t0.UtcDateTime.AddHours(-1), t0.UtcDateTime, AuditReviewScopeKind.EntityName, entityName),
                 qaUserId);
             await svc.AddFindingAsync(startedWithFindings.Id, entryId, "Investigate manual override", qaUserId);
+            // A finding changes the review version: the signer reads the review again.
+            startedWithFindings = await svc.GetAsync(startedWithFindings.Id);
         }
 
         AuditTrailReviewDto signedClean;
@@ -386,7 +388,7 @@ public class AuditTrailReviewPostgresTests
         Assert.Equal(AuditTrailReviewStatus.Signed, signedClean.Status);
         Assert.Equal(AuditTrailReviewOutcome.NoFindings, signedClean.Outcome);
         Assert.Equal("QA Signer Full", signedClean.SignerFullName);
-        Assert.Equal("Audit trail review", signedClean.SignatureMeaningText);
+        Assert.Equal("I have reviewed the audit trail entries in scope and attest to the conclusion.", signedClean.SignatureMeaningText);
 
         Assert.Equal(AuditTrailReviewStatus.Signed, signedFinding.Status);
         Assert.Equal(AuditTrailReviewOutcome.FindingsRecorded, signedFinding.Outcome);
@@ -973,5 +975,166 @@ public class AuditTrailReviewPostgresTests
         Assert.Contains(entries.Items, e => e.Id == target1);
         Assert.Contains(entries.Items, e => e.Id == target2);
         Assert.DoesNotContain(entries.Items, e => e.Id == other1);
+    }
+
+    // One started review with one matching entry; optionally a finding on it.
+    private async Task<(int UserId, int EntryId, AuditTrailReviewDto Review, int? FindingId)> ArrangeReviewAsync(
+        string prefix, FixedTimeProvider clock, bool withFinding)
+    {
+        var tag = Guid.NewGuid().ToString("N")[..8];
+        var entityName = $"ATR_{prefix}_{tag}";
+        var now = clock.GetUtcNow().UtcDateTime;
+        await using var db = _fixture.CreateDbContext(clock);
+        var userId = await CreateUserWithPermissionsAsync(
+            db, RoleType.Qa, $"qa_{prefix}", "QA Version", PermissionConstants.AuditReview);
+        var (entryId, _, _) = await SeedUniqueAuditEntryAsync(db, userId, now.AddMinutes(-30), entityName, "1");
+        var svc = CreateService(db, clock);
+        var review = await svc.StartAsync(
+            new StartAuditTrailReviewRequest($"{prefix} {tag}", now.AddHours(-1), now, AuditReviewScopeKind.EntityName, entityName),
+            userId);
+        int? findingId = withFinding ? (await svc.AddFindingAsync(review.Id, entryId, "Open point", userId)).Id : null;
+        return (userId, entryId, await svc.GetAsync(review.Id), findingId);
+    }
+
+    // Until another session of this database waits for a row lock.
+    private async Task WaitForBlockedSessionAsync(Task blocked)
+    {
+        await using var db = _fixture.CreateDbContext();
+        for (var i = 0; i < 600 && !blocked.IsCompleted; i++)
+        {
+            var waiting = await db.Database.SqlQueryRaw<int>(
+                "SELECT count(*)::int AS \"Value\" FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+                .SingleAsync();
+            if (waiting > 0) return;
+            await Task.Delay(50);
+        }
+        // Ended early: show its own error, not a missing wait.
+        if (blocked.IsCompleted) await blocked;
+        Assert.Fail("The second session never waited for the first one.");
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-AUD-011")]
+    public Task Sign_is_refused_when_a_finding_changed_after_the_form_was_loaded() =>
+        PostgresCases.RunAsync(new[] { "added", "closed" }, change => SignAfterFindingChangeAsync(change == "closed"));
+
+    private async Task SignAfterFindingChangeAsync(bool close)
+    {
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 6, 20, 10, 0, 0, TimeSpan.Zero));
+        var (userId, entryId, loaded, findingId) = await ArrangeReviewAsync("sigstale", clock, withFinding: close);
+
+        await using (var otherDb = _fixture.CreateDbContext(clock))
+        {
+            var other = CreateService(otherDb, clock);
+            if (close) await other.CloseFindingAsync(findingId!.Value, "Resolved", userId);
+            else await other.AddFindingAsync(loaded.Id, entryId, "Added meanwhile", userId);
+        }
+
+        await using (var actDb = _fixture.CreateDbContext(clock))
+        {
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
+                CreateService(actDb, clock).SignAsync(loaded.Id, QaPassword, "Outdated list", loaded.Version, userId, null));
+        }
+
+        await using (var assertDb = _fixture.CreateDbContext())
+        {
+            var persisted = await assertDb.AuditTrailReviews.AsNoTracking().SingleAsync(r => r.Id == loaded.Id);
+            Assert.Equal(AuditTrailReviewStatus.InProgress, persisted.Status);
+            Assert.Null(persisted.ElectronicSignatureId);
+            Assert.False(await assertDb.ElectronicSignatures.AsNoTracking()
+                .AnyAsync(s => s.EntityType == "AuditTrailReview" && s.EntityId == loaded.Id));
+            // The finding is audited; the review itself did not change, so it has no Update row.
+            var changed = await assertDb.AuditTrailReviewFindings.AsNoTracking().SingleAsync(f => f.ReviewId == loaded.Id);
+            var audit = await assertDb.AuditLogs.AsNoTracking().SingleAsync(a =>
+                a.EntityName == nameof(AuditTrailReviewFinding) && a.EntityId == changed.Id.ToString()
+                && a.Action == (close ? "Update" : "Create"));
+            Assert.Equal(userId, audit.UserId);
+            Assert.Contains(close ? "Resolved" : "Added meanwhile", audit.NewValue!);
+            if (close) Assert.Contains("\"Status\":0", audit.PreviousValue!);
+            Assert.False(await assertDb.AuditLogs.AsNoTracking().AnyAsync(a =>
+                a.EntityName == nameof(AuditTrailReview) && a.EntityId == loaded.Id.ToString() && a.Action == "Update"));
+        }
+
+        await using (var retryDb = _fixture.CreateDbContext(clock))
+        {
+            var svc = CreateService(retryDb, clock);
+            var fresh = await svc.GetAsync(loaded.Id);
+            var signed = await svc.SignAsync(loaded.Id, QaPassword, "Current list", fresh.Version, userId, null);
+            Assert.Equal(AuditTrailReviewStatus.Signed, signed.Status);
+        }
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-AUD-011")]
+    public async Task Sign_is_refused_when_a_finding_is_saved_at_the_same_moment()
+    {
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 6, 21, 10, 0, 0, TimeSpan.Zero));
+        var (userId, entryId, loaded, _) = await ArrangeReviewAsync("sigrace", clock, withFinding: false);
+
+        await using var findingDb = _fixture.CreateDbContext(clock);
+        await using var tx = await findingDb.Database.BeginTransactionAsync();
+        await CreateService(findingDb, clock).AddFindingAsync(loaded.Id, entryId, "Not committed yet", userId);
+
+        await using var signDb = _fixture.CreateDbContext(clock);
+        var signing = CreateService(signDb, clock).SignAsync(loaded.Id, QaPassword, "Racing", loaded.Version, userId, null);
+        await WaitForBlockedSessionAsync(signing);
+        await tx.CommitAsync();
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => signing);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var persisted = await assertDb.AuditTrailReviews.AsNoTracking().SingleAsync(r => r.Id == loaded.Id);
+        Assert.Equal(AuditTrailReviewStatus.InProgress, persisted.Status);
+        Assert.Equal(1, await assertDb.AuditTrailReviewFindings.AsNoTracking().CountAsync(f => f.ReviewId == loaded.Id));
+        Assert.False(await assertDb.ElectronicSignatures.AsNoTracking()
+            .AnyAsync(s => s.EntityType == "AuditTrailReview" && s.EntityId == loaded.Id));
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-AUD-012")]
+    public async Task Finding_is_refused_when_the_review_is_signed_at_the_same_moment()
+    {
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 6, 22, 10, 0, 0, TimeSpan.Zero));
+        var (userId, entryId, loaded, _) = await ArrangeReviewAsync("findrace", clock, withFinding: false);
+
+        await using var signDb = _fixture.CreateDbContext(clock);
+        await using var tx = await signDb.Database.BeginTransactionAsync();
+        await CreateService(signDb, clock).SignAsync(loaded.Id, QaPassword, "Clean", loaded.Version, userId, null);
+
+        await using var findingDb = _fixture.CreateDbContext(clock);
+        var adding = CreateService(findingDb, clock).AddFindingAsync(loaded.Id, entryId, "Too late", userId);
+        await WaitForBlockedSessionAsync(adding);
+        await tx.CommitAsync();
+        var refused = await Assert.ThrowsAsync<BusinessRuleException>(() => adding);
+        Assert.Contains("signed audit trail review", refused.Message);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var persisted = await assertDb.AuditTrailReviews.AsNoTracking().SingleAsync(r => r.Id == loaded.Id);
+        Assert.Equal(AuditTrailReviewOutcome.NoFindings, persisted.Outcome);
+        Assert.False(await assertDb.AuditTrailReviewFindings.AsNoTracking().AnyAsync(f => f.ReviewId == loaded.Id));
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-AUD-012")]
+    public async Task Finding_of_a_signed_review_can_still_be_closed_and_leaves_the_review_unchanged()
+    {
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 6, 23, 10, 0, 0, TimeSpan.Zero));
+        var (userId, _, loaded, findingId) = await ArrangeReviewAsync("closelater", clock, withFinding: true);
+
+        uint signedVersion;
+        await using (var signDb = _fixture.CreateDbContext(clock))
+            signedVersion = (await CreateService(signDb, clock)
+                .SignAsync(loaded.Id, QaPassword, "One open", loaded.Version, userId, null)).Version;
+
+        await using (var actDb = _fixture.CreateDbContext(clock))
+            await CreateService(actDb, clock).CloseFindingAsync(findingId!.Value, "Resolved later", userId);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        Assert.Equal(signedVersion, (await assertDb.AuditTrailReviews.AsNoTracking().SingleAsync(r => r.Id == loaded.Id)).Version);
+        Assert.Equal(AuditFindingStatus.Closed,
+            (await assertDb.AuditTrailReviewFindings.AsNoTracking().SingleAsync(f => f.Id == findingId)).Status);
+        var audit = await assertDb.AuditLogs.AsNoTracking().SingleAsync(a =>
+            a.EntityName == nameof(AuditTrailReviewFinding) && a.EntityId == findingId.ToString() && a.Action == "Update");
+        Assert.Equal(userId, audit.UserId);
+        Assert.Contains("Resolved later", audit.NewValue!);
     }
 }

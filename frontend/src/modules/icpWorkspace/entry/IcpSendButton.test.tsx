@@ -117,8 +117,15 @@ describe("Icp Send for Review - button and dialog states", () => {
     expect(signBtn).toBeDefined();
     expect((signBtn as HTMLButtonElement).disabled).toBe(false);
     await userEvent.click(signBtn);
-    expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I confirm that the ICP element results and evidence for sample SMP-2026-0012 (ICP-MINERALS) are complete, accurate, and ready for review.").closest('[role="alert"]')).toBeNull();
+    const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Send sample for review$/ });
+    expect(dialog.textContent).toContain("Recorded ResultRecorded");
+    expect(dialog.textContent).toContain("SMP-2026-0012");
+    expect(dialog.textContent).toContain("ICP-MINERALS");
+    expect(dialog.textContent).toContain("RUN-ICP-2026-0001");
+    expect(dialog.textContent).toContain("CAL-ICP-2026-0001 (Confirmed)");
+    expect(dialog.textContent).toContain("Fe (10.5 ppm), Zn (5.2 ppm)");
+    expect(dialog.textContent).not.toContain("I confirm that the ICP element results");
+    expect(screen.getByRole("button", { name: "Sign and submit" })).toBeTruthy();
   });
 
   it("Send for Review button is disabled with reason tooltip in header when canSubmit is false", () => {

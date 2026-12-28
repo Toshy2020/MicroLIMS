@@ -33,7 +33,8 @@ it.each(["saved", "409", "409 without a server message"] as const)("pins the sig
     const lookups: Record<string, object> = {
       "/masterdata/causes-of-testing": [{ id: 14, name: "Routine" }],
       "/masterdata/samplers": [{ id: 1, name: "Original sampler" }],
-      "/masterdata/water-departments": [{ id: 11, name: "Water department" }]
+      "/masterdata/water-departments": [{ id: 11, name: "Water department" }],
+      "/signature-meanings": { SampleCorrected: "I confirm these corrections to the sample record are accurate and justified." }
     };
     let status = 200;
     let data: object = { data: lookups[config.url ?? ""] };
@@ -70,14 +71,19 @@ it.each(["saved", "409", "409 without a server message"] as const)("pins the sig
   expect(signAndSave()).toHaveProperty("disabled", true);
   await waitFor(() => expect(requests).toHaveLength(0));
   expect(requests).toStrictEqual([]);
-  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull();
   await user.type(reason, "x ");
   await user.click(signAndSave());
-  const signature = () => within(screen.getByRole("dialog", { name: "Electronic Signature" }));
-  expect(signature().getByRole("alert").textContent).toBe("I confirm these corrections to the sample record are accurate and justified.");
+  const signature = () => within(screen.getByRole("dialog", { name: /Electronic signature/ }));
+  expect(await signature().findByText("I confirm these corrections to the sample record are accurate and justified.")).toBeTruthy();
+  expect(signature().getByText("W-8")).toBeTruthy();
+  expect(signature().getByText("Water receipt")).toBeTruthy();
+  expect(signature().getByText("Old control → New control")).toBeTruthy();
+  expect(signature().getByText("2 → 3.5")).toBeTruthy();
+  expect(signature().getByText("x")).toBeTruthy();
   await user.type(signature().getByLabelText(/^Password/), "cancelled-pass");
   await user.click(signature().getByRole("button", { name: "Cancel" }));
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   await waitFor(() => expect(requests).toHaveLength(0));
   expect(requests).toStrictEqual([]);
   expect(control).toHaveProperty("value", " New control ");
@@ -85,7 +91,7 @@ it.each(["saved", "409", "409 without a server message"] as const)("pins the sig
   const password = signature().getByLabelText(/^Password/);
   expect(password).toHaveProperty("value", "");
   await user.type(password, "actor-pass");
-  await user.click(signature().getByRole("button", { name: "Sign" }));
+  await user.click(signature().getByRole("button", { name: "Sign and save" }));
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([{
     method: "put", url: "/samples/8/correct",
@@ -111,7 +117,7 @@ it.each(["saved", "409", "409 without a server message"] as const)("pins the sig
     expect(onSuccess).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     await user.click(signature().getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
     expect({
       control: (edit.getByRole("textbox", { name: "Control Number" }) as HTMLInputElement).value,
       hours: (edit.getByRole("spinbutton", { name: "Storage Time (hours)" }) as HTMLInputElement).value,
@@ -122,6 +128,6 @@ it.each(["saved", "409", "409 without a server message"] as const)("pins the sig
     respond({ status: 200, data: { data: sample } });
     await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
     expect(onClose).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   }
 });

@@ -59,10 +59,10 @@ async function chooseFileAndCheck(user: ReturnType<typeof userEvent.setup>) {
 
 async function signAndLoad(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: /Load and sign/ }));
-  const dialog = await screen.findByRole("dialog");
+  const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Load and sign$/ });
   await within(dialog).findByText("Master data changed");
   await user.type(within(dialog).getByLabelText(/^Password/), "pw-1");
-  await user.click(within(dialog).getByRole("button", { name: "Sign" }));
+  await user.click(within(dialog).getByRole("button", { name: "Sign and load" }));
 }
 
 beforeEach(() => {
@@ -73,7 +73,7 @@ beforeEach(() => {
     url === "/signature-meanings"
       ? ok({
           MasterDataChanged: "Master data changed",
-          Reviewed: "I have reviewed the test data and confirm it is complete and accurate."
+          "Reviewed:MasterDataImport": "I have verified this load against the approved source documents."
         })
       : ok([])
   );
@@ -173,7 +173,7 @@ describe("MasterDataWorkbookPage change control number", () => {
       if (url === "/signature-meanings") {
         return ok({
           MasterDataChanged: "Master data changed",
-          Reviewed: "I have reviewed the test data and confirm it is complete and accurate."
+          "Reviewed:MasterDataImport": "I have verified this load against the approved source documents."
         });
       }
       return ok([
@@ -194,12 +194,49 @@ describe("MasterDataWorkbookPage change control number", () => {
 
     await chooseFileAndCheck(user);
     await user.click(screen.getByRole("button", { name: /Load and sign/ }));
-    expect((await screen.findByText("Master data changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am loading this master data workbook into MicroLIMS.")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const loadDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Load and sign$/ });
+    expect(await within(loadDialog).findByText("Master data changed")).toBeTruthy();
+    expect(within(loadDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningMaster data changed");
+    expect(within(loadDialog).getByText("specs.xlsx")).toBeTruthy();
+    expect(within(loadDialog).getByText("2")).toBeTruthy();
+    expect(within(loadDialog).queryByText("I am loading this master data workbook into MicroLIMS.")).toBeNull();
+    await user.click(within(loadDialog).getByRole("button", { name: "Cancel" }));
 
     await user.click(await screen.findByRole("button", { name: "Verify" }));
-    expect((await screen.findByText("I have reviewed the test data and confirm it is complete and accurate.")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I verified this load against the approved source documents.")).toBeTruthy();
+    const verifyDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Verify$/ });
+    expect(await within(verifyDialog).findByText("I have verified this load against the approved source documents.")).toBeTruthy();
+    expect(within(verifyDialog).getByText("Signature meaning").parentElement?.textContent).toBe(
+      "Signature meaningI have verified this load against the approved source documents."
+    );
+    expect(within(verifyDialog).getByText("specs.xlsx")).toBeTruthy();
+    expect(within(verifyDialog.querySelector("dl") as HTMLElement).getByText("Head One")).toBeTruthy();
+    expect(within(verifyDialog).queryByText("I verified this load against the approved source documents.")).toBeNull();
+  });
+
+  it("shows items without specifications as a warning when verifying a load", async () => {
+    const user = userEvent.setup();
+    http.get.mockImplementation((url: string) => {
+      if (url === "/signature-meanings") {
+        return ok({ "Reviewed:MasterDataImport": "I have verified this load against the approved source documents." });
+      }
+      return ok([
+        {
+          id: 10,
+          importedAt: "2026-11-10T10:00:00Z",
+          importedBy: "Head One",
+          fileName: "items.xlsx",
+          status: "Loaded",
+          verifiedBy: null,
+          sheets: [{ sheet: "Items", created: 2, unchanged: 0, errors: 0 }],
+          itemsWithoutSpecifications: ["Item A", "Item B"]
+        }
+      ]);
+    });
+    mount();
+    await user.click(await screen.findByRole("button", { name: "Verify" }));
+    const verifyDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Verify$/ });
+    expect(within(verifyDialog).getByRole("alert").textContent).toContain(
+      "These items have no specifications yet and will become usable: Item A, Item B."
+    );
   });
 });

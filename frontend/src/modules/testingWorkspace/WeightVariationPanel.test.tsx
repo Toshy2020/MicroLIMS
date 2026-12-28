@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../contexts/AuthContext";
@@ -65,7 +65,12 @@ describe("WeightVariationPanel", () => {
     await user.type(unit1Input, "500");
     await user.click(screen.getByRole("button", { name: /sign.*stage 1/i }));
 
-    expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I entered these stage 1 weight variation unit weights and am recording this test result.").closest('[role="alert"]')).toBeNull();
+    const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
+    expect(await sig.findByText("Recorded ResultRecorded")).toBeTruthy();
+    expect(sig.queryByText("I entered these stage 1 weight variation unit weights and am recording this test result.")).toBeNull();
+    expect(sig.getByText("Stage 1")).toBeTruthy();
+    expect(sig.getByText("1")).toBeTruthy();
+    expect(sig.getAllByText("Weight Variation").length).toBeGreaterThanOrEqual(1);
+    expect(sig.getByRole("button", { name: "Sign and record" })).toBeTruthy();
   });
 });

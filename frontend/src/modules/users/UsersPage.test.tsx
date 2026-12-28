@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.mocked(UserService.resetMfa).mockResolvedValue();
   vi.mocked(UserService.assignHardwareToken).mockResolvedValue();
 });
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); vi.unstubAllEnvs(); });
 
 function renderPage() {
   localStorage.setItem("microlims_user_id", "1");
@@ -66,7 +66,7 @@ async function sign(password: string) {
   const top = dialogs[dialogs.length - 1];
   await within(top).findByText("User role changed");
   await user.type(within(top).getByLabelText(/^Password/), password);
-  await user.click(within(top).getByRole("button", { name: "Sign" }));
+  await user.click(within(top).getByRole("button", { name: "Sign and change role" }));
 }
 
 async function openAction(label: string) {
@@ -97,7 +97,7 @@ describe("UsersPage reasons and signatures", () => {
   it("requires the reason to unlock", async () => {
     const user = userEvent.setup();
     renderPage();
-    const dialog = await openAction("Unlock Account");
+    const dialog = await openAction("Unlock Account: janalyst");
     const unlock = within(dialog).getByRole("button", { name: "Unlock Account" }) as HTMLButtonElement;
     expect(unlock.disabled).toBe(true);
 
@@ -110,7 +110,7 @@ describe("UsersPage reasons and signatures", () => {
   it("requires the reason for a profile edit and sends it", async () => {
     const user = userEvent.setup();
     renderPage();
-    const dialog = await openAction("Edit Profile");
+    const dialog = await openAction("Edit Profile: janalyst");
     const save = within(dialog).getByRole("button", { name: "Save Profile" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
 
@@ -124,7 +124,7 @@ describe("UsersPage reasons and signatures", () => {
   it("requires the reason to force a password change", async () => {
     const user = userEvent.setup();
     renderPage();
-    const dialog = await openAction("Force Password Change at Next Login");
+    const dialog = await openAction("Force Password Change at Next Login: janalyst");
     const force = within(dialog).getByRole("button", { name: "Force Password Change" }) as HTMLButtonElement;
     expect(force.disabled).toBe(true);
 
@@ -137,7 +137,7 @@ describe("UsersPage reasons and signatures", () => {
   it("changes a role only after the reason and the signature password", async () => {
     const user = userEvent.setup();
     renderPage();
-    const dialog = await openAction("Change Role");
+    const dialog = await openAction("Change Role: janalyst");
     const change = within(dialog).getByRole("button", { name: "Change Role" }) as HTMLButtonElement;
     expect(change.disabled).toBe(true);
 
@@ -146,10 +146,13 @@ describe("UsersPage reasons and signatures", () => {
 
     // Nothing is sent until the administrator signs.
     expect(UserService.changeRole).not.toHaveBeenCalled();
-    const signature = await screen.findByText("Electronic Signature");
-    expect(signature).toBeTruthy();
-    expect((await screen.findByText("User role changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I am changing the role of janalyst to Analyst. Reason: Promotion")).toBeTruthy();
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
+    expect(await within(sigDialog).findByText("User role changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningUser role changed");
+    expect(within(sigDialog).getByText("Jane Analyst (@janalyst)")).toBeTruthy();
+    expect(within(sigDialog).getByText("Analyst → Analyst")).toBeTruthy();
+    expect(within(sigDialog).getByText("Promotion")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/I am changing the role of/)).toBeNull();
     await sign("my-password");
 
     await waitFor(() => expect(UserService.changeRole).toHaveBeenCalledWith(2, 4, "Promotion", "my-password"));
@@ -159,14 +162,14 @@ describe("UsersPage reasons and signatures", () => {
     const user = userEvent.setup();
     vi.mocked(UserService.changeRole).mockRejectedValue({ response: { data: { message: "Password verification failed. The signature was not applied." } } });
     renderPage();
-    const dialog = await openAction("Change Role");
+    const dialog = await openAction("Change Role: janalyst");
     await user.type(within(dialog).getByLabelText(/Reason for Change/), "Promotion");
     await user.click(within(dialog).getByRole("button", { name: "Change Role" }));
-    await screen.findByText("Electronic Signature");
+    await screen.findByRole("dialog", { name: /^Electronic signature\s*Change role$/ });
     await sign("wrong");
 
     expect(await screen.findByText("Password verification failed. The signature was not applied.")).toBeTruthy();
-    expect(screen.getByText("Electronic Signature")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /^Electronic signature\s*Change role$/ })).toBeTruthy();
   });
 
   it("loads the active list by default and has no delete action", async () => {
@@ -188,9 +191,9 @@ describe("UsersPage reasons and signatures", () => {
     await screen.findByText("Old Timer");
     expect(screen.queryByText("Jane Analyst")).toBeNull();
     expect(UserService.getAll).toHaveBeenCalledWith("inactive");
-    expect(screen.queryByRole("button", { name: "Change Role" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change Role/ })).toBeNull();
 
-    const dialog = await openAction("Reactivate Account");
+    const dialog = await openAction("Reactivate Account: oldtimer");
     await user.type(within(dialog).getByLabelText(/Reason for Enabling/), "Returned from leave");
     await user.click(within(dialog).getByRole("button", { name: "Reactivate Account" }));
     await waitFor(() => expect(UserService.setStatus).toHaveBeenCalledWith(3, true, "Returned from leave"));
@@ -208,7 +211,7 @@ describe("UsersPage reasons and signatures", () => {
 
     renderPage();
 
-    expect(await screen.findByText("Second factor")).toBeTruthy();
+    expect(await screen.findByText("Security / 2FA")).toBeTruthy();
     expect(screen.getByText("Not required")).toBeTruthy();
     expect(screen.getByText("Set up")).toBeTruthy();
     expect(screen.getByText("Due — not set up yet")).toBeTruthy();
@@ -324,5 +327,105 @@ describe("UsersPage reasons and signatures", () => {
     await user.type(within(dialog).getByLabelText(/^Reason/), "Company username changed");
     await user.click(relink);
     await waitFor(() => expect(UserService.relinkDirectory).toHaveBeenCalledWith(21, "Company username changed"));
+  });
+
+  it("shows lastLoginAt in UTC", async () => {
+    vi.stubEnv("TZ", "America/New_York");
+    vi.mocked(UserService.getAll).mockResolvedValue([
+      { ...target, lastLoginAt: "2026-11-12T08:30:00Z" }
+    ]);
+    renderPage();
+    expect(await screen.findByText("12 Nov 2026, 08:30 UTC")).toBeTruthy();
+  });
+
+  it.each([
+    { action: "Edit Profile: janalyst", field: /Reason for Change/, title: "Edit Profile: janalyst" },
+    { action: "Change Role: janalyst", field: /Reason for Change/, title: "Change Role: janalyst" },
+    { action: "Disable Account: janalyst", field: /Reason for Disabling/, title: "Disable account: janalyst" },
+    { action: "Unlock Account: janalyst", field: /Reason for Unlock/, title: "Unlock account: janalyst" },
+    { action: "Reset Password via Email: janalyst", field: /Reason for Reset/, title: "Initiate email password reset: janalyst" },
+    { action: "Admin-Assisted Password Recovery: janalyst", field: /Reason for Recovery/, title: "Administrator-assisted password recovery: janalyst" },
+    { action: "Force Password Change at Next Login: janalyst", field: /^Reason/, title: "Force password change: janalyst" }
+  ])("asks before discarding typed text in $title", async ({ action, field, title }) => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Jane Analyst");
+
+    // Untouched closes at once.
+    let dialog = await openAction(action);
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: title })).toBeNull());
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+
+    // Typed reason asks, Cancel keeps text, Discard closes.
+    dialog = await openAction(action);
+    await user.type(within(dialog).getByLabelText(field), "Draft reason");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull());
+    expect((within(dialog).getByLabelText(field) as HTMLInputElement).value).toBe("Draft reason");
+
+    await user.keyboard("{Escape}");
+    const again = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(again).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: title })).toBeNull());
+  });
+
+  it("admin recovery one-time code asks on Escape/close while visible, and closes directly on Close & Done", async () => {
+    const user = userEvent.setup();
+    vi.mocked(UserService.adminPasswordRecovery).mockResolvedValue({
+      recoveryCode: "REC-1234-ABCD",
+      expiresAt: "2026-12-25T21:15:00Z"
+    });
+    renderPage();
+    const dialog = await openAction("Admin-Assisted Password Recovery: janalyst");
+    await user.type(within(dialog).getByLabelText(/Reason for Recovery/), "Lost phone");
+    await user.click(within(dialog).getByRole("button", { name: "Generate Recovery Code" }));
+    await within(dialog).findByText("REC-1234-ABCD");
+
+    await user.keyboard("{Escape}");
+    const ask = await screen.findByRole("alertdialog", { name: "Close this window?" });
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(within(dialog).getByText("REC-1234-ABCD")).toBeTruthy();
+
+    await user.click(within(dialog).getByRole("button", { name: "Close & Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("closes without asking after a successful save in Edit Profile", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const dialog = await openAction("Edit Profile: janalyst");
+    await user.type(within(dialog).getByLabelText(/Reason for Change/), "Updated info");
+    await user.click(within(dialog).getByRole("button", { name: "Save Profile" }));
+
+    await waitFor(() => expect(UserService.updateProfile).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Profile: janalyst" })).toBeNull());
+    expect(screen.queryByRole("alertdialog", { name: "Discard entries?" })).toBeNull();
+  });
+
+  it("renders inactive users with shared Inactive StatusBadge and You/Emergency as MetaBadge", async () => {
+    const user = userEvent.setup();
+    vi.mocked(UserService.getAll).mockImplementation(async (status) =>
+      status === "inactive"
+        ? [{ ...target, id: 3, fullName: "Old Timer", username: "oldtimer", isActive: false, isLocked: false }]
+        : [{ ...target, id: 1, username: "admin", fullName: "Admin One", isEmergencyAccount: true }]
+    );
+    renderPage();
+    await screen.findByText("Admin One");
+    const table = screen.getByRole("table", { name: "System Users" });
+    const youPill = within(table).getByText("You").closest("[data-status-tone]") as HTMLElement;
+    expect(youPill.getAttribute("data-status-tone")).toBe("neutral-outline");
+    const emergencyPill = within(table).getByText("Emergency account").closest("[data-status-tone]") as HTMLElement;
+    expect(emergencyPill.getAttribute("data-status-tone")).toBe("neutral-outline");
+
+    await user.click(screen.getByRole("tab", { name: "Inactive" }));
+    const inactiveRow = (await screen.findByText("Old Timer")).closest("tr") as HTMLElement;
+    const statusPill = within(inactiveRow).getByText("Inactive").closest("[data-status-tone]") as HTMLElement;
+    expect(statusPill.getAttribute("data-status-tone")).toBe("pending");
+    expect(statusPill.querySelector("svg")?.getAttribute("data-status-shape")).toBe("ended");
   });
 });

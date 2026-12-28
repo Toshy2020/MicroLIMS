@@ -353,6 +353,10 @@ function openDeviations(): DeviationList {
   };
 }
 
+// The sentence being signed, exactly as shown under "Signature meaning".
+const signedSentence = (scope: ReturnType<typeof within>) =>
+  scope.getByText("Signature meaning").nextElementSibling?.textContent;
+
 describe("Monitoring Plan regulated actions characterization", () => {
   it.each([
     {
@@ -423,15 +427,15 @@ describe("Monitoring Plan regulated actions characterization", () => {
     expect(continueBtn()).toHaveProperty("disabled", false);
     await user.click(continueBtn());
 
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve monitoring plan$/ }));
     await waitFor(() =>
-      expect(sigDialog.getByRole("alert").textContent).toBe("Monitoring plan approved (server)")
+      expect(sigDialog.getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningMonitoring plan approved (server)")
     );
     const passInput = sigDialog.getByLabelText(/^Password/) as HTMLInputElement;
     expect(passInput.getAttribute("autocomplete")).toBe("current-password");
     await user.click(passInput);
     await user.paste("head-pass");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and approve plan" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -441,7 +445,7 @@ describe("Monitoring Plan regulated actions characterization", () => {
       body: { password: "head-pass", reason: "Added" }
     });
     expect(requests[0].headers["If-Match"]).toBeUndefined();
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /^Electronic signature\s*Approve monitoring plan$/ })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(onApproved).not.toHaveBeenCalled();
 
@@ -494,12 +498,12 @@ describe("Monitoring Plan regulated actions characterization", () => {
     expect(continueBtn).toHaveProperty("disabled", false);
     await user.click(continueBtn);
 
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve monitoring plan$/ }));
     await waitFor(() =>
-      expect(sigDialog.getByRole("alert").textContent).toBe("Monitoring plan approved (server)")
+      expect(sigDialog.getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningMonitoring plan approved (server)")
     );
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and approve plan" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -509,13 +513,13 @@ describe("Monitoring Plan regulated actions characterization", () => {
       body: { password: "head-pass", reason: null }
     });
     expect(requests[0].headers["If-Match"]).toBeUndefined();
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /^Electronic signature\s*Approve monitoring plan$/ })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(onApproved).not.toHaveBeenCalled();
 
     writes[0](200, { data: { ...initialDraft, status: "Approved" } });
     await waitFor(() => expect(onApproved).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Electronic signature\s*Approve monitoring plan$/ })).toBeNull());
   });
 
   it("monitoring plan generateDraft sends POST /monitoring-plan/revisions with pending state and blocks Sign when deferred GET /signature-meanings settles blank", async () => {
@@ -561,7 +565,7 @@ describe("Monitoring Plan regulated actions characterization", () => {
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Regenerate draft" })).toHaveProperty("disabled", false));
     await user.click(await screen.findByRole("button", { name: "Continue to sign" }));
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve monitoring plan$/ }));
     await waitFor(() => expect(deferredMeanings).toHaveLength(1));
 
     await act(async () => {
@@ -574,7 +578,7 @@ describe("Monitoring Plan regulated actions characterization", () => {
       )
     );
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+    expect(sigDialog.getByRole("button", { name: "Sign and approve plan" })).toHaveProperty("disabled", true);
     expect(requests).toHaveLength(1);
   });
 
@@ -657,12 +661,12 @@ describe("Monitoring Plan regulated actions characterization", () => {
     await user.type(reason, " abcde ");
     expect(screen.getByRole("button", { name: "Continue to sign" })).toHaveProperty("disabled", false);
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve equipment plan$/ }));
     await waitFor(() =>
-      expect(sigDialog.getByRole("alert").textContent).toBe("Equipment plan approved (server)")
+      expect(sigDialog.getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningEquipment plan approved (server)")
     );
     await user.type(sigDialog.getByLabelText(/^Password/), "eq-pass");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and approve plan" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -672,13 +676,13 @@ describe("Monitoring Plan regulated actions characterization", () => {
       body: { password: "eq-pass", reason: "abcde" }
     });
     expect(requests[0].headers["If-Match"]).toBeUndefined();
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /^Electronic signature\s*Approve equipment plan$/ })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(onApproved).not.toHaveBeenCalled();
 
     writes[0](200, { data: { ...eqDraft, status: "Approved" } });
     await waitFor(() => expect(onApproved).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Electronic signature\s*Approve equipment plan$/ })).toBeNull());
   });
 
   it("GMP DEFECT (pinned): a skipped occurrence shows one signer and no signature meaning", async () => {
@@ -766,7 +770,7 @@ describe("Monitoring Plan regulated actions characterization", () => {
       meanings: {
         MonitoringPlanApproved: "Monitoring plan approved (server)",
         MonitoringOccurrenceSkipped: "Monitoring occurrence skipped (server)",
-        MonitoringOccurrenceWindowChanged: "Monitoring occurrence window changed (server)"
+        MonitoringOccurrenceWindowChangeRequested: "Monitoring occurrence window change requested (server)"
       },
       sections: [{ sectionId: 1, sectionCode: "MICRO", sectionName: "Microbiology" }],
       yearSummary: { year: 2026, months: [
@@ -801,12 +805,16 @@ describe("Monitoring Plan regulated actions characterization", () => {
     await user.type(screen.getByRole("textbox", { name: /Reason/i }), " abcde ");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
 
-    let sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    let sigDialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Skip monitoring occurrence$/ }));
     await waitFor(() =>
-      expect(sigDialog.getByRole("alert").textContent).toBe("Monitoring occurrence skipped (server)")
+      expect(signedSentence(sigDialog)).toBe("Monitoring occurrence skipped (server)")
     );
+    const skipFact = (label: string) => sigDialog.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+    expect(skipFact("Sampling point")).toBe("SP-206");
+    expect(skipFact("Reason")).toBe("abcde");
+    expect(sigDialog.getByRole("button", { name: "Sign and skip" }).className).toContain("colorError");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and skip" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -815,7 +823,7 @@ describe("Monitoring Plan regulated actions characterization", () => {
       headers: { ...standardHeaders, "If-Match": "42" },
       body: { reason: "abcde", password: "head-pass" }
     });
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /^Electronic signature\s*Skip monitoring occurrence$/ })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
 
     writes[0](400, refusal("Monitoring.OccurrenceTestStartedCannotSkip", "A test has already been started for this occurrence, so it cannot be skipped."));
@@ -831,7 +839,7 @@ describe("Monitoring Plan regulated actions characterization", () => {
 
     await user.click(sigDialog.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull()
+      expect(screen.queryByRole("dialog", { name: /^Electronic signature\s*Skip monitoring occurrence$/ })).toBeNull()
     );
     await user.click(screen.getByRole("button", { name: "Back" }));
     await user.click(screen.getByRole("button", { name: "Change window" }));
@@ -845,14 +853,18 @@ describe("Monitoring Plan regulated actions characterization", () => {
     await user.type(screen.getByRole("textbox", { name: /Reason/i }), " abcde ");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
 
-    sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    sigDialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Change monitoring window$/ }));
     await waitFor(() =>
-      expect(sigDialog.getByRole("alert").textContent).toBe("Monitoring occurrence window changed (server)")
+      expect(signedSentence(sigDialog)).toBe("Monitoring occurrence window change requested (server)")
     );
+    const windowFact = (label: string) => sigDialog.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+    expect(windowFact("Target date")).toBe("30 Nov 2026 → 30 Nov 2026");
+    expect(windowFact("Window end")).toMatch(/ → 05 Dec 2026$/);
+    expect(windowFact("Reason")).toBe("abcde");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    await user.type(sigDialog.getByRole("textbox", { name: /^Second signer username/i }), "approver.two");
-    await user.type(sigDialog.getByLabelText(/^Second signer password/), "two-pass");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    expect(sigDialog.queryByRole("textbox", { name: /^Second signer username/i })).toBeNull();
+    expect(sigDialog.queryByLabelText(/^Second signer password/)).toBeNull();
+    await user.click(sigDialog.getByRole("button", { name: "Sign and send for approval" }));
 
     await waitFor(() => expect(requests).toHaveLength(2));
     expect(requests[1]).toStrictEqual({
@@ -862,22 +874,28 @@ describe("Monitoring Plan regulated actions characterization", () => {
       body: {
         reason: "abcde",
         password: "head-pass",
-        secondSignerUsername: "approver.two",
-        secondSignerPassword: "two-pass",
         newTargetDate: "2026-11-30",
         newWindowEnd: "2026-12-05"
       }
     });
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /^Electronic signature\s*Change monitoring window$/ })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
     expect(screen.queryByText(/2026-12-06/)).toBeNull();
 
-    writes[1](200, { data: serverUpdatedDetail.summary });
+    writes[1](202, {
+      data: {
+        status: "Waiting",
+        requestId: 115,
+        deliveryWarning: null,
+        request: { id: 115, version: 1, kind: "MonitoringWindowChange", status: "Waiting", requiredSigner: "MonitoringApprover" }
+      }
+    });
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull()
+      expect(screen.queryByRole("dialog", { name: /^Electronic signature\s*Change monitoring window$/ })).toBeNull()
     );
-    // Server-returned windowEnd ("2026-12-06") differs from client-submitted ("2026-12-05") and renders on page + reopened dialog.
-    expect(await screen.findByText(/2026-12-06/)).toBeTruthy();
+    expect(await screen.findByText(/Sent for signature\. Nothing has changed yet\./)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await user.click(screen.getByRole("button", { name: /SP-206/ }));
     const reopened = within(await screen.findByRole("dialog"));
     expect(await reopened.findByText("2026-11-29")).toBeTruthy();
@@ -895,10 +913,10 @@ describe("Monitoring Plan regulated actions characterization", () => {
     await user.click(screen.getByRole("tab", { name: "Plan" }));
     await user.type(await screen.findByRole("textbox", { name: "Reason for the revision" }), "Later plan");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
-    const approval = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-    expect(approval.getByRole("alert").textContent).toContain("Monitoring plan approved (server)");
+    const approval = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve monitoring plan$/ }));
+    expect(approval.getByText("Signature meaning").parentElement?.textContent).toContain("Monitoring plan approved (server)");
     await user.type(approval.getByLabelText(/^Password/), "head-pass");
-    await user.click(approval.getByRole("button", { name: "Sign" }));
+    await user.click(approval.getByRole("button", { name: "Sign and approve plan" }));
     await waitFor(() => expect(requests).toHaveLength(3));
     expect(requests[2]).toStrictEqual({
       method: "post",
@@ -908,9 +926,9 @@ describe("Monitoring Plan regulated actions characterization", () => {
     });
     // Let the dialog leave transition settle if an implementation closes it early.
     await act(async () => { await vi.advanceTimersByTimeAsync(300); });
-    const pendingApproval = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+    const pendingApproval = within(screen.getByRole("dialog", { name: /^Electronic signature\s*Approve monitoring plan$/ }));
     expect(pendingApproval.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
-    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).not.toContain(
+    expect(screen.queryAllByRole("alert").map((alert) => alert.textContent)).not.toContain(
       "The 2026 plan is approved (revision 2, 8 occurrences)."
     );
 
@@ -920,7 +938,7 @@ describe("Monitoring Plan regulated actions characterization", () => {
     revisions[0] = approvedLater;
     revisions.pop();
     writes[2](200, { data: approvedLater });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Electronic signature\s*Approve monitoring plan$/ })).toBeNull());
     await waitFor(() => expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toContain(
       "The 2026 plan is approved (revision 2, 8 occurrences)."
     ));
@@ -952,7 +970,7 @@ describe("Monitoring Plan regulated actions characterization", () => {
   it("GMP QUESTION: unsigned scan opens GMP deviations; close prevents mixed kinds, enforces 5-char reason + dual signature, sends exact payload, and keeps refusal after 60s", async () => {
     useRefusalClock();
     const { requests, writes } = setupAdapter({
-      meanings: { MonitoringDeviationClosed: "Monitoring deviation closed (server)" },
+      meanings: { MonitoringDeviationClosureRequested: "Monitoring deviation closure requested (server)" },
       deviations: openDeviations()
     });
     const user = makeUser();
@@ -1000,14 +1018,14 @@ describe("Monitoring Plan regulated actions characterization", () => {
     await user.type(reason, " abcde ");
     await user.click(closeDialog.getByRole("button", { name: "Continue to sign" }));
 
-    const sigDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Close monitoring deviations$/ }));
     await waitFor(() =>
-      expect(sigDialog.getByRole("alert").textContent).toBe("Monitoring deviation closed (server)")
+      expect(signedSentence(sigDialog)).toBe("Monitoring deviation closure requested (server)")
     );
     await user.type(sigDialog.getByLabelText(/^Password/), "head-pass");
-    await user.type(sigDialog.getByRole("textbox", { name: /^Second signer username/i }), "hana.head");
-    await user.type(sigDialog.getByLabelText(/^Second signer password/), "qa-pass");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    expect(sigDialog.queryByRole("textbox", { name: /^Second signer username/i })).toBeNull();
+    expect(sigDialog.queryByLabelText(/^Second signer password/)).toBeNull();
+    await user.click(sigDialog.getByRole("button", { name: "Sign and send for approval" }));
 
     await waitFor(() => expect(requests).toHaveLength(2));
     expect(requests[1]).toStrictEqual({
@@ -1015,24 +1033,21 @@ describe("Monitoring Plan regulated actions characterization", () => {
       url: "/monitoring-deviations/close",
       headers: standardHeaders,
       body: {
-        deviationIds: [502],
+        deviations: [{ id: 502, version: 1 }],
         closure: "Investigated",
         reason: "abcde",
-        password: "head-pass",
-        secondSignerUsername: "hana.head",
-        secondSignerPassword: "qa-pass"
+        password: "head-pass"
       }
     });
     expect(requests[1].headers["If-Match"]).toBeUndefined();
-    expect(screen.getByRole("dialog", { name: "Electronic Signature" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /^Electronic signature\s*Close monitoring deviations$/ })).toBeTruthy();
     expect(sigDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
 
-    writes[1](400, refusal("Monitoring.SecondSignerMustBeDifferent", "The second signature must come from a different person."));
-    expect(await sigDialog.findByText("The second signature must come from a different person.")).toBeTruthy();
+    writes[1](400, refusal("SignatureRequest.PasswordRequired", "Your password is required to sign."));
+    expect(await sigDialog.findByText("Your password is required to sign.")).toBeTruthy();
     expect(sigDialog.getByLabelText(/^Password/)).toHaveProperty("value", "");
-    expect(sigDialog.getByLabelText(/^Second signer password/)).toHaveProperty("value", "");
     await advanceSixtySeconds();
-    expect(sigDialog.getByText("The second signature must come from a different person.")).toBeTruthy();
+    expect(sigDialog.getByText("Your password is required to sign.")).toBeTruthy();
     expect(requests).toHaveLength(2);
   });
 
@@ -1040,8 +1055,8 @@ describe("Monitoring Plan regulated actions characterization", () => {
     { action: "monitoring approval", entry: "MonitoringPlanApproved" },
     { action: "equipment approval", entry: "EquipmentPlanApproved" },
     { action: "skip", entry: "MonitoringOccurrenceSkipped", occurrenceId: 17 },
-    { action: "change window", entry: "MonitoringOccurrenceWindowChanged", occurrenceId: 18 },
-    { action: "close deviation", entry: "MonitoringDeviationClosed" }
+    { action: "change window", entry: "MonitoringOccurrenceWindowChangeRequested", occurrenceId: 18 },
+    { action: "close deviation", entry: "MonitoringDeviationClosureRequested" }
   ] as const)("$action blocks Sign when $entry settles blank", async (scenario) => {
     const planDraft = {
       id: 81, version: 1, year: 2026, revisionNumber: 1, status: "Draft" as const,
@@ -1080,18 +1095,26 @@ describe("Monitoring Plan regulated actions characterization", () => {
     }
     await user.click(await screen.findByRole("button", { name: "Continue to sign" }));
 
-    const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const sigDialogName = scenario.action === "monitoring approval"
+      ? /^Electronic signature\s*Approve monitoring plan$/
+      : scenario.action === "equipment approval"
+        ? /^Electronic signature\s*Approve equipment plan$/
+        : scenario.action === "skip"
+          ? /^Electronic signature\s*Skip monitoring occurrence$/
+          : scenario.action === "change window"
+            ? /^Electronic signature\s*Change monitoring window$/
+            : /^Electronic signature\s*Close monitoring deviations$/;
+    const signButtonName = (scenario.action === "monitoring approval" || scenario.action === "equipment approval")
+      ? "Sign and approve plan"
+      : scenario.action === "skip" ? "Sign and skip" : "Sign and send for approval";
+    const signature = within(await screen.findByRole("dialog", { name: sigDialogName }));
     await waitFor(() => expect(deferredMeanings).toHaveLength(1));
     await act(async () => deferredMeanings[0]({ [scenario.entry]: "  " }));
     await user.type(signature.getByLabelText(/^Password/), "head-pass");
-    if (scenario.action === "change window" || scenario.action === "close deviation") {
-      await user.type(signature.getByRole("textbox", { name: /^Second signer username/i }), "approver.two");
-      await user.type(signature.getByLabelText(/^Second signer password/), "two-pass");
-    }
-    expect(signature.getByRole("alert").textContent).toContain(
+    expect(signature.getByText("Signature meaning").nextElementSibling?.textContent).toContain(
       "The recorded signature statement is unavailable. Close and reload before signing."
     );
-    expect(signature.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+    expect(signature.getByRole("button", { name: signButtonName })).toHaveProperty("disabled", true);
     expect(requests).toEqual([]);
   });
 

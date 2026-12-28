@@ -1,5 +1,4 @@
-import { Box, Paper, Typography, useTheme } from "@mui/material";
-import { brandColors } from "../../../theme";
+import { Box, Typography } from "@mui/material";
 import { SampleCategory } from "../types/reportingTypes";
 import { clickable } from "../../../utils/clickable";
 import { useTranslation } from "../../../i18n";
@@ -35,7 +34,6 @@ export function QuickReportsTiles({
   onReferenceStrainsReport
 }: QuickReportsTilesProps) {
   const { t } = useTranslation("reports");
-  const theme = useTheme();
 
   const handleClick = (tile: Tile) => {
     if (tile.type === "mediaGpt") {
@@ -50,25 +48,25 @@ export function QuickReportsTiles({
   };
 
   return (
-    <Paper sx={{ p: 2 }}>
-      <Typography sx={{ fontSize: 13, fontWeight: 700, color: theme.palette.primary.main, mb: 1.25 }}>{t("quickReports.title")}</Typography>
-      <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1 }}>
-        {TILES.map((tile) => (
-          <Box
-            key={tile.key}
-            onClick={() => handleClick(tile)}
-            sx={{
-              p: 1.25, borderRadius: 1.5, border: "1px solid", borderColor: "divider", textAlign: "center",
-              fontSize: 12, fontWeight: 600, color: brandColors.sectionTitle,
-              cursor: "pointer", bgcolor: "transparent",
-              "&:hover": { bgcolor: brandColors.causeBadgeBg }
-            }}
-            {...clickable(() => handleClick(tile))}
-          >
-            {t(`quickReports.${tile.key}`)}
-          </Box>
-        ))}
-      </Box>
-    </Paper>
+    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.75 }}>
+      <Typography component="span" sx={{ fontSize: 12, fontWeight: 700, color: "text.secondary", mr: 0.5, whiteSpace: "nowrap" }}>
+        {t("quickReports.title")}
+      </Typography>
+      {TILES.map((tile) => (
+        <Box
+          key={tile.key}
+          onClick={() => handleClick(tile)}
+          sx={{
+            px: 1.25, py: 0.5, borderRadius: 1.5, border: "1px solid", borderColor: "divider", textAlign: "center",
+            fontSize: 12, fontWeight: 600, color: "primary.main", whiteSpace: "nowrap",
+            cursor: "pointer", bgcolor: "transparent",
+            "&:hover": { bgcolor: "action.hover" }
+          }}
+          {...clickable(() => handleClick(tile))}
+        >
+          {t(`quickReports.${tile.key}`)}
+        </Box>
+      ))}
+    </Box>
   );
 }

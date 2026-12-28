@@ -399,7 +399,7 @@ public class VoidedSampleReadOnlyPostgresTests(PostgresTestFixture fixture)
         Assert.Equal(MessageCodes.SampleClosedForChanges, take.Code);
 
         var customer = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            new MicroLIMS.Application.Services.PublicApi.SampleCustomerService(db, scope, TestServiceFactory.PostDecisionCorrectionGate(db))
+            new MicroLIMS.Application.Services.PublicApi.SampleCustomerService(db, scope)
                 .ChangeAsync(w.SampleId, new(null, "Wrong customer"), w.Head.Id, null));
         Assert.Equal(MessageCodes.SampleClosedForChanges, customer.Code);
     }
@@ -508,7 +508,7 @@ public class VoidedSampleReadOnlyPostgresTests(PostgresTestFixture fixture)
             await using var db = fixture.CreateDbContext();
             var scope = new UserSectionScopeService(db);
             var change = Task.Run(async () => await Assert.ThrowsAnyAsync<Exception>(() =>
-                new MicroLIMS.Application.Services.PublicApi.SampleCustomerService(db, scope, TestServiceFactory.PostDecisionCorrectionGate(db))
+                new MicroLIMS.Application.Services.PublicApi.SampleCustomerService(db, scope)
                     .ChangeAsync(w.SampleId, new(null, "Wrong customer"), w.Head.Id, null)));
             await Task.Delay(500);
             await holder.Database.CurrentTransaction!.RollbackAsync(); // the recorder lets go: the void goes on and commits

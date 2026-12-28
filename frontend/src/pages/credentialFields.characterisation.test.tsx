@@ -115,18 +115,18 @@ it("pins administrator password recovery: new and confirm new-password with reve
     ...base, type: "password", autocomplete: "new-password", label: "Confirm New Password",
   });
   const confirm = () => screen.getByLabelText(/^Confirm New Password/) as HTMLInputElement;
-  await user.click(screen.getByRole("button", { name: "Show new password" }));
+  await user.click(screen.getByRole("button", { name: "Show New Password" }));
   expect(next().getAttribute("type")).toBe("text");
   expect(next().getAttribute("autocomplete")).toBe("new-password");
-  await user.click(screen.getByRole("button", { name: "Hide new password" }));
+  await user.click(screen.getByRole("button", { name: "Show New Password" }));
   expect(next().getAttribute("type")).toBe("password");
   expect(next().getAttribute("autocomplete")).toBe("new-password");
   // The confirm field has its own toggle.
-  await user.click(screen.getByRole("button", { name: "Show confirm password" }));
+  await user.click(screen.getByRole("button", { name: "Show Confirm New Password" }));
   expect(confirm().getAttribute("type")).toBe("text");
   expect(confirm().getAttribute("autocomplete")).toBe("new-password");
   expect(next().getAttribute("type")).toBe("password");
-  await user.click(screen.getByRole("button", { name: "Hide confirm password" }));
+  await user.click(screen.getByRole("button", { name: "Show Confirm New Password" }));
   expect(confirm().getAttribute("type")).toBe("password");
   expect(confirm().getAttribute("autocomplete")).toBe("new-password");
 });

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, waitFor, act, cleanup } from "@testing-library/react";
+import { reportClientError } from "../services/errorReporter";
 import { useTestDefinitions, type TestDefinitionOption } from "./useTestDefinitions";
 
 const api = vi.hoisted(() => ({
@@ -12,6 +13,7 @@ vi.mock("../services/masterDataOptions", async (importOriginal) => {
   return { ...actual, masterDataOptions: { ...actual.masterDataOptions, ...api } };
 });
 
+vi.mock("../services/errorReporter", () => ({ reportClientError: vi.fn() }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const testRow = (version: number): TestDefinitionOption => ({
@@ -45,5 +47,15 @@ describe("useTestDefinitions setActive (freeze / unfreeze)", () => {
 
     expect(api.freezeTestDefinition).toHaveBeenCalledWith(20, 7);
     expect(api.unfreezeTestDefinition).toHaveBeenCalledWith(20, 8);
+  });
+});
+
+describe("useTestDefinitions load failure", () => {
+  it("reports it once to the client error reporter", async () => {
+    const failure = new Error("down");
+    api.getTestDefinitions.mockRejectedValue(failure);
+    const { result } = renderHook(() => useTestDefinitions());
+    await waitFor(() => expect(result.current.error).toBe(true));
+    expect(reportClientError).toHaveBeenCalledExactlyOnceWith({ error: failure, source: "unhandledRejection" });
   });
 });

@@ -1,7 +1,7 @@
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError } from "axios";
 import { TitrationPanel } from "./TitrationPanel";
@@ -183,10 +183,11 @@ describe("TitrationPanel", () => {
     await userEvent.type(screen.getByLabelText("Rep 2 Titrant volume (mL)"), "10.1");
 
     await userEvent.click(screen.getByRole("button", { name: /Sign and record result/ }));
-    expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I entered these titration measurements and am recording this test result.").closest('[role="alert"]')).toBeNull();
+    expect(await screen.findByText("Recorded ResultRecorded")).toBeTruthy();
+    expect(screen.queryByText("I entered these titration measurements and am recording this test result.")).toBeNull();
+    expect(screen.getByText("121 mg / 10.1 mL", { exact: false })).toBeTruthy();
     await userEvent.type(await screen.findByLabelText(/Password/), "pw");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign and record" }));
 
     await waitFor(() => expect(recordTitrationResult).toHaveBeenCalledTimes(1));
     const [orderId, payload] = recordTitrationResult.mock.calls[0];
@@ -226,7 +227,7 @@ describe("TitrationPanel", () => {
     }
     await userEvent.click(screen.getByRole("button", { name: /Sign and record result/ }));
     await userEvent.type(await screen.findByLabelText(/Password/), "pw");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign and record" }));
     expect(await screen.findByText("Titrant factor is Due.")).toBeTruthy();
   });
 
@@ -276,14 +277,16 @@ describe("TitrationPanel", () => {
 
     // Click submit and verify signature statement
     await userEvent.click(submitBtn);
+    const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
     expect(
-      screen.getByText("Your signature records the result and your acknowledgement of the due titrant.")
+      sig.getByText("Your signature also records your acknowledgement of the due titrant.")
     ).toBeTruthy();
+    expect(sig.getByText(validJustification)).toBeTruthy();
 
     // Confirm signature
-    expect((await screen.findByText("Recorded ResultRecorded; Recorded TitrantDueAcknowledged")).closest('[role="alert"]')).toBeTruthy();
+    expect(await sig.findByText("Recorded ResultRecorded; Recorded TitrantDueAcknowledged")).toBeTruthy();
     await userEvent.type(await screen.findByLabelText(/Password/), "pw");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign and record" }));
 
     await waitFor(() => expect(recordTitrationResult).toHaveBeenCalledTimes(1));
     const [orderId, payload] = recordTitrationResult.mock.calls[0];
@@ -331,11 +334,11 @@ describe("TitrationPanel", () => {
 
     await userEvent.click(submitBtn);
     expect(
-      screen.getByText("Your signature records the result and your acknowledgement of the due titrant.")
+      screen.getByText("Your signature also records your acknowledgement of the due titrant.")
     ).toBeTruthy();
 
     await userEvent.type(await screen.findByLabelText(/Password/), "pw");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign and record" }));
 
     await waitFor(() => expect(recordTitrationResult).toHaveBeenCalledTimes(1));
     const [, payload] = recordTitrationResult.mock.calls[0];

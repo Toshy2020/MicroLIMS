@@ -193,6 +193,13 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   ExpiringSoon: "action",
   NotQualified: "pending",
 
+  // Stock lot use status (server MaterialUseStatus). Expired and Rejected are mapped above.
+  ReadyToUse: "notDetected",
+  Low: "inconclusive",
+  WaitingForRelease: "action",
+  CertificateMissing: "action",
+  UsedUp: "pending",
+
   // Audit trail review & finding states.
   Signed: "notDetected",
   NoFindings: "notDetected",
@@ -230,6 +237,7 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   // ERP inbox/outbox message delivery states (Received, Pending, Failed, Active, Inactive are mapped above).
   Processed: "notDetected",
   Refused: "detected",
+  Outdated: "inconclusive",
   Sending: "info",
   Delivered: "notDetected",
   Held: "inconclusive",
@@ -265,7 +273,26 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   // prior entry. Kept at "pending" so their colour stays unchanged.
   Idle: "pending",
   ResultRecorded: "pending",
-  "Ready: Transfer": "pending"
+  "Ready: Transfer": "pending",
+
+  // Background job outcomes, integration agent states, webhook pause,
+  // directory link import preview outcomes, and error monitoring severities.
+  Succeeded: "notDetected",
+  Skipped: "pending",
+  Online: "notDetected",
+  Late: "inconclusive",
+  Offline: "detected",
+  "Never seen": "inconclusive",
+  Revoked: "detected",
+  Paused: "action",
+  Ok: "notDetected",
+  UnknownUser: "detected",
+  Duplicate: "action",
+  AlreadyLinked: "inconclusive",
+  Info: "info",
+  Warning: "inconclusive",
+  Error: "action",
+  Critical: "detected"
 };
 
 // Exceptions where the tone's default icon shape would misstate what the word
@@ -279,6 +306,7 @@ export const STATUS_SHAPE: Record<string, StatusShape> = {
   Confirmed: "alarm",
   AdverseTrend: "alarm",
   ObsolescenceRecommended: "alarm",
+  Critical: "alarm",
 
   // waiting (clock) — note Inconclusive intentionally stays "warning"
   Overdue: "waiting",
@@ -305,6 +333,8 @@ export const STATUS_SHAPE: Record<string, StatusShape> = {
   PendingConfirmation: "waiting",
   ResultRecorded: "waiting",
   "Ready: Transfer": "waiting",
+  "Never seen": "waiting",
+  Paused: "waiting",
 
   // info (info circle)
   Reviewed: "info",
@@ -342,17 +372,23 @@ export const STATUS_SHAPE: Record<string, StatusShape> = {
   Invalidated: "ended",
   Superseded: "ended",
   Withdrawn: "ended",
+  Outdated: "ended",
   Voided: "ended",
   Void: "ended",
+  UsedUp: "ended",
+  WaitingForRelease: "waiting",
   Cancelled: "ended",
   Obsolete: "ended",
   Discontinued: "ended",
   Idle: "ended",
+  Skipped: "ended",
+  Revoked: "ended",
 
   // failed (cross circle; grey tone stays)
   QuarantineFailed: "failed",
   NonConform: "failed",
   Fails: "failed",
+  Error: "failed",
 
   // done (tick circle; grey tone stays)
   Conform: "done"
@@ -521,8 +557,14 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   RequiresReview: "statuses.RequiresReview",
   Unresolved: "statuses.Unresolved",
   Withdrawn: "statuses.Withdrawn",
+  Outdated: "statuses.Outdated",
   ExpiringSoon: "statuses.ExpiringSoon",
   NotQualified: "statuses.NotQualified",
+  ReadyToUse: "statuses.ReadyToUse",
+  Low: "statuses.Low",
+  WaitingForRelease: "statuses.WaitingForRelease",
+  CertificateMissing: "statuses.CertificateMissing",
+  UsedUp: "statuses.UsedUp",
   Signed: "statuses.Signed",
   NoFindings: "statuses.NoFindings",
   FindingsRecorded: "statuses.FindingsRecorded",
@@ -559,7 +601,23 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   NeedsReview: "statuses.NeedsReview",
   Alert: "statuses.Alert",
   Action: "statuses.Action",
-  AdverseTrend: "statuses.AdverseTrend"
+  AdverseTrend: "statuses.AdverseTrend",
+  Succeeded: "statuses.Succeeded",
+  Skipped: "statuses.Skipped",
+  Online: "statuses.Online",
+  Late: "statuses.Late",
+  Offline: "statuses.Offline",
+  "Never seen": "statuses.NeverSeen",
+  Revoked: "statuses.Revoked",
+  Paused: "statuses.Paused",
+  Ok: "statuses.Ok",
+  UnknownUser: "statuses.UnknownUser",
+  Duplicate: "statuses.Duplicate",
+  AlreadyLinked: "statuses.AlreadyLinked",
+  Info: "statuses.Info",
+  Warning: "statuses.Warning",
+  Error: "statuses.Error",
+  Critical: "statuses.Critical"
 };
 
 export function statusLabel(status: string, t?: TFunction): string {

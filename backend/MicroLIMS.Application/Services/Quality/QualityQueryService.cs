@@ -192,7 +192,7 @@ public sealed class QualityQueryService(
             s.SignedAtUtc,
             FormatUtcWithZone(s.SignedAtUtc),
             s.Meaning,
-            ReportVocabulary.SignatureMeaning(s.Meaning),
+            ReportVocabulary.SignatureMeaning(s.Meaning, nameof(QualityRecord)),
             s.Comment)).ToList();
 
         var status = ResolveStatusString(row.IsCancelled, row.Deviation?.Status, row.Capa?.Status,

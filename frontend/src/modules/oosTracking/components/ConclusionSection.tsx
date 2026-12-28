@@ -20,6 +20,7 @@ import { useTranslation } from "../../../i18n";
 import { SectionTitle } from "../../../components/SectionTitle";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import type {
   CloseExcursionRequest,
   ConcludeRequest,
@@ -46,8 +47,7 @@ export function ConclusionSection({
   onReopen,
   onCloseExcursion
 }: ConclusionSectionProps) {
-  const { t, i18n } = useTranslation("oosTracking");
-  const tEn = i18n.getFixedT("en", "oosTracking");
+  const { t } = useTranslation("oosTracking");
   const isExcursion = detail.kind === "Excursion";
   const awaitingRetest = detail.status === "AwaitingRetest";
 
@@ -62,6 +62,14 @@ export function ConclusionSection({
     null
   );
   const [reopenReason, setReopenReason] = useState("");
+  const meaningCode = signMode === "excursion"
+    ? "ExcursionReviewClosed"
+    : signMode === "reopen"
+      ? "OosInvestigationReopened"
+      : signMode === "conclude"
+        ? "OosInvestigationConcluded"
+        : null;
+  const meaning = useSignatureMeaning(meaningCode);
 
   const activeCategories = categories.filter((c) => c.isActive);
   const selectedCategory = activeCategories.find((c) => c.id === causeCategoryId);
@@ -375,20 +383,71 @@ export function ConclusionSection({
 
       <SignatureDialog
         open={signMode !== null}
-        meaningStatement={
+        stepName={
           signMode === "excursion"
-            ? tEn("conclusion.excursionMeaning")
+            ? t("signature.excursionStep")
             : signMode === "reopen"
-              ? tEn("conclusion.reopenMeaning")
-              : tEn("conclusion.concludedMeaning")
+              ? t("signature.reopenStep")
+              : t("signature.concludeStep")
         }
-        meaningStatementTranslation={
+        confirmLabel={
           signMode === "excursion"
-            ? t("conclusion.excursionMeaning")
+            ? t("signature.excursionConfirm")
             : signMode === "reopen"
-              ? t("conclusion.reopenMeaning")
-              : t("conclusion.concludedMeaning")
+              ? t("signature.reopenConfirm")
+              : t("signature.concludeConfirm")
         }
+        details={
+          signMode === "excursion"
+            ? {
+                facts: [
+                  { label: t("signature.investigation"), value: detail.number },
+                  { label: t("investigation.header.sample"), value: detail.sampleReferenceNumber },
+                  { label: t("signature.item"), value: detail.sampleDisplayName },
+                  ...(selectedCategory ? [{ label: t("conclusion.causeCategoryLabel"), value: selectedCategory.name }] : []),
+                  ...(causeDescription.trim() ? [{ label: t("conclusion.causeDescriptionLabel"), value: causeDescription.trim() }] : [])
+                ],
+                ...(actionTaken.trim() ? { reason: { label: t("conclusion.actionTakenLabel"), value: actionTaken.trim() } } : {})
+              }
+            : signMode === "reopen"
+              ? {
+                  facts: [
+                    { label: t("signature.investigation"), value: detail.number },
+                    { label: t("investigation.header.sample"), value: detail.sampleReferenceNumber },
+                    { label: t("signature.item"), value: detail.sampleDisplayName },
+                    ...(detail.conclusion
+                      ? [{ label: t("signature.previousConclusion"), value: t(`statuses.${detail.conclusion}`, { ns: "common" }) }]
+                      : [])
+                  ],
+                  ...(reopenReason.trim() ? { reason: { label: t("conclusion.reopenReasonLabel"), value: reopenReason.trim() } } : {})
+                }
+              : {
+                  facts: [
+                    { label: t("signature.investigation"), value: detail.number },
+                    { label: t("investigation.header.sample"), value: detail.sampleReferenceNumber },
+                    { label: t("signature.item"), value: detail.sampleDisplayName },
+                    {
+                      label: t("conclusion.decisionLabel"),
+                      value: effectiveConclusion === "Confirmed" ? t("conclusion.confirmed") : t("conclusion.invalidated")
+                    },
+                    ...(awaitingRetest
+                      ? [
+                          ...(detail.phaseOneCauseCategoryName
+                            ? [{ label: t("conclusion.causeCategoryLabel"), value: detail.phaseOneCauseCategoryName }]
+                            : []),
+                          ...(detail.phaseOneCauseDescription
+                            ? [{ label: t("conclusion.causeDescriptionLabel"), value: detail.phaseOneCauseDescription }]
+                            : [])
+                        ]
+                      : [
+                          ...(selectedCategory ? [{ label: t("conclusion.causeCategoryLabel"), value: selectedCategory.name }] : []),
+                          ...(causeDescription.trim() ? [{ label: t("conclusion.causeDescriptionLabel"), value: causeDescription.trim() }] : [])
+                        ])
+                  ],
+                  ...(summary.trim() ? { reason: { label: t("conclusion.summaryLabel"), value: summary.trim() } } : {})
+                }
+        }
+        meaningStatement={meaning.text ?? ""}
         onCancel={() => setSignMode(null)}
         onConfirm={handleConfirm}
       />

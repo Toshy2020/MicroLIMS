@@ -165,6 +165,7 @@ export const QualificationDetailDrawer: React.FC<QualificationDetailDrawerProps>
           actionType={signOffAction}
           qualificationId={qualification.id}
           qualificationCode={qualification.code}
+          qualification={qualification}
           onClose={() => setSignOffAction(null)}
           onSuccess={handleSignOffSuccess}
         />

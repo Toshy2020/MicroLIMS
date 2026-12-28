@@ -118,6 +118,7 @@ public class ControlChartServiceTests
 
         Assert.Equal(Counts, result.Points.Select(p => p.Value));
         Assert.Equal(Counts.Length, result.Statistics.Count);
+        Assert.Equal(result.Statistics.MovingRangeOutsideLimits, result.Points.Select(p => p.MovingRangeOutsideLimits));
         var target = Assert.Single(result.LimitTargets);
         Assert.Equal(config.Id, target.ConfigurationId);
         Assert.Equal("Production · Grade C", target.Detail);
@@ -126,6 +127,26 @@ public class ControlChartServiceTests
         Assert.Equal(50, result.Statistics.Capability.Usl);
         Assert.NotNull(result.Statistics.Capability.Cpk);
         Assert.NotEmpty(result.Monthly);
+    }
+
+    [Fact]
+    public async Task GetChart_MovingRangeOutsideLimits_ReflectsCalculatorFlag()
+    {
+        var db = NewDb();
+        await SeedRoomAsync(db);
+        // Calculation window MRs are small, then an OOS spike creates a moving range well above MR UCL.
+        await SeedResultsAsync(db, "Filling Room", "EM_TAMC", SampleCategory.EnvironmentalMonitoring,
+            1, 2, 1, 2, 1, 2, 100);
+        var spike = await db.ResultRecords.SingleAsync(r => r.NumericValue == 100);
+        spike.ResultLevel = ResultLevel.OutOfSpecification;
+        await db.SaveChangesAsync();
+
+        var result = await NewService(db).GetChartAsync(Query());
+
+        Assert.False(result.Points[0].MovingRangeOutsideLimits);
+        Assert.False(result.Points[1].MovingRangeOutsideLimits);
+        Assert.True(result.Points[^1].MovingRangeOutsideLimits);
+        Assert.Equal(result.Statistics.MovingRangeOutsideLimits, result.Points.Select(p => p.MovingRangeOutsideLimits));
     }
 
     [Fact]

@@ -75,8 +75,8 @@ export function ApprovalSignaturesCard({
   approvalAvailability: ActionAvailability;
   comment: string;
   setComment: (c: string) => void;
-  decision: SampleApprovalDecision;
-  setDecision: (d: SampleApprovalDecision) => void;
+  decision: SampleApprovalDecision | "";
+  setDecision: (d: SampleApprovalDecision | "") => void;
   certificateRemarks: string;
   setCertificateRemarks: (r: string) => void;
   selectedTestOrderIds: number[];
@@ -134,6 +134,7 @@ export function ApprovalSignaturesCard({
   const isRetestDecision = decision === "RetestRetainedSample" || decision === "NewSampleRequest";
   const sectionChosen = approvableSections.length <= 1 || approvalSectionId !== "";
   const decisionValid =
+    decision !== "" &&
     sectionChosen &&
     (!isRetestDecision ||
       (selectedTestOrderIds.length > 0 &&
@@ -222,7 +223,7 @@ export function ApprovalSignaturesCard({
   const approveEntry = approvalAvailability.get("approval.approve");
   const rejectEntry = approvalAvailability.get("approval.reject");
   const activeEntry =
-    approvalAvailability.get(DECISION_ACTION[decision]) ??
+    (decision ? approvalAvailability.get(DECISION_ACTION[decision]) : null) ??
     (approveEntry && !approveEntry.allowed ? approveEntry : rejectEntry);
   const approvalBlockedReason =
     activeEntry && !activeEntry.allowed ? (activeEntry.reason ?? null) : null;
@@ -682,20 +683,31 @@ export function ApprovalSignaturesCard({
             </Alert>
           )}
 
-          <GatedAction
-            action={DECISION_ACTION[decision]}
-            availability={approvalAvailability}
-          >
+          {decision ? (
+            <GatedAction
+              action={DECISION_ACTION[decision]}
+              availability={approvalAvailability}
+            >
+              <Button
+                variant="contained"
+                color="primary"
+                fullWidth
+                disabled={!decisionValid}
+                onClick={onApproveClick}
+              >
+                {t("sampleSummary.approval.submitDecision")}
+              </Button>
+            </GatedAction>
+          ) : (
             <Button
               variant="contained"
               color="primary"
               fullWidth
-              disabled={!decisionValid}
-              onClick={onApproveClick}
+              disabled
             >
               {t("sampleSummary.approval.submitDecision")}
             </Button>
-          </GatedAction>
+          )}
         </Box>
       )}
 

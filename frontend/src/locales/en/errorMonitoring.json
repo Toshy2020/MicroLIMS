@@ -4,6 +4,7 @@
     "subtitle": "Technical incidents captured from the application, the API and the database. Operational data only - this is not part of the GxP record."
   },
   "filters": {
+    "region": "Incident filters",
     "severity": "Severity",
     "source": "Source",
     "status": "Status",
@@ -16,6 +17,9 @@
     "exportCsv": "Export CSV"
   },
   "table": {
+    "label": "Incidents",
+    "expandIncident": "Expand incident: {{summary}}",
+    "collapseIncident": "Collapse incident: {{summary}}",
     "severity": "Severity",
     "summary": "Summary",
     "sources": "Sources",
@@ -28,6 +32,9 @@
     "empty": "No incidents match these filters."
   },
   "row": {
+    "detail": "Incident detail",
+    "stackTraceRegion": "Stack trace of {{type}}, {{time}}",
+    "contextRegion": "Context of {{type}}, {{time}}",
     "correlationId": "Correlation id:",
     "resolutionNotes": "Resolution notes",
     "markResolved": "Mark resolved",

@@ -44,6 +44,16 @@ export const GALLERY_COPY = {
   openLoadingConfirmDialog: "Open loading ConfirmationDialog",
   openSignatureDialog: "Open SignatureDialog (preview only)",
   openSignatureSecondDialog: "Open dual-signer preview",
+  openSignatureDetailsDialog: "Open detailed layout preview",
+  signatureStepName: "Example step",
+  signatureConfirmLabel: "Sign and record example",
+  signatureFacts: [
+    { label: "Example record", value: "SAMPLE-0001 (example)" },
+    { label: "Example readings", value: "6.82, 6.84, 6.83" }
+  ],
+  signatureReason: { label: "Example reason", value: "Invented reason shown across the full width." },
+  signatureWarningTitle: "Example warning title",
+  signatureWarning: "Preview only: this warning is invented.",
   openSignatureMissingMeaningDialog: "Open missing-meaning state",
   closePreview: "Close",
   cancelPreview: "Cancel",
@@ -98,8 +108,6 @@ export const GALLERY_COPY = {
   signatureMeaning: "Preview only: I acknowledge this is an invented gallery example and no real signature is recorded.",
   signatureContext: "Example record: SAMPLE-0001 (example) — no database or API call is attached.",
   signatureCommentLabel: "Example comment",
-  signatureSecondHint: "Preview only: second-signer inputs are shown without verifying any credential.",
-  signatureSecondReasonLabel: "Example dual-signer reason",
 } as const;
 
 export const STATE_LABELS: Record<GalleryState, string> = {

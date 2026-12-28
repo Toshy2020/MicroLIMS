@@ -304,10 +304,12 @@ describe("MediaPage lots register", () => {
 
     await user.click(screen.getByRole("button", { name: "Row actions for 2" }));
     await user.click(screen.getByRole("menuitem", { name: "Release lot" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("I am releasing media lot ML-2 for use in routine testing.")).toBeTruthy();
+    const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve media lot release$/ });
+    expect(dialog.textContent).toContain("ML-2");
+    expect(dialog.textContent).toContain("Sabouraud Dextrose Agar Powder");
+    expect(dialog.textContent).not.toContain("I am releasing media lot");
     await user.type(within(dialog).getByLabelText(/Password/), "secret-pw");
-    await user.click(within(dialog).getByRole("button", { name: /Sign|Confirm/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Sign and approve" }));
     await waitFor(() => expect(MediaPreparationService.decideRelease).toHaveBeenCalledWith(2, "secret-pw", true));
     expect(await screen.findByText("Media lot ML-2 released for use.")).toBeTruthy();
     await waitFor(() => expect(MediaPreparationService.getAll).toHaveBeenCalledTimes(2));

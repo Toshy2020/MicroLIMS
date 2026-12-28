@@ -2,9 +2,10 @@ import { useCallback, useId, useState } from "react";
 import type { ReactNode } from "react";
 import { Alert, Box, Button, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import type { ButtonProps } from "@mui/material";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import { qualityService, type QualityRecordDetailDto, type QualityRecordType } from "../../../services/qualityService";
 import type { Lookup } from "./lookups";
@@ -15,8 +16,8 @@ import type { Lookup } from "./lookups";
 
 export const TEXT_MAX = 4000;
 
-// The SignatureMeaning values the quality steps sign with. The statement shown to the signer is the server's
-// ReportVocabulary label for that value (see signatureMeanings in quality.json).
+// The SignatureMeaning values the quality steps sign with. The statement shown to the signer is loaded from the
+// server's ReportVocabulary catalogue via useSignatureMeaning.
 export type QualitySignatureMeaning =
   | "DeviationAssessed"
   | "DeviationRejected"
@@ -151,45 +152,74 @@ export function LookupSelect({ label, value, onChange, lookup, required = false,
   );
 }
 
-// The wording of a signature as the server's report vocabulary has it. Only the English statement is recorded
-// and printed; the interface language only adds a reading aid for the signer.
-export function signatureStatements(meaning: QualitySignatureMeaning, translate: (key: string) => string) {
-  const key = `signatureMeanings.${meaning}`;
-  return { english: i18n.getFixedT("en", "quality")(key), translated: translate(key) };
-}
-
 interface SignStepDialogProps {
   open: boolean;
   meaning: QualitySignatureMeaning;
-  // When set the signer must also give a reason; it is sent with the signature.
+  recordNumber: string;
+  recordTitle: string;
+  step: string;
+  facts?: { label: string; value: string }[];
+  reason?: { label: string; value: string };
+  confirmLabel?: string;
+  confirmColor?: "primary" | "error";
+  focusCancel?: boolean;
+  warning?: string;
+  // When set the signer must also give a reason; it is sent with the signature as the comment field.
   reasonLabel?: string;
   onCancel: () => void;
   // Must throw when the server refuses: the dialog then stays open and shows the server's message.
   onSign: (password: string, reason: string) => Promise<void>;
 }
 
-export function SignStepDialog({ open, meaning, reasonLabel, onCancel, onSign }: SignStepDialogProps) {
+export function SignStepDialog({
+  open,
+  meaning,
+  recordNumber,
+  recordTitle,
+  step,
+  facts,
+  reason,
+  confirmLabel,
+  confirmColor = "primary",
+  focusCancel = false,
+  warning,
+  reasonLabel,
+  onCancel,
+  onSign
+}: SignStepDialogProps) {
   const { t } = useTranslation("quality");
-  const [reason, setReason] = useState("");
-  const statements = signatureStatements(meaning, (key) => t(key));
+  const [typedReason, setTypedReason] = useState("");
+  const serverMeaning = useSignatureMeaning(open ? meaning : null);
 
   return (
     <SignatureDialog
       open={open}
-      meaningStatement={statements.english}
-      meaningStatementTranslation={statements.translated}
+      stepName={step}
+      confirmLabel={confirmLabel}
+      confirmColor={confirmColor}
+      focusCancel={focusCancel}
+      details={{
+        facts: [
+          { label: t("signature.recordNumber"), value: recordNumber },
+          { label: t("signature.recordTitle"), value: recordTitle },
+          ...(facts ?? [])
+        ],
+        ...(reason && !reasonLabel ? { reason } : {}),
+        ...(warning ? { warning } : {})
+      }}
+      meaningStatement={serverMeaning.text ?? ""}
       showComment={Boolean(reasonLabel)}
       commentLabel={reasonLabel}
-      comment={reason}
-      onCommentChange={setReason}
+      comment={typedReason}
+      onCommentChange={setTypedReason}
       commentRequired={Boolean(reasonLabel)}
       onCancel={() => {
-        setReason("");
+        setTypedReason("");
         onCancel();
       }}
       onConfirm={async (password) => {
-        await onSign(password, reason.trim());
-        setReason("");
+        await onSign(password, typedReason.trim());
+        setTypedReason("");
       }}
     />
   );
@@ -201,6 +231,12 @@ interface DestructiveSignActionProps {
   confirmMessage: string;
   reasonLabel: string;
   meaning: QualitySignatureMeaning;
+  recordNumber: string;
+  recordTitle: string;
+  step: string;
+  facts?: { label: string; value: string }[];
+  // Signing button text in the signature window; defaults to label.
+  confirmLabel?: string;
   // When set the action is locked and this is why.
   lockedReason?: string | null;
   onSign: (password: string, reason: string) => Promise<void>;
@@ -214,6 +250,11 @@ export function DestructiveSignAction({
   confirmMessage,
   reasonLabel,
   meaning,
+  recordNumber,
+  recordTitle,
+  step,
+  facts,
+  confirmLabel,
   lockedReason,
   onSign
 }: DestructiveSignActionProps) {
@@ -233,6 +274,13 @@ export function DestructiveSignAction({
       <SignStepDialog
         open={stage === "sign"}
         meaning={meaning}
+        recordNumber={recordNumber}
+        recordTitle={recordTitle}
+        step={step}
+        facts={facts}
+        confirmLabel={confirmLabel ?? label}
+        confirmColor="error"
+        focusCancel
         reasonLabel={reasonLabel}
         onCancel={() => setStage("idle")}
         onSign={async (password, reason) => {
@@ -265,10 +313,14 @@ export function CancelRecordAction({ record, canApprove, currentUserId = null, o
   return (
     <DestructiveSignAction
       label={t("steps.common.cancelRecord")}
+      confirmLabel={t("steps.common.cancelRecordConfirm")}
       confirmTitle={t("steps.common.cancelConfirmTitle")}
       confirmMessage={t("steps.common.cancelConfirmMessage", { number: record.number })}
       reasonLabel={t("steps.common.cancelReason")}
       meaning="QualityCancelled"
+      recordNumber={record.number}
+      recordTitle={record.title}
+      step={t("steps.common.cancelRecord")}
       lockedReason={isRaiserOrOwner(record, currentUserId) ? t("steps.common.raiserOrOwner") : null}
       onSign={async (password, reason) => {
         await cancelCall[record.type](record.id, { reason, password }, record.version);

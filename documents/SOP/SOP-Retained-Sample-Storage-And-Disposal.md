@@ -38,8 +38,8 @@
 ## 5. Retention rules and QA-approved disposal
 
 1. MicroLIMS ships with no retention rules. Section Heads configure active category rules and item overrides (`[SITE: approved retention months after receipt or expiry per product/material category]`). Samples without an applicable rule or missing an expiry date show `"Retention period not set"` and do not appear on the due list.
-2. Section Heads select due samples into a draft disposal request (`DR-{yyyy}-{seq:D4}`) and sign **Disposal requested**. MicroLIMS refuses items covered by an open OOS investigation, linked to an open deviation or complaint, or matching an open complaint's item and batch.
-3. An independent QA approver reviews the request, removes any items to hold with a reason, and signs **Disposal approved**.
+2. Section Heads select due samples into a draft disposal request (`DR-{yyyy}-{seq:D4}`) and sign **"I request the disposal of the listed samples."** MicroLIMS refuses items covered by an open OOS investigation, linked to an open deviation or complaint, or matching an open complaint's item and batch.
+3. An independent QA approver reviews the request, removes any items to hold with a reason, and signs **"I approve the disposal of the listed samples."**
 4. After approval, an operator scans each approved sample (or selects from the list fallback) and records the disposal method (`[SITE: approved destruction methods and witness/reconciliation rules]`). MicroLIMS re-checks blocking links at scan time, marks disposed samples `Disposed` permanently, releases gridded box slots, and closes the request once all items are disposed or removed.
 
 ## 6. Review and approval

@@ -8,6 +8,7 @@ import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import PictureAsPdfIcon from "@mui/icons-material/PictureAsPdf";
 import DescriptionIcon from "@mui/icons-material/Description";
 import CloseIcon from "@mui/icons-material/Close";
+import { ConfirmationDialog } from "../../../../components/ConfirmationDialog";
 import { i18n, useTranslation } from "../../../../i18n";
 import { ReportFormat, ReportItem } from "../../types/controlChartTypes";
 
@@ -43,6 +44,7 @@ export function ReportBuilderDrawer({ open, items, onClose, onChange, onGenerate
   const [includeSummary, setIncludeSummary] = useState(true);
   const [busy, setBusy] = useState<ReportFormat | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [clearAsked, setClearAsked] = useState(false);
 
   const move = (index: number, delta: number) => {
     const next = [...items];
@@ -91,12 +93,12 @@ export function ReportBuilderDrawer({ open, items, onClose, onChange, onGenerate
                 <Box key={item.id} sx={{ border: 1, borderColor: "divider", borderRadius: 1, p: 1 }}>
                   <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
                     <Box component="img" src={item.image} alt={item.title}
-                      sx={{ width: 120, height: 64, objectFit: "contain", bgcolor: "#fff", border: 1, borderColor: "divider", flexShrink: 0 }} />
+                      sx={{ width: 120, height: 64, objectFit: "contain", bgcolor: "common.white", border: 1, borderColor: "divider", flexShrink: 0 }} />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       <TextField size="small" fullWidth value={item.title}
                         onChange={(e) => onChange(items.map((x) => (x.id === item.id ? { ...x, title: e.target.value } : x)))}
                         slotProps={{ htmlInput: { "aria-label": t("controlChart.reportBuilder.chartTitleAria", { index: i + 1 }) } }} />
-                      <Typography sx={{ fontSize: 11, color: "text.secondary", mt: 0.5 }} noWrap>
+                      <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.5 }} noWrap>
                         {i + 1}. {t(`controlChart.chartKinds.${item.chartKind}.label`, { defaultValue: item.chartLabel })} · {item.testDisplayName} · {item.subjectName}
                       </Typography>
                     </Box>
@@ -113,7 +115,7 @@ export function ReportBuilderDrawer({ open, items, onClose, onChange, onGenerate
         </Box>
 
         <Divider />
-        <Typography sx={{ fontSize: 11, color: "text.secondary" }}>
+        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
           {t("controlChart.reportBuilder.footerNote")}
         </Typography>
         <Stack direction="row" spacing={1}>
@@ -124,7 +126,16 @@ export function ReportBuilderDrawer({ open, items, onClose, onChange, onGenerate
             {busy === "Word" ? t("controlChart.reportBuilder.generating") : t("controlChart.reportBuilder.downloadWord")}
           </Button>
         </Stack>
-        <Button size="small" color="inherit" disabled={items.length === 0 || busy !== null} onClick={() => onChange([])}>{t("controlChart.reportBuilder.clearAll")}</Button>
+        <Button size="small" color="inherit" disabled={items.length === 0 || busy !== null} onClick={() => setClearAsked(true)}>{t("controlChart.reportBuilder.clearAll")}</Button>
+        <ConfirmationDialog
+          open={clearAsked}
+          destructive
+          title={t("controlChart.reportBuilder.clearTitle")}
+          message={t("controlChart.reportBuilder.clearMessage", { count: items.length })}
+          confirmText={t("controlChart.reportBuilder.clearAll")}
+          onConfirm={() => { setClearAsked(false); onChange([]); }}
+          onCancel={() => setClearAsked(false)}
+        />
       </Stack>
     </Drawer>
   );

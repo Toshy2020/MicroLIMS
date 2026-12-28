@@ -13,6 +13,8 @@ import { TestWorkflowService } from "../testingWorkspace/services/TestWorkflowSe
 import { SampleSummaryService } from "../testingWorkspace/services/SampleSummaryService";
 import { UserService } from "../users/services/UserService";
 import { ReceivingTestingWorkspacePage } from "./ReceivingTestingWorkspacePage";
+import { routeForTarget } from "../myWork/targetRoutes";
+import type { SampleSummary } from "../testingWorkspace/types/sampleSummaryTypes";
 
 vi.mock("../receiving/services/ReceiveService", () => ({
   ReceiveService: {
@@ -359,5 +361,24 @@ describe("ReceivingTestingWorkspacePage deep links", () => {
 
     expect(await screen.findByText(/Amoxicillin 500mg/)).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("the link of an open reading identification really opens the summary with its location isolates", async () => {
+    vi.mocked(ReceiveService.getSample).mockResolvedValue(makeSample({ status: "UnderApproval" }));
+    vi.mocked(SampleSummaryService.getSummary).mockResolvedValue({
+      sampleId: 42, referenceNumber: "EM-2026-0042", category: "EnvironmentalMonitoring", displayName: "Room monitoring",
+      status: "UnderApproval", statusDisplay: "Under approval", overallStatus: "InProgress", signatures: [], timeline: [],
+      sections: [], certificate: { sample: { supportingRows: [] }, sections: [] },
+      testOrders: [{
+        testOrderId: 10, testCode: "TAMC", testDisplayName: "Total count", status: "ResultEntered",
+        currentStep: "ResultEntered", isSuperseded: false, incubations: [], results: [], countTestReadings: [],
+        pathogenObservations: [], biochemicalResults: [], workflowHistory: [],
+        locations: [{ sampleLocationId: 5, locationName: "Filling room" }]
+      }]
+    } as unknown as SampleSummary);
+
+    renderWorkspaceAt(routeForTarget({ type: "Identification", sampleId: 42 }, "MICRO") ?? "");
+
+    expect(await screen.findByRole("button", { name: "Location isolates" }, { timeout: 5000 })).toBeTruthy();
   });
 });

@@ -1,16 +1,15 @@
 import {
   Button, Box, Typography,
-  Grid, Paper, Table, TableHead, TableRow, TableCell, TableBody, Chip, useTheme,
-  TableContainer
+  Grid, Paper, useTheme
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import ScienceIcon from "@mui/icons-material/Science";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import CancelIcon from "@mui/icons-material/Cancel";
 import { MediaGptDetail } from "../types/mediaGptTypes";
 import { brandColors } from "../../../theme";
 import { FloatingDialog } from "../../../components/FloatingDialog";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { DetailTable } from "../../../components/lab/DetailTable";
+import { OutcomeBadge } from "./OutcomeBadge";
+import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatUtcDateTime } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 
 interface MediaGptDetailDialogProps {
@@ -19,17 +18,8 @@ interface MediaGptDetailDialogProps {
   detail: MediaGptDetail | null;
 }
 
-function formatDate(iso?: string | null): string {
-  if (!iso) return "—";
-  try {
-    return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-  } catch {
-    return iso;
-  }
-}
-
 function formatDateTime(iso?: string | null): string {
-  if (!iso) return "—";
+  if (!iso || iso.startsWith("0001")) return "—";
   return formatDateTimeWithTimeZone(iso);
 }
 
@@ -58,17 +48,9 @@ export function MediaGptDetailDialog({ open, onClose, detail }: MediaGptDetailDi
               </Typography>
             </Box>
           </Box>
-          <Chip component="span"
-            label={detail.evaluationOutcome || detail.evaluationStatus}
-            color={
-              detail.evaluationOutcome === "Conform"
-                ? "success"
-                : detail.evaluationOutcome === "NonConform"
-                ? "error"
-                : "warning"
-            }
-            sx={{ fontWeight: 700, mr: 1 }}
-          />
+          <Box component="span" sx={{ mr: 1 }}>
+            <OutcomeBadge status={detail.evaluationOutcome || detail.evaluationStatus} />
+          </Box>
         </Box>
       }
       actions={
@@ -108,7 +90,7 @@ export function MediaGptDetailDialog({ open, onClose, detail }: MediaGptDetailDi
             }}>
             <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("mediaGpt.detail.prepExpiryDate")}</Typography>
             <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
-              {formatDate(detail.preparedAt)} • {t("mediaGpt.detail.expPrefix", { date: formatDate(detail.expiryDate) })}
+              {formatDateTime(detail.preparedAt)} • {t("mediaGpt.detail.expPrefix", { date: detail.expiryDate && !detail.expiryDate.startsWith("0001") ? formatLabCalendarDate(detail.expiryDate) : "—" })}
             </Typography>
           </Grid>
           <Grid
@@ -161,7 +143,7 @@ export function MediaGptDetailDialog({ open, onClose, detail }: MediaGptDetailDi
               <span style={{ color: detail.isReleasedForUse ? brandColors.ok : "inherit" }}>
                 {detail.approvalStatus} {detail.isReleasedForUse && t("mediaGpt.detail.releasedForRoutine")}
               </span>
-              {detail.approvedByName && ` ${t("mediaGpt.detail.decidedByOn", { name: detail.approvedByName, date: formatDateTime(detail.approvedAt) })}`}
+              {detail.approvedByName && ` ${t("mediaGpt.detail.decidedByOn", { name: detail.approvedByName, date: formatUtcDateTime(detail.approvedAt) })}`}
             </Typography>
           </Grid>
         </Grid>
@@ -175,115 +157,99 @@ export function MediaGptDetailDialog({ open, onClose, detail }: MediaGptDetailDi
           </Typography>
           <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
             {t("mediaGpt.detail.evaluationTypeLabel")} <strong>{detail.evaluationType}</strong>
-            {detail.evaluationCompletedByName && ` ${t("mediaGpt.detail.completedByOn", { name: detail.evaluationCompletedByName, date: formatDateTime(detail.evaluationCompletedAt) })}`}
+            {detail.evaluationCompletedByName && ` ${t("mediaGpt.detail.completedByOn", { name: detail.evaluationCompletedByName, date: formatUtcDateTime(detail.evaluationCompletedAt) })}`}
           </Typography>
         </Box>
 
-        <TableContainer>
-          <Table size="small" sx={{ border: "1px solid", borderColor: "divider" }}>
-            <TableHead sx={{ bgcolor: theme.palette.mode === "dark" ? "grey.800" : "grey.100" }}>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("mediaGpt.detail.columns.organismAtcc")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("mediaGpt.detail.columns.strainSource")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("mediaGpt.detail.columns.inoculum")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("mediaGpt.detail.columns.actualResults")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("mediaGpt.detail.columns.acceptanceCriteria")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("mediaGpt.detail.columns.outcome")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("mediaGpt.detail.columns.analystReadDate")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {detail.challenges.map((c) => {
-                const isConform = c.outcome === "Conform";
-                const isNonConform = c.outcome === "NonConform";
-
-                return (
-                  <TableRow key={c.id} hover>
-                    <TableCell>
-                      <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>{c.organismName}</Typography>
-                      {c.atccNumber && (
-                        <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
-                          ATCC {c.atccNumber} {c.challengeRole ? `(${c.challengeRole})` : ""}
-                        </Typography>
-                      )}
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12 }}>
-                      {c.strainSource || "—"}
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12 }}>
-                      {c.initialInoculum}
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12 }}>
-                      {/* GPT: Recovery % */}
-                      {c.recoveryPercent !== null && (
-                        <Box>
-                          <strong>{c.recoveryPercent}%</strong> {t("mediaGpt.detail.recovery")}
-                          <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
-                            {t("mediaGpt.detail.newOldRef", { newCount: c.newMediaCount, oldCount: c.oldMediaCount, refLot: c.referenceMediaLot || "—" })}
-                          </Typography>
-                        </Box>
-                      )}
-                      {/* Inhibition: Growth observed */}
-                      {c.growthObserved !== null && (
-                        <Box>
-                          {t("mediaGpt.detail.growthLabel")} <strong>{c.growthObserved ? t("mediaGpt.detail.observed") : t("mediaGpt.detail.noGrowth")}</strong>
-                        </Box>
-                      )}
-                      {/* Indication: Observed Description */}
-                      {c.observedDescription && (
-                        <Box>
-                          {t("mediaGpt.detail.observedLabel")} <em>{c.observedDescription}</em>
-                        </Box>
-                      )}
-                      {/* Enrichment: Turbid */}
-                      {c.isTurbid !== null && (
-                        <Box>
-                          {t("mediaGpt.detail.appearanceLabel")} <strong>{c.isTurbid ? t("mediaGpt.detail.turbid") : t("mediaGpt.detail.clear")}</strong>
-                        </Box>
-                      )}
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>
-                      {c.expectedMinRecoveryPercent !== null && c.expectedMaxRecoveryPercent !== null && (
-                        <span>{c.expectedMinRecoveryPercent}% – {c.expectedMaxRecoveryPercent}%</span>
-                      )}
-                      {c.growthObserved !== null && <span>{t("mediaGpt.detail.noGrowthExpected")}</span>}
-                      {c.expectedDescription && <span>{t("mediaGpt.detail.expectedLabel", { expected: c.expectedDescription })}</span>}
-                      {c.isTurbid !== null && <span>{t("mediaGpt.detail.turbidGrowthExpected")}</span>}
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        size="small"
-                        icon={isConform ? <CheckCircleIcon sx={{ "&&": { fontSize: 14 } }} /> : isNonConform ? <CancelIcon sx={{ "&&": { fontSize: 14 } }} /> : undefined}
-                        label={c.outcome || t("mediaGpt.detail.pending")}
-                        color={isConform ? "success" : isNonConform ? "error" : "default"}
-                        sx={{ fontWeight: 700, fontSize: 12, height: 22 }}
-                      />
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12 }}>
-                      {c.readByName ? (
-                        <>
-                          <div>{c.readByName}</div>
-                          <Typography variant="caption" sx={{ color: "text.secondary", fontSize: 12 }}>
-                            {formatDateTime(c.readAt)}
-                          </Typography>
-                        </>
-                      ) : (
-                        <Typography component="span" sx={{ color: "text.secondary" }}>{t("mediaGpt.detail.pending")}</Typography>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-              {detail.challenges.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={7} sx={{ textAlign: "center", py: 3, color: "text.secondary" }}>
-                    {t("mediaGpt.detail.noChallenges")}
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <DetailTable
+          label={t("mediaGpt.detail.section2", { count: detail.challenges.length })}
+          rows={detail.challenges}
+          getRowId={(c) => c.id}
+          emptyTitle={t("mediaGpt.detail.noChallenges")}
+          columns={[
+            {
+              key: "organism",
+              label: t("mediaGpt.detail.columns.organismAtcc"),
+              rowHeader: true,
+              render: (c) => (
+                <>
+                  <Typography sx={{ fontSize: 12.5, fontWeight: 700 }}>{c.organismName}</Typography>
+                  {c.atccNumber && (
+                    <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
+                      ATCC {c.atccNumber} {c.challengeRole ? `(${c.challengeRole})` : ""}
+                    </Typography>
+                  )}
+                </>
+              )
+            },
+            { key: "source", label: t("mediaGpt.detail.columns.strainSource"), render: (c) => c.strainSource || "—" },
+            { key: "inoculum", label: t("mediaGpt.detail.columns.inoculum"), render: (c) => c.initialInoculum },
+            {
+              key: "actual",
+              label: t("mediaGpt.detail.columns.actualResults"),
+              render: (c) => (
+                <>
+                  {c.recoveryPercent !== null && (
+                    <Box>
+                      <strong>{c.recoveryPercent}%</strong> {t("mediaGpt.detail.recovery")}
+                      <Typography variant="caption" sx={{ display: "block", color: "text.secondary", fontSize: 12 }}>
+                        {t("mediaGpt.detail.newOldRef", { newCount: c.newMediaCount, oldCount: c.oldMediaCount, refLot: c.referenceMediaLot || "—" })}
+                      </Typography>
+                    </Box>
+                  )}
+                  {c.growthObserved !== null && (
+                    <Box>
+                      {t("mediaGpt.detail.growthLabel")} <strong>{c.growthObserved ? t("mediaGpt.detail.observed") : t("mediaGpt.detail.noGrowth")}</strong>
+                    </Box>
+                  )}
+                  {c.observedDescription && (
+                    <Box>
+                      {t("mediaGpt.detail.observedLabel")} <em>{c.observedDescription}</em>
+                    </Box>
+                  )}
+                  {c.isTurbid !== null && (
+                    <Box>
+                      {t("mediaGpt.detail.appearanceLabel")} <strong>{c.isTurbid ? t("mediaGpt.detail.turbid") : t("mediaGpt.detail.clear")}</strong>
+                    </Box>
+                  )}
+                </>
+              )
+            },
+            {
+              key: "criteria",
+              label: t("mediaGpt.detail.columns.acceptanceCriteria"),
+              render: (c) => (
+                <Box component="span" sx={{ color: "text.secondary" }}>
+                  {c.expectedMinRecoveryPercent !== null && c.expectedMaxRecoveryPercent !== null && (
+                    <span>{c.expectedMinRecoveryPercent}% – {c.expectedMaxRecoveryPercent}%</span>
+                  )}
+                  {c.growthObserved !== null && <span>{t("mediaGpt.detail.noGrowthExpected")}</span>}
+                  {c.expectedDescription && <span>{t("mediaGpt.detail.expectedLabel", { expected: c.expectedDescription })}</span>}
+                  {c.isTurbid !== null && <span>{t("mediaGpt.detail.turbidGrowthExpected")}</span>}
+                </Box>
+              )
+            },
+            {
+              key: "outcome",
+              label: t("mediaGpt.detail.columns.outcome"),
+              render: (c) => <OutcomeBadge status={c.outcome || "Pending"} label={c.outcome || t("mediaGpt.detail.pending")} />
+            },
+            {
+              key: "analyst",
+              label: t("mediaGpt.detail.columns.analystReadDate"),
+              render: (c) => (c.readByName ? (
+                <>
+                  <div>{c.readByName}</div>
+                  <Typography variant="caption" sx={{ color: "text.secondary", fontSize: 12 }}>
+                    {formatUtcDateTime(c.readAt)}
+                  </Typography>
+                </>
+              ) : (
+                <Typography component="span" sx={{ color: "text.secondary" }}>{t("mediaGpt.detail.pending")}</Typography>
+              ))
+            }
+          ]}
+        />
       </Box>
     </FloatingDialog>
   );

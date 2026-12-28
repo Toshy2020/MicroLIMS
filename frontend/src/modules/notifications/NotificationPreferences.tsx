@@ -11,19 +11,14 @@ import {
   Paper,
   Select,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   Typography
 } from "@mui/material";
-import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import { visuallyHidden } from "@mui/utils";
 import { toast } from "sonner";
 import { i18n, useTranslation } from "../../i18n";
 import { SectionTitle } from "../../components/SectionTitle";
+import { DetailTable, type DetailColumn } from "../../components/lab/DetailTable";
+import { MetaBadge, ToneBadge } from "../../components/StatusBadge";
 import { getErrorMessage } from "../../utils/errorMessage";
 import { getFieldErrors } from "../../utils/fieldErrors";
 import {
@@ -40,22 +35,15 @@ const EMAIL_MODE_OPTIONS: { value: EmailMode; labelKey: string }[] = [
 
 interface NotificationPreferencesProps {
   refreshKey?: number;
+  // Told whether there are unsaved choices, so the page can guard leaving.
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-function buildDraft(rows: NotificationPreferenceRowDto[]): Record<string, EmailMode> {
-  const next: Record<string, EmailMode> = {};
-  for (const row of rows) {
-    if (row.emailAllowed) {
-      next[row.type] = row.emailMode;
-    }
-  }
-  return next;
-}
-
-export function NotificationPreferences({ refreshKey = 0 }: NotificationPreferencesProps) {
+export function NotificationPreferences({ refreshKey = 0, onDirtyChange }: NotificationPreferencesProps) {
   const { t } = useTranslation("notifications");
   const [rows, setRows] = useState<NotificationPreferenceRowDto[] | null>(null);
-  const [draft, setDraft] = useState<Record<string, EmailMode>>({});
+  // Only what the user changed, so a reload keeps unsaved choices.
+  const [changes, setChanges] = useState<Record<string, EmailMode>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -72,7 +60,6 @@ export function NotificationPreferences({ refreshKey = 0 }: NotificationPreferen
         .then((data) => {
           if (signal.aborted) return;
           setRows(data);
-          setDraft(buildDraft(data));
           setRowErrors({});
           setSaveError(null);
           setLoading(false);
@@ -97,8 +84,15 @@ export function NotificationPreferences({ refreshKey = 0 }: NotificationPreferen
     [rows]
   );
 
+  const dirty = editableRows.some((row) => (changes[row.type] ?? row.emailMode) !== row.emailMode);
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
   const handleModeChange = (type: string, mode: EmailMode) => {
-    setDraft((prev) => ({ ...prev, [type]: mode }));
+    setChanges((prev) => ({ ...prev, [type]: mode }));
     setRowErrors((prev) => {
       if (!(type in prev)) return prev;
       const next = { ...prev };
@@ -109,20 +103,20 @@ export function NotificationPreferences({ refreshKey = 0 }: NotificationPreferen
   };
 
   const handleSave = async () => {
-    if (!rows || editableRows.length === 0 || saving) return;
+    if (!rows || !dirty || saving) return;
     setSaving(true);
     setSaveError(null);
     setRowErrors({});
 
     const payload = editableRows.map((row) => ({
       type: row.type,
-      emailMode: draft[row.type] ?? row.emailMode
+      emailMode: changes[row.type] ?? row.emailMode
     }));
 
     try {
       const updated = await notificationService.putPreferences(payload);
       setRows(updated);
-      setDraft(buildDraft(updated));
+      setChanges({});
       toast.success(t("preferences.saved"));
     } catch (err: unknown) {
       const message = getErrorMessage(err, t("errors.savePreferences"));
@@ -149,6 +143,72 @@ export function NotificationPreferences({ refreshKey = 0 }: NotificationPreferen
       setSaving(false);
     }
   };
+
+  const columns: DetailColumn<NotificationPreferenceRowDto>[] = [
+    {
+      key: "notification",
+      label: t("preferences.colNotification"),
+      rowHeader: true,
+      render: (row) => (
+        <Stack spacing={0.5} sx={{ alignItems: "flex-start" }}>
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>
+            {row.title}
+          </Typography>
+          {row.mandatory && (
+            <ToneBadge tone="info" wrap label={row.mandatoryReason ?? t("mandatory.yourSection")} />
+          )}
+        </Stack>
+      )
+    },
+    {
+      key: "inApp",
+      label: t("preferences.colInApp"),
+      render: () => (
+        <>
+          <MetaBadge locked label={t("preferences.alwaysOn")} />
+          <Box component="span" sx={visuallyHidden}>
+            {t("preferences.inAppRequired")}
+          </Box>
+        </>
+      )
+    },
+    {
+      key: "email",
+      label: t("preferences.colEmail"),
+      minWidth: 180,
+      render: (row) => {
+        if (!row.emailAllowed) {
+          return (
+            <Typography variant="body2" color="text.secondary">
+              {t("preferences.inAppOnly")}
+            </Typography>
+          );
+        }
+        const labelId = `pref-email-label-${row.type}`;
+        const errorText = rowErrors[row.type];
+        return (
+          <FormControl size="small" fullWidth error={Boolean(errorText)}>
+            <InputLabel id={labelId} sx={visuallyHidden}>
+              {t("preferences.emailLabel", { title: row.title })}
+            </InputLabel>
+            <Select
+              labelId={labelId}
+              value={row.mandatory ? row.emailMode : (changes[row.type] ?? row.emailMode)}
+              disabled={row.mandatory || saving}
+              onChange={(event) => handleModeChange(row.type, event.target.value as EmailMode)}
+            >
+              {EMAIL_MODE_OPTIONS.map((option) => (
+                <MenuItem key={option.value} value={option.value}>
+                  {t(option.labelKey)}
+                </MenuItem>
+              ))}
+            </Select>
+            {errorText && <FormHelperText>{errorText}</FormHelperText>}
+          </FormControl>
+        );
+      }
+    }
+  ];
 
   return (
     <Box component="section" aria-label={t("preferences.aria")}>
@@ -194,84 +254,18 @@ export function NotificationPreferences({ refreshKey = 0 }: NotificationPreferen
               </Alert>
             )}
 
-            <TableContainer>
-              <Table size="small" aria-label={t("preferences.tableLabel")}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell>{t("preferences.colNotification")}</TableCell>
-                    <TableCell>{t("preferences.colInApp")}</TableCell>
-                    <TableCell sx={{ minWidth: 180 }}>{t("preferences.colEmail")}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {rows.map((row) => {
-                    const labelId = `pref-email-label-${row.type}`;
-                    const errorText = rowErrors[row.type];
-                    const mode = draft[row.type] ?? row.emailMode;
-
-                    return (
-                      <TableRow key={row.type}>
-                        <TableCell>
-                          <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                            {row.title}
-                          </Typography>
-                          {row.mandatory && (
-                            <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", mt: 0.5 }}>
-                              <LockOutlinedIcon fontSize="inherit" color="action" aria-hidden="true" />
-                              <Typography variant="caption" color="text.secondary">
-                                {row.mandatoryReason ?? t("mandatory.yourSection")}
-                              </Typography>
-                            </Stack>
-                          )}
-                        </TableCell>
-
-                        <TableCell>
-                          <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                            {t("preferences.alwaysOn")}
-                          </Typography>
-                          <Box component="span" sx={visuallyHidden}>
-                            {t("preferences.inAppRequired")}
-                          </Box>
-                        </TableCell>
-
-                        <TableCell>
-                          {!row.emailAllowed ? (
-                            <Typography variant="body2" color="text.secondary">
-                              {t("preferences.inAppOnly")}
-                            </Typography>
-                          ) : (
-                            <FormControl size="small" fullWidth error={Boolean(errorText)}>
-                              <InputLabel id={labelId} sx={visuallyHidden}>
-                                {t("preferences.emailLabel", { title: row.title })}
-                              </InputLabel>
-                              <Select
-                                labelId={labelId}
-                                value={mode}
-                                disabled={row.mandatory || saving}
-                                onChange={(event) => handleModeChange(row.type, event.target.value as EmailMode)}
-                              >
-                                {EMAIL_MODE_OPTIONS.map((option) => (
-                                  <MenuItem key={option.value} value={option.value}>
-                                    {t(option.labelKey)}
-                                  </MenuItem>
-                                ))}
-                              </Select>
-                              {errorText && <FormHelperText>{errorText}</FormHelperText>}
-                            </FormControl>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <DetailTable
+              label={t("preferences.tableLabel")}
+              columns={columns}
+              rows={rows}
+              getRowId={(row) => row.type}
+            />
 
             <Stack direction="row" sx={{ justifyContent: "flex-end", mt: 2 }}>
               <Button
                 variant="contained"
                 onClick={handleSave}
-                disabled={saving || editableRows.length === 0}
+                disabled={saving || !dirty}
               >
                 {saving ? t("actions.saving") : t("actions.savePreferences")}
               </Button>

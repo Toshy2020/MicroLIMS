@@ -33,6 +33,9 @@ export interface WorkflowProfileVersion {
   createdByName: string;
   createdAt: string;
   signedAt: string | null;
+  // The signer as printed when signing, and the meaning of the signature. Null while unsigned.
+  signedByName: string | null;
+  signatureMeaningText: string | null;
   version: number;
 }
 

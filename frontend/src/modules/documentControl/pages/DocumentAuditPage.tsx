@@ -33,7 +33,7 @@ import type {
   AuditActionCategory
 } from "../types/documentControlTypes";
 import { DateField } from "../../../components/DateField";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatUtcDateTime } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
 import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
 
@@ -242,7 +242,7 @@ export function DocumentAuditPage() {
                   }}
                 >
                   <TableCell sx={{ whiteSpace: "nowrap" }}>
-                    {formatDateTimeWithTimeZone(log.timestamp)}
+                    {formatUtcDateTime(log.timestamp)}
                   </TableCell>
                   <TableCell sx={documentCodeSx}>
                     {log.eventUid ? log.eventUid.substring(0, 16) : `#${log.id}`}

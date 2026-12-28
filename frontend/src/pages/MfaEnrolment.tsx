@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Box, Paper, Typography } from "@mui/material";
+import { Typography } from "@mui/material";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { toast } from "sonner";
@@ -8,6 +8,8 @@ import { completeSignInSession } from "../modules/authentication/completeSignIn"
 import { mfaService } from "../modules/authentication/services/mfaService";
 import type { LoginResult } from "../modules/authentication/services/authenticationService";
 import { AuthenticatedEnrolmentFlow, EnrolmentSteps } from "../modules/authentication/components/EnrolmentSteps";
+import { SignInFrame } from "../modules/authentication/components/SignInFrame";
+import { useTranslation } from "../i18n";
 
 interface MfaEnrolmentLocationState {
   mfaToken?: string;
@@ -18,6 +20,7 @@ interface MfaEnrolmentLocationState {
  * voluntary enrolment for already signed-in users.
  */
 export function MfaEnrolmentPage() {
+  const { t } = useTranslation("account");
   const { token, login } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -26,13 +29,11 @@ export function MfaEnrolmentPage() {
   const [mfaToken, setMfaToken] = useState<string | null>(stateToken);
   const [pendingLogin, setPendingLogin] = useState<LoginResult | null>(null);
 
+  // The token and the pending sign-in live in this component's state only and go with it. No cleanup
+  // resets them: StrictMode runs effects twice and would drop the token while the page is still open.
   useEffect(() => {
-    document.title = "Set up second factor · MicroLIMS";
-    return () => {
-      setMfaToken(null);
-      setPendingLogin(null);
-    };
-  }, []);
+    document.title = t("enrolment.documentTitle");
+  }, [t]);
 
   const startTokenEnrolment = useCallback(() => {
     if (!mfaToken) return Promise.reject(new Error("Missing enrolment challenge."));
@@ -62,10 +63,10 @@ export function MfaEnrolmentPage() {
       navigate("/my-work", { replace: true });
     } catch (err: unknown) {
       // The second factor is set up; only the final sign-in step failed.
-      toast.error(getErrorMessage(err, "Your second factor is set up, but sign-in could not be completed. Sign in again."));
+      toast.error(getErrorMessage(err, t("enrolment.signInIncomplete")));
       navigate("/login", { replace: true });
     }
-  }, [login, navigate, pendingLogin]);
+  }, [login, navigate, pendingLogin, t]);
 
   const startAuthenticatedEnrolment = useCallback((password: string) => {
     return mfaService.startEnrolment(password);
@@ -84,35 +85,24 @@ export function MfaEnrolmentPage() {
   }
 
   return (
-    <Box
-      component="main"
-      sx={{
-        minHeight: "calc(100vh - var(--system-banner-height, 0px))",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        p: { xs: 2, sm: 3 },
-        bgcolor: "background.default"
-      }}
-    >
-      <Paper sx={{ width: "100%", maxWidth: 460, p: { xs: 2.5, sm: 3.5 } }}>
-        <Typography component="h1" variant="h5" sx={{ mb: 2 }}>
-          Set up second factor
-        </Typography>
-        {token ? (
-          <AuthenticatedEnrolmentFlow
-            startWithPassword={startAuthenticatedEnrolment}
-            confirm={confirmAuthenticatedEnrolment}
-            onDone={handleAuthenticatedDone}
-          />
-        ) : (
-          <EnrolmentSteps
-            start={startTokenEnrolment}
-            confirm={confirmTokenEnrolment}
-            onDone={() => void handleForcedDone()}
-          />
-        )}
-      </Paper>
-    </Box>
+    <SignInFrame>
+      <Typography component="h1" sx={{ fontSize: 24, fontWeight: 700, mb: 2 }}>
+        {t("enrolment.pageTitle")}
+      </Typography>
+      {token ? (
+        <AuthenticatedEnrolmentFlow
+          startWithPassword={startAuthenticatedEnrolment}
+          confirm={confirmAuthenticatedEnrolment}
+          onDone={handleAuthenticatedDone}
+        />
+      ) : (
+        <EnrolmentSteps
+          start={startTokenEnrolment}
+          confirm={confirmTokenEnrolment}
+          onDone={() => void handleForcedDone()}
+          backToSignIn
+        />
+      )}
+    </SignInFrame>
   );
 }

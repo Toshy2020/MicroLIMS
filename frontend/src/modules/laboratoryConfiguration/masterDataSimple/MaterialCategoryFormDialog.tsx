@@ -82,10 +82,6 @@ export function MaterialCategoryFormDialog({ open, category, sections, onClose, 
     if (Object.keys(next).length === 0) setSignatureOpen(true);
   };
 
-  const context = category
-    ? t("materialCategoryForm.meaningStatement_update", { name: category.name, reason: trimmedReason })
-    : t("materialCategoryForm.meaningStatement_create", { name: trimmedName, prefix: trimmedPrefix, reason: trimmedReason });
-
   const handleConfirmSignature = async (password: string) => {
     const req = {
       name: trimmedName,
@@ -234,8 +230,63 @@ export function MaterialCategoryFormDialog({ open, category, sections, onClose, 
 
       <SignatureDialog
         open={open && signatureOpen}
+        stepName={category ? t("materialCategoryForm.editStepName") : t("materialCategoryForm.addTitle")}
+        confirmLabel={category ? t("materialCategoryForm.saveConfirmLabel") : t("materialCategoryForm.createConfirmLabel")}
         meaningStatement={meaning.text ?? ""}
-        context={context}
+        details={{
+          facts: (() => {
+            const rulePairs: [string, boolean, boolean][] = [
+              [t("materialCategories.rules.coaRequired"), category?.coaRequired ?? false, coaRequired],
+              [t("materialCategories.rules.expiryRequired"), category?.expiryRequired ?? true, expiryRequired],
+              [t("materialCategories.rules.quantityTracked"), category?.quantityTracked ?? true, quantityTracked],
+              [t("materialCategories.rules.approvalBeforeUse"), category?.approvalBeforeUse ?? false, approvalBeforeUse],
+              [t("materialCategories.rules.labelRequired"), category?.labelRequired ?? false, labelRequired]
+            ];
+            const formatSections = (ids: number[]) =>
+              ids.length === 0
+                ? t("materialCategories.allSections")
+                : ids.length <= 3
+                  ? ids.map((id) => sections.find((s) => s.sectionId === id)?.sectionName ?? t("materialCategories.sectionFallback", { id })).join(", ")
+                  : t("materialCategoryForm.sectionsCount", { count: ids.length });
+            const oldSectionIds = category?.sectionIds ?? [];
+            const sectionsChanged = Boolean(category) && (
+              oldSectionIds.length !== sectionIds.length ||
+              oldSectionIds.some((id) => !sectionIds.includes(id))
+            );
+            const sectionsValue = sectionsChanged
+              ? `${formatSections(oldSectionIds)} → ${formatSections(sectionIds)}`
+              : formatSections(sectionIds);
+            const onOff = (v: boolean) => t(v ? "materialCategoryForm.ruleOn" : "materialCategoryForm.ruleOff");
+            const changedRules = category
+              ? rulePairs.filter(([, oldVal, newVal]) => oldVal !== newVal).map(([label, oldVal, newVal]) => `${label}: ${onOff(oldVal)} → ${onOff(newVal)}`)
+              : [];
+            const activeRules = !category
+              ? rulePairs.filter(([, , newVal]) => newVal).map(([label]) => label)
+              : [];
+            return [
+              {
+                label: t("materialCategoryForm.categoryLabel"),
+                value: category && category.name !== trimmedName ? `${category.name} → ${trimmedName}` : trimmedName
+              },
+              {
+                label: t("materialCategoryForm.prefixLabel"),
+                value: category && category.codePrefix !== trimmedPrefix ? `${category.codePrefix} → ${trimmedPrefix}` : trimmedPrefix
+              },
+              {
+                label: t("materialCategoryForm.defaultUnitLabel"),
+                value: category && category.defaultUnit !== defaultUnit ? `${category.defaultUnit} → ${defaultUnit}` : defaultUnit
+              },
+              { label: t("materialCategories.columns.sections"), value: sectionsValue },
+              ...(category && changedRules.length > 0
+                ? [{ label: t("materialCategoryForm.rulesChangedLabel"), value: changedRules.join("\n") }]
+                : !category && activeRules.length > 0
+                  ? [{ label: t("materialCategoryForm.rulesLabel"), value: activeRules.join(", ") }]
+                  : [])
+            ];
+          })(),
+          ...(trimmedReason ? { reason: { label: t("materialCategoryForm.reasonLabel"), value: trimmedReason } } : {}),
+          warning: category ? t("materialCategoryForm.lotsWarning") : undefined
+        }}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />

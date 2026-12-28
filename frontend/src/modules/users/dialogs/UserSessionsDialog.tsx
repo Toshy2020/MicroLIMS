@@ -6,6 +6,7 @@ import { Trans } from "react-i18next";
 import { toast } from "sonner";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { Ltr } from "../../../components/Ltr";
 import { DetailTable, type DetailColumn } from "../../../components/lab/DetailTable";
 import { EmptyState } from "../../../components/lab/EmptyState";
@@ -25,7 +26,7 @@ interface Props {
   onRevoked: (message: string) => void;
 }
 
-const fmt = (iso: string | null) => (iso ? formatDateTimeWithTimeZone(iso) : "-");
+const fmt = (iso: string | null) => (iso ? formatDateTimeWithTimeZone(iso) : "—");
 
 // Active sign-in sessions (refresh tokens) and trusted computers of one user.
 export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
@@ -43,6 +44,8 @@ export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
   const [revokeTarget, setRevokeTarget] = useState<TrustedDeviceInfo | null>(null);
   const [revokingDevice, setRevokingDevice] = useState(false);
   const devicesAbortRef = useRef<AbortController | null>(null);
+  const busy = revoking || revokingDevice;
+  const discardGuard = useDiscardGuard(open && reason !== "", () => { if (!busy) onClose(); });
 
   const loadSessions = useCallback(async (id: number) => {
     setLoading(true);
@@ -127,13 +130,13 @@ export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
 
   const sessionColumns = useMemo<DetailColumn<UserSession>[]>(() => [
     { key: "signedIn", label: t("sessions.columns.signedIn"), render: (s) => <Ltr>{fmt(s.createdAt)}</Ltr> },
-    { key: "ipAddress", label: t("sessions.columns.ipAddress"), render: (s) => <Ltr>{s.createdIp ?? "-"}</Ltr> },
+    { key: "ipAddress", label: t("sessions.columns.ipAddress"), render: (s) => <Ltr>{s.createdIp ?? "—"}</Ltr> },
     {
       key: "device",
       label: t("sessions.columns.device"),
       render: (s) => (
         <Box component="span" sx={{ display: "inline-block", maxWidth: 260, wordBreak: "break-word" }}>
-          {s.userAgent ?? "-"}
+          {s.userAgent ?? "—"}
         </Box>
       )
     },
@@ -146,13 +149,13 @@ export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
     <>
       <FloatingDialog
         open={open}
-        busy={revoking || revokingDevice}
-        onClose={onClose}
+        busy={busy}
+        onClose={() => { if (!busy) discardGuard.requestClose(); }}
         maxWidth="md"
         title={t("sessions.title", { username: user?.username ?? "" })}
         actions={
           <>
-            <Button onClick={onClose} disabled={revoking || revokingDevice}>{tc("actions.close")}</Button>
+            <Button onClick={discardGuard.requestClose} disabled={busy}>{tc("actions.close")}</Button>
             <Button
               variant="contained"
               color="error"
@@ -266,10 +269,14 @@ export function UserSessionsDialog({ open, onClose, user, onRevoked }: Props) {
           </Box>
         </Stack>
       </FloatingDialog>
+      {discardGuard.confirmation}
 
       <ConfirmationDialog
         open={Boolean(revokeTarget)}
-        title={t("sessions.revokeDeviceTitle")}
+        title={t("sessions.revokeDeviceTitle", {
+          browser: revokeTarget ? describeUserAgent(revokeTarget.userAgent) : "",
+          ip: revokeTarget?.createdIp || t("sessions.unknownIp")
+        })}
         confirmText={t("sessions.revoke")}
         destructive
         loading={revokingDevice}

@@ -26,11 +26,12 @@ import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 
 export interface GateSettingsCardProps {
   sectionId: number;
+  sectionName?: string;
   onChanged?: (setting: CompetencySettingDto) => void;
   onLoadError?: (failed: boolean) => void;
 }
 
-export function GateSettingsCard({ sectionId, onChanged, onLoadError }: GateSettingsCardProps) {
+export function GateSettingsCard({ sectionId, sectionName, onChanged, onLoadError }: GateSettingsCardProps) {
   const { t } = useTranslation("competency");
   const [setting, setSetting] = useState<CompetencySettingDto | null>(null);
   const [impact, setImpact] = useState<GateImpactDto | null>(null);
@@ -302,13 +303,28 @@ export function GateSettingsCard({ sectionId, onChanged, onLoadError }: GateSett
 
       <SignatureDialog
         open={signingOpen}
+        stepName={nextEnabled ? t("gate.enableButton") : t("gate.disableButton")}
+        confirmLabel={nextEnabled ? t("signature.enableGateConfirm") : t("signature.disableGateConfirm")}
+        confirmColor={nextEnabled ? "primary" : "error"}
+        details={{
+          facts: [
+            ...(sectionName ? [{ label: t("matrix.sectionLabel"), value: sectionName }] : []),
+            { label: t("signature.settingLabel"), value: t("gate.title") },
+            {
+              label: t("signature.changeLabel"),
+              value: `${setting.gateEnabled ? t("gate.enabled") : t("gate.disabled")} → ${nextEnabled ? t("gate.enabled") : t("gate.disabled")}`
+            },
+            ...(nextEnabled && impact
+              ? [{ label: t("signature.blockedOrdersLabel"), value: String(impact.totalRefusedOrders) }]
+              : [])
+          ]
+        }}
         showComment
         commentRequired
         commentLabel={t("gate.reasonLabel")}
         comment={reason}
         onCommentChange={setReason}
         meaningStatement={meaning.text ?? ""}
-        context={nextEnabled ? t("gate.enableMeaning") : t("gate.disableMeaning")}
         onCancel={() => {
           setReason("");
           setSigningOpen(false);

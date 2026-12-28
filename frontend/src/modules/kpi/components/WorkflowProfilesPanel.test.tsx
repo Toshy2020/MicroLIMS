@@ -70,6 +70,7 @@ const coverage: WorkflowProfileCoverage = {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
   auth.canConfigure = false;
 });
 
@@ -85,12 +86,15 @@ function renderPanel() {
 
 describe("WorkflowProfilesPanel", () => {
   it("shows the effective values per workflow type and marks what is not set", async () => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
     renderPanel();
 
     await waitFor(() => expect(screen.getByText("Count Test")).toBeTruthy());
     expect(screen.getByText("Measurement")).toBeTruthy();
     expect(screen.getAllByText("Not set").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Jane Head")).toBeTruthy();
+    expect(screen.getByText("01 Jan 2026")).toBeTruthy();
+    expect(screen.queryByText("2026-01-01")).toBeNull();
     expect(screen.getByText("1 draft")).toBeTruthy();
     expect(screen.getByText(/1 workflow type without work units/i)).toBeTruthy();
   });
@@ -142,5 +146,36 @@ describe("WorkflowProfilesPanel", () => {
 
     await waitFor(() => expect(screen.getByText("No access")).toBeTruthy());
     expect(screen.queryByText("Count Test")).toBeNull();
+  });
+
+  it("renders phone cards with expandable tests when viewport is below sm", async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("599.95px") || query.includes("max-width:600px"),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn()
+    }));
+    try {
+      auth.canConfigure = true;
+      const user = userEvent.setup();
+      renderPanel();
+      await waitFor(() => expect(screen.getByText("Count Test")).toBeTruthy());
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(screen.getByRole("list", { name: "Workflow profiles table" })).toBeTruthy();
+      expect(screen.getByText("Jane Head")).toBeTruthy();
+      expect(screen.getByText("01 Jan 2026")).toBeTruthy();
+
+      await user.click(screen.getByRole("button", { name: /Show tests for Count Test/i }));
+      expect(screen.getByText("TAMC")).toBeTruthy();
+      expect(screen.getByText("Override")).toBeTruthy();
+      expect(screen.getByRole("list", { name: "Tests of Count Test" })).toBeTruthy();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

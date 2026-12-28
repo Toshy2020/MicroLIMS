@@ -286,6 +286,8 @@ public sealed class IntegrationOutboxDispatcher
                 .Where(m => m.Status == IntegrationOutboxStatus.Pending
                     && m.NextAttemptAtUtc <= now
                     && (channel == null || m.Channel == channel)
+                    && (m.Channel != IntegrationOutboxChannel.Erp || m.SampleId == null || !_db.SignatureRequests.Any(sr =>
+                        sr.SampleId == m.SampleId && sr.Status == SignatureRequestStatus.Waiting))
                     && (m.Channel != IntegrationOutboxChannel.Webhook || WebhookDeliveryState.Eligible(_db)
                         .Any(s => s.Id == m.WebhookSubscriptionId))
                     && !_db.IntegrationOutboxMessages.Any(prior =>
@@ -319,6 +321,13 @@ public sealed class IntegrationOutboxDispatcher
             WHERE candidate."Status" = {0}
               AND candidate."NextAttemptAtUtc" <= {1}
               AND ({7} = 0 OR candidate."Channel" = {7})
+              AND (candidate."Channel" <> {10} OR (
+                  NOT EXISTS (
+                      SELECT 1 FROM "SignatureRequests" AS sr
+                      WHERE sr."SampleId" = candidate."SampleId" AND sr."Status" = {8}
+                  )
+                  AND (candidate."SampleId" IS NULL OR pg_try_advisory_xact_lock_shared({9}, candidate."SampleId"))
+              ))
               AND (candidate."Channel" <> {3} OR EXISTS (
                   SELECT 1 FROM "WebhookSubscriptions" AS subscription
                   JOIN "IntegrationClients" AS account ON account."Id" = subscription."AccountId"
@@ -346,7 +355,10 @@ public sealed class IntegrationOutboxDispatcher
             (int)IntegrationClientKind.ServiceAccount,
             (int)IntegrationOutboxStatus.Failed,
             (int)IntegrationOutboxStatus.Sending,
-            (int?)channel ?? 0)
+            (int?)channel ?? 0,
+            (int)SignatureRequestStatus.Waiting,
+            AdvisoryLockKeys.SignatureRequestOutboxClass,
+            (int)IntegrationOutboxChannel.Erp)
             .ToListAsync(ct);
 
         if (claimedIds.Count == 0)

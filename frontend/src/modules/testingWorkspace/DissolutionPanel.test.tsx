@@ -84,7 +84,10 @@ describe("DissolutionPanel", () => {
     }
     await user.click(screen.getByRole("button", { name: /sign.*stage 1/i }));
 
-    expect((await screen.findByText("Recorded ResultRecorded")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I entered these stage 1 dissolution vessel results and am recording this test result.").closest('[role="alert"]')).toBeNull();
+    expect(await screen.findByText("Recorded ResultRecorded")).toBeTruthy();
+    expect(screen.queryByText("I entered these stage 1 dissolution vessel results and am recording this test result.")).toBeNull();
+    expect(screen.getByText("Stage 1")).toBeTruthy();
+    expect(screen.getByText("900 mL")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign and record" })).toBeTruthy();
   });
 });

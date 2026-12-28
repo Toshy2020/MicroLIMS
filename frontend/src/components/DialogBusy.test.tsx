@@ -26,6 +26,15 @@ vi.mock("../modules/workingStandards/services/WorkingStandardService", () => ({
   }
 }));
 
+vi.mock("../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn(async () => ({
+    Reviewed: "I have reviewed the test data and confirm it is complete and accurate.",
+    "Approved:WorkingStandardQualification": "I approve this working standard qualification and release the standard for analytical testing.",
+    "Rejected:WorkingStandardQualification": "I reject this working standard qualification.",
+    "Approved:DocumentRevision": "I approve this document revision."
+  }))
+}));
+
 const STALL_WARNING =
   "No answer from the server yet. The record may already be saved. You can keep waiting, or reload the page and check the record before you try again.";
 
@@ -386,6 +395,7 @@ describe("G62 SignOffDialog and ElectronicSignatureDialog", () => {
       />
     );
 
+    await screen.findByText("I approve this working standard qualification and release the standard for analytical testing.");
     await user.type(screen.getByLabelText(/Comment/i), "Verified");
     const pw = screen.getByLabelText(/^Password/);
     await user.type(pw, "pw-7");
@@ -397,7 +407,7 @@ describe("G62 SignOffDialog and ElectronicSignatureDialog", () => {
     expect(dialog.querySelector(".MuiDialogContent-root")?.getAttribute("aria-busy")).toBe("true");
     expect((screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Close dialog" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByRole("button", { name: /Processing/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Signing..." })).toBeTruthy();
 
     await user.keyboard("{Escape}");
     await user.click(document.querySelector(".MuiBackdrop-root") as HTMLElement);
@@ -428,11 +438,10 @@ describe("G62 SignOffDialog and ElectronicSignatureDialog", () => {
         documentCode="SOP-01"
         documentTitle="Sampling"
         revisionNumber="1.0"
-        signerFullName="Head One"
-        signerUsername="head"
       />
     );
 
+    await screen.findByText("I approve this document revision.");
     const pw = screen.getByLabelText(/Password/i, { selector: "input" });
     await user.type(pw, "pw-1");
     await user.keyboard("{Enter}{Enter}");

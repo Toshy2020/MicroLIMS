@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   Box,
   List,
+  ListItem,
   ListItemButton,
   ListItemAvatar,
   ListItemText,
@@ -15,17 +16,22 @@ import {
 import SearchIcon from "@mui/icons-material/Search";
 import GroupIcon from "@mui/icons-material/Group";
 import { ConversationSummary } from "../types/messageTypes";
-import { brandColors } from "../../../theme";
+import { visuallyHidden } from "@mui/utils";
 import { useTranslation } from "../../../i18n";
+import { formatLabDate, formatLabTime } from "../../../utils/formatDate";
 
 interface Props {
   conversations: ConversationSummary[];
+  // False until a list has arrived: an unloaded list is not an empty one.
+  loaded: boolean;
+  // Conversations holding a message that failed to send.
+  unsentIds: number[];
   selectedId: number | null;
   onSelect: (conv: ConversationSummary) => void;
   currentUserId?: number;
 }
 
-export function ConversationList({ conversations, selectedId, onSelect, currentUserId }: Props) {
+export function ConversationList({ conversations, loaded, unsentIds, selectedId, onSelect, currentUserId }: Props) {
   const { t } = useTranslation("messages");
   const [filter, setFilter] = useState<string>("");
 
@@ -48,10 +54,7 @@ export function ConversationList({ conversations, selectedId, onSelect, currentU
       d.getMonth() === now.getMonth() &&
       d.getFullYear() === now.getFullYear();
 
-    if (isToday) {
-      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    }
-    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+    return isToday ? formatLabTime(d) : formatLabDate(d);
   };
 
   return (
@@ -78,23 +81,25 @@ export function ConversationList({ conversations, selectedId, onSelect, currentU
       <Divider />
 
       {/* List */}
-      <List sx={{ flex: 1, overflowY: "auto", p: 0.5 }}>
-        {filtered.length === 0 ? (
-          <Typography sx={{ p: 3, textAlign: "center", color: "text.secondary", fontSize: 13 }}>
-            {conversations.length === 0
-              ? t("list.empty")
-              : t("list.noMatch")}
-          </Typography>
-        ) : (
-          filtered.map((c) => {
+      {filtered.length === 0 && loaded && (
+        <Typography role="status" sx={{ p: 3, textAlign: "center", color: "text.secondary", fontSize: 13 }}>
+          {conversations.length === 0
+            ? t("list.empty")
+            : t("list.noMatch")}
+        </Typography>
+      )}
+      <List sx={{ flex: 1, minHeight: 0, overflowY: "auto", p: 0.5 }}>
+          {filtered.map((c) => {
             const isSelected = c.id === selectedId;
             const otherParticipant = c.participants.find((p) => p.userId !== currentUserId);
             const displayTitle = c.title || otherParticipant?.fullName || t("list.fallbackTitle");
             const initial = displayTitle.charAt(0).toUpperCase();
 
             return (
+              <ListItem key={c.id} disablePadding>
               <ListItemButton
-                key={c.id}
+                data-conversation-id={c.id}
+                aria-current={isSelected ? "true" : undefined}
                 selected={isSelected}
                 onClick={() => onSelect(c)}
                 sx={{
@@ -104,20 +109,21 @@ export function ConversationList({ conversations, selectedId, onSelect, currentU
                   py: 1.25,
                   px: 1.5,
                   "&.Mui-selected": {
-                    bgcolor: (theme) =>
-                      theme.palette.mode === "dark" ? "rgba(99, 102, 241, 0.15)" : "rgba(99, 102, 241, 0.08)",
+                    bgcolor: "action.selected",
                     borderLeft: "3px solid",
                     borderColor: "primary.main"
                   }
                 }}
               >
                 <ListItemAvatar sx={{ minWidth: 44 }}>
-                  <Badge badgeContent={c.unreadCount} color="error" overlap="circular">
+                  <Badge badgeContent={c.unreadCount} color="error" overlap="circular" slotProps={{ badge: { "aria-hidden": true } }}>
                     <Avatar
+                      aria-hidden="true"
                       sx={{
                         width: 36,
                         height: 36,
-                        bgcolor: c.isGroup ? "primary.dark" : brandColors.sectionTitle,
+                        bgcolor: "primary.main",
+                        color: "primary.contrastText",
                         fontSize: 13,
                         fontWeight: 700
                       }}
@@ -137,17 +143,27 @@ export function ConversationList({ conversations, selectedId, onSelect, currentU
                           overflow: "hidden",
                           textOverflow: "ellipsis",
                           whiteSpace: "nowrap",
-                          maxWidth: 150
+                          minWidth: 0
                         }}
+                        title={displayTitle}
                       >
                         {displayTitle}
                       </Typography>
-                      <Typography sx={{ fontSize: 12, color: "text.secondary", flexShrink: 0 }}>
+                      <Typography sx={{ fontSize: 12, color: "text.secondary", flexShrink: 0, ml: 1, fontVariantNumeric: "tabular-nums" }}>
                         {formatTimestamp(c.lastMessageAt)}
                       </Typography>
                     </Box>
                   }
                   secondary={
+                    <>
+                    {c.unreadCount > 0 && (
+                      <Box component="span" sx={visuallyHidden}>{t("list.unread", { count: c.unreadCount })}</Box>
+                    )}
+                    {unsentIds.includes(c.id) && (
+                      <Typography component="span" sx={{ display: "block", fontSize: 12, fontWeight: 700, color: "error.main" }}>
+                        {t("list.notSent")}
+                      </Typography>
+                    )}
                     <Typography
                       variant="body2"
                       sx={{
@@ -166,12 +182,14 @@ export function ConversationList({ conversations, selectedId, onSelect, currentU
                           })
                         : t("list.noMessagesYet")}
                     </Typography>
+                    </>
                   }
+                  slotProps={{ primary: { component: "div" }, secondary: { component: "div" } }}
                 />
               </ListItemButton>
+              </ListItem>
             );
-          })
-        )}
+          })}
       </List>
     </Box>
   );

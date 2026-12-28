@@ -5,7 +5,7 @@
     "tooFew": "عدد السجلات غير كافٍ للحكم"
   },
   "tile": {
-    "openRecords": "{{name}}: {{value}}. عرض السجلات",
+    "showRecords": "عرض السجلات",
     "n": "ن = {{n}}"
   },
   "filters": {
@@ -42,8 +42,7 @@
     "recordsTitle": "{{name}} - السجلات",
     "testsTitle": "{{name}} - الاختبارات",
     "analystFallback": "المحلل",
-    "calculated": "حُسبت في <ltr>{{at}}</ltr> لأقسام مختبركم. انقر على أي رقم لعرض السجلات التي يستند إليها.",
-    "retry": "إعادة المحاولة"
+    "calculated": "حُسبت في <ltr>{{at}}</ltr> لأقسام مختبركم. انقر على أي رقم لعرض السجلات التي يستند إليها."
   },
   "sections": {
     "flow": "التدفق",
@@ -160,7 +159,8 @@
     "effectiveFrom": "نافذ من",
     "effectiveHelp": "لا يمكن أن يكون في الماضي، إلا للإصدار الأول لهذا الملف",
     "reason": "سبب التغيير",
-    "reasonPlaceholder": "مثال: دراسة توقيت SOP لعام 2026"
+    "reasonPlaceholder": "مثال: دراسة توقيت SOP لعام 2026",
+    "signAddVersion": "توقيع وإضافة إصدار"
   },
   "signature": {
     "meaning": "أنا {{action}} إصدار ملف سير عمل لـ {{scope}}: {{units}} وحدة عمل (1 وحدة = ساعة عمل قياسية واحدة للمحلل)، {{target}} يوم هدف للمحلل، نافذ من {{from}}. السبب: {{reason}}",
@@ -181,10 +181,8 @@
       "workUnits": "وحدات العمل",
       "target": "الهدف (أيام)",
       "status": "الحالة",
-      "reason": "السبب",
-      "by": "بواسطة"
+      "reason": "السبب"
     },
-    "signed": "موقّع {{date}}",
     "reviewAndSign": "مراجعة وتوقيع"
   },
   "workload": {

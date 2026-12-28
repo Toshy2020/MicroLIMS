@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-RCV |
 | Title | Sample receiving user requirements |
-| Version | 0.4 |
+| Version | 0.5 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -19,6 +19,7 @@
 | 0.2 | 2026-11-14 | AI coding agent, draft from code | Added batch sample receiving, duplicate batch+control rule, grid navigation/paste, and receiving last-choice defaults (URS-RCV-013, URS-RCV-014). |
 | 0.3 | 2026-11-17 | AI coding agent, draft from code | Added bulk analyst assignment requirement (URS-RCV-015). |
 | 0.4 | 2026-11-18 | AI coding agent, draft from code | Restricted analyst assignment, reassignment and unassignment to tests whose result has not yet been submitted (URS-RCV-011). |
+| 0.5 | 2026-12-26 | AI coding agent | URS-RCV-008 and URS-RCV-010: QA signs on their own screen for a decided SAP-linked sample (user decision 2026-12-26). |
 
 ## Requirements
 
@@ -67,7 +68,7 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Status:** Active
 
 ### URS-RCV-008
-**Requirement:** The system shall let a user who holds the receiving permission add the tests of a further laboratory to an already received sample, with a reason and an electronic signature, under the same reference number.
+**Requirement:** The system shall let a user who holds the receiving permission add the tests of a further laboratory to an already received sample, with a reason and an electronic signature, under the same reference number. For a SAP-linked sample after its final decision the change shall take effect only when QA signs the request on their own screen (URS-SIG-005; user decision 2026-12-26).
 **GxP:** Yes
 **Serves:** 21 CFR 11.50, 11.200 (to be confirmed by QA)
 **Status:** Active
@@ -79,7 +80,7 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Status:** Active
 
 ### URS-RCV-010
-**Requirement:** The system shall let a user who holds the correct permission void a sample only with a reason and an electronic signature, and shall keep the voiding separate from a rejection.
+**Requirement:** The system shall let a user who holds the correct permission void a sample only with a reason and an electronic signature, and shall keep the voiding separate from a rejection. For a SAP-linked sample after its final decision the change shall take effect only when QA signs the request on their own screen (URS-SIG-005; user decision 2026-12-26).
 **GxP:** Yes
 **Serves:** 21 CFR 11.10(e), 11.50, 11.200 (to be confirmed by QA)
 **Status:** Active

@@ -18,6 +18,7 @@ import {
 } from "@mui/material";
 import { Trans } from "react-i18next";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { Ltr } from "../../../components/Ltr";
 import { i18n, useTranslation } from "../../../i18n";
 import { UserRecord } from "../services/UserService";
@@ -59,11 +60,19 @@ function getErrorMessageVerbatim(err: unknown, fallback: string): string {
   return (err as Error)?.message?.trim() ? (err as Error).message : fallback;
 }
 
+function membershipsKey(list: UserMembership[]): string {
+  return list
+    .map((m) => `${m.departmentId}:${m.sectionId ?? "all"}:${m.physchemArea === "Both" ? "" : m.physchemArea ?? ""}`)
+    .sort()
+    .join(",");
+}
+
 export function UserSectionsDialog({ open, onClose, user, onSuccess }: UserSectionsDialogProps) {
   const { t } = useTranslation("users");
   const { t: tc } = useTranslation("common");
   const [sections, setSections] = useState<LaboratorySection[]>([]);
   const [memberships, setMemberships] = useState<UserMembership[]>([]);
+  const [initialMemberships, setInitialMemberships] = useState<UserMembership[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,6 +83,7 @@ export function UserSectionsDialog({ open, onClose, user, onSuccess }: UserSecti
     setReason("");
     if (!open || !user) {
       setMemberships([]);
+      setInitialMemberships([]);
       setError(null);
       return;
     }
@@ -83,8 +93,10 @@ export function UserSectionsDialog({ open, onClose, user, onSuccess }: UserSecti
 
     Promise.all([getSections(), getUserMemberships(user.id)])
       .then(([allSections, userMemberships]) => {
+        const list = userMemberships || [];
         setSections(allSections || []);
-        setMemberships(userMemberships || []);
+        setMemberships(list);
+        setInitialMemberships(list);
       })
       .catch((err: unknown) => {
         setError(getErrorMessageVerbatim(err, tl("sections.loadError")));
@@ -93,6 +105,9 @@ export function UserSectionsDialog({ open, onClose, user, onSuccess }: UserSecti
         setLoading(false);
       });
   }, [open, user]);
+
+  const dirty = open && (reason !== "" || (!loading && membershipsKey(memberships) !== membershipsKey(initialMemberships)));
+  const discardGuard = useDiscardGuard(dirty, () => { if (!saving) onClose(); });
 
   // Group sections by department
   const departmentGroups: DepartmentGroup[] = [];
@@ -192,15 +207,15 @@ export function UserSectionsDialog({ open, onClose, user, onSuccess }: UserSecti
   };
 
   return (
-    <FloatingDialog
+    <><FloatingDialog
       open={open}
       busy={saving}
-      onClose={onClose}
+      onClose={() => { if (!saving) discardGuard.requestClose(); }}
       maxWidth="md"
       title={t("sections.title", { name: user?.fullName ?? "" })}
       actions={
         <Box sx={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
-          <Button onClick={onClose} disabled={saving} color="inherit">
+          <Button onClick={discardGuard.requestClose} disabled={saving} color="inherit">
             {tc("actions.cancel")}
           </Button>
           <Button
@@ -379,5 +394,6 @@ export function UserSectionsDialog({ open, onClose, user, onSuccess }: UserSecti
         </Stack>
       )}
     </FloatingDialog>
+    {discardGuard.confirmation}</>
   );
 }

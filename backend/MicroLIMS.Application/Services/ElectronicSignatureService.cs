@@ -3,8 +3,11 @@ using MicroLIMS.Application.DTOs;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Entities.Identification;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
+
+using MicroLIMS.Application.Services.SignatureRequests;
 
 namespace MicroLIMS.Application.Services;
 
@@ -39,6 +42,31 @@ public class ElectronicSignatureService : IElectronicSignatureService
     }
 
     public async Task<ElectronicSignature> SignAsync(int userId, string password, SignatureMeaning meaning, string entityType, int entityId, string? comment, string? ipAddress, CancellationToken ct = default)
+    {
+        var user = await VerifyAsync(userId, password, meaning, entityType, entityId, ct);
+
+        var signature = new ElectronicSignature
+        {
+            UserId = user.Id,
+            UserFullNameSnapshot = user.FullName,
+            UsernameSnapshot = user.Username,
+            RoleSnapshot = user.Role?.Type.ToString() ?? "Unknown",
+            RoleNameSnapshot = user.Role?.Name,
+            MeaningOfSignature = meaning,
+            EntityType = entityType,
+            EntityId = entityId,
+            SignedAt = _time.GetUtcNow().UtcDateTime,
+            Comment = comment,
+            IpAddress = ipAddress
+        };
+        _db.ElectronicSignatures.Add(signature);
+        return signature;
+    }
+
+    public Task VerifyPasswordAsync(int userId, string password, SignatureMeaning meaning, string entityType, int entityId, CancellationToken ct = default) =>
+        VerifyAsync(userId, password, meaning, entityType, entityId, ct);
+
+    private async Task<User> VerifyAsync(int userId, string password, SignatureMeaning meaning, string entityType, int entityId, CancellationToken ct)
     {
         var maxFailedAttempts = await _settings.GetIntOrDefaultAsync(SystemSettingKeys.SignatureMaxFailedAttempts, ct);
         var failedAttemptWindow = TimeSpan.FromMinutes(await _settings.GetIntOrDefaultAsync(SystemSettingKeys.SignatureWindowMinutes, ct));
@@ -86,29 +114,26 @@ public class ElectronicSignatureService : IElectronicSignatureService
             throw new SignatureVerificationException("Password verification failed. The signature was not applied.");
         }
 
-        var signature = new ElectronicSignature
-        {
-            UserId = user.Id,
-            UserFullNameSnapshot = user.FullName,
-            UsernameSnapshot = user.Username,
-            RoleSnapshot = user.Role?.Type.ToString() ?? "Unknown",
-            RoleNameSnapshot = user.Role?.Name,
-            MeaningOfSignature = meaning,
-            EntityType = entityType,
-            EntityId = entityId,
-            SignedAt = _time.GetUtcNow().UtcDateTime,
-            Comment = comment,
-            IpAddress = ipAddress
-        };
-        _db.ElectronicSignatures.Add(signature);
-        return signature;
+        return user;
     }
 
-    // The signature trail for a record, oldest first.
+    // The signature trail for a record, oldest first. A trail shown to a user goes through
+    // SignatureRequestService.GetRecordTrailAsync, which adds what that reader may see.
     public Task<List<SignatureDto>> GetTrailAsync(string entityType, int entityId) =>
-        _db.ElectronicSignatures
-            .Where(s => s.EntityType == entityType && s.EntityId == entityId)
+        ReadTrailAsync(_db, entityType, entityId, null);
+
+    internal static Task<List<SignatureDto>> ReadTrailAsync(
+        IMicroLimsDbContext db, string entityType, int entityId, IQueryable<SignatureRequest>? readerRequests,
+        CancellationToken ct = default) =>
+        (entityType switch
+        {
+            ReviewEntityTypes.Sample => db.SignaturesOfSample(entityId, readerRequests),
+            nameof(IdentificationAttempt) => db.SignaturesOfAttempt(entityId),
+            nameof(MonitoringOccurrence) or nameof(MonitoringDeviation) =>
+                db.SignaturesOfTarget(entityType, entityId, readerRequests),
+            _ => db.ElectronicSignatures.Where(s => s.EntityType == entityType && s.EntityId == entityId)
+        })
             .OrderBy(s => s.SignedAt)
-            .Select(s => new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment))
-            .ToListAsync();
+            .Select(s => new SignatureDto(s.UserFullNameSnapshot, s.UsernameSnapshot, s.RoleNameSnapshot ?? s.RoleSnapshot, s.MeaningOfSignature.ToString(), s.SignedAt, s.Comment, s.EntityType))
+            .ToListAsync(ct);
 }

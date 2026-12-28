@@ -70,7 +70,7 @@ describe("SignatureDialog in Arabic", () => {
     );
     await user.type(screen.getByLabelText(/^كلمة المرور/), "pw-1");
     await user.click(screen.getByRole("button", { name: "توقيع" }));
-    expect(onConfirm).toHaveBeenCalledWith("pw-1", undefined);
+    expect(onConfirm).toHaveBeenCalledWith("pw-1");
     expect(await screen.findByText("فشل التوقيع.")).toBeTruthy();
   });
 });

@@ -7,7 +7,7 @@
     "unresolved": "SOP not recorded: {{reason}}",
     "newer": "A newer revision (rev. {{revision}}) became effective on {{date}} while this test was running.",
     "newerForTests": "A newer revision (rev. {{revision}}) became effective on {{date}} while this test was running. Applies to: {{tests}}.",
-    "reportableRetestLine": "Reportable retest {{referenceNumber}} (retest {{retestNumber}}, plan revision {{planRevision}}) · {{meaningText}} by {{signerFullName}} · {{signedAt}}",
+    "reportableRetestLine": "Reportable retest {{referenceNumber}} (retest {{retestNumber}}, plan revision {{planRevision}}) · Signed by {{signerFullName}}: {{meaningText}} · {{signedAt}}",
     "reasons": {
       "NoSopNumber": "No SOP number on this item",
       "NotFound": "SOP not found in Document Control",
@@ -64,7 +64,6 @@
     "keepDraft": "Keep draft",
     "benchTitle": "Qualitative analysis: {{displayName}}",
     "openEntryForm": "Open entry form",
-    "signatureMeaning": "I entered these qualitative observations and am recording this test result.",
     "conclusion": {
       "oneComply": "The container complies",
       "oneNonComply": "The container does not comply",
@@ -89,6 +88,8 @@
       "NewSampleRequested": "New sample requested",
       "RetestRequested": "I am ordering a retest of the retained sample."
     },
+    "replacementWaiting": "A replacement identity is waiting for a Section Head's signature: {{isolates}}",
+    "replacementWaitingForQa": "A replacement identity is waiting for QA: {{isolates}}",
     "reviewContext": "Section: {{section}}",
     "decisionContext": "Section: {{section}}. Decision: {{decision}}",
     "identity": {
@@ -952,8 +953,7 @@
     "cancel": "Cancel",
     "signAndClose": "Sign & Close",
     "body": "Every still-open test in this laboratory will be recorded as Cancelled at the stage it had reached. Approved results already on file are kept.",
-    "reasonLabel": "Reason",
-    "signatureMeaning": "I am closing this laboratory's testing; it will not be resumed on this sample."
+    "reasonLabel": "Reason"
   },
   "benchSave": {
     "conflictFallback": "The record has changed since this entry was started. Your entries are kept on this tablet.",
@@ -983,8 +983,7 @@
     "replicatesTitle_other": "Replicate readings ({{count}} replicates)",
     "repLabel": "Rep {{index}}",
     "commentOptional": "Comment (optional)",
-    "signAndRecord": "Sign and record result",
-    "signatureMeaning": "I entered these measurement readings and am recording this test result."
+    "signAndRecord": "Sign and record result"
   },
   "gravimetric": {
     "noSpecsConfigured": "No specifications configured for test {{testCode}}.",
@@ -1023,8 +1022,7 @@
     "weightsSectionTitle_one": "Gravimetric weights · {{parameter}} ({{count}} replicate)",
     "weightsSectionTitle_other": "Gravimetric weights · {{parameter}} ({{count}} replicates)",
     "commentOptional": "Comment (optional)",
-    "signAndRecord": "Sign and record result",
-    "signatureMeaning": "I entered these gravimetric measurements and am recording this test result."
+    "signAndRecord": "Sign and record result"
   },
   "outsourced": {
     "outsourceTestBtn": "Outsource test",
@@ -1034,7 +1032,6 @@
     "outsourceReasonLabel": "Reason for outsourcing",
     "cancel": "Cancel",
     "continueToSignature": "Continue to signature",
-    "outsourceSignatureMeaning": "I am sending this test to {{lab}} and take responsibility for this decision.",
     "noSpecsConfigured": "No specifications configured for test {{testCode}}.",
     "loadSpecsFailed": "Could not load the specifications.",
     "uploadFailed": "Could not upload the report.",
@@ -1057,8 +1054,7 @@
     "valueForAria": "Value for {{name}}",
     "commentOptional": "Comment (optional)",
     "uploadAndFillHint": "Upload the report and fill every row to sign.",
-    "signAndRecord": "Sign and record result",
-    "recordSignatureMeaning": "I transcribed these results from the external laboratory's report and am recording this test result."
+    "signAndRecord": "Sign and record result"
   },
   "uv": {
     "loadSummaryFailed": "Could not load test analysis summary.",
@@ -1102,8 +1098,7 @@
     "sampleWeightAria": "Sample weight {{index}}",
     "absorbanceAria": "Absorbance {{index}}",
     "commentOptional": "Comment (optional)",
-    "signAndRecord": "Sign and record result",
-    "signatureMeaning": "I entered these spectrophotometric measurements and am recording this test result."
+    "signAndRecord": "Sign and record result"
   },
   "titration": {
     "moistureLoadFallback": "Could not load the sample's moisture result.",
@@ -1188,9 +1183,7 @@
     "summaryRsdPart": " · RSD {{rsd}} %",
     "summaryRsdAboveLimit": " (above the {{max}}% limit - the server will flag this for review)",
     "commentOptional": "Comment (optional)",
-    "signAndRecord": "Sign and record result",
-    "signatureMeaningDue": "Your signature records the result and your acknowledgement of the due titrant.",
-    "signatureMeaning": "I entered these titration measurements and am recording this test result."
+    "signAndRecord": "Sign and record result"
   },
   "dissolution": {
     "hplcLoadFailed": "The HPLC run standard could not be loaded.",
@@ -1255,9 +1248,7 @@
     "mediumVolumePlaceholder": "e.g. 900",
     "dilutionFactorLabel": "Sample Dilution Factor",
     "dilutionFactorHelper": "Default: 1 (undiluted)",
-    "stage1VesselsTitle": "Stage 1 vessel peak areas (6 units)",
-    "signatureMeaningStage1": "I entered these stage 1 dissolution vessel results and am recording this test result.",
-    "signatureMeaningOtherStage": "I entered these stage {{stage}} dissolution vessel results and am recording them."
+    "stage1VesselsTitle": "Stage 1 vessel peak areas (6 units)"
   },
   "disintegration": {
     "loadConfigFailed": "Could not load disintegration test configuration or specifications.",
@@ -1314,9 +1305,7 @@
     "testConditionsHeading": "Test Conditions",
     "enterConditionPlaceholder": "Enter {{label}}",
     "stage1TimesTitle": "Stage 1 unit times ({{count}} units)",
-    "signStage1Btn": "Sign & Record Stage 1 Result",
-    "signatureMeaningStage1": "I entered these stage 1 disintegration unit times and am recording this test result.",
-    "signatureMeaningStage2": "I entered these stage 2 disintegration unit times and am recording them."
+    "signStage1Btn": "Sign & Record Stage 1 Result"
   },
   "weightVariation": {
     "loadConfigFailed": "Could not load weight variation test configuration or specifications.",
@@ -1382,9 +1371,7 @@
     "enterConditionPlaceholder": "Enter {{label}}",
     "stage1GrossShellTitle": "Stage 1 unit gross & shell weights ({{count}} units · {{dosageForm}})",
     "stage1WeightsTitle": "Stage 1 unit weights ({{count}} units · {{dosageForm}})",
-    "signStage1Btn": "Sign & Record Stage 1 Result",
-    "signatureMeaningStage1": "I entered these stage 1 weight variation unit weights and am recording this test result.",
-    "signatureMeaningStage2": "I entered these stage 2 weight variation unit weights and am recording them."
+    "signStage1Btn": "Sign & Record Stage 1 Result"
   },
   "icpReports": {
     "calibrationReport": "Calibration Report",
@@ -1987,5 +1974,80 @@
       "parameterResult": "Parameter result",
       "result": "Result"
     }
+  },
+  "signature": {
+    "sample": "Sample",
+    "item": "Item",
+    "test": "Test",
+    "stage": "Stage",
+    "stageValue": "Stage {{stage}}",
+    "section": "Section",
+    "decision": "Decision",
+    "equipment": "Equipment",
+    "analysisTime": "Analysis time",
+    "comment": "Comment",
+    "parameters": "Parameters",
+    "replicates": "Replicates",
+    "readings": "Readings",
+    "units": "Units",
+    "vessels": "Vessels",
+    "peakAreas": "Peak areas",
+    "notDisintegrated": "Not disintegrated",
+    "mediumVolume": "Medium volume",
+    "dilutionFactor": "Dilution factor",
+    "hplcRun": "HPLC run",
+    "titrant": "Titrant",
+    "excessTitrant": "Excess titrant",
+    "blankVolume": "Blank volume",
+    "temperature": "Temperature",
+    "dueJustification": "Due titrant justification",
+    "dueTitrantWarningTitle": "Due titrant acknowledged",
+    "dueTitrantWarning": "Your signature also records your acknowledgement of the due titrant.",
+    "standardLot": "Standard lot",
+    "standardWeight": "Standard weight",
+    "standardAbsorbance": "Standard absorbance",
+    "wavelength": "Wavelength",
+    "dosageForm": "Dosage form",
+    "externalLab": "External laboratory",
+    "externalReportNumber": "External report number",
+    "reportDate": "Report date",
+    "reportFile": "Report file",
+    "signAndRecord": "Sign and record",
+    "disintegrationStep": "Record disintegration (stage {{stage}})",
+    "dissolutionStep": "Record dissolution (stage {{stage}})",
+    "gravimetricStep": "Record gravimetric result",
+    "measurementStep": "Record measurement result",
+    "outsourceStep": "Outsource test",
+    "outsourceConfirm": "Sign and outsource",
+    "recordOutsourcedStep": "Record external lab result",
+    "qualitativeStep": "Record qualitative result",
+    "titrationStep": "Record titration result",
+    "uvStep": "Record UV result",
+    "weightVariationStep": "Record weight variation (stage {{stage}})",
+    "reviewStep": "Technical review",
+    "reviewConfirm": "Sign review",
+    "decisionStep": "Approval decision",
+    "decisionConfirm": "Sign decision",
+    "closeTestingStep": "Close testing",
+    "closeTestingConfirm": "Sign and close",
+    "closeTestingWarning": "This closes this laboratory's testing on this sample. It cannot be resumed.",
+    "retentionQuantity": "Retention quantity",
+    "certificateRemarks": "Certificate remarks",
+    "selectedTests": "Selected tests",
+    "rejectingLab": "Rejecting laboratory",
+    "openTestsToClose": "Section status",
+    "analysts": "Analysts",
+    "standardReadings": "Standard readings",
+    "averageUnitWeight": "Average unit weight",
+    "referenceAbsorbance": "Reference absorbance",
+    "parameterNumber": "Parameter {{index}}",
+    "weights": "Weights",
+    "weightRange": "Weight range (entered)",
+    "grossWeightRange": "Gross weight range (entered)",
+    "shellWeightRange": "Shell weight range (entered)",
+    "notConformingCount": "Not conforming",
+    "notConformingRows": "Non-conforming rows",
+    "gravimetricReadingTare": "Container {{container}} g, initial {{initial}} g, final {{final}} g",
+    "gravimetricReadingDirect": "Initial {{initial}} g, final {{final}} g"
   }
 }

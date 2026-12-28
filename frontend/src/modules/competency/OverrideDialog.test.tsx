@@ -8,7 +8,12 @@ import { lightTheme } from "../../theme";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { OverrideDialog, type OverrideCandidate } from "./OverrideDialog";
 import { competencyService } from "../../services/competencyService";
+import { startNewLabsSession } from "../../hooks/myLabsCache";
+import { getSignatureMeanings, type SignatureMeaningCatalogue } from "../../services/signatureMeaningService";
 
+vi.mock("../../services/signatureMeaningService", () => ({
+  getSignatureMeanings: vi.fn()
+}));
 vi.mock("../../services/competencyService", () => ({
   competencyService: {
     grantOverride: vi.fn()
@@ -51,9 +56,13 @@ function makeServerError(status: number, message: string, code?: string): AxiosE
 
 describe("OverrideDialog", () => {
   beforeEach(() => {
+    startNewLabsSession();
     localStorage.clear();
     localStorage.setItem("microlims_full_name", "Hana Head");
     localStorage.setItem("microlims_role", "SectionHead");
+    vi.mocked(getSignatureMeanings).mockResolvedValue({
+      CompetencyOverride: "I grant a one-time competency override for this test order, for the reason stated."
+    } as SignatureMeaningCatalogue);
     vi.mocked(competencyService.grantOverride).mockResolvedValue(99);
   });
 
@@ -74,9 +83,15 @@ describe("OverrideDialog", () => {
     await user.type(screen.getByRole("textbox", { name: /Reason for override/i }), "Urgent batch release under supervision");
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
 
-    const passwordInput = await screen.findByLabelText(/Password/i);
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText("I grant a one-time competency override for this test order, for the reason stated.")).toBeTruthy();
+    expect(within(dialog).getByText("TAMC — Total Aerobic Microbial Count")).toBeTruthy();
+    expect(within(dialog).getByText("Omar Saleh")).toBeTruthy();
+    expect(within(dialog).getByText("Urgent batch release under supervision")).toBeTruthy();
+
+    const passwordInput = await screen.findByLabelText(/^Password/i);
     await user.type(passwordInput, "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and grant override" }));
 
     await waitFor(() =>
       expect(competencyService.grantOverride).toHaveBeenCalledWith(501, {
@@ -117,12 +132,12 @@ describe("OverrideDialog", () => {
     await user.type(screen.getByRole("textbox", { name: /Reason for override/i }), "Supervised execution");
     await user.click(screen.getByRole("button", { name: "Continue to Sign" }));
 
-    await user.type(await screen.findByLabelText(/Password/i), "Secret123!");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.type(await screen.findByLabelText(/^Password/i), "Secret123!");
+    await user.click(screen.getByRole("button", { name: "Sign and grant override" }));
 
     const alertMsg = await screen.findByText(serverMessage);
     expect(alertMsg.closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Sign" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign and grant override" })).toBeTruthy();
     expect(onGranted).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
   });

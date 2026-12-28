@@ -9,6 +9,7 @@ import { useAuth, useHasPermission } from "../../../contexts/AuthContext";
 import { useTranslation } from "../../../i18n";
 import { PERMISSIONS } from "../../../routes/routes";
 import { serverMessage } from "../../../utils/errorMessage";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { EquipmentPlanService } from "../services/EquipmentPlanService";
 import { EQUIPMENT_TASK_KEY } from "../statusDisplay";
 import type { EquipmentPlanPreview, EquipmentPlanRevision } from "../types";
@@ -303,14 +304,20 @@ export function EquipmentPlanPanel({ year, onApproved }: { year: number; onAppro
       {draft && (
         <SignatureDialog
           open={signing}
+          stepName={t("equipmentPlan.approveStepName")}
+          confirmLabel={t("equipmentPlan.approveConfirmLabel")}
           meaningStatement={meaning.text ?? ""}
-          context={t("equipmentPlan.signatureMeaning", {
-            year,
-            rev: draft.revisionNumber,
-            date: draft.effectiveFrom,
-            count: draft.taskCount,
-            reasonSuffix: trimmedReason ? t("plan.reasonSuffix", { reason: trimmedReason }) : ""
-          })}
+          details={{
+            facts: [
+              { label: t("plan.yearLabel"), value: String(year) },
+              { label: t("plan.revisionLabel"), value: String(draft.revisionNumber) },
+              { label: t("plan.startsOnLabel"), value: formatLabCalendarDate(draft.effectiveFrom) },
+              { label: t("equipmentPlan.tasksLabel"), value: String(draft.taskCount) },
+              ...(preview && preview.toReschedule.length > 0 ? [{ label: t("plan.rescheduleLabel"), value: String(preview.toReschedule.length) }] : []),
+              ...(preview && preview.toRetire.length > 0 ? [{ label: t("plan.retireLabel"), value: String(preview.toRetire.length) }] : [])
+            ],
+            ...(trimmedReason ? { reason: { label: t("plan.revisionReasonLabel"), value: trimmedReason } } : {})
+          }}
           onCancel={() => setSigning(false)}
           onConfirm={async (password) => {
             await EquipmentPlanService.approve(draft.id, password, trimmedReason || undefined);

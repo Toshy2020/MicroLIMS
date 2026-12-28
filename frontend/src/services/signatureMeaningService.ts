@@ -80,9 +80,27 @@ export type SignatureMeaningCode =
   | "StabilityReportApproved"
   | "DisposalRequested"
   | "DisposalApproved"
-  | "IdentificationConfirmed";
+  | "IdentificationConfirmed"
+  | "IdentificationReplacementRequested"
+  | "SampleVoidRequested"
+  | "LaboratoryAddedRequested"
+  | "MonitoringOccurrenceWindowChangeRequested"
+  | "MonitoringDeviationClosureRequested";
 
-export type SignatureMeaningCatalogue = Readonly<Record<SignatureMeaningCode, string>>;
+// Records on which approval, rejection or review is worded for that kind of record.
+export type RecordSentenceKey =
+  | "Approved:WorkingStandardQualification"
+  | "Rejected:WorkingStandardQualification"
+  | "Rejected:Media"
+  | "Rejected:Material"
+  | "Rejected:SolutionPreparation"
+  | "Rejected:Cryovial"
+  | "Approved:DocumentRevision"
+  | "Reviewed:MasterDataImport";
+
+export type SignatureMeaningKey = SignatureMeaningCode | RecordSentenceKey;
+
+export type SignatureMeaningCatalogue = Readonly<Record<SignatureMeaningKey, string>>;
 
 export async function getSignatureMeanings(signal: AbortSignal): Promise<SignatureMeaningCatalogue> {
   const response = await apiClient.get<{ data: SignatureMeaningCatalogue }>("/signature-meanings", { signal });

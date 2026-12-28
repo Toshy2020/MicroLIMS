@@ -270,11 +270,36 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
 
       <SignatureDialog
         open={signing}
+        stepName={t("signature.destroyWasteStep")}
+        confirmLabel={t("signature.signAndRecord")}
+        confirmColor="error"
+        details={{
+          facts: (() => {
+            const selectedAutoclave = autoclaves.find((a) => a.id === autoclaveId);
+            const parsedStart = cycleStartedAt ? new Date(cycleStartedAt) : null;
+            return [
+              ...(selectedAutoclave
+                ? [{
+                    label: t("signature.autoclave"),
+                    value: selectedAutoclave.code
+                      ? `${selectedAutoclave.name} (${selectedAutoclave.code})`
+                      : selectedAutoclave.name
+                  }]
+                : []),
+              ...(program ? [{ label: t("signature.program"), value: `${program.programCode}: ${program.programName}` }] : []),
+              ...(cycleNumber.trim() ? [{ label: t("signature.cycleNumber"), value: cycleNumber.trim() }] : []),
+              ...(parsedStart && !isNaN(parsedStart.getTime())
+                ? [{ label: t("signature.cycleStarted"), value: dt(cycleStartedAt) }]
+                : []),
+              { label: t("signature.totalItems"), value: String(itemCount) },
+              ...(thawIds.length > 0 ? [{ label: t("signature.thawedVials"), value: String(thawIds.length) }] : []),
+              ...(batchIds.length > 0 ? [{ label: t("signature.withdrawnBatches"), value: String(batchIds.length) }] : []),
+              ...(others.length > 0 ? [{ label: t("signature.otherWasteItems"), value: String(others.length) }] : []),
+              ...(notes.trim() ? [{ label: t("signature.notes"), value: notes.trim() }] : [])
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("biologicalWaste.dialog.signatureMeaning", {
-          count: itemCount,
-          cycle: cycleNumber.trim()
-        })}
         onCancel={() => setSigning(false)}
         onConfirm={sign}
       />

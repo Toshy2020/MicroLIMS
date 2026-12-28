@@ -4,6 +4,7 @@ import { Alert, Box, CircularProgress, Link, Stack, Typography } from "@mui/mate
 import { useAuth } from "../contexts/AuthContext";
 import { completeSignInSession } from "../modules/authentication/completeSignIn";
 import { ssoService } from "../modules/authentication/services/ssoService";
+import { SignInFrame, SIGN_IN_LINK_SX } from "../modules/authentication/components/SignInFrame";
 import { useTranslation } from "../i18n";
 
 export function SsoCompletePage() {
@@ -58,31 +59,22 @@ export function SsoCompletePage() {
   }, [login, navigate, t]);
 
   return (
-    <Box
-      sx={{
-        minHeight: "100vh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        px: 2.5,
-        bgcolor: "background.default"
-      }}
-    >
-      <Box sx={{ width: "100%", maxWidth: 420 }}>
+    <SignInFrame>
+      <Stack spacing={2}>
+        <Typography component="h1" sx={{ fontSize: 24, fontWeight: 700 }}>
+          {t("ssoComplete.title")}
+        </Typography>
         {error ? (
-          <Stack spacing={2}>
-            <Typography component="h1" sx={{ fontSize: 22, fontWeight: 700 }}>
-              {t("ssoComplete.title")}
-            </Typography>
+          <>
             <Alert severity="error" role="alert">
               {error}
             </Alert>
             <Box>
-              <Link component={RouterLink} to="/login" underline="hover" sx={{ fontSize: 14 }}>
+              <Link component={RouterLink} to="/login" underline="hover" sx={SIGN_IN_LINK_SX}>
                 {t("ssoComplete.backToSignIn")}
               </Link>
             </Box>
-          </Stack>
+          </>
         ) : (
           <Stack spacing={2} sx={{ alignItems: "center" }} role="status" aria-live="polite">
             <CircularProgress size={28} />
@@ -91,7 +83,7 @@ export function SsoCompletePage() {
             </Typography>
           </Stack>
         )}
-      </Box>
-    </Box>
+      </Stack>
+    </SignInFrame>
   );
 }

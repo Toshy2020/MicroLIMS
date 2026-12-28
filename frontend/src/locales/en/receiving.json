@@ -183,6 +183,7 @@
     "nextAction": {
       "selectTests": "Select tests",
       "awaitingTestSelection": "Awaiting test selection",
+      "waitingForQa": "Waiting for QA",
       "prepare": "Prepare",
       "review": "Review",
       "approve": "Approve",
@@ -313,7 +314,14 @@
     "reasonPlaceholder": "Why this laboratory is being added now...",
     "reasonRequired": "A reason is required.",
     "reasonHelper": "Recorded with your electronic signature and in the sample's audit trail.",
-    "signatureMeaning": "I add this laboratory to the sample; it creates that lab's test orders."
+    "factReference": "Sample reference",
+    "factSampleId": "Sample ID",
+    "factItem": "Item",
+    "factItemType": "Item type",
+    "factTests": "Tests to be created",
+    "factReason": "Reason",
+    "createsOrders": "Creates that laboratory's test orders on this sample.",
+    "signConfirm": "Sign and add laboratory"
   },
   "assignAnalyst": {
     "title": "Assign Analysts",
@@ -410,6 +418,13 @@
     "reasonForCorrection": "Reason for Correction",
     "reasonHelper": "Recorded with your electronic signature and in the sample's audit trail.",
     "signatureMeaning": "I confirm these corrections to the sample record are accurate and justified.",
+    "signatureStepName": "Correct sample details",
+    "signatureConfirmLabel": "Sign and save",
+    "sampleFact": "Sample",
+    "itemFact": "Item",
+    "changedFieldsCount": "Changed fields",
+    "changeArrow": "{{from}} → {{to}}",
+    "emptyValue": "—",
     "hints": {
       "batchNumber": "Required. The batch number of the sample; a save is refused without it.",
       "controlNumber": "Required. The control number of the sample; a save is refused without it.",
@@ -601,7 +616,13 @@
     "loadFailed": "Could not load the tests for this sample.",
     "info": "A Section Head or Supervisor of each laboratory chooses that laboratory's tests for a periodic retest. Tests you cannot choose are shown for reference.",
     "empty": "No tests are available for this sample.",
-    "signatureMeaning": "I choose these tests for this periodic retest."
+    "signatureStepName": "Select periodic retest tests",
+    "signatureConfirmLabel": "Sign and select",
+    "sampleFact": "Sample",
+    "itemFact": "Item",
+    "gradeFact": "Grade",
+    "selectedCountFact": "Selected test count",
+    "selectedTestsFact": "Selected tests"
   },
   "voidSample": {
     "title": "Void Sample Confirmation",
@@ -618,7 +639,15 @@
     "reasonPlaceholder": "Please provide the operational or compliance reason for voiding this sample...",
     "reasonRequired": "A reason for voiding is required.",
     "reasonHelper": "Recorded with your electronic signature and in the sample's audit trail.",
-    "signatureMeaning": "I void this sample record; it is struck from the register."
+    "signatureMeaning": "I void this sample record; it is struck from the register.",
+    "factReference": "Sample reference",
+    "factSampleId": "Sample ID",
+    "factItem": "Item or location",
+    "factItemType": "Item type",
+    "factBatch": "Batch number",
+    "factControl": "Control number",
+    "factReason": "Reason for voiding",
+    "signConfirm": "Sign and void sample"
   },
   "workspace": {
     "labLoadFailed": "Unable to load laboratory details. Please refresh the page.",

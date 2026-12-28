@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Stack, TextField } from "@mui/material";
 import { FormDialog } from "../../components/lab";
 import { useAuth } from "../../contexts/AuthContext";
 import { useTranslation } from "../../i18n";
@@ -8,8 +8,11 @@ import { oosInvestigationService } from "../../services/oosInvestigationService"
 import type { OosInvestigationListItemDto } from "../../services/oosInvestigationService";
 import { retentionService } from "../../services/retentionService";
 import type { RetainedSampleSummaryDto } from "../../services/retentionService";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { serverMessage } from "../../utils/errorMessage";
-import { Choice, idStyle, numericStyle } from "./RetentionFields";
+import { RecordFacts } from "../stability/recordContext";
+import { retainedFacts } from "./recordFacts";
+import { Choice } from "./RetentionFields";
 
 export function WithdrawDialog({
   open,
@@ -33,6 +36,8 @@ export function WithdrawDialog({
   const [oosLoadFailed, setOosLoadFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const guard = useDiscardGuard(quantity !== "" || reason !== "" || oosId !== "", onClose);
 
   useEffect(() => {
     if (!open || !sample) return;
@@ -89,10 +94,11 @@ export function WithdrawDialog({
   }
 
   return (
+    <>
     <FormDialog
       open={open}
       title={t("withdraw.title", { number: sample.number })}
-      onClose={onClose}
+      onClose={guard.requestClose}
       onSubmit={handleSubmit}
       submitLabel={t("withdraw.submit")}
       submitting={submitting}
@@ -100,14 +106,7 @@ export function WithdrawDialog({
       error={error}
     >
       <Stack spacing={2}>
-        <Typography variant="body2" sx={numericStyle}>
-          <span style={idStyle}>{sample.number}</span>
-          {" · "}
-          {t("withdraw.remaining", {
-            remaining: sample.remainingQuantity,
-            unit: sample.unit
-          })}
-        </Typography>
+        <RecordFacts facts={retainedFacts(t, sample)} />
         {isLocked && <Alert severity="warning">{t("gates.disposalLocked")}</Alert>}
         <TextField
           required
@@ -148,5 +147,7 @@ export function WithdrawDialog({
         )}
       </Stack>
     </FormDialog>
+    {guard.confirmation}
+    </>
   );
 }

@@ -8,6 +8,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
+using MicroLIMS.Shared.Responses;
 using Microsoft.EntityFrameworkCore;
 
 namespace MicroLIMS.Application.Services.Identification;
@@ -16,6 +17,32 @@ public sealed class IdentificationQueries(IMicroLimsDbContext db, IUserSectionSc
 {
     public async Task<IReadOnlyList<IdentificationQueueItem>> ListQueueAsync(int userId, int page, int pageSize,
         CancellationToken ct = default)
+    {
+        var (sections, configure, confirm) = await QueueScopeAsync(userId, ct);
+        var (normalizedPage, size) = Paging.Normalize(page, pageSize, defaultPageSize: 1);
+        return await QueueRows(sections, configure, confirm, userId, normalizedPage, size, ct);
+    }
+
+    private Task<List<IdentificationQueueItem>> QueueRows(int[] sections, bool configure, bool confirm, int userId,
+        int page, int size, CancellationToken ct) =>
+        Queue(db, sections, configure, confirm, userId)
+            .OrderBy(row => row.AttemptId).Skip(Offset(page, size)).Take(size).ToListAsync(ct);
+
+    // The queue page with the number of all rows waiting for this user, counted by the same query.
+    public async Task<PagedResult<IdentificationQueueItem>> QueuePageAsync(int userId, int page, int pageSize,
+        CancellationToken ct = default)
+    {
+        var (sections, configure, confirm) = await QueueScopeAsync(userId, ct);
+        var (normalizedPage, size) = Paging.Normalize(page, pageSize, defaultPageSize: 1);
+        return new()
+        {
+            Items = await QueueRows(sections, configure, confirm, userId, normalizedPage, size, ct),
+            Page = normalizedPage, PageSize = size,
+            TotalCount = await Queue(db, sections, configure, confirm, userId).CountAsync(ct)
+        };
+    }
+
+    private async Task<(int[] Sections, bool Configure, bool Confirm)> QueueScopeAsync(int userId, CancellationToken ct)
     {
         var permissions = new PermissionService(db);
         var configure = await permissions.UserHasPermissionAsync(userId, PermissionConstants.IdentificationConfigure, ct);
@@ -26,10 +53,7 @@ public sealed class IdentificationQueries(IMicroLimsDbContext db, IUserSectionSc
 
         var readable = await scope.GetReadableSectionIdsAsync(userId, ct);
         var members = await scope.GetMemberSectionIdsAsync(userId, ct);
-        var sections = members.Where(id => readable == null || readable.Contains(id)).ToArray();
-        var (normalizedPage, size) = Paging.Normalize(page, pageSize, defaultPageSize: 1);
-        return await Queue(db, sections, configure, confirm, userId)
-            .OrderBy(row => row.AttemptId).Skip(Offset(normalizedPage, size)).Take(size).ToListAsync(ct);
+        return (members.Where(id => readable == null || readable.Contains(id)).ToArray(), configure, confirm);
     }
 
     internal static IQueryable<IdentificationQueueItem> Queue(IMicroLimsDbContext db, int[] sections,
@@ -38,15 +62,20 @@ public sealed class IdentificationQueries(IMicroLimsDbContext db, IUserSectionSc
         join isolate in db.Set<Isolate>().AsNoTracking() on attempt.IsolateId equals isolate.Id
         join order in db.TestOrders.AsNoTracking() on isolate.TestOrderId equals order.Id
         join sample in db.Samples.AsNoTracking() on order.SampleId equals sample.Id
-        where sections.Contains(order.SectionId) && isolate.VoidedAtUtc == null
+        where sections.Contains(order.SectionId) && isolate.VoidedAtUtc == null && sample.Status != SampleStatus.Voided
             && ((configure && attempt.Status == IdentificationStatus.HeldUnmapped)
                 || (confirm && attempt.Status == IdentificationStatus.AwaitingConfirmation
-                    && attempt.AnalystChoice != null && attempt.RecordedByUserId != userId && attempt.ChosenByUserId != userId))
+                    && attempt.AnalystChoice != null && attempt.RecordedByUserId != userId && attempt.ChosenByUserId != userId
+                    // Its replacement is with QA: nothing left for a Section Head until QA refuses or it is withdrawn.
+                    && !db.SignatureRequests.Any(r => r.Kind == SignatureRequestKind.IdentificationReplacement
+                        && r.Status == SignatureRequestStatus.Waiting && r.EntityId == attempt.Id)))
         select new IdentificationQueueItem
         {
             SampleId = order.SampleId, SampleVersion = sample.Version, TestOrderId = order.Id, SectionId = order.SectionId,
             IsolateId = isolate.Id, IsolateNumber = isolate.Number, AttemptId = attempt.Id,
-            Method = attempt.Method, Status = attempt.Status, ReportedName = attempt.ReportedName
+            Method = attempt.Method, Status = attempt.Status, ReportedName = attempt.ReportedName,
+            ReplacesFinalIdentity = isolate.FinalAttemptId != null && attempt.Status == IdentificationStatus.AwaitingConfirmation
+                && IdentificationAcceptance.AcceptingChoices.Contains(attempt.AnalystChoice)
         };
 
     public async Task<IReadOnlyList<IsolateDto>> ListForOrderAsync(int orderId, int userId, int page,
@@ -98,15 +127,22 @@ public sealed class IdentificationQueries(IMicroLimsDbContext db, IUserSectionSc
         var identities = await ReadFinalIdentitiesAsync(isolate.FinalAttemptId is int idOfFinal ? [idOfFinal] : [], ct);
         var names = await ReadUserNamesAsync(
             [isolate.PickedByUserId, .. attempts.Select(a => a.RecordedByUserId), .. attempts.Select(a => a.ChosenByUserId).OfType<int>()], ct);
+        var organismIds = attempts.Select(a => a.OrganismId).OfType<int>().Distinct().ToList();
+        var organisms = organismIds.Count == 0 ? [] : await db.Organisms.AsNoTracking().Where(o => organismIds.Contains(o.Id))
+            .ToDictionaryAsync(o => o.Id, o => o.ScientificName, ct);
+        var waiting = await SignatureRequests.SignatureRequestNotices.ByTargetAsync(db, nameof(Isolate), [id], ct);
         return new IsolateDetails(WithFinalIdentity(isolate, identities, signatures) with { PickedByName = names.GetValueOrDefault(isolate.PickedByUserId) },
             attempts.Select(a => a with
             {
                 Signatures = signatures.GetValueOrDefault(a.Id),
                 RecordedByName = names.GetValueOrDefault(a.RecordedByUserId),
-                ChosenByName = a.ChosenByUserId is int chooser ? names.GetValueOrDefault(chooser) : null
+                ChosenByName = a.ChosenByUserId is int chooser ? names.GetValueOrDefault(chooser) : null,
+                OrganismName = a.OrganismId is int organism ? organisms.GetValueOrDefault(organism) : null,
+                IdentityText = FinalIdentityText.Display(a.AnalystChoice, FinalIdentityText.OrganismOrGenus(a.AnalystChoice,
+                    a.ChosenGenus, a.GenusOnly, a.OrganismId is int mapped ? organisms.GetValueOrDefault(mapped) : null))
             }).ToList(), replacement)
         {
-            SampleQaApprovals = qaApprovals
+            SampleQaApprovals = qaApprovals, WaitingRequests = waiting.Values.ToList()
         };
     }
 
@@ -158,15 +194,17 @@ public sealed class IdentificationQueries(IMicroLimsDbContext db, IUserSectionSc
             .Select(u => new { u.Id, u.FullName }).ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
     }
 
-    // QA approvals of identification changes are signed against the sample (the correction gate does not
-    // know the attempt), so they are listed for the sample with their printed name, UTC time and meaning.
+    // QA approvals of identification changes are listed for the sample with their printed name, UTC time and meaning:
+    // the second signature of a signed request, and the earlier ones signed against the sample itself.
     private async Task<IReadOnlyList<QaApprovalManifestation>> ReadQaApprovalsAsync(int sampleId, CancellationToken ct)
     {
         var prefix = $"[{PostDecisionChangeKind.IdentificationChange}] (v";
         var rows = await db.ElectronicSignatures.AsNoTracking()
-            .Where(s => s.EntityType == ReviewEntityTypes.Sample && s.EntityId == sampleId
-                && s.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved
-                && s.Comment != null && s.Comment.StartsWith(prefix))
+            .Where(s => (s.EntityType == ReviewEntityTypes.Sample && s.EntityId == sampleId
+                    && s.MeaningOfSignature == SignatureMeaning.ErpCorrectionApproved
+                    && s.Comment != null && s.Comment.StartsWith(prefix))
+                || db.SignatureRequests.Any(r => r.SampleId == sampleId && r.Kind == SignatureRequestKind.IdentificationReplacement
+                    && r.Status == SignatureRequestStatus.Signed && r.SecondSignatureId == s.Id))
             .OrderBy(s => s.SignedAt).ThenBy(s => s.Id)
             .Select(s => new { s.UserFullNameSnapshot, s.SignedAt, s.MeaningOfSignature, s.Comment })
             .ToListAsync(ct);
@@ -203,7 +241,26 @@ public sealed class IdentificationQueries(IMicroLimsDbContext db, IUserSectionSc
                         Manifestation = new IdentificationManifestation(signature.UserFullNameSnapshot, signature.SignedAt,
                             signature.MeaningOfSignature, signed.Value.Version, signed.Value.Decision)
                     };
-        return bound.GroupBy(s => s.EntityId)
+        // The Section Head's signature of a replacement QA signed too sits on the request.
+        var requested = await (
+            from request in db.SignatureRequests.AsNoTracking()
+            join signature in db.ElectronicSignatures.AsNoTracking() on request.FirstSignatureId equals (int?)signature.Id
+            where request.Kind == SignatureRequestKind.IdentificationReplacement
+                && request.Status == SignatureRequestStatus.Signed && attemptIds.Contains(request.EntityId)
+            select new
+            {
+                request.EntityId, request.ExpectedVersion,
+                signature.UserFullNameSnapshot, signature.SignedAt, signature.MeaningOfSignature
+            }).ToListAsync(ct);
+        return bound
+            .Concat(requested.Select(r => new
+            {
+                r.EntityId,
+                Manifestation = new IdentificationManifestation(r.UserFullNameSnapshot, r.SignedAt, r.MeaningOfSignature,
+                    (uint)r.ExpectedVersion, IdentificationDecision.ReplaceFinalIdentity)
+            }))
+            .OrderBy(s => s.Manifestation.SignedAtUtc)
+            .GroupBy(s => s.EntityId)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<IdentificationManifestation>)g.Select(s => s.Manifestation).ToList());
     }
 

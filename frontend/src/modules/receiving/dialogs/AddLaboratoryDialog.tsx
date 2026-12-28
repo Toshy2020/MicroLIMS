@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Button,
   Typography,
@@ -15,31 +15,32 @@ import {
 } from "@mui/material";
 import LibraryAddOutlinedIcon from "@mui/icons-material/LibraryAddOutlined";
 import { SampleRecord, ReceiptLabOption } from "../types/receivingTypes";
-import { CategoryBadge } from "../../../components/StatusBadge";
+import { CategoryBadge, categoryLabel } from "../../../components/StatusBadge";
 import { ReceiveService } from "../services/ReceiveService";
 import { FloatingDialog } from "../../../components/FloatingDialog";
-import { QaApprovalDialog, isQaApprovalRequired } from "../../erp/QaApprovalDialog";
-import type { QaApproval } from "../../../services/erpService";
-import { SignatureDialog } from "../../../components/SignatureDialog";
-import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
+import { SignatureDialog, type SignatureDetails } from "../../../components/SignatureDialog";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
-import { getErrorMessage } from "../../../utils/errorMessage";
+import { getErrorMessage, hasServerCode, serverMessage } from "../../../utils/errorMessage";
+import { SentForSignatureAlert } from "../../signatureRequests/SignatureRequestNotice";
+import { useSampleChangeApproval } from "../../signatureRequests/useSampleChangeApproval";
+import type { RequiredSigner } from "../../../services/signatureRequestService";
 
 interface Props {
   open: boolean;
   sample: SampleRecord | null;
   onClose: () => void;
   onSuccess: () => void;
+  onWaiting: () => void;
 }
 
 // Signed action: adds a second laboratory's tests to a sample already
 // received, without re-entering the sample's details (design 3.3). The
 // choices offered are every lab the item has tests for, minus whichever
 // labs already have a TestOrder on this sample.
-export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props) {
+export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaiting }: Props) {
   const theme = useTheme();
-  const { t } = useTranslation(["receiving", "admin"]);
+  const { t } = useTranslation(["receiving", "common", "signatureRequests"]);
   const [options, setOptions] = useState<ReceiptLabOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -47,16 +48,45 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
-  const meaning = useSignatureMeaning(signing ? "LaboratoryAdded" : null);
-  const [qaSubmit, setQaSubmit] = useState<((approval: QaApproval) => Promise<void>) | null>(null);
-  const qaMeaning = useSignatureMeaning(open && qaSubmit ? "ErpCorrectionApproved" : null);
+  // What the signing window shows and sends, taken when it opens. Kept after it closes, so it does not
+  // change while it fades.
+  const [signature, setSignature] = useState<{ sampleId: number; sectionId: number; reason: string; details: SignatureDetails } | null>(null);
+  const [loadedVersion, setLoadedVersion] = useState<number | undefined>(sample?.version);
+  const [waitingRequest, setWaitingRequest] = useState<{
+    requestId: number;
+    requiredSigner: RequiredSigner;
+    deliveryWarning: string | null;
+  } | null>(null);
+  // Why the last Reload failed. Signing stays blocked until a retry reads the record again.
+  const [reloadError, setReloadError] = useState<string | null>(null);
+  const approval = useSampleChangeApproval(open, sample?.sampleId, "Reopen");
+
+  useEffect(() => {
+    setLoadedVersion(sample?.version);
+  }, [open, sample?.sampleId, sample?.version]);
+
+  const handleReload = useCallback(async () => {
+    setReloadError(null);
+    approval.reload();
+    if (!sample) return;
+    try {
+      const latest = await ReceiveService.getSample(sample.sampleId);
+      if (latest) {
+        setLoadedVersion(latest.version);
+      } else {
+        setReloadError(t("signatureRequests:reloadFailed"));
+      }
+    } catch (err) {
+      setReloadError(serverMessage(err) ?? t("signatureRequests:reloadFailed"));
+    }
+  }, [approval, sample, t]);
 
   useEffect(() => {
     if (!open || !sample) {
-      setQaSubmit(null);
+      setWaitingRequest(null);
       return;
     }
-    setQaSubmit(null);
+    setWaitingRequest(null);
     setReason("");
     setReasonError(false);
     setSectionId("");
@@ -71,10 +101,10 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
     setLoading(true);
     const existingSectionIds = new Set(sample.assignedTests.map((assigned) => assigned.sectionId));
     ReceiveService.receiptLabs(sample.itemId, abort.signal)
-      .then(labs => {
-        if (!abort.signal.aborted) setOptions(labs.filter(lab => lab.testCount > 0 && !existingSectionIds.has(lab.sectionId)));
+      .then((labs) => {
+        if (!abort.signal.aborted) setOptions(labs.filter((lab) => lab.testCount > 0 && !existingSectionIds.has(lab.sectionId)));
       })
-      .catch(err => {
+      .catch((err) => {
         if (!abort.signal.aborted) setLoadError(getErrorMessage(err, t("addLab.loadFailed")));
       })
       .finally(() => {
@@ -91,39 +121,92 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
       setReasonError(true);
       return;
     }
+    const lab = options.find((o) => o.sectionId === sectionId);
+    setSignature({
+      sampleId: sample.sampleId,
+      sectionId: Number(sectionId),
+      reason: reason.trim(),
+      details: {
+        facts: [
+          { label: t("addLab.factReference"), value: sample.referenceNumber },
+          { label: t("addLab.factSampleId"), value: `#${sample.sampleId}` },
+          ...(sample.displayName ? [{ label: t("addLab.factItem"), value: sample.displayName }] : []),
+          { label: t("addLab.factItemType"), value: categoryLabel(sample.category, t) },
+          ...(lab ? [
+            { label: t("addLab.laboratory"), value: lab.sectionName },
+            { label: t("addLab.factTests"), value: String(lab.testCount) }
+          ] : [])
+        ],
+        reason: { label: t("addLab.factReason"), value: reason.trim() },
+        note: t("addLab.createsOrders")
+      }
+    });
     setSigning(true);
   };
 
   const handleSign = async (password: string) => {
-    if (!sectionId) return;
+    if (!signature) return;
     try {
-      await ReceiveService.addLaboratory(sample.sampleId, Number(sectionId), reason.trim(), password);
-    } catch (failure) {
-      if (!isQaApprovalRequired(failure)) throw failure;
+      const outcome = await ReceiveService.addLaboratory(
+        signature.sampleId,
+        signature.sectionId,
+        signature.reason,
+        password,
+        loadedVersion,
+        approval.preview?.meaning
+      );
       setSigning(false);
-      setQaSubmit(() => async (approval: QaApproval) => {
-        await ReceiveService.addLaboratory(sample.sampleId, Number(sectionId), reason.trim(), password, approval);
-        setQaSubmit(null);
-        setReason("");
-        setSectionId("");
-        onSuccess();
-      });
-      return;
+      setReason("");
+      setSectionId("");
+      if (outcome.kind === "waiting") {
+        setWaitingRequest({
+          requestId: outcome.requestId,
+          requiredSigner: outcome.request.requiredSigner,
+          deliveryWarning: outcome.deliveryWarning
+        });
+        onWaiting();
+        return;
+      }
+      onSuccess();
+    } catch (err) {
+      if (hasServerCode(err, "SignatureRequest.MeaningChanged")) {
+        approval.reload();
+      }
+      throw err;
     }
-    setSigning(false);
-    setReason("");
-    setSectionId("");
-    onSuccess();
   };
 
   const handleCancel = () => {
-    setQaSubmit(null);
+    setWaitingRequest(null);
     setReason("");
     setReasonError(false);
+    setReloadError(null);
     setSectionId("");
     setSigning(false);
     onClose();
   };
+
+  if (waitingRequest) {
+    return (
+      <FloatingDialog
+        open={open}
+        onClose={handleCancel}
+        maxWidth="sm"
+        title={t("addLab.title")}
+        actions={
+          <Button variant="contained" onClick={handleCancel}>
+            {t("common:actions.close")}
+          </Button>
+        }
+      >
+        <SentForSignatureAlert
+          requestId={waitingRequest.requestId}
+          requiredSigner={waitingRequest.requiredSigner}
+          deliveryWarning={waitingRequest.deliveryWarning}
+        />
+      </FloatingDialog>
+    );
+  }
 
   return (
     <>
@@ -168,17 +251,33 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
             </Button>
             <Button
               onClick={handleConfirm}
-              disabled={!sectionId || !reason.trim()}
+              disabled={!sectionId || !reason.trim() || approval.loading || approval.error || !approval.preview?.meaningText?.trim()}
               variant="contained"
               color="primary"
               startIcon={<LibraryAddOutlinedIcon />}
               sx={{ fontWeight: 700, textTransform: "none", px: 2.5 }}
             >
-              {t("addLab.confirm")}
+              {approval.preview?.qaRequired ? t("signatureRequests:signAndSendToQa") : t("addLab.confirm")}
             </Button>
           </>
         }
       >
+        {approval.error && (
+          <Alert
+            severity="error"
+            sx={{ mb: 2 }}
+            action={<Button color="inherit" size="small" onClick={approval.reload}>{t("signatureRequests:retry")}</Button>}
+          >
+            {t("signatureRequests:approvalPreviewFailed")}
+          </Alert>
+        )}
+
+        {approval.preview?.qaRequired && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {t("signatureRequests:qaRequiredNotice")}
+          </Alert>
+        )}
+
         {loadError && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {loadError}
@@ -261,13 +360,23 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess }: Props)
         />
       </FloatingDialog>
 
-      {open && qaSubmit && <QaApprovalDialog title={t("admin:erp.approvalTitle")} meaning={qaMeaning.text ?? ""} context={t("admin:erp.correctionMeaning")}
-        onCancel={() => setQaSubmit(null)} onConfirm={qaSubmit} />}
       <SignatureDialog
         open={signing}
-        meaningStatement={meaning.text ?? ""}
-        context={t("addLab.signatureMeaning")}
-        onCancel={() => setSigning(false)}
+        meaningStatement={approval.preview?.meaningText ?? ""}
+        meaningStatus={
+          approval.loading || approval.error
+            ? { loading: approval.loading, onRetry: approval.reload }
+            : undefined
+        }
+        warning={approval.preview?.qaRequired ? t("signatureRequests:qaRequiredNotice") : undefined}
+        reloadCodes={["SignatureRequest.MeaningChanged", "SignatureRequest.AlreadyWaiting"]}
+        onReload={() => void handleReload()}
+        blockedReason={reloadError ?? undefined}
+        blockedAction={reloadError ? { label: t("signatureRequests:retry"), onClick: () => void handleReload() } : undefined}
+        details={signature?.details}
+        stepName={t("addLab.title")}
+        confirmLabel={approval.preview?.qaRequired ? t("signatureRequests:signAndSendToQa") : t("addLab.signConfirm")}
+        onCancel={() => { setSigning(false); setReloadError(null); }}
         onConfirm={handleSign}
       />
     </>

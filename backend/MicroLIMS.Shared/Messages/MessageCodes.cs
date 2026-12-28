@@ -64,6 +64,7 @@ public static partial class MessageCodes
         RetentionParameters(),
         SampleParameters(),
         SettingsParameters(),
+        SignatureRequestParameters(),
         SolutionParameters(),
         SpecificationParameters(),
         StandardParameters(),

@@ -64,7 +64,7 @@ export function useHelpPanel(): HelpPanelContextValue {
 
 const MODIFIERS = ["ctrlKey", "altKey", "metaKey", "shiftKey"] as const;
 
-function isTextEntry(target: EventTarget | null): boolean {
+export function isTextEntry(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
   if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true;

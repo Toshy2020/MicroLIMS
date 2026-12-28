@@ -44,6 +44,9 @@ export function AmendmentDialog({ detail, amendment, close, changed }: {
     : {};
   const hasLimitErrors = limitInProgress && Object.keys(validateAmendmentLimit(limit, t, spec, msg, true)).length > 0;
 
+  const entered = JSON.stringify([reason, changes, condition, pointId, point, testCodes, specId, limit]);
+  const [initial] = useState(entered);
+
   function queue(current: AmendmentChange): AmendmentChange {
     switch (operation) {
       case "addTimePoints": return condition ? { ...current, addTimePoints: [...(current.addTimePoints ?? []), { studyConditionId: Number(condition), point }] } : current;
@@ -73,8 +76,8 @@ export function AmendmentDialog({ detail, amendment, close, changed }: {
     });
   }
 
-  return <StabilityForm title={t(amendment ? "editAmendment" : "newAmendment")} close={close}
-    submitLabel={t("saveAmendment")} disabled={!reason.trim()} submit={async () => {
+  return <StabilityForm title={amendment ? t("editAmendmentTitle", { amendment: amendment.number, number: detail.protocol.number }) : t("newAmendmentTitle", { number: detail.protocol.number })} close={close}
+    submitLabel={t("saveAmendment")} dirty={entered !== initial} disabled={!reason.trim()} submit={async () => {
       if (hasLimitErrors) {
         setShowLimitErrors(true);
         return;

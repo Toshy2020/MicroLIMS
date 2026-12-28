@@ -113,17 +113,19 @@ describe("MaintenanceLogSection", () => {
     const continueBtn = screen.getByRole("button", { name: /Continue to sign/i });
     fireEvent.click(continueBtn);
 
-    expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Maintenance entry voided")).closest('[role="alert"]')).toBeTruthy();
-    expect(
-      screen.getByText("I am voiding logbook entry #1 for EQ-001. Reason: Logged on wrong instrument.")
-    ).toBeTruthy();
+    const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Void maintenance log entry$/ });
+    expect(dialog.textContent).toContain("Maintenance entry voided");
+    expect(dialog.textContent).toContain("EQ-001");
+    expect(dialog.textContent).toContain("#1");
+    expect(dialog.textContent).toContain("14 Apr 2026");
+    expect(dialog.textContent).toContain("Logged on wrong instrument");
+    expect(dialog.textContent).not.toContain("I am voiding logbook entry");
 
     const user = userEvent.setup();
     const passwordInput = screen.getByLabelText(/^Password/i);
     await user.type(passwordInput, "ValidPassword123!");
 
-    const signBtn = screen.getByRole("button", { name: "Sign" });
+    const signBtn = screen.getByRole("button", { name: "Sign and void" });
     await user.click(signBtn);
 
     await waitFor(() => {

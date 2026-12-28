@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Drawer, IconButton,
+  Box, Button, Drawer, IconButton,
   TablePagination, TextField, Typography
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import { toast } from "sonner";
 import { PageHeader } from "../../components/PageHeader";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
-import { DetailTable, type DetailColumn } from "../../components/lab";
+import { LoadErrorAlert } from "../../components/LoadErrorAlert";
+import { MetaBadge, StatusBadge } from "../../components/StatusBadge";
+import { DetailTable, FormDialog, type DetailColumn } from "../../components/lab";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { formatDateTimeWithTimeZone } from "../../utils/formatDate";
 import { getErrorMessage } from "../../utils/errorMessage";
 import { i18n, useTranslation } from "../../i18n";
@@ -15,11 +18,10 @@ import { BackgroundJobRun, BackgroundJobRunPage, BackgroundJobService, Backgroun
 
 const tl = (key: string, options?: Record<string, unknown>): string => i18n.t(key, { ns: "admin", ...options });
 
-function OutcomeChip({ run }: { run: BackgroundJobRun | null }) {
+function OutcomeBadge({ run }: { run: BackgroundJobRun | null }) {
   const { t } = useTranslation("admin");
-  if (!run) return <Chip size="small" label={t("jobs.noRuns")} />;
-  const color = run.outcome === "Succeeded" ? "success" : run.outcome === "Failed" ? "error" : run.outcome === "Running" ? "info" : "default";
-  return <Chip size="small" color={color} label={run.outcome} />;
+  if (!run) return <Typography component="span" variant="body2" color="text.secondary">{t("jobs.noRuns")}</Typography>;
+  return <StatusBadge status={run.outcome} />;
 }
 
 // Status of the background workers. Housekeeping jobs can be run by hand (with a reason, audited);
@@ -35,18 +37,33 @@ export function JobsPage() {
   const [running, setRunning] = useState(false);
   const [historyJob, setHistoryJob] = useState<BackgroundJobStatus | null>(null);
   const [history, setHistory] = useState<BackgroundJobRunPage | null>(null);
+  const [historyError, setHistoryError] = useState(false);
   const [historyPage, setHistoryPage] = useState(0);
+  const historyRequest = useRef(0);
+  const runGuard = useDiscardGuard(reason !== "", () => setRunTarget(null));
 
   const load = useCallback(() => {
+    setError(null);
     BackgroundJobService.list().then(setJobs).catch(() => setError(tl("jobs.loadError")));
   }, []);
   useEffect(load, [load]);
 
-  useEffect(() => {
-    if (!historyJob) return;
+  const loadHistory = useCallback((jobName: string, page: number) => {
+    const request = ++historyRequest.current;
     setHistory(null);
-    BackgroundJobService.runs(historyJob.name, historyPage + 1, 20).then(setHistory).catch(() => toast.error(tl("jobs.historyError")));
-  }, [historyJob, historyPage]);
+    setHistoryError(false);
+    BackgroundJobService.runs(jobName, page + 1, 20)
+      .then((res) => { if (request === historyRequest.current) setHistory(res); })
+      .catch(() => { if (request === historyRequest.current) setHistoryError(true); });
+  }, []);
+
+  useEffect(() => {
+    if (!historyJob) {
+      historyRequest.current += 1;
+      return;
+    }
+    loadHistory(historyJob.name, historyPage);
+  }, [historyJob, historyPage, loadHistory]);
 
   const confirmRun = async () => {
     if (!runTarget || !reason.trim()) return;
@@ -80,8 +97,8 @@ export function JobsPage() {
       key: "type",
       label: t("jobs.type"),
       render: (job) => (
-        <Box component="span" title={job.classificationReason}>
-          <Chip size="small" variant="outlined" label={job.classification === "Gxp" ? t("jobs.gxpStatusOnly") : t("jobs.housekeeping")} />
+        <Box title={job.classificationReason}>
+          <MetaBadge label={job.classification === "Gxp" ? t("jobs.gxpStatusOnly") : t("jobs.housekeeping")} />
         </Box>
       )
     },
@@ -95,7 +112,7 @@ export function JobsPage() {
       label: t("jobs.lastRun"),
       render: (job) => (
         <>
-          {job.runningNow ? <Chip size="small" color="info" label={t("jobs.runningNow")} /> : <OutcomeChip run={job.lastRun} />}
+          {job.runningNow ? <StatusBadge status="Running" label={t("jobs.runningNow")} /> : <OutcomeBadge run={job.lastRun} />}
           {job.lastRun && <Typography variant="caption" sx={{ display: "block" }}>{when(job.lastRun.startedAt)}</Typography>}
         </>
       )
@@ -137,7 +154,7 @@ export function JobsPage() {
       label: t("jobs.outcome"),
       render: (r) => (
         <>
-          <OutcomeChip run={r} />
+          <OutcomeBadge run={r} />
           {r.error && <Typography variant="caption" color="error" sx={{ display: "block" }}>{r.error}</Typography>}
         </>
       )
@@ -145,7 +162,7 @@ export function JobsPage() {
     {
       key: "items",
       label: t("jobs.items"),
-      render: (r) => r.itemsProcessed ?? ""
+      render: (r) => r.itemsProcessed ?? "—"
     },
     {
       key: "trigger",
@@ -162,7 +179,7 @@ export function JobsPage() {
   return (
     <>
       <PageHeader title={t("jobs.title")} subtitle={t("jobs.subtitle")} />
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {error && <LoadErrorAlert message={error} onRetry={load} sx={{ mb: 2 }} />}
       {!jobs && !error && <LoadingSpinner />}
       {jobs && (
         <DetailTable
@@ -174,22 +191,25 @@ export function JobsPage() {
         />
       )}
 
-      <Dialog open={!!runTarget} onClose={running ? undefined : () => setRunTarget(null)} maxWidth="xs" fullWidth>
-        <DialogTitle>{t("jobs.runTitle", { name: runTarget?.name ?? "" })}</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" sx={{ mb: 2 }}>
-            {t("jobs.runIntro")}
-          </Typography>
-          <TextField
-            label={t("common.reason")} value={reason} onChange={(e) => setReason(e.target.value)}
-            fullWidth multiline minRows={2} required slotProps={{ htmlInput: { maxLength: 500 } }} autoFocus
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setRunTarget(null)} disabled={running}>{tc("actions.cancel")}</Button>
-          <Button variant="contained" onClick={confirmRun} disabled={running || !reason.trim()}>{t("jobs.runNow")}</Button>
-        </DialogActions>
-      </Dialog>
+      <FormDialog
+        open={!!runTarget}
+        title={t("jobs.runTitle", { name: runTarget?.name ?? "" })}
+        onClose={runGuard.requestClose}
+        onSubmit={confirmRun}
+        submitLabel={t("jobs.runNow")}
+        submitting={running}
+        submitDisabled={!reason.trim()}
+        maxWidth="xs"
+      >
+        <Typography variant="body2">
+          {t("jobs.runIntro")}
+        </Typography>
+        <TextField
+          label={t("common.reason")} value={reason} onChange={(e) => setReason(e.target.value)}
+          fullWidth multiline minRows={2} required slotProps={{ htmlInput: { maxLength: 500 } }} autoFocus
+        />
+      </FormDialog>
+      {runGuard.confirmation}
 
       <Drawer anchor="right" open={!!historyJob} onClose={() => setHistoryJob(null)}>
         <Box sx={{ width: { xs: "100vw", sm: 560 }, p: 2 }} role="region" aria-label={t("jobs.historyRegion")}>
@@ -197,8 +217,14 @@ export function JobsPage() {
             <Typography variant="h6" component="h2">{t("jobs.runsTitle", { name: historyJob?.name ?? "" })}</Typography>
             <IconButton aria-label={tc("actions.close")} onClick={() => setHistoryJob(null)}><CloseIcon /></IconButton>
           </Box>
-          {!history && <LoadingSpinner />}
-          {history && (
+          {!history && !historyError && <LoadingSpinner />}
+          {historyError && historyJob && (
+            <LoadErrorAlert
+              message={t("jobs.historyError")}
+              onRetry={() => loadHistory(historyJob.name, historyPage)}
+            />
+          )}
+          {history && !historyError && (
             <>
               <DetailTable
                 label={t("jobs.historyTable")}

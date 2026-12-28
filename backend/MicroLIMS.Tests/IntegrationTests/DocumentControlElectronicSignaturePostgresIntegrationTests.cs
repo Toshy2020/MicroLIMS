@@ -156,6 +156,15 @@ public class DocumentControlElectronicSignaturePostgresIntegrationTests
         Assert.Equal("10.0.1.25", signature.IpAddress);
         Assert.Equal("Approved with 21 CFR Part 11 Electronic Signature in live PostgreSQL.", signature.Comment);
 
+        // History shows the sentence of a document approval, not the sample release sentence.
+        await using (var readDb = _fixture.CreateDbContext())
+        {
+            var history = await new DocumentApprovalService(readDb, new AuditEventService(readDb, _fixture.CreateSequenceHelper(readDb)),
+                new DocumentAuthorizationService(readDb), new ElectronicSignatureService(readDb))
+                .GetApprovalSignatureAsync(task.Id, approverId);
+            Assert.Equal("I approve this document revision.", history!.MeaningText);
+        }
+
         // Verify DocumentRevision status in PostgreSQL
         var revInDb = await db.DocumentRevisions.FindAsync(revisionId);
         Assert.NotNull(revInDb);

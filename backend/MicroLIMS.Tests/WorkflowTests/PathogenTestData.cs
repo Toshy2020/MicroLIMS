@@ -100,8 +100,7 @@ public static class PathogenTestData
             var permissions = new PermissionService(context);
             var signatures = new ElectronicSignatureService(context, time);
             return new(context, new IdentificationRecording(context, permissions, scope), scope, permissions, signatures,
-                new PostDecisionCorrectionGate(context, signatures, permissions,
-                    new AuditEventService(context, new DatabaseSequenceHelper(context), time), time),
+                TestServiceFactory.SignatureRequests(context),
                 TestServiceFactory.Competency(context, clock), TestServiceFactory.SopCapture(context, time), clock);
         }
 

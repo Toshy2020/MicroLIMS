@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MicroLIMS.API.Helpers;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Constants;
@@ -36,16 +37,26 @@ public class MaterialController : ControllerBase
     // down to just the usable dehydrated media containers.
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] MaterialType? type) =>
-        Ok(ApiResponse<object>.Ok(await _service.GetAllAsync(CurrentUserId, type)));
+        Ok(ApiResponse<object>.Ok(await _service.GetAllAsync(CurrentUserId, type, HttpContext?.RequestAborted ?? default)));
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetById(int id)
+    {
+        var item = await _service.GetByIdAsync(id, CurrentUserId, HttpContext?.RequestAborted ?? default);
+        if (item == null) return NotFound(ApiResponse<object>.Fail($"Material {id} not found."));
+        return Ok(ApiResponse<object>.Ok(item));
+    }
 
     // Suitability Run picker: usable (in stock, not expired) reference standards in the caller's sections (REQ-FP-012).
     [HttpGet("usable-reference-standards")]
     public async Task<IActionResult> GetUsableReferenceStandards() =>
         Ok(ApiResponse<object>.Ok(await _service.GetUsableReferenceStandardsAsync(CurrentUserId)));
 
-    // Print/view list - excludes expired and depleted rows.
+    // Print/view list: default lists ReadyToUse and Low only; includeHeld=true adds held/rejected/COA-missing lots.
+    // Expired and UsedUp lots are excluded in both modes.
     [HttpGet("print")]
-    public async Task<IActionResult> GetForPrint() => Ok(ApiResponse<object>.Ok(await _service.GetForPrintAsync(CurrentUserId)));
+    public async Task<IActionResult> GetForPrint([FromQuery] bool includeHeld = false) =>
+        Ok(ApiResponse<object>.Ok(await _service.GetForPrintAsync(CurrentUserId, includeHeld, HttpContext?.RequestAborted ?? default)));
 
     // Type picker for the Add/Edit dialog: the lab's built-in types plus
     // the custom type names it has already used.
@@ -72,7 +83,8 @@ public class MaterialController : ControllerBase
             r.MaterialType, r.MaterialName, r.ManufacturerName, r.BatchNumber, r.ReceivingDate, r.ExpiryDate,
             r.Code, r.Location, r.QuantityReceived, r.Unit, r.MinimumStockLevel, r.AtccNumber, r.OrganismId,
             r.MediaProductId, r.SectionId, r.Purity, r.CustomType,
-            r.MaterialMasterEntryId, r.MoisturePercent, r.StorageCondition, r.ReferenceOrganismId), CurrentUserId);
+            r.MaterialMasterEntryId, r.MoisturePercent, r.StorageCondition, r.ReferenceOrganismId),
+            CurrentUserId, ChangeReasonHeader.Read(Request), HttpContext?.RequestAborted ?? default);
         return Ok(ApiResponse<object>.Ok(new { }));
     }
 }

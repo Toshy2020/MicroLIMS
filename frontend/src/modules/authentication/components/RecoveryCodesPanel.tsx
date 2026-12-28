@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Box, Button, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
 import { useTranslation } from "../../../i18n";
+import { isLeavingOnPurpose } from "../../../services/pageLeave";
 import { monospaceFontFamily } from "../../../theme/palette";
 
 export interface RecoveryCodesPanelProps {
@@ -8,6 +9,8 @@ export interface RecoveryCodesPanelProps {
   onDone: () => void;
   submitting?: boolean;
   introText?: string;
+  // Told when the user ticks or unticks "I have saved these codes", for a window that asks before closing.
+  onSavedChange?: (saved: boolean) => void;
 }
 
 /**
@@ -17,7 +20,8 @@ export function RecoveryCodesPanel({
   codes,
   onDone,
   submitting = false,
-  introText
+  introText,
+  onSavedChange
 }: RecoveryCodesPanelProps) {
   const { t } = useTranslation("account");
   const [savedConfirmed, setSavedConfirmed] = useState(false);
@@ -27,6 +31,18 @@ export function RecoveryCodesPanel({
     setSavedConfirmed(false);
     setCopied(false);
   }, [codes]);
+
+  // The codes are shown once: until they are ticked as saved, refresh and close ask first.
+  useEffect(() => {
+    if (savedConfirmed) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (isLeavingOnPurpose()) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [savedConfirmed]);
 
   const handleCopy = async () => {
     try {
@@ -95,7 +111,10 @@ export function RecoveryCodesPanel({
         control={
           <Checkbox
             checked={savedConfirmed}
-            onChange={(e) => setSavedConfirmed(e.target.checked)}
+            onChange={(e) => {
+              setSavedConfirmed(e.target.checked);
+              onSavedChange?.(e.target.checked);
+            }}
             disabled={submitting}
           />
         }

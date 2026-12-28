@@ -7,6 +7,7 @@ import {
   Button,
   FormControl,
   InputLabel,
+  Link,
   MenuItem,
   Select,
   Stack,
@@ -17,7 +18,7 @@ import {
 import DoneAllIcon from "@mui/icons-material/DoneAll";
 import { toast } from "sonner";
 import type { TFunction } from "i18next";
-import { EmptyState, FilterBar, LabPage, RegisterTable } from "../../components/lab";
+import { FilterBar, LabPage, RegisterTable } from "../../components/lab";
 import type { RegisterColumn } from "../../components/lab";
 import { MetaBadge, ToneBadge } from "../../components/StatusBadge";
 import type { StatusTone } from "../../theme/statusTokens";
@@ -76,6 +77,10 @@ export function NotificationsPage() {
   const [totalCount, setTotalCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  // The query the rows on screen belong to: they survive a failed or running
+  // reload of that query only, never a change of filter or page.
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const queryKey = JSON.stringify([stateFilter, typeFilter, searchQuery.trim(), page]);
   const [markingAllRead, setMarkingAllRead] = useState<boolean>(false);
   const [busyRowId, setBusyRowId] = useState<number | null>(null);
 
@@ -99,12 +104,11 @@ export function NotificationsPage() {
         if (controller.signal.aborted) return;
         setItems(result.items);
         setTotalCount(result.totalCount);
+        setLoadedKey(queryKey);
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted || axios.isCancel(err)) return;
-        const message = getErrorMessage(err, i18n.t("errors.load", { ns: "notifications" }));
-        setError(message);
-        toast.error(message);
+        setError(getErrorMessage(err, i18n.t("errors.load", { ns: "notifications" })));
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -115,7 +119,7 @@ export function NotificationsPage() {
     return () => {
       controller.abort();
     };
-  }, [stateFilter, typeFilter, searchQuery, page, reloadSeq]);
+  }, [stateFilter, typeFilter, searchQuery, page, reloadSeq, queryKey]);
 
   const handleStateChange = (_: unknown, next: NotificationStateFilter) => {
     setStateFilter(next);
@@ -151,7 +155,7 @@ export function NotificationsPage() {
       toast.success(t("toast.allRead"));
       setReloadSeq((s) => s + 1);
     } catch (err: unknown) {
-      toast.error(getErrorMessage(err, t("errors.markAllRead")));
+      toast.error(getErrorMessage(err, t("errors.markAllRead")), { duration: Infinity });
     } finally {
       setMarkingAllRead(false);
     }
@@ -159,25 +163,21 @@ export function NotificationsPage() {
 
   const handleRowClick = async (row: NotificationDto) => {
     if (busyRowId === row.id) return;
+    const target = resolveNotificationTarget(row);
     if (!row.readAt) {
       setBusyRowId(row.id);
       try {
         await notificationService.markRead(row.id);
-        const nowIso = new Date().toISOString();
-        setItems((prev) =>
-          stateFilter === "unread"
-            ? prev.filter((item) => item.id !== row.id)
-            : prev.map((item) => (item.id === row.id ? { ...item, readAt: nowIso } : item))
-        );
       } catch (err: unknown) {
-        toast.error(getErrorMessage(err, t("errors.markRead")));
+        toast.error(getErrorMessage(err, t("errors.markRead")), { duration: Infinity });
         setBusyRowId(null);
         return;
       }
       setBusyRowId(null);
+      // The read time is the server's: reload rather than stamp it here.
+      if (!target) setReloadSeq((s) => s + 1);
     }
 
-    const target = resolveNotificationTarget(row);
     if (target) {
       navigate(target);
     }
@@ -202,11 +202,29 @@ export function NotificationsPage() {
         label: t("columns.title"),
         render: (row) => {
           const isUnread = !row.readAt && !row.resolvedAt;
+          const target = resolveNotificationTarget(row);
+          const weight = isUnread ? 700 : 500;
           return (
-            <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-              <Typography variant="body2" sx={{ fontWeight: isUnread ? 700 : 500 }}>
-                {row.title}
-              </Typography>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+              {target || !row.readAt ? (
+                // No handler of its own: the click reaches the row, which opens the notification.
+                // Without a target it only marks read, so it is not dressed as a link.
+                <Link
+                  component="button"
+                  type="button"
+                  variant="body2"
+                  underline={target ? "always" : "none"}
+                  color={target ? "primary" : "inherit"}
+                  sx={{ fontWeight: weight, textAlign: "start", minHeight: 24 }}
+                >
+                  {row.title}
+                </Link>
+              ) : (
+                <Typography variant="body2" sx={{ fontWeight: weight }}>
+                  {row.title}
+                </Typography>
+              )}
+              {isUnread && <MetaBadge label={t("badge.unread")} />}
               {row.resolvedAt && <MetaBadge label={t("badge.done")} />}
             </Stack>
           );
@@ -243,6 +261,7 @@ export function NotificationsPage() {
   );
 
   const hasFilters = stateFilter !== "all" || typeFilter !== "" || searchQuery.trim() !== "";
+  const hasCurrentRows = loadedKey === queryKey;
 
   return (
     <LabPage
@@ -263,6 +282,9 @@ export function NotificationsPage() {
         <Stack spacing={1.5}>
           <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
             <Tabs
+              variant="scrollable"
+              scrollButtons="auto"
+              allowScrollButtonsMobile
               value={stateFilter}
               onChange={handleStateChange}
               aria-label={t("tabs.stateLabel")}
@@ -280,7 +302,7 @@ export function NotificationsPage() {
             onRefresh={handleRefresh}
             refreshing={loading}
           >
-            <FormControl size="small" sx={{ minWidth: 230 }}>
+            <FormControl size="small" sx={{ minWidth: { xs: 0, sm: 230 }, width: { xs: "100%", sm: "auto" } }}>
               <InputLabel id="notification-type-filter-label">{t("filters.type")}</InputLabel>
               <Select
                 labelId="notification-type-filter-label"
@@ -309,25 +331,20 @@ export function NotificationsPage() {
             </Button>
           }
         >
-          {error}
+          {hasCurrentRows ? `${error} ${t("errors.stale")}` : error}
         </Alert>
       )}
-      {error && !loading && items.length === 0 ? (
-        <EmptyState
-          title={t("errors.loadTitle")}
-          description={t("errors.loadDescription")}
-          action={
-            <Button variant="outlined" onClick={handleRefresh} sx={{ textTransform: "none", fontWeight: 600 }}>
-              {t("actions.retry")}
-            </Button>
-          }
-        />
-      ) : (
+      {(!error || hasCurrentRows) && (
         <RegisterTable
           columns={columns}
           rows={items}
           getRowId={(row) => row.id}
-          loading={loading}
+          loading={loading && !hasCurrentRows}
+          rowSx={(row) =>
+            resolveNotificationTarget(row) || !row.readAt
+              ? undefined
+              : { cursor: "default", "&.MuiTableRow-hover:hover": { backgroundColor: "transparent" } }
+          }
           onRowClick={(row) => void handleRowClick(row)}
           serverPaged={{
             totalCount,

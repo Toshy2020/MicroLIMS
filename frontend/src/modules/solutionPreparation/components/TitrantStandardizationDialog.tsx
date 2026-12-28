@@ -331,8 +331,48 @@ export function TitrantStandardizationDialog({
 
       <SignatureDialog
         open={open && signatureOpen}
+        stepName={t("signature.standardizeStep")}
+        confirmLabel={t("signature.signAndSubmit")}
+        details={{
+          facts: (() => {
+            const uniqueLotIds = Array.from(new Set(rows.map((r) => r.standardMaterialId).filter((x): x is number => x != null)));
+            const singleLot = isPrimary && uniqueLotIds.length === 1
+              ? standardLots.find((l) => l.materialId === uniqueLotIds[0])
+              : null;
+            const uniqueRefIds = Array.from(new Set(rows.map((r) => r.referencePreparationId).filter((x): x is number => x != null)));
+            const singleRef = !isPrimary && uniqueRefIds.length === 1
+              ? referenceOptions.find((ref) => ref.id === uniqueRefIds[0])
+              : null;
+            return [
+              ...(preparation.solutionMasterName ? [{ label: t("signature.solution"), value: preparation.solutionMasterName }] : []),
+              ...(preparation.code ? [{ label: t("signature.preparationCode"), value: preparation.code }] : []),
+              {
+                label: t("signature.mode"),
+                value: isPrimary ? t("standardizationDialog.modePrimary") : t("standardizationDialog.modeReference")
+              },
+              ...(singleLot?.batchNumber ? [{ label: t("signature.standardLot"), value: singleLot.batchNumber }] : []),
+              ...(singleRef?.code ? [{ label: t("signature.referenceSolution"), value: singleRef.code }] : []),
+              { label: t("signature.replicates"), value: String(rows.length) },
+              ...(rows.length <= 4
+                ? [{
+                    label: t("signature.readings"),
+                    value: rows
+                      .map((r) => {
+                        const base = isPrimary
+                          ? `${r.standardWeightMg} mg / ${r.titrantVolumeMl} mL`
+                          : `${r.referenceVolumeMl} mL / ${r.titrantVolumeMl} mL`;
+                        return blankRequired ? `${base} (blank ${r.blankMl} mL)` : base;
+                      })
+                      .join("\n")
+                  }]
+                : []),
+              ...(temperatureC.trim() !== ""
+                ? [{ label: t("signature.temperature"), value: `${temperatureC.trim()} °C` }]
+                : [])
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("standardizationDialog.signatureMeaning")}
         showComment
         comment={signatureComment}
         onCommentChange={setSignatureComment}

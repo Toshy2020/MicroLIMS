@@ -397,8 +397,43 @@ export function SystemSuitabilityPanel({
       {/* E-Signature Dialog for SST Confirmation */}
       <SignatureDialog
         open={signOpen}
+        stepName={t("signature.confirmSstStep")}
+        confirmLabel={t("signature.signAndConfirm")}
+        details={{
+          facts: (() => {
+            const singleAnalyte = sst.analytes.length === 1 ? sst.analytes[0] : null;
+            const currentSstReports = currentRun.evidence.filter(
+              (e) => e.context === "Sst" && e.kind === "StandardReport" && e.isCurrent
+            ).length;
+            return [
+              ...(currentRun.code ? [{ label: t("signature.run"), value: currentRun.code }] : []),
+              ...(sst.code ? [{ label: t("signature.sst"), value: sst.code }] : []),
+              ...(currentRun.hplcMethodAbbreviation
+                ? [{ label: t("signature.method"), value: currentRun.hplcMethodAbbreviation }]
+                : []),
+              ...(currentRun.equipmentCode || currentRun.equipmentName
+                ? [{ label: t("signature.equipment"), value: [currentRun.equipmentCode, currentRun.equipmentName].filter(Boolean).join(": ") }]
+                : []),
+              ...(currentRun.chromatographyColumnCode
+                ? [{ label: t("signature.column"), value: currentRun.chromatographyColumnCode }]
+                : []),
+              ...(singleAnalyte
+                ? [
+                    { label: t("signature.analyte"), value: singleAnalyte.analyteName },
+                    ...(singleAnalyte.standardMaterialBatch
+                      ? [{ label: t("signature.standardLot"), value: singleAnalyte.standardMaterialBatch }]
+                      : []),
+                    ...(standardIsWeighed && singleAnalyte.standardWeightMg != null && singleAnalyte.standardWeightMg > 0
+                      ? [{ label: t("signature.standardWeight"), value: `${singleAnalyte.standardWeightMg} mg` }]
+                      : []),
+                    { label: t("signature.injections"), value: String(singleAnalyte.injections?.length ?? 0) }
+                  ]
+                : [{ label: t("signature.analytes"), value: String(sst.analytes.length) }]),
+              { label: t("signature.evidenceFiles"), value: String(currentSstReports) }
+            ];
+          })()
+        }}
         meaningStatement={meaning.text ?? ""}
-        context={t("sst.panel.signatureMeaning")}
         showComment
         comment={signComment}
         onCommentChange={setSignComment}

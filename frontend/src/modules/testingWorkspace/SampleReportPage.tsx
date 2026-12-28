@@ -12,7 +12,7 @@ import { SampleSummary } from "./types/sampleSummaryTypes";
 import { reportStyles } from "./reportStyles";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { PrintTypography } from "../../theme/PrintTypography";
-import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../utils/formatDate";
+import { formatDateTimeWithTimeZone, formatLabCalendarDate, formatUtcDateTime } from "../../utils/formatDate";
 import { evidencePhotoService, type EvidencePhotoItem } from "../../services/evidencePhotoService";
 import { Ltr } from "../../components/Ltr";
 import { PhotoViewer } from "../../components/photos/PhotoViewer";
@@ -467,7 +467,7 @@ function SampleReport({ id }: { id: string | undefined }) {
                         <div className="sig-role">{humanize(sig.role)}</div>
                       </div>
                     </div>
-                    <div className="sig-time">{dt(sig.signedAt)}</div>
+                    <div className="sig-time">{formatUtcDateTime(sig.signedAt)}</div>
                     {/* 11.50(b): the meaning attested to, worded on the server so this
                         page and the exported PDF state the same thing. */}
                     <div className="sig-meaning">Meaning: {sig.meaningText}</div>

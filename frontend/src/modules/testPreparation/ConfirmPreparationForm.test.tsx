@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { ConfirmPreparationForm } from "./ConfirmPreparationForm";
 import type { ItemPreparationConfiguration } from "./services/ItemPreparationConfigurationService";
@@ -127,10 +127,14 @@ describe("ConfirmPreparationForm lots", () => {
     expect(isDisabled(confirmBtn)).toBe(false);
 
     await userEvent.click(confirmBtn);
-    expect((await screen.findByText("Recorded PreparationConfirmed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText("I confirm the preparation steps shown above are the steps performed for this sample.").closest('[role="alert"]')).toBeNull();
-    await userEvent.type(await screen.findByLabelText(/Password/), "pw");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
+    expect(await sig.findByText("Recorded PreparationConfirmed")).toBeTruthy();
+    expect(sig.queryByText("I confirm the preparation steps shown above are the steps performed for this sample.")).toBeNull();
+    expect(sig.getByText("SP-101", { exact: false })).toBeTruthy();
+    expect(sig.getByText("RM-201", { exact: false })).toBeTruthy();
+    expect(sig.getByText("Pour Plate")).toBeTruthy();
+    await userEvent.type(await sig.findByLabelText(/Password/), "pw");
+    await userEvent.click(sig.getByRole("button", { name: "Sign and start" }));
     await waitFor(() => expect(svc.confirm).toHaveBeenCalledWith({
       sampleId: 42, password: "pw", diluentLotId: 101, neutralizerLotId: 201
     }));
@@ -150,7 +154,7 @@ describe("ConfirmPreparationForm lots", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Confirm & Start Testing" }));
     await userEvent.type(await screen.findByLabelText(/Password/), "pw");
-    await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign and start" }));
     await waitFor(() => expect(svc.confirm).toHaveBeenCalledWith({
       sampleId: 42, password: "pw", diluentLotId: null, neutralizerLotId: null
     }));

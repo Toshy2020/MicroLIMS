@@ -1,4 +1,4 @@
-import type { QaApproval } from "../../../services/erpService";
+import { toOutcome, type SignatureRequestOutcome } from "../../../services/signatureRequestService";
 import { apiClient, ifMatch } from "../../../services/apiClient";
 import {
   CreatedSampleRef,
@@ -101,8 +101,21 @@ export const ReceiveService = {
   },
 
   // Signed: adds a second laboratory's tests to an already-received sample.
-  async addLaboratory(sampleId: number, sectionId: number, reason: string, password: string, qaApproval?: QaApproval): Promise<void> {
-    await apiClient.post(`/samples/${sampleId}/laboratories`, { sectionId, reason, password, qaApproval });
+  // Returns waiting (202) when QA must sign on their own screen.
+  async addLaboratory(
+    sampleId: number,
+    sectionId: number,
+    reason: string,
+    password: string,
+    version?: number,
+    expectedMeaning?: string | null
+  ): Promise<SignatureRequestOutcome<void>> {
+    const res = await apiClient.post(
+      `/samples/${sampleId}/laboratories`,
+      { sectionId, reason, password, ...(expectedMeaning ? { expectedMeaning } : {}) },
+      ifMatch(version)
+    );
+    return toOutcome<void>(res);
   },
 
   receiveWater: (r: WaterReceiveRequest): Promise<SampleRecord> =>
@@ -189,9 +202,19 @@ export const ReceiveService = {
     return res.data.data;
   },
 
-  async voidSample(sampleId: number, reason: string, password: string, qaApproval?: QaApproval): Promise<SampleRecord> {
-    const res = await apiClient.post(`/samples/${sampleId}/void`, { reason, password, qaApproval });
-    return res.data.data;
+  async voidSample(
+    sampleId: number,
+    reason: string,
+    password: string,
+    version?: number,
+    expectedMeaning?: string | null
+  ): Promise<SignatureRequestOutcome<SampleRecord>> {
+    const res = await apiClient.post(
+      `/samples/${sampleId}/void`,
+      { reason, password, ...(expectedMeaning ? { expectedMeaning } : {}) },
+      ifMatch(version)
+    );
+    return toOutcome<SampleRecord>(res);
   },
 
   // Periodic retest: the tests that may be chosen, and the signed choice.

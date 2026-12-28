@@ -5,7 +5,7 @@ import { useApi } from "../../../hooks/useApi";
 import { useAuth } from "../../../contexts/AuthContext";
 import { FormDialog } from "../../../components/lab/FormDialog";
 import { RegisterTable } from "../../../components/lab/RegisterTable";
-import { ToneBadge } from "../../../components/StatusBadge";
+import { StatusBadge } from "../../../components/StatusBadge";
 import { SectionTitle } from "../../../components/SectionTitle";
 import { TimeField24, isValidTime24 } from "../../../components/TimeField24";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
@@ -22,8 +22,9 @@ import { ReportDraftGuard } from "./ReportDraftGuard";
 const frequencies: Frequency[] = ["Daily", "Weekly", "Monthly"];
 const weekdays: DayOfWeekName[] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export function ScheduleDialog({ reportId, canShare, onClose }: {
+export function ScheduleDialog({ reportId, reportName, canShare, onClose }: {
   reportId: number;
+  reportName?: string;
   canShare: boolean;
   onClose: () => void;
 }) {
@@ -99,7 +100,7 @@ export function ScheduleDialog({ reportId, canShare, onClose }: {
 
   return <>
     <ReportDraftGuard dirty={dirty} />
-    <FormDialog open title={t("schedule.title")} onClose={() => {
+    <FormDialog open title={reportName ? t("schedule.titleWithName", { name: reportName }) : t("schedule.title")} onClose={() => {
       if (!busy && !deleting && !discard) {
         if (dirty) setDiscard(true);
         else onClose();
@@ -119,8 +120,10 @@ export function ScheduleDialog({ reportId, canShare, onClose }: {
               if (row.dayOfMonth !== null && row.dayOfMonth !== undefined) return t("schedule.monthlySummary", { day: row.dayOfMonth });
               return t(`schedule.frequencyOption.${row.frequency}`);
             } },
-            { key: "localTime", label: t("schedule.time", { zone: zone ?? "" }), numeric: true, render: row => row.localTime },
-            { key: "status", label: t("schedule.status"), render: row => <ToneBadge tone={row.isActive ? "info" : "pending"} shape={row.isActive ? undefined : "waiting"} label={t(row.isActive ? "schedule.active" : "schedule.paused")} /> },
+            { key: "localTime", label: t("schedule.time", { zone: zone ?? "—" }), numeric: true, render: row => row.localTime },
+            { key: "status", label: t("schedule.status"), render: row => (
+              <StatusBadge status={row.isActive ? "Active" : "Paused"} label={t(row.isActive ? "schedule.active" : "schedule.paused")} />
+            ) },
             { key: "failures", label: t("schedule.failures"), numeric: true, render: row => row.consecutiveFailures },
             { key: "actions", label: t("myReports.actions"), sortable: false, render: row => <Stack direction="row" sx={{ flexWrap: "wrap" }}>
               {!row.isActive && <Button type="button" disabled={busy} onClick={() => void change(row, false)}>{t("schedule.resume")}</Button>}

@@ -19,6 +19,7 @@ interface Props {
   open: boolean;
   sample: {
     sampleId: number;
+    referenceNumber?: string | null;
     category: string;
     itemId?: number | null;
     itemName?: string | null;

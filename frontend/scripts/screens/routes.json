@@ -491,6 +491,27 @@
       "states": ["default"]
     },
     {
+      "path": "/admin/company-sign-in",
+      "slug": "admin-company-sign-in",
+      "module": "admin",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/admin/integrations",
+      "slug": "admin-integrations",
+      "module": "admin",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
+      "path": "/admin/overview",
+      "slug": "admin-overview",
+      "module": "admin",
+      "roles": ["admin"],
+      "states": ["default"]
+    },
+    {
       "path": "/admin/access-review",
       "slug": "admin-access-review",
       "module": "admin",

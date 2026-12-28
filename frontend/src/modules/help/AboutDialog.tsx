@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import {
-  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography
-} from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
+import { FloatingDialog } from "../../components/FloatingDialog";
 import { i18n, useTranslation } from "../../i18n";
 import { systemVersionService, type ServerVersion } from "../../services/systemVersionService";
 import { getErrorMessage } from "../../utils/errorMessage";
@@ -42,19 +41,15 @@ export function AboutDialog({ open, onClose, onExited }: AboutDialogProps) {
   }, [open, attempt]);
 
   return (
-    <Dialog
+    <FloatingDialog
       open={open}
+      title={<Typography component="span" variant="h6">{t("about.title")}</Typography>}
       onClose={onClose}
       maxWidth="xs"
-      fullWidth
-      aria-labelledby="about-dialog-title"
       disableRestoreFocus
-      slotProps={{ transition: { onExited } }}
+      onExited={onExited}
+      actions={<Button onClick={onClose} autoFocus>{t("shared.close")}</Button>}
     >
-      <DialogTitle id="about-dialog-title">
-        <Typography component="span" variant="h6">{t("about.title")}</Typography>
-      </DialogTitle>
-      <DialogContent>
         <Box component="dl" sx={{ m: 0, display: "grid", gridTemplateColumns: "auto 1fr", columnGap: 2, rowGap: 1 }}>
           <Typography component="dt" variant="body2" color="text.secondary">{t("about.applicationVersion")}</Typography>
           <Typography component="dd" variant="body2" sx={{ m: 0, fontFamily: monospaceFontFamily, fontVariantNumeric: "tabular-nums" }}>
@@ -84,10 +79,6 @@ export function AboutDialog({ open, onClose, onExited }: AboutDialogProps) {
             {server.message}
           </Alert>
         )}
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} autoFocus>{t("shared.close")}</Button>
-      </DialogActions>
-    </Dialog>
+    </FloatingDialog>
   );
 }

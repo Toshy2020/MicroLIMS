@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from "react-router-dom";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { startNewLabsSession } from "../../hooks/myLabsCache";
@@ -172,10 +172,16 @@ describe("CreateRolePage QA base type", () => {
     await user.type(screen.getByLabelText(/Reason for Creating This Role/), "Add QA delegate");
     await user.click(screen.getByRole("button", { name: "Create Role" }));
 
-    expect((await screen.findByText("Role permissions changed")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText('I am creating the role "QA Reviewer" and granting it 2 permission(s). Reason: Add QA delegate')).toBeTruthy();
-    await user.type(screen.getByLabelText(/^Password/), "admin-pw");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Create role$/ });
+    expect(await within(sigDialog).findByText("Role permissions changed")).toBeTruthy();
+    expect(within(sigDialog).getByText("Signature meaning").parentElement?.textContent).toBe("Signature meaningRole permissions changed");
+    expect(within(sigDialog).getByText("QA Reviewer")).toBeTruthy();
+    expect(within(sigDialog).getByText(/Audit\.Review/)).toBeTruthy();
+    expect(within(sigDialog).getByText(/Documents\.Approve/)).toBeTruthy();
+    expect(within(sigDialog).getByText("Add QA delegate")).toBeTruthy();
+    expect(within(sigDialog).queryByText(/I am creating the role/)).toBeNull();
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "admin-pw");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and create role" }));
 
     await waitFor(() => expect(RoleService.updatePermissions).toHaveBeenCalled());
     const [, sentCodes] = vi.mocked(RoleService.updatePermissions).mock.calls[0];
@@ -210,9 +216,10 @@ describe("CreateRolePage QA base type", () => {
     await user.type(screen.getByLabelText(/Reason for Creating This Role/), "Add QA delegate");
     await user.click(screen.getByRole("button", { name: "Create Role" }));
 
-    expect((await screen.findByText("Role permissions changed")).closest('[role="alert"]')).toBeTruthy();
-    await user.type(screen.getByLabelText(/^Password/), "admin-pw");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Create role$/ });
+    expect(await within(sigDialog).findByText("Role permissions changed")).toBeTruthy();
+    await user.type(within(sigDialog).getByLabelText(/^Password/), "admin-pw");
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and create role" }));
 
     expect(await screen.findByText("A Quality Assurance role cannot hold: Samples.Approve.")).toBeTruthy();
     expect(screen.queryByText("Role detail page")).toBeNull();
@@ -232,5 +239,202 @@ describe("CreateRolePage QA base type", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     expect(permissionCheckbox("Documents.Approve").disabled).toBe(false);
+  });
+
+  it("shows a persistent error with retry when loading base role permissions fails, keeping ticks", async () => {
+    const user = userEvent.setup();
+    let analystAttempts = 0;
+    vi.mocked(RoleService.getById).mockImplementation(async (id: number) => {
+      if (id === 6) return qaDetail;
+      analystAttempts += 1;
+      if (analystAttempts === 1) throw new Error("down");
+      return analystDetail;
+    });
+    renderPage();
+
+    await advanceToBaseTypeStep(user);
+    await waitFor(() => expect(RoleService.getAll).toHaveBeenCalled());
+    await user.click(screen.getByRole("radio", { name: "Quality Assurance" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(permissionCheckbox("Documents.Approve").checked).toBe(true));
+
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("radio", { name: "Analyst" }));
+
+    const alert = await screen.findByText(/Could not load the permissions for Analyst.*not changed/i);
+    expect(alert).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(permissionCheckbox("Documents.Approve").checked).toBe(true);
+    expect(screen.getByText(/Could not load the permissions for Analyst.*not changed/i)).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(permissionCheckbox("Samples.Approve").checked).toBe(true));
+    expect(permissionCheckbox("Documents.Approve").checked).toBe(false);
+    expect(screen.queryByText(/not changed/i)).toBeNull();
+  });
+
+  it("resets the clone dropdown and shows retry when cloning fails, keeping ticks", async () => {
+    const user = userEvent.setup();
+    let analystAttempts = 0;
+    vi.mocked(RoleService.getById).mockImplementation(async (id: number) => {
+      if (id === 6) return qaDetail;
+      analystAttempts += 1;
+      if (analystAttempts === 1) throw new Error("down");
+      return analystDetail;
+    });
+    renderPage();
+
+    await advanceToBaseTypeStep(user);
+    await waitFor(() => expect(RoleService.getAll).toHaveBeenCalled());
+    await user.click(screen.getByRole("radio", { name: "Quality Assurance" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(permissionCheckbox("Documents.Approve").checked).toBe(true));
+
+    const cloneSelect = screen.getByRole("combobox", { name: "Role to clone" });
+    await user.click(cloneSelect);
+    await user.click(await screen.findByRole("option", { name: "Analyst" }));
+
+    const alert = await screen.findByText(/Could not load the permissions to copy from Analyst.*not changed/i);
+    expect(alert).toBeTruthy();
+    expect(cloneSelect.textContent).toContain("Select a role to clone");
+    expect(permissionCheckbox("Documents.Approve").checked).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(permissionCheckbox("Documents.Approve").checked).toBe(false));
+    expect(screen.queryByText(/not changed/i)).toBeNull();
+  });
+
+  it("ignores a late permissions response from an earlier base/clone choice", async () => {
+    const user = userEvent.setup();
+    let resolveSlow!: (d: RoleDetail) => void;
+    const slow = new Promise<RoleDetail>((resolve) => { resolveSlow = resolve; });
+    vi.mocked(RoleService.getById).mockImplementation((id: number) => {
+      if (id === 4) return slow;
+      return Promise.resolve({ ...qaDetail, permissionCodes: ["Audit.Review"] });
+    });
+    renderPage();
+
+    await advanceToBaseTypeStep(user);
+    await waitFor(() => expect(RoleService.getAll).toHaveBeenCalled());
+    await user.click(screen.getByRole("radio", { name: "Quality Assurance" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(permissionCheckbox("Audit.Review").checked).toBe(true));
+
+    const cloneSelect = screen.getByRole("combobox", { name: "Role to clone" });
+    await user.click(cloneSelect);
+    await user.click(await screen.findByRole("option", { name: "Analyst" }));
+
+    await user.click(cloneSelect);
+    await user.click(await screen.findByRole("option", { name: "QA" }));
+    await waitFor(() => expect(permissionCheckbox("Audit.Review").checked).toBe(true));
+
+    resolveSlow(analystDetail);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(permissionCheckbox("Samples.Approve").checked).toBe(false);
+    expect(permissionCheckbox("Audit.Review").checked).toBe(true);
+  });
+
+  it("guards navigation with DraftGuard when dirty and navigates freely when untouched or after save", async () => {
+    const user = userEvent.setup();
+    const mountDataRouter = () => {
+      const router = createMemoryRouter([
+        { path: "/roles/new", element: <CreateRolePage /> },
+        { path: "/roles", element: <div>Roles list page</div> },
+        { path: "/roles/:id", element: <div>Role detail page</div> }
+      ], { initialEntries: ["/roles/new"] });
+      return render(
+        <PinnedLightTheme>
+          <AuthProvider>
+            <RouterProvider router={router} />
+          </AuthProvider>
+        </PinnedLightTheme>
+      );
+    };
+
+    const view = mountDataRouter();
+    await user.click(await screen.findByRole("button", { name: "Back to Roles" }));
+    expect(await screen.findByText("Roles list page")).toBeTruthy();
+    view.unmount();
+
+    mountDataRouter();
+    const nameInput = await screen.findByLabelText(/Role Name/);
+    await user.type(nameInput, "Temp Role");
+    await user.click(screen.getByRole("button", { name: "Back to Roles" }));
+    await screen.findByRole("alertdialog");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect((screen.getByLabelText(/Role Name/) as HTMLInputElement).value).toBe("Temp Role");
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.type(screen.getByLabelText(/Reason for Creating This Role/), "Valid reason");
+    await user.click(screen.getByRole("button", { name: "Create Role" }));
+    const sigDialog1 = await screen.findByRole("dialog", { name: /^Electronic signature\s*Create role$/ });
+    await user.type(within(sigDialog1).getByLabelText(/^Password/), "admin-pw");
+    await user.click(within(sigDialog1).getByRole("button", { name: "Sign and create role" }));
+
+    expect(await screen.findByText("Role detail page")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("disables matrix, Next, and Create while loading permissions, shows status text, and sends copied ticks after load", async () => {
+    const user = userEvent.setup();
+    let resolveAnalyst!: (d: RoleDetail) => void;
+    const slowAnalyst = new Promise<RoleDetail>((resolve) => { resolveAnalyst = resolve; });
+    vi.mocked(RoleService.getById).mockImplementation((id: number) =>
+      id === 6 ? Promise.resolve(qaDetail) : slowAnalyst
+    );
+    renderPage();
+
+    await advanceToBaseTypeStep(user);
+    await waitFor(() => expect(RoleService.getAll).toHaveBeenCalled());
+    await user.click(screen.getByRole("radio", { name: "Quality Assurance" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(permissionCheckbox("Documents.Approve").checked).toBe(true));
+
+    // Trigger slow clone load.
+    const cloneSelect = screen.getByRole("combobox", { name: "Role to clone" });
+    await user.click(cloneSelect);
+    await user.click(await screen.findByRole("option", { name: "Analyst" }));
+
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toContain("Analyst");
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Back" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(permissionCheckbox("Documents.Approve").disabled).toBe(true);
+
+    // Clearing the choice ends loading immediately and leaves controls usable.
+    await user.click(cloneSelect);
+    await user.click(await screen.findByRole("option", { name: "Select a role to clone" }));
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(permissionCheckbox("Documents.Approve").disabled).toBe(false);
+
+    // Start slow base-type load and verify Back/Next + matrix disabling.
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("radio", { name: "Analyst" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Analyst");
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(true);
+
+    resolveAnalyst(analystDetail);
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect((screen.getByRole("button", { name: "Next" }) as HTMLButtonElement).disabled).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(permissionCheckbox("Samples.Approve").checked).toBe(true);
+    expect(permissionCheckbox("Documents.Approve").checked).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.type(screen.getByLabelText(/Reason for Creating This Role/), "Copy analyst");
+    await user.click(screen.getByRole("button", { name: "Create Role" }));
+    const sigDialog2 = await screen.findByRole("dialog", { name: /^Electronic signature\s*Create role$/ });
+    await user.type(within(sigDialog2).getByLabelText(/^Password/), "admin-pw");
+    await user.click(within(sigDialog2).getByRole("button", { name: "Sign and create role" }));
+
+    await waitFor(() => expect(RoleService.updatePermissions).toHaveBeenCalled());
+    const [, sentCodes] = vi.mocked(RoleService.updatePermissions).mock.calls[0];
+    expect(sentCodes).toEqual(["Samples.Approve"]);
   });
 });

@@ -142,24 +142,26 @@ it("resumes a paused subscription and resends a failed delivery after confirmati
   });
   mount(<WebhooksPage />);
   await selectAccount(user);
-  await user.click(await screen.findByRole("button", { name: "Resume" }));
-  await user.click(within(screen.getByRole("dialog", { name: "Resume subscription" })).getByRole("button", { name: "Resume" }));
+  await user.click(await screen.findByRole("button", { name: `Resume: ${subscription.url}` }));
+  await user.click(within(screen.getByRole("dialog", { name: `Resume subscription: ${subscription.url}` })).getByRole("button", { name: "Resume" }));
   await waitFor(() => expect(publicApiService.resume).toHaveBeenCalledWith(3));
-  await user.click(await screen.findByRole("button", { name: "Resend" }));
-  await user.click(within(screen.getByRole("dialog", { name: "Resend delivery" })).getByRole("button", { name: "Resend" }));
+  await user.click(await screen.findByRole("button", { name: `Resend: ${delivery.deliveryId}` }));
+  await user.click(within(screen.getByRole("dialog", { name: `Resend delivery: ${delivery.deliveryId}` })).getByRole("button", { name: "Resend" }));
   await waitFor(() => expect(publicApiService.resend).toHaveBeenCalledWith(9));
 });
 
 it("auto-focuses Cancel on destructive customer deactivation and submits deactivation on confirmation", async () => {
   const user = userEvent.setup();
-  vi.mocked(publicApiService.customers).mockResolvedValue([{ id: 4, code: "ACME", name: "Acme Pharma", isActive: true }]);
-  vi.mocked(publicApiService.updateCustomer).mockResolvedValue({ id: 4, code: "ACME", name: "Acme Pharma", isActive: false });
+  const acme = { id: 4, code: "ACME", name: "Acme Pharma", isActive: true, version: 7 };
+  vi.mocked(publicApiService.customers).mockResolvedValue([acme]);
+  vi.mocked(publicApiService.updateCustomer).mockResolvedValue({ ...acme, isActive: false });
   mount(<CustomersPage />);
-  await user.click(await screen.findByRole("button", { name: "Deactivate" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Deactivate customer" }));
+  await user.click(await screen.findByRole("button", { name: "Deactivate: ACME" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Deactivate customer: ACME" }));
   await waitFor(() => expect(document.activeElement).toBe(dialog.getByRole("button", { name: "Cancel" })));
+  await user.type(dialog.getByRole("textbox", { name: /^Reason/ }), "Contract ended");
   await user.click(dialog.getByRole("button", { name: "Deactivate" }));
-  await waitFor(() => expect(publicApiService.updateCustomer).toHaveBeenCalledWith(4, {
+  await waitFor(() => expect(publicApiService.updateCustomer).toHaveBeenCalledWith(acme, {
     code: "ACME", name: "Acme Pharma", isActive: false,
-  }));
+  }, "Contract ended"));
 });

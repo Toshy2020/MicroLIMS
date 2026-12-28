@@ -25,6 +25,7 @@ public sealed class MyWorkService : IMyWorkService
         ("toPerform", "Tests to perform"),
         ("review", "Awaiting my review"),
         ("approval", "Awaiting my approval"),
+        ("signatureRequests", "Signature requests"),
         ("available", "Available in my section"),
         ("unassigned", "Unassigned tests"),
         ("documents", "Documents"),

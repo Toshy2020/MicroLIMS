@@ -5,8 +5,8 @@
     "tooFew": "too few records to judge"
   },
   "tile": {
-    "openRecords": "{{name}}: {{value}}. Show records",
-    "n": "n = {{n}}"
+    "n": "n = {{n}}",
+    "showRecords": "Show records"
   },
   "filters": {
     "from": "From",
@@ -20,7 +20,7 @@
     "definitions": "Definitions",
     "profiles": "Workflow Profiles",
     "exportPdf": "Export PDF",
-    "optionsFailed": "The category, location and test lists could not be loaded. Reload the page to try again."
+    "optionsFailed": "The category, location and test lists could not be loaded."
   },
   "records": {
     "close": "Close records",
@@ -42,8 +42,7 @@
     "recordsTitle": "{{name}} - records",
     "testsTitle": "{{name}} - tests",
     "analystFallback": "Analyst",
-    "calculated": "Calculated <ltr>{{at}}</ltr> for your laboratory sections. Click any figure to see the records behind it.",
-    "retry": "Retry"
+    "calculated": "Calculated <ltr>{{at}}</ltr> for your laboratory sections. Click any figure to see the records behind it."
   },
   "sections": {
     "flow": "Flow",
@@ -52,12 +51,28 @@
   },
   "section": {
     "stageMedian": "median {{median}} · P90 {{p90}} · n = {{n}}",
-    "showRecordsFor": "Show records for {{name}}",
+    "showRecordsFor": "Records for {{name}}",
     "records": "Records",
     "errorDetail": "Could not be calculated: {{message}}",
     "noData": "No data in this period",
     "notEnoughPoints": "Not enough points for a trend yet.",
-    "nonePeriod": "None in this period"
+    "nonePeriod": "None in this period",
+    "trendSummary": "Latest month {{month}}: {{value}}. {{months}} months in the chart.",
+    "stageSummary_one": "{{count}} stage: median and 90th percentile, in {{unit}}.",
+    "stageSummary_other": "{{count}} stages: median and 90th percentile, in {{unit}}.",
+    "trendChart": "{{name}}: trend by month",
+    "stageChart": "{{name}}: median and P90 by stage",
+    "stageMedianKey": "Median",
+    "stageP90Key": "P90",
+    "plottedValues": "{{name}}: plotted values",
+    "columns": {
+      "month": "Month",
+      "value": "Value",
+      "n": "n",
+      "stage": "Stage",
+      "median": "Median",
+      "p90": "P90"
+    }
   },
   "buckets": {
     "within50": "Within 50% of target",
@@ -116,17 +131,23 @@
       "lastChange": "Last change",
       "status": "Status",
       "test": "Test",
-      "name": "Name"
+      "name": "Name",
+      "tests": "Tests",
+      "actions": "Actions"
     },
     "needsConfigurationOnly": "Needs configuration only",
     "showTestsFor": "Show tests for {{name}}",
+    "showTests": "Show tests",
+    "hideTests": "Hide tests",
     "draftCount_one": "{{count}} draft",
     "draftCount_other": "{{count}} drafts",
     "history": "History",
     "addVersion": "Add version",
     "addOverride": "Add override",
     "override": "Override",
-    "noTests": "No tests to show for this workflow type."
+    "noTests": "No tests to show for this workflow type.",
+    "tableLabel": "Workflow profiles table",
+    "testsOf": "Tests of {{name}}"
   },
   "coverage": {
     "configured": "Configured",
@@ -135,6 +156,7 @@
   },
   "dialog": {
     "reviewAndSign": "Review and sign",
+    "signDraft": "Sign draft",
     "addVersion": "Add version",
     "cancel": "Cancel",
     "continueToSign": "Continue to sign",
@@ -148,12 +170,14 @@
     "effectiveFrom": "Effective from",
     "effectiveHelp": "Cannot be in the past, except for the first version of this profile",
     "reason": "Reason for change",
-    "reasonPlaceholder": "e.g. SOP time study 2026"
+    "reasonPlaceholder": "e.g. SOP time study 2026",
+    "signAddVersion": "Sign and add version"
   },
   "signature": {
     "meaning": "I am {{action}} a workflow profile version for {{scope}}: {{units}} work units (1 unit = 1 standard analyst-hour), {{target}} target analyst days, effective {{from}}. Reason: {{reason}}",
     "signing": "signing",
     "adding": "adding",
+    "scopeLabel": "Scope",
     "scopeTest": "test {{code}}",
     "scopeType": "{{type}} type default",
     "inherited": "inherited"
@@ -170,9 +194,12 @@
       "target": "Target (days)",
       "status": "Status",
       "reason": "Reason",
-      "by": "By"
+      "createdBy": "Created by",
+      "signedBy": "Signed by",
+      "actions": "Actions"
     },
-    "signed": "signed {{date}}",
+    "meaning": "Meaning: {{meaning}}",
+    "notSigned": "Not signed",
     "reviewAndSign": "Review and sign"
   },
   "workload": {
@@ -184,7 +211,7 @@
     "noAnalysts": "No analysts to show for this scope.",
     "analyst": "Analyst",
     "gaps": "Gaps",
-    "showTestsFor": "Show tests for {{name}}",
+    "showTestsFor": "{{name}}: show tests",
     "unweightedDelivered": "{{count}} delivered tests unweighted",
     "unweightedOpen": "{{count}} open tests unweighted",
     "onDefaultTarget": "{{count}} tests on the default target",
@@ -199,7 +226,8 @@
       "forwardLoad": "Forward load",
       "weightedOnTime": "Weighted on time",
       "weightedRightFirstTime": "Weighted right first time"
-    }
+    },
+    "tableLabel": "Workload table"
   },
   "format": {
     "daysValue": "{{value}} days",

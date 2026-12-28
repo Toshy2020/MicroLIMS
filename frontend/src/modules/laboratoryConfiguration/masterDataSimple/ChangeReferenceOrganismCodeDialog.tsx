@@ -33,14 +33,6 @@ export function ChangeReferenceOrganismCodeDialog({ open, strain, onClose, onSuc
   const trimmedNewCode = newCode.trim().toUpperCase();
   const trimmedReason = reason.trim();
 
-  const meaningParams = {
-    name: strain.name,
-    oldCode: strain.code,
-    newCode: trimmedNewCode,
-    reason: trimmedReason
-  };
-  const context = t("changeOrganismCode.meaningStatement", meaningParams);
-
   const handleConfirmSignature = async (password: string) => {
     await ReferenceOrganismService.changeCode(strain.id, trimmedNewCode, trimmedReason, password);
     setSignatureOpen(false);
@@ -95,8 +87,17 @@ export function ChangeReferenceOrganismCodeDialog({ open, strain, onClose, onSuc
 
       <SignatureDialog
         open={open && signatureOpen}
+        stepName={t("changeOrganismCode.stepName")}
+        confirmLabel={t("changeOrganismCode.confirmLabel")}
         meaningStatement={meaning.text ?? ""}
-        context={context}
+        details={{
+          facts: [
+            { label: t("changeOrganismCode.organismLabel"), value: strain.name },
+            { label: t("changeOrganismCode.codeLabel"), value: `${strain.code} → ${trimmedNewCode}` }
+          ],
+          ...(trimmedReason ? { reason: { label: t("changeOrganismCode.reasonLabel"), value: trimmedReason } } : {}),
+          warning: t("changeOrganismCode.stockWarning")
+        }}
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />

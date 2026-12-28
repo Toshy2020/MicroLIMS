@@ -525,7 +525,7 @@
     "newCodeHelper": "يجب أن يبدأ بـ \"{{prefix}}\" وأن يكون فريدًا في جميع المختبرات",
     "reasonLabel": "السبب",
     "reasonPlaceholder": "أدخل مبرر تغيير هذا الرمز...",
-    "meaningStatement": "أقوم بتغيير رمز \"{{name}}\" من {{oldCode}} إلى {{newCode}}. تحتفظ تشغيلات المخزون والأنابيب المبردة المستلمة مسبقًا بالرمز الذي استُلمت به. السبب: {{reason}}"
+    "confirmLabel": "توقيع وتغيير الرمز"
   },
   "solutionMasterPage": {
     "title": "دليل المحاليل",
@@ -672,7 +672,7 @@
     "newCodeHelper": "يجب أن يبدأ بـ \"{{prefix}}\" وأن يكون فريدًا في جميع المختبرات",
     "reasonLabel": "السبب",
     "reasonPlaceholder": "أدخل مبرر تغيير هذا الرمز...",
-    "meaningStatement": "أقوم بتغيير رمز \"{{name}}\" من {{oldCode}} إلى {{newCode}}. تحتفظ تشغيلات المخزون المستلمة مسبقًا بالرمز الذي استُلمت به. السبب: {{reason}}"
+    "confirmLabel": "توقيع وتغيير الرمز"
   },
   "materialCategories": {
     "title": "فئات المواد",
@@ -736,8 +736,8 @@
       "labelLabel": "الملصق مطلوب",
       "labelHint": "يطالب الاستلام بطباعة ملصق المخزون."
     },
-    "meaningStatement_update": "أقوم بتغيير فئة المواد \"{{name}}\". تنطبق القواعد الجديدة على التشغيلات المستلمة لاحقًا. السبب: {{reason}}",
-    "meaningStatement_create": "أقوم بإنشاء فئة المواد \"{{name}}\" ({{prefix}}). السبب: {{reason}}"
+    "saveConfirmLabel": "توقيع وحفظ الفئة",
+    "createConfirmLabel": "توقيع وإنشاء الفئة"
   },
   "materialMaster": {
     "title": "الكواشف والمعايير المرجعية",

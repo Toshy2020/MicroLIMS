@@ -8,7 +8,7 @@ import { ReleasePreparationDialog } from "./ReleasePreparationDialog";
 import { SolutionPreparationService } from "../services/SolutionPreparationService";
 
 vi.mock("../../../services/signatureMeaningService", () => ({
-  getSignatureMeanings: vi.fn().mockResolvedValue({ Approved: "Recorded Approved", Rejected: "Recorded Rejected" })
+  getSignatureMeanings: vi.fn().mockResolvedValue({ Approved: "Recorded Approved", "Rejected:SolutionPreparation": "Recorded Rejected" })
 }));
 
 vi.mock("../services/SolutionPreparationService", () => ({
@@ -34,12 +34,21 @@ const renderDialog = (onSuccess = vi.fn(), onClose = vi.fn()) =>
     </PinnedLightTheme></AuthProvider></MemoryRouter>
   );
 
-const signIn = async (code: "Approved" | "Rejected", context: string) => {
+const signIn = async (code: "Approved" | "Rejected", reason?: string) => {
+  const approved = code === "Approved";
+  const step = approved ? "Approve solution release" : "Reject solution release";
+  const button = approved ? "Sign and approve" : "Sign and reject";
   await userEvent.click(screen.getByRole("button", { name: "Continue to sign" }));
-  expect((await screen.findByText(`Recorded ${code}`)).closest('[role="alert"]')).toBeTruthy();
-  expect(screen.getByText(context).closest('[role="alert"]')).toBeNull();
+  const dialog = await screen.findByRole("dialog", { name: new RegExp(`^Electronic signature\\s*${step}$`) });
+  expect(dialog.textContent).toContain(`Recorded ${code}`);
+  expect(dialog.textContent).toContain("Phosphate buffer");
+  expect(dialog.textContent).toContain("DL-PB01/11/2026");
+  expect(dialog.textContent).toContain(approved ? "Approve" : "Reject");
+  if (reason) expect(dialog.textContent).toContain(reason);
+  expect(dialog.textContent).not.toContain("I am releasing");
+  expect(dialog.textContent).not.toContain("I am rejecting");
   await userEvent.type(await screen.findByLabelText(/Password/), "secret");
-  await userEvent.click(screen.getByRole("button", { name: "Sign" }));
+  await userEvent.click(screen.getByRole("button", { name: button }));
 };
 
 describe("ReleasePreparationDialog", () => {
@@ -49,7 +58,7 @@ describe("ReleasePreparationDialog", () => {
     const onClose = vi.fn();
     renderDialog(onSuccess, onClose);
 
-    await signIn("Approved", "I am releasing Phosphate buffer (DL-PB01/11/2026) for use.");
+    await signIn("Approved");
 
     await waitFor(() =>
       expect(SolutionPreparationService.release).toHaveBeenCalledWith(31, { approved: true, comment: null, password: "secret" })
@@ -66,7 +75,7 @@ describe("ReleasePreparationDialog", () => {
     renderDialog(onSuccess);
 
     await userEvent.click(screen.getByLabelText("Reject"));
-    await signIn("Rejected", "I am rejecting Phosphate buffer (DL-PB01/11/2026); it can't be used.");
+    await signIn("Rejected");
 
     expect(await screen.findByText("A comment is required to reject a preparation.")).toBeTruthy();
     expect(SolutionPreparationService.release).toHaveBeenCalledWith(31, { approved: false, comment: null, password: "secret" });
@@ -79,7 +88,7 @@ describe("ReleasePreparationDialog", () => {
 
     await userEvent.click(screen.getByLabelText("Reject"));
     await userEvent.type(screen.getByLabelText(/^Comment/), "  Turbid  ");
-    await signIn("Rejected", "I am rejecting Phosphate buffer (DL-PB01/11/2026); it can't be used. Comment: Turbid");
+    await signIn("Rejected", "Turbid");
 
     await waitFor(() =>
       expect(SolutionPreparationService.release).toHaveBeenCalledWith(31, { approved: false, comment: "Turbid", password: "secret" })

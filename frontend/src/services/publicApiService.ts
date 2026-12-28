@@ -1,7 +1,7 @@
 import { apiClient, ifMatch } from "./apiClient";
 import { downloadServerCsv } from "./csvDownload";
 import type { ApiResponse } from "./apiTypes";
-import type { QaApproval } from "./erpService";
+import { toOutcome, type SignatureRequestOutcome } from "./signatureRequestService";
 
 export const resources = ["Samples", "Results", "Certificates", "Items", "Quality", "Documents", "DocumentFiles", "Kpis"] as const;
 export type Resource = typeof resources[number];
@@ -48,7 +48,7 @@ export interface Account extends Omit<AccountSettings, "owner" | "purpose" | "co
 }
 export interface IssuedKey { account: Account; keyId: number; plainKey: string }
 export interface CustomerSettings { code: string; name: string; isActive: boolean }
-export interface Customer extends CustomerSettings { id: number }
+export interface Customer extends CustomerSettings { id: number; version: number }
 export interface AccessEntry {
   id: number;
   clientId: number;
@@ -133,10 +133,22 @@ export const publicApiService = {
     }
   },
   createCustomer: (settings: CustomerSettings) => save<Customer>(customers, settings),
-  updateCustomer: (id: number, settings: CustomerSettings) => update<Customer>(`${customers}/${id}`, settings),
-  changeSampleCustomer: (id: number, version: number | undefined, customerId: number | null, reason: string, qaApproval?: QaApproval) =>
-    update<{ sampleId: number; customerId: number | null; version: number }>(
-      `/samples/${id}/customer`, { customerId, reason, qaApproval }, version),
+  updateCustomer: (customer: Customer, settings: CustomerSettings, reason: string) =>
+    update<Customer>(`${customers}/${customer.id}`, { ...settings, reason }, customer.version),
+  changeSampleCustomer: async (
+    id: number,
+    version: number | undefined,
+    customerId: number | null,
+    reason: string,
+    expectedQaRequired?: boolean | null
+  ): Promise<SignatureRequestOutcome<{ sampleId: number; customerId: number | null; version: number }>> => {
+    const res = await apiClient.put(
+      `/samples/${id}/customer`,
+      { customerId, reason, ...(expectedQaRequired !== undefined && expectedQaRequired !== null ? { expectedQaRequired } : {}) },
+      ifMatch(version)
+    );
+    return toOutcome<{ sampleId: number; customerId: number | null; version: number }>(res);
+  },
   subscriptions: (id: number, afterId: number, signal: AbortSignal) =>
     list<WebhookSubscription>(`${webhooks}/accounts/${id}`, { afterId }, signal),
   createSubscription: (id: number, settings: WebhookSettings) =>

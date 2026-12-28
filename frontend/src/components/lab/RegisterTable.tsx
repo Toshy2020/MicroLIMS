@@ -41,7 +41,7 @@ function ManagedRegisterTable<T>({
   tableKey,
   ...rest
 }: RegisterTableProps<T> & { tableKey: string }) {
-  const tableState = useTableState(tableKey);
+  const tableState = useTableState(tableKey, undefined, { requiredColumns: rest.requiredColumns });
   return <RegisterTableInner {...rest} tableKey={tableKey} tableState={tableState} />;
 }
 
@@ -51,7 +51,7 @@ function RegisterTableInner<T>(props: RegisterTableProps<T>) {
   const { selection, isSelectable, bulkActions, totalMatching, loadAllMatching } = props;
   const { renderExpanded, expandedIds, onToggleExpand, isExpandable, expandLabel } = props;
   const { renderPhoneDetails, scrollableRegionLabel, rowSx, selectionLabels, pageSelectionIds } = props;
-  const { exportLabel, serverPaged, leadingCell, trailingCell, alwaysSelectable } = props;
+  const { exportLabel, serverPaged, leadingCell, trailingCell, alwaysSelectable, label } = props;
 
   const theme = useTheme();
   const { t } = useTranslation();
@@ -159,7 +159,7 @@ function RegisterTableInner<T>(props: RegisterTableProps<T>) {
     displayedColumns, getRowId, rowTone, rowActions, onRowClick, selectionLabels, leadingCell, trailingCell,
     onOpenMenu: openMenu, showPagination, paginationCount, page, rowsPerPage,
     hasServerPaged: Boolean(serverPaged), serverPageSizeOptions: serverPaged?.pageSizeOptions,
-    onPageChange: handlePageChange, onRowsPerPageChange: handleRowsPerPageChange,
+    onPageChange: handlePageChange, onRowsPerPageChange: handleRowsPerPageChange, label,
     menu, menuId, menuActions, onCloseMenu: closeMenu,
   };
 
@@ -183,6 +183,7 @@ function RegisterTableInner<T>(props: RegisterTableProps<T>) {
           onSetSort={setSort}
           isSelectable={isSelectable}
           renderPhoneDetails={renderPhoneDetails}
+          phoneSortContainer={props.phoneSortContainer}
         />
       ) : (
         <RegisterDesktopView

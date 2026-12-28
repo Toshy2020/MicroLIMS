@@ -209,17 +209,16 @@ it("sends Stage 1 and Stage 2 disintegration unitMinutes with nulls for not-disi
   expect(screen.getAllByText("Fail")).toHaveLength(3);
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 1 Result" }));
-  const sig1 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig1 = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sig1.getByRole("alert").textContent).toBe("Server statement for disintegration result.")
+    expect(sig1.getByText("Server statement for disintegration result.")).toBeTruthy()
   );
   expect(
-    sig1
-      .getByText("I entered these stage 1 disintegration unit times and am recording this test result.")
-      .closest('[role="alert"]')
+    sig1.queryByText("I entered these stage 1 disintegration unit times and am recording this test result.")
   ).toBeNull();
+  expect(sig1.getByText("Stage 1")).toBeTruthy();
   await user.type(sig1.getByLabelText(/^Password/), "disint-1");
-  await user.click(sig1.getByRole("button", { name: "Sign" }));
+  await user.click(sig1.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests[0]).toStrictEqual({
@@ -235,10 +234,11 @@ it("sends Stage 1 and Stage 2 disintegration unitMinutes with nulls for not-disi
       comment: null
     }
   });
-  const pendingS1 = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingS1 = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingS1.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByRole("spinbutton", { name: "Unit 7 disintegration time (minutes)" })).toBeNull();
-  expect(screen.queryByText(/Complies|16\.1 min/)).toBeNull();
+  // Changed: the open signature dialog's Readings fact card now displays the raw entered "16.1 min"; assert no server outcome is shown.
+  expect(screen.queryByText(/Complies|16\.1 min \(server/)).toBeNull();
   expect(onRecorded).not.toHaveBeenCalled();
 
   const s1Readings = [
@@ -268,17 +268,16 @@ it("sends Stage 1 and Stage 2 disintegration unitMinutes with nulls for not-disi
   await user.click(notDisCheckboxes()[11]);
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 2 Result" }));
-  const sig2 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig2 = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sig2.getByRole("alert").textContent).toBe("Server statement for disintegration result.")
+    expect(sig2.getByText("Server statement for disintegration result.")).toBeTruthy()
   );
   expect(
-    sig2
-      .getByText("I entered these stage 2 disintegration unit times and am recording them.")
-      .closest('[role="alert"]')
+    sig2.queryByText("I entered these stage 2 disintegration unit times and am recording them.")
   ).toBeNull();
+  expect(sig2.getByText("Stage 2")).toBeTruthy();
   await user.type(sig2.getByLabelText(/^Password/), "disint-2");
-  await user.click(sig2.getByRole("button", { name: "Sign" }));
+  await user.click(sig2.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(2));
   expect(requests[1]).toStrictEqual({
@@ -291,7 +290,7 @@ it("sends Stage 1 and Stage 2 disintegration unitMinutes with nulls for not-disi
       comment: null
     }
   });
-  const pendingS2 = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingS2 = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingS2.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText(/Complies \(WithinLimits\)/)).toBeNull();
   expect(screen.queryByText("16.1 min (server S2)")).toBeNull();
@@ -327,12 +326,12 @@ it('GMP RISK (pinned): shows six local "Pass" hints, then displays server OutOfS
   expect(screen.getAllByText("Pass")).toHaveLength(6);
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 1 Result" }));
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sig.getByRole("alert").textContent).toBe("Server statement for disintegration result.")
+    expect(sig.getByText("Server statement for disintegration result.")).toBeTruthy()
   );
   await user.type(sig.getByLabelText(/^Password/), "disint-pass");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -351,7 +350,7 @@ it('GMP RISK (pinned): shows six local "Pass" hints, then displays server OutOfS
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText(/Does not comply \(OutOfSpecification\)/)).toBeNull();
   expect(screen.queryByText("Server Disintegration OOS")).toBeNull();
@@ -382,12 +381,12 @@ it("GMP RISK (pinned): closes signature dialog on disintegration refusal, keeps 
   }
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 1 Result" }));
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   await waitFor(() =>
-    expect(sig.getByRole("alert").textContent).toBe("Server statement for disintegration result.")
+    expect(sig.getByText("Server statement for disintegration result.")).toBeTruthy()
   );
   await user.type(sig.getByLabelText(/^Password/), "bad-pass");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and record" }));
 
   await waitFor(() => expect(requests).toHaveLength(1));
   expect(requests).toStrictEqual([
@@ -406,7 +405,7 @@ it("GMP RISK (pinned): closes signature dialog on disintegration refusal, keeps 
     }
   ]);
 
-  const pendingDialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+  const pendingDialog = within(screen.getByRole("dialog", { name: /Electronic signature/ }));
   expect(pendingDialog.getByRole("button", { name: /Signing/ })).toHaveProperty("disabled", true);
   expect(screen.queryByText("Disintegration bath temperature invalid.")).toBeNull();
   expect(screen.queryByRole("spinbutton", { name: "Unit 7 disintegration time (minutes)" })).toBeNull();
@@ -416,7 +415,7 @@ it("GMP RISK (pinned): closes signature dialog on disintegration refusal, keeps 
     responders[0](403, { message: "Disintegration bath temperature invalid." });
   });
 
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic signature/ })).toBeNull());
   const refusalAlert = await screen.findByRole("alert");
   expect(refusalAlert.textContent).toBe("Disintegration bath temperature invalid.");
 
@@ -433,6 +432,6 @@ it("GMP RISK (pinned): closes signature dialog on disintegration refusal, keeps 
   expect(onRecorded).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("button", { name: "Sign & Record Stage 1 Result" }));
-  const reopened = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const reopened = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   expect((reopened.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
 });

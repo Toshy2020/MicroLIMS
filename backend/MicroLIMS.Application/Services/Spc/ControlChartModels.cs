@@ -42,6 +42,13 @@ public record CapabilitySpec(double? Lsl, double? Usl);
 
 public record ProposedLimits(double? AlertUpper, double? ActionUpper, double? AlertLower, double? ActionLower);
 
+// P95 and P99 of the results the limits are estimated from, drawn for
+// information whatever the limit method is: no rule or result level uses
+// them. NearMaximum: so few results that the percentile sits next to the
+// highest one.
+public record ReferencePercentiles(
+    double? P95, double? P99, int ResultCount, bool P95NearMaximum, bool P99NearMaximum);
+
 public record CapabilityIndices(
     double? Lsl, double? Usl,
     double? Cp, double? Cpk, double? Cpu, double? Cpl,
@@ -70,10 +77,12 @@ public record ControlChartComputation(
     bool BelowMinimumPoints,
     ProposedLimits Limits,
     List<double?> MovingRanges,
+    List<bool> MovingRangeOutsideLimits,
     List<int[]> RuleViolations,
     CapabilityIndices Capability,
     List<HistogramBin> Histogram,
-    BoxSummary? Box);
+    BoxSummary? Box,
+    ReferencePercentiles? ReferencePercentiles = null);
 
 // ---- API read models -------------------------------------------------
 
@@ -104,7 +113,8 @@ public record ControlChartPoint(
     int[] Rules,
     double? AlertLimit,
     double? ActionLimit,
-    double? SpecLimit);
+    double? SpecLimit,
+    bool MovingRangeOutsideLimits = false);
 
 public record MonthlyBox(string Month, int Count, double Mean, BoxSummary Box);
 

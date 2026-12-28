@@ -31,14 +31,14 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/stability/ReportPage.tsx": ["stability.reportAmendments", "stability.attachments"],
   "/src/modules/stability/ResultsGrid.tsx": ["stability.results"],
   "/src/modules/stability/StudiesPage.tsx": ["stability.register"],
-  "/src/modules/stability/TrendChart.tsx": ["stability.trend"],
   "/src/modules/retention/LocationsPage.tsx": ["retention.locations"],
-  "/src/modules/retention/RetainedSamplesPage.tsx": ["retention.register", "retention.outTooLong", "retention.events"],
+  "/src/modules/retention/RetainedSamplesPage.tsx": ["retention.register", "retention.outTooLong"],
+  "/src/modules/retention/RetainedSamplePage.tsx": ["retention.events"],
   "/src/modules/retention/RulesPage.tsx": ["retention.rules"],
-  "/src/modules/retention/DisposalPage.tsx": ["retention.due", "retention.disposalRequests", "retention.disposalItems"],
+  "/src/modules/retention/DisposalPage.tsx": ["retention.due", "retention.disposalRequests"],
+  "/src/modules/retention/DisposalRequestPage.tsx": ["retention.disposalItems"],
   "/src/modules/identification/OpenIdentificationsPage.tsx": ["identification.open"],
   "/src/modules/identification/IsolatesPanel.tsx": ["identification.isolates"],
-  "/src/modules/identification/IsolateDetail.tsx": ["identification.attempts"],
   "/src/modules/identification/SectionHeadQueuesPage.tsx": ["identification.queue", "identification.thresholds", "identification.mappings"],
   "/src/modules/hplcWorkspace/history/HplcRunHistoryTable.tsx": ["hplc.runHistory"],
   "/src/modules/hplcWorkspace/run/HplcInstrumentWorkspace.tsx": ["hplc.mobilePhases"],
@@ -78,9 +78,21 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/receiving/components/SampleRegisterTable.tsx": ["samples.workspace.micro", "samples.workspace.fp", "samples.receiving"],
   "/src/modules/receiving/pilot/PilotRegister.tsx": ["samples.receivingPilot"],
   "/src/modules/solutionPreparation/PreparationListPage.tsx": ["solutionPrep.preparations"],
+  "/src/modules/signatureRequests/SignatureRequestListPage.tsx": ["signatureRequests.list"],
   "/src/modules/testingWorkspace/GravimetricPanel.tsx": ["testing.gravimetricWeights"],
   "/src/modules/testingWorkspace/TitrationPanel.tsx": ["testing.titrationReadings"],
 };
+
+// Administration lists that use RegisterTable for paging only: no tableKey, so no saved views, URL state or
+// export, and therefore no registry entry. A keyed table in one of these files still needs one.
+const UNKEYED_FILES = [
+  "/src/modules/admin/AccessReviewPage.tsx",
+  "/src/modules/errorMonitoring/components/IncidentTable.tsx",
+  "/src/modules/kpi/components/WorkloadTable.tsx",
+  "/src/modules/admin/OrganizationPage.tsx",
+  "/src/modules/roles/RolesPage.tsx",
+  "/src/modules/users/UsersPage.tsx",
+];
 
 describe("tableRegistry", () => {
   it("registry: every key is unique, has an idColumn that exists in columns and is defaultVisible", () => {
@@ -109,6 +121,7 @@ describe("tableRegistry", () => {
     const registerFiles = Object.entries(pageSources)
       .filter(([, source]) => /<RegisterTable\b/.test(source))
       .map(([path]) => path)
+      .filter((path) => !UNKEYED_FILES.includes(path) || pageSources[path].includes("tableKey="))
       .sort();
 
     expect(registerFiles.length).toBe(Object.keys(FILE_TO_TABLE_KEYS).length);

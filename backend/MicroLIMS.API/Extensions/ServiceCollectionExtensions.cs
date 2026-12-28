@@ -457,7 +457,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpOutboundAgentService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ExpectedSampleService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpDecisionPayloadBuilder>();
-        services.AddScoped<MicroLIMS.Application.Services.Erp.PostDecisionCorrectionGate>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpMonitorService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpCorrectionService>();
         services.AddScoped<MicroLIMS.Application.Services.Erp.ErpFinalDecisionHook>();
@@ -487,6 +486,20 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.Identification.IsolateService>();
         services.AddScoped<MicroLIMS.Application.Services.Identification.IdentificationService>();
         services.AddScoped<MicroLIMS.Application.Services.Identification.IdentificationQueries>();
+        services.AddScoped<MicroLIMS.Application.Services.SignatureRequests.SignatureRequestOutboxHoldService>();
+        services.AddScoped<MicroLIMS.Application.Services.SignatureRequests.ISignatureRequestHandler,
+            MicroLIMS.Application.Services.SignatureRequests.SampleVoidSignatureRequestHandler>();
+        services.AddScoped<MicroLIMS.Application.Services.SignatureRequests.ISignatureRequestHandler,
+            MicroLIMS.Application.Services.SignatureRequests.SampleCustomerChangeSignatureRequestHandler>();
+        services.AddScoped<MicroLIMS.Application.Services.SignatureRequests.ISignatureRequestHandler,
+            MicroLIMS.Application.Services.SignatureRequests.SampleAddLaboratorySignatureRequestHandler>();
+        services.AddScoped<MicroLIMS.Application.Services.SignatureRequests.ISignatureRequestHandler,
+            MicroLIMS.Application.Services.SignatureRequests.IdentificationReplacementSignatureRequestHandler>();
+        services.AddScoped<MicroLIMS.Application.Services.SignatureRequests.ISignatureRequestHandler,
+            MicroLIMS.Application.Services.SignatureRequests.MonitoringWindowChangeSignatureRequestHandler>();
+        services.AddScoped<MicroLIMS.Application.Services.SignatureRequests.ISignatureRequestHandler,
+            MicroLIMS.Application.Services.SignatureRequests.MonitoringDeviationCloseSignatureRequestHandler>();
+        services.AddScoped<MicroLIMS.Application.Services.SignatureRequests.SignatureRequestService>();
         services.AddScoped<TestDefinitionMasterDataService>();
         services.AddScoped<TestWorkflowStepMasterDataService>();
         services.AddScoped<TestStageReplicateMasterDataService>();
@@ -579,6 +592,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MicroLIMS.Application.Services.MyWork.IMyWorkSource, MicroLIMS.Application.Services.MyWork.Sources.EquipmentSource>();
         services.AddScoped<MicroLIMS.Application.Services.MyWork.IMyWorkSource, MicroLIMS.Application.Services.MyWork.Sources.CompetencyMyWorkSource>();
         services.AddScoped<MicroLIMS.Application.Services.MyWork.IMyWorkSource, MicroLIMS.Application.Services.MyWork.Sources.StabilityPullSource>();
+        services.AddScoped<MicroLIMS.Application.Services.MyWork.IMyWorkSource, MicroLIMS.Application.Services.MyWork.Sources.SignatureRequestsSource>();
         services.AddScoped<MicroLIMS.Application.Services.SectionSelfAssignmentService>();
         services.AddScoped<MicroLIMS.Application.Services.TestSelfAssignmentService>();
         services.AddScoped<MicroLIMS.Application.Services.ActionAvailabilityService>();

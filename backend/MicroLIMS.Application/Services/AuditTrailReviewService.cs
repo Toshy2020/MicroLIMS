@@ -187,9 +187,7 @@ public class AuditTrailReviewService : IAuditTrailReviewService
                 new Dictionary<string, string> { ["reviewId"] = reviewId.ToString(CultureInfo.InvariantCulture) });
 
         if (review.Status != AuditTrailReviewStatus.InProgress)
-            throw new BusinessRuleException(
-                MessageCodes.AuditReviewSignedCannotAddFindings,
-                "Findings cannot be added to a signed audit trail review.");
+            throw SignedReviewRefusesFindings();
 
         var inScope = await BuildScopeQuery(
                 review.PeriodFromUtc,
@@ -232,8 +230,15 @@ public class AuditTrailReviewService : IAuditTrailReviewService
         };
 
         _db.CurrentUserId = actingUserId;
-        _db.AuditTrailReviewFindings.Add(finding);
-        await _db.SaveChangesAsync(ct);
+        await UnitOfWork.RunAsync(_db, async () =>
+        {
+            // Not in progress any more: it was signed after the check above.
+            if (!await AdvanceVersionIfInProgressAsync(reviewId, ct))
+                throw SignedReviewRefusesFindings();
+
+            _db.AuditTrailReviewFindings.Add(finding);
+            await _db.SaveChangesAsync(ct);
+        }, ct);
 
         var names = await LoadUserNamesAsync(new[] { actingUserId }, ct);
         return new AuditTrailReviewFindingDto(
@@ -349,7 +354,12 @@ public class AuditTrailReviewService : IAuditTrailReviewService
         finding.ClosedByUserId = actingUserId;
         finding.ClosedAtUtc = now;
 
-        await _db.SaveChangesAsync(ct);
+        await UnitOfWork.RunAsync(_db, async () =>
+        {
+            // A finding of a signed review can still be closed; that review stays as signed.
+            await AdvanceVersionIfInProgressAsync(finding.ReviewId, ct);
+            await _db.SaveChangesAsync(ct);
+        }, ct);
 
         var names = await LoadUserNamesAsync(new[] { finding.RecordedByUserId, actingUserId }, ct);
         return new AuditTrailReviewFindingDto(
@@ -555,6 +565,21 @@ public class AuditTrailReviewService : IAuditTrailReviewService
             review.Version,
             findings);
     }
+
+    // The signer signs the list of findings on screen, so a change to that list
+    // must make the loaded review out of date (IVersionedEntity, PostgreSQL xmin).
+    // The row is written back with its own value: only its version moves, so
+    // there is nothing to audit here; the finding itself is audited. The row stays
+    // locked until the transaction ends, so a signature and a finding saved at the
+    // same moment wait for each other. False when the review is already signed.
+    private async Task<bool> AdvanceVersionIfInProgressAsync(int reviewId, CancellationToken ct) =>
+        await _db.AuditTrailReviews
+            .Where(r => r.Id == reviewId && r.Status == AuditTrailReviewStatus.InProgress)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, r => r.Status), ct) == 1;
+
+    private static BusinessRuleException SignedReviewRefusesFindings() => new(
+        MessageCodes.AuditReviewSignedCannotAddFindings,
+        "Findings cannot be added to a signed audit trail review.");
 
     private async Task RequireAuditReviewPermissionAsync(int actingUserId, CancellationToken ct)
     {

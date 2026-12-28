@@ -129,18 +129,22 @@ const draftAmendment: Amendment = {
   version: 7
 };
 
+// Sections of the study page are tabs; each check opens the one that holds its content.
+const openTab = async (user: ReturnType<typeof userEvent.setup>, name: string) =>
+  user.click(await screen.findByRole("tab", { name }));
+
 it("protocol author signs with server meaning, paste, pending state, keeps 60s 400 refusal, and updates status on 200", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const net = installAdapter(detail);
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   renderPage(["Stability.View", "Stability.Manage"]);
   await user.click(await screen.findByRole("button", { name: "Sign as author" }));
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(sig.getByRole("alert").textContent).toBe("Server author statement");
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+  expect(sig.getByText("Server author statement")).toBeTruthy();
   expect(sig.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("current-password");
   await user.click(sig.getByLabelText(/^Password/));
   await user.paste("auth-secret");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign as author" }));
 
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
@@ -160,7 +164,7 @@ it("protocol author signs with server meaning, paste, pending state, keeps 60s 4
   expect(net.requests).toHaveLength(1);
 
   await user.type(sig.getByLabelText(/^Password/), "auth-secret-2");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign as author" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual({
     method: "post",
@@ -184,10 +188,10 @@ it("blocks protocol and amendment Sign when server meaning is missing after GET 
   const r1 = renderPage(["Stability.View", "Stability.Manage"]);
   await waitFor(() => expect(net1.gets).toContain("/stability/protocols/42"));
   await user.click(await screen.findByRole("button", { name: "Sign as author" }));
-  const sig1 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig1 = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   expect(sig1.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
   await user.type(sig1.getByLabelText(/^Password/), "secret");
-  expect(sig1.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sig1.getByRole("button", { name: "Sign as author" })).toHaveProperty("disabled", true);
   expect(net1.requests).toEqual([]);
   r1.unmount();
 
@@ -201,10 +205,10 @@ it("blocks protocol and amendment Sign when server meaning is missing after GET 
   const r2 = renderPage(["Stability.View", "Stability.Approve"], 12);
   await waitFor(() => expect(net2.gets).toContain("/stability/protocols/42"));
   await user.click(await screen.findByRole("button", { name: "Approve protocol" }));
-  const sig2 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig2 = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   expect(sig2.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
   await user.type(sig2.getByLabelText(/^Password/), "secret");
-  expect(sig2.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sig2.getByRole("button", { name: "Sign and approve" })).toHaveProperty("disabled", true);
   expect(net2.requests).toEqual([]);
   r2.unmount();
 
@@ -218,11 +222,12 @@ it("blocks protocol and amendment Sign when server meaning is missing after GET 
   const net3 = installAdapter(amendMissingAuth);
   const r3 = renderPage(["Stability.View", "Stability.Manage"], 12);
   await waitFor(() => expect(net3.gets).toContain("/stability/protocols/42"));
+  await openTab(user, "Amendments and signatures");
   await user.click(await screen.findByRole("button", { name: "Sign amendment as author" }));
-  const sig3 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig3 = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   expect(sig3.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
   await user.type(sig3.getByLabelText(/^Password/), "secret");
-  expect(sig3.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sig3.getByRole("button", { name: "Sign as author" })).toHaveProperty("disabled", true);
   expect(net3.requests).toEqual([]);
   r3.unmount();
 
@@ -236,11 +241,12 @@ it("blocks protocol and amendment Sign when server meaning is missing after GET 
   const net4 = installAdapter(amendMissingApp);
   renderPage(["Stability.View", "Stability.Approve"], 12);
   await waitFor(() => expect(net4.gets).toContain("/stability/protocols/42"));
+  await openTab(user, "Amendments and signatures");
   await user.click(await screen.findByRole("button", { name: "Approve amendment" }));
-  const sig4 = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sig4 = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   expect(sig4.getByRole("alert").textContent).toBe("The recorded signature statement is unavailable. Close and reload before signing.");
   await user.type(sig4.getByLabelText(/^Password/), "secret");
-  expect(sig4.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sig4.getByRole("button", { name: "Sign and approve" })).toHaveProperty("disabled", true);
   expect(net4.requests).toEqual([]);
 });
 
@@ -252,6 +258,7 @@ it("GMP RISK (pinned): UI hides protocol & amendment approve/return for same aut
   };
   const net = installAdapter(selfProtocol);
   renderPage(["Stability.View", "Stability.Approve"], 12);
+  await openTab(userEvent.setup(), "Amendments and signatures");
   const notices = await screen.findAllByText("A different signer must approve this record.");
   expect(notices).toHaveLength(2);
   expect(screen.queryByRole("button", { name: "Approve protocol" })).toBeNull();
@@ -272,12 +279,12 @@ it("GMP RISK (pinned): protocol approve and return enforce same-actor SoD via st
   const { unmount } = renderPage(["Stability.View", "Stability.Approve"], 12);
 
   await user.click(await screen.findByRole("button", { name: "Approve protocol" }));
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(sig.getByRole("alert").textContent).toBe("Server approval statement");
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+  expect(sig.getByText("Server approval statement")).toBeTruthy();
   expect(sig.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("current-password");
   await user.click(sig.getByLabelText(/^Password/));
   await user.paste("rd-pass");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and approve" }));
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
     method: "post",
@@ -299,7 +306,7 @@ it("GMP RISK (pinned): protocol approve and return enforce same-actor SoD via st
 
   // Same-actor return refusal (12 === 12) kept 60s with untrimmed input kept
   await user.click(screen.getByRole("button", { name: "Return for changes" }));
-  const retDlg = within(await screen.findByRole("dialog", { name: "Return for changes" }));
+  const retDlg = within(await screen.findByRole("dialog", { name: "Return STB-2036-042 for changes" }));
   await user.type(retDlg.getByLabelText(/^Reason/i), "  Add 12M time point");
   await user.click(retDlg.getByRole("button", { name: "Return for changes" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
@@ -326,7 +333,7 @@ it("GMP RISK (pinned): protocol approve and return enforce same-actor SoD via st
   const netIndep = installAdapter(staleAuthored);
   renderPage(["Stability.View", "Stability.Approve"], 99);
   await user.click(await screen.findByRole("button", { name: "Return for changes" }));
-  const retIndep = within(await screen.findByRole("dialog", { name: "Return for changes" }));
+  const retIndep = within(await screen.findByRole("dialog", { name: "Return STB-2036-042 for changes" }));
   await user.type(retIndep.getByLabelText(/^Reason/i), "  Add 12M time point");
   await user.click(retIndep.getByRole("button", { name: "Return for changes" }));
   await waitFor(() => expect(netIndep.requests).toHaveLength(1));
@@ -361,10 +368,10 @@ it("protocol approve keeps 60s 400 wrong-password refusal, retries with full req
   renderPage(["Stability.View", "Stability.Approve"], 12);
 
   await user.click(await screen.findByRole("button", { name: "Approve protocol" }));
-  const sig = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(sig.getByRole("alert").textContent).toBe("Server approval statement");
+  const sig = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+  expect(sig.getByText("Server approval statement")).toBeTruthy();
   await user.type(sig.getByLabelText(/^Password/), "bad-pass");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and approve" }));
   await waitFor(() => expect(net.requests).toHaveLength(1));
   expect(net.requests[0]).toStrictEqual({
     method: "post",
@@ -382,7 +389,7 @@ it("protocol approve keeps 60s 400 wrong-password refusal, retries with full req
   expect(isInaccessible(sig.getByText("Invalid signing password."))).toBe(false);
 
   await user.type(sig.getByLabelText(/^Password/), "good-pass");
-  await user.click(sig.getByRole("button", { name: "Sign" }));
+  await user.click(sig.getByRole("button", { name: "Sign and approve" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual({
     method: "post",
@@ -568,28 +575,32 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   const { unmount } = renderPage(["Stability.View", "Stability.Manage", "Stability.Approve"], 12);
 
   // Near-midnight UTC recorded signatures: assert signer, UTC time, and meaning together per entry
+  await openTab(user, "Amendments and signatures");
   await screen.findByText("Sam Author");
   const sigSection = screen.getByRole("heading", { name: "Signatures" }).parentElement?.nextElementSibling;
   expect(sigSection).toBeTruthy();
   const sigEntries = within(sigSection as HTMLElement).getAllByRole("listitem");
   expect(sigEntries).toHaveLength(4);
   expect(within(sigEntries[0]).getByText("Sam Author")).toBeTruthy();
-  expect(within(sigEntries[0]).getByText("2026-07-01 23:59:10 UTC")).toBeTruthy();
+  expect(within(sigEntries[0]).getByText("01 Jul 2026, 23:59:10 UTC")).toBeTruthy();
   expect(within(sigEntries[0]).getByText(/Server author statement/)).toBeTruthy();
   expect(within(sigEntries[1]).getByText("Rina Approver")).toBeTruthy();
-  expect(within(sigEntries[1]).getByText("2026-07-01 23:59:20 UTC")).toBeTruthy();
+  expect(within(sigEntries[1]).getByText("01 Jul 2026, 23:59:20 UTC")).toBeTruthy();
   expect(within(sigEntries[1]).getByText(/Server approval statement/)).toBeTruthy();
   expect(within(sigEntries[2]).getByText("Alex AmendAuthor")).toBeTruthy();
-  expect(within(sigEntries[2]).getByText("2026-07-01 23:59:30 UTC")).toBeTruthy();
+  expect(within(sigEntries[2]).getByText("01 Jul 2026, 23:59:30 UTC")).toBeTruthy();
   expect(within(sigEntries[2]).getByText(/Server amendment author statement/)).toBeTruthy();
   expect(within(sigEntries[3]).getByText("Pat AmendApprover")).toBeTruthy();
-  expect(within(sigEntries[3]).getByText("2026-07-02 00:00:10 UTC")).toBeTruthy();
+  expect(within(sigEntries[3]).getByText("02 Jul 2026, 00:00:10 UTC")).toBeTruthy();
   expect(within(sigEntries[3]).getByText(/Server amendment approval statement/)).toBeTruthy();
-  expect(screen.getByText(/Batch recalled · 2026-07-01 23:59:45 UTC/)).toBeTruthy();
+  await openTab(user, "Study design");
+  expect(screen.getByText(/Batch recalled · 01 Jul 2026, 23:59:45 UTC/)).toBeTruthy();
 
+  await openTab(user, "Study design");
   // Rule 3.1: ProtocolOverview sequence columns + per-column ResultsGrid cells (0 months vs 6 months)
   expect(screen.getByRole("row", { name: /1 ASSAY Assay 95\.0-105\.0 % %/i })).toBeTruthy();
   expect(screen.getByRole("row", { name: /2 ASSAY Assay 90\.0-110\.0 % %/i })).toBeTruthy();
+  await openTab(user, "Results and trends");
   const gridSection = await screen.findByRole("region", { name: "LOT-01 / 25 C / 60% RH / Blister" });
   const gridHeaders = within(gridSection).getAllByRole("columnheader").map((h) => h.textContent);
   expect(gridHeaders).toEqual(["Test", "0 M", "3 M", "6 M"]);
@@ -602,9 +613,10 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   expect(within(gridCells[3]).getByText(/92\.1 %/)).toBeTruthy();
   expect(within(gridCells[3]).getByText("Limit: 90.0–110.0 %")).toBeTruthy();
 
+  await openTab(user, "Amendments and signatures");
   // Edit existing draft amendment 9 (ProtocolPage.tsx:234) -> PUT only, refreshes server version & reason
   await user.click(screen.getByRole("button", { name: "Edit amendment" }));
-  const editAmendDlg = within(await screen.findByRole("dialog", { name: "Edit amendment" }));
+  const editAmendDlg = within(await screen.findByRole("dialog", { name: "Edit amendment 2 · STB-2036-042" }));
   await user.selectOptions(editAmendDlg.getByRole("combobox", { name: "Change" }), "discontinueConditions");
   await user.click(editAmendDlg.getByRole("button", { name: "Save amendment" }));
   await waitFor(() => expect(net.requests).toHaveLength(1));
@@ -619,17 +631,18 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   const editedAmend9: Amendment = { ...amend9Draft, reason: "Server updated amendment 9", version: 8 };
   net.setDetail({ ...withAmendments, amendments: [approvedLimitAmend, editedAmend9, amend10Authored] });
   net.pending[0].resolve(200, { data: editedAmend9 });
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit amendment" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit amendment 2 · STB-2036-042" })).toBeNull());
   expect(await screen.findByText("Server updated amendment 9")).toBeTruthy();
 
   // Author amendment 9 (version 8): signed 400 refusal kept 60s -> retry -> 200 preserving authoredByUserId: 12
+  await openTab(user, "Amendments and signatures");
   await user.click(await screen.findByRole("button", { name: "Sign amendment as author" }));
-  const sigAuth = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(sigAuth.getByRole("alert").textContent).toBe("Server amendment author statement");
+  const sigAuth = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+  expect(sigAuth.getByText("Server amendment author statement")).toBeTruthy();
   expect(sigAuth.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("current-password");
   await user.click(sigAuth.getByLabelText(/^Password/));
   await user.paste("am-bad");
-  await user.click(sigAuth.getByRole("button", { name: "Sign" }));
+  await user.click(sigAuth.getByRole("button", { name: "Sign as author" }));
   await waitFor(() => expect(net.requests).toHaveLength(2));
   expect(net.requests[1]).toStrictEqual({
     method: "post",
@@ -649,7 +662,7 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
 
   await user.click(sigAuth.getByLabelText(/^Password/));
   await user.paste("am-auth-2");
-  await user.click(sigAuth.getByRole("button", { name: "Sign" }));
+  await user.click(sigAuth.getByRole("button", { name: "Sign as author" }));
   await waitFor(() => expect(net.requests).toHaveLength(3));
   expect(net.requests[2]).toStrictEqual({
     method: "post",
@@ -669,12 +682,12 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   // Same-actor SoD on amendment 10 (stale display authoredByUserId: 81, authoritative owner actor 12): approve + return 403 kept 60s
   const row10 = screen.getByRole("row", { name: /3 Update limit/i });
   await user.click(within(row10).getByRole("button", { name: "Approve amendment" }));
-  const sigApp = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-  expect(sigApp.getByRole("alert").textContent).toBe("Server amendment approval statement");
+  const sigApp = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
+  expect(sigApp.getByText("Server amendment approval statement")).toBeTruthy();
   expect(sigApp.getByLabelText(/^Password/).getAttribute("autocomplete")).toBe("current-password");
   await user.click(sigApp.getByLabelText(/^Password/));
   await user.paste("am-app");
-  await user.click(sigApp.getByRole("button", { name: "Sign" }));
+  await user.click(sigApp.getByRole("button", { name: "Sign and approve" }));
   await waitFor(() => expect(net.requests).toHaveLength(4));
   expect(net.requests[3]).toStrictEqual({
     method: "post",
@@ -694,7 +707,7 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   await user.click(sigApp.getByRole("button", { name: "Cancel" }));
 
   await user.click(within(row10).getByRole("button", { name: "Return for changes" }));
-  const retSelf = within(await screen.findByRole("dialog", { name: "Return for changes" }));
+  const retSelf = within(await screen.findByRole("dialog", { name: "Return STB-2036-042 · amendment 3 for changes" }));
   await user.type(retSelf.getByLabelText(/^Reason/i), "  Clarify justification");
   await user.click(retSelf.getByRole("button", { name: "Return for changes" }));
   await waitFor(() => expect(net.requests).toHaveLength(5));
@@ -719,11 +732,12 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
   // Independent actor (99 !== 12 and 99 !== 81): approve amendment 10 and return amendment 9 -> 200
   const netIndep = installAdapter({ ...withAmendments, amendments: [approvedLimitAmend, authoredAmend9Self, amend10Authored] }, resultsWithTwoLimitSets);
   renderPage(["Stability.View", "Stability.Manage", "Stability.Approve"], 99);
+  await openTab(user, "Amendments and signatures");
   const indepRow10 = await screen.findByRole("row", { name: /3 Update limit/i });
   await user.click(within(indepRow10).getByRole("button", { name: "Approve amendment" }));
-  const sigIndepApp = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const sigIndepApp = within(await screen.findByRole("dialog", { name: /Electronic signature/i }));
   await user.type(sigIndepApp.getByLabelText(/^Password/), "am-app-2");
-  await user.click(sigIndepApp.getByRole("button", { name: "Sign" }));
+  await user.click(sigIndepApp.getByRole("button", { name: "Sign and approve" }));
   await waitFor(() => expect(netIndep.requests).toHaveLength(1));
   expect(netIndep.requests[0]).toStrictEqual({
     method: "post",
@@ -740,7 +754,7 @@ it("GMP RISK (pinned): amendment edit/author/approve/return enforce signed refus
 
   const indepRow9 = await screen.findByRole("row", { name: /2 Server updated amendment 9/i });
   await user.click(within(indepRow9).getByRole("button", { name: "Return for changes" }));
-  const retIndep = within(await screen.findByRole("dialog", { name: "Return for changes" }));
+  const retIndep = within(await screen.findByRole("dialog", { name: "Return STB-2036-042 · amendment 2 for changes" }));
   await user.type(retIndep.getByLabelText(/^Reason/i), "  Clarify justification");
   await user.click(retIndep.getByRole("button", { name: "Return for changes" }));
   await waitFor(() => expect(netIndep.requests).toHaveLength(2));
@@ -792,5 +806,5 @@ it("StudiesPage renders bare DateOnly nextDuePullDate under near-midnight UTC", 
       </AuthProvider>
     </PinnedLightTheme>
   );
-  expect(await screen.findByText("2036-09-08")).toBeTruthy();
+  expect(await screen.findByText("08 Sept 2036")).toBeTruthy();
 });

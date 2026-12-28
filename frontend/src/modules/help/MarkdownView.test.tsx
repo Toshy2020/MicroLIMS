@@ -66,7 +66,7 @@ describe("MarkdownView", () => {
     await user.click(screen.getByRole("link", { name: "OOS" }));
     expect(onNavigate).toHaveBeenCalledWith("20-oos-tracking", "raising-an-oos");
 
-    const external = screen.getByRole("link", { name: "site" });
+    const external = screen.getByRole("link", { name: "site (opens in a new tab)" });
     expect(external.getAttribute("target")).toBe("_blank");
     expect(external.getAttribute("rel")).toBe("noopener noreferrer");
     expect(external.getAttribute("href")).toBe("https://example.com/x");

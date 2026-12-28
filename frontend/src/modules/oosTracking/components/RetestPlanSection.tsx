@@ -22,6 +22,7 @@ import { useTranslation } from "../../../i18n";
 import { SectionTitle } from "../../../components/SectionTitle";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { monospaceFontFamily } from "../../../theme/palette";
 import type {
   OosInvestigationDetailDto,
@@ -295,8 +296,7 @@ export function RetestPlanSection({
   onSaveDraft,
   onSignPlan
 }: RetestPlanSectionProps) {
-  const { t, i18n } = useTranslation("oosTracking");
-  const tEn = i18n.getFixedT("en", "oosTracking");
+  const { t } = useTranslation("oosTracking");
   const canPlan =
     canManage &&
     (detail.status === "AwaitingRetest" || detail.status === "PhaseTwo");
@@ -311,6 +311,18 @@ export function RetestPlanSection({
   const needsAmendmentReason = nextRevision > 1 || hasSignedPlan;
 
   const [signPlanId, setSignPlanId] = useState<number | null>(null);
+  const signingPlan = detail.retestPlans.find((p) => p.id === signPlanId) ?? null;
+  const meaning = useSignatureMeaning(signPlanId !== null ? "OosRetestPlanApproved" : null);
+  const signingTestNames = signingPlan
+    ? signingPlan.testOrderIds
+        .map((id) => detail.results.find((r) => r.testOrderId === id)?.testDisplayName)
+        .filter((n): n is string => Boolean(n))
+    : [];
+  const signingAnalystNames = signingPlan
+    ? signingPlan.analystUserIds
+        .map((id) => analysts.find((a) => a.id === id)?.fullName)
+        .filter((n): n is string => Boolean(n))
+    : [];
 
   const unsignedPlanKey = unsignedPlan
     ? `${unsignedPlan.id}:${unsignedPlan.revision}:${unsignedPlan.source}:${unsignedPlan.retestCount}:${unsignedPlan.reportableRetestNumber ?? ""}:${unsignedPlan.judgingRule}:${unsignedPlan.amendmentReason ?? ""}:${unsignedPlan.testOrderIds.join(",")}:${unsignedPlan.analystUserIds.join(",")}`
@@ -447,8 +459,42 @@ export function RetestPlanSection({
 
       <SignatureDialog
         open={signPlanId !== null}
-        meaningStatement={tEn("retestPlan.meaningStatement")}
-        meaningStatementTranslation={t("retestPlan.meaningStatement")}
+        stepName={t("signature.retestPlanStep")}
+        confirmLabel={t("signature.retestPlanConfirm")}
+        details={{
+          facts: [
+            { label: t("signature.investigation"), value: detail.number },
+            { label: t("investigation.header.sample"), value: detail.sampleReferenceNumber },
+            { label: t("signature.item"), value: detail.sampleDisplayName },
+            ...(signingPlan
+              ? [
+                  { label: t("signature.revision"), value: t("retestPlan.revision", { rev: signingPlan.revision }) },
+                  { label: t("retestPlan.source"), value: t(`retestPlan.sources.${signingPlan.source}`) },
+                  { label: t("signature.retestCount"), value: String(signingPlan.retestCount) },
+                  {
+                    label: signingPlan.testOrderIds.length === 1 ? t("investigation.header.testCode") : t("signature.tests"),
+                    value: signingPlan.testOrderIds.length === 1 && signingTestNames.length === 1
+                      ? signingTestNames[0]
+                      : String(signingPlan.testOrderIds.length)
+                  },
+                  {
+                    label: signingPlan.analystUserIds.length === 1 ? t("signature.analyst") : t("retestPlan.analysts"),
+                    value: signingPlan.analystUserIds.length === 1 && signingAnalystNames.length === 1
+                      ? signingAnalystNames[0]
+                      : String(signingPlan.analystUserIds.length)
+                  },
+                  ...(signingPlan.retestCount > 1 && signingPlan.reportableRetestNumber != null
+                    ? [{ label: t("retestPlan.reportableRetest"), value: String(signingPlan.reportableRetestNumber) }]
+                    : []),
+                  { label: t("retestPlan.judgingRule"), value: signingPlan.judgingRule }
+                ]
+              : [])
+          ],
+          ...(signingPlan?.amendmentReason
+            ? { reason: { label: t("retestPlan.amendmentReason"), value: signingPlan.amendmentReason } }
+            : {})
+        }}
+        meaningStatement={meaning.text ?? ""}
         onCancel={() => setSignPlanId(null)}
         onConfirm={handleSignConfirm}
       />

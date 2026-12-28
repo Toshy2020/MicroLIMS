@@ -56,10 +56,18 @@ it("shows the recorded meaning and transitions to Sent for signature on 202 Wait
   await user.click(screen.getByRole("option", { name: /Chemistry/ }));
   await user.type(screen.getByRole("textbox"), "Additional testing");
   await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
-  expect((await screen.findByText("I request adding a laboratory to this sample. It takes effect only after QA signs.")).closest('[role="alert"]')).toBeTruthy();
+  expect((await screen.findByText("Signature meaning")).nextElementSibling?.textContent).toBe("I request adding a laboratory to this sample. It takes effect only after QA signs.");
+  const fact = (label: string) => screen.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+  expect(fact("Sample reference")).toBe("S-1");
+  expect(fact("Sample ID")).toBe("#1");
+  expect(fact("Item type")).toBe("RM");
+  expect(fact("Laboratory")).toBe("Chemistry");
+  expect(fact("Tests to be created")).toBe("1");
+  expect(fact("Reason")).toBe("Additional testing");
+  expect(screen.queryByText(/I add this laboratory to the sample; it creates/)).toBeNull();
   expect(screen.queryByLabelText(/QA username/i)).toBeNull();
   await user.type(screen.getByLabelText(/Password/), "first-password");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
 
   await waitFor(() => expect(ReceiveService.addLaboratory).toHaveBeenCalledWith(1, 9, "Additional testing", "first-password", 5, "LaboratoryAddedRequested"));
   expect(await screen.findByText(/Sent for signature\. Nothing has changed yet\./)).toBeTruthy();
@@ -94,12 +102,12 @@ it("offers Reload on 409, refreshes version, and resubmits with the new version 
   await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
 
   await user.type(await screen.findByLabelText(/Password/), "pw-1");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
   await user.click(await screen.findByRole("button", { name: "Reload" }));
   await waitFor(() => expect(ReceiveService.getSample).toHaveBeenCalledWith(1));
 
   await user.type(screen.getByLabelText(/Password/), "pw-1");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
   await waitFor(() => expect(ReceiveService.addLaboratory).toHaveBeenNthCalledWith(2, 1, 9, "Keep lab reason", "pw-1", 9, "LaboratoryAddedRequested"));
 });
 
@@ -121,9 +129,9 @@ async function signAdd(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByRole("textbox"), "Keep lab reason");
   await waitFor(() => expect(screen.getByRole("button", { name: "Sign and send to QA" })).toHaveProperty("disabled", false));
   await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
-  const signature = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+  const signature = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Add Laboratory$/ }));
   await user.type(signature.getByLabelText(/Password/), "pw-1");
-  await user.click(signature.getByRole("button", { name: "Sign" }));
+  await user.click(signature.getByRole("button", { name: "Sign and send to QA" }));
   return signature;
 }
 
@@ -144,7 +152,7 @@ it("shows a failed Reload in the signing window, keeps the reason and retries", 
   await user.click(await signature.findByRole("button", { name: "Reload" }));
   expect(await signature.findByText("The record could not be reloaded. Retry before continuing.")).toBeTruthy();
   await user.type(signature.getByLabelText(/Password/), "pw-1");
-  expect(signature.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(signature.getByRole("button", { name: "Sign and send to QA" })).toHaveProperty("disabled", true);
   await user.click(signature.getByRole("button", { name: "Retry" }));
   await waitFor(() => expect(signature.queryByText("The record could not be reloaded. Retry before continuing.")).toBeNull());
   await user.click(signature.getByRole("button", { name: "Cancel" }));

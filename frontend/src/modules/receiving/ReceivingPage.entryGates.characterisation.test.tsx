@@ -28,7 +28,7 @@ const editDialogTitle = /Edit Sample Details/;
 const lockedEdit = "Locked: the sample has been submitted for review";
 const addTitle = "Add Laboratory";
 const refusal = "This test belongs to a laboratory section you are not assigned to.";
-const regulatedDialogs = /Edit Sample Details|Void Sample Confirmation|Add Laboratory|Electronic Signature/;
+const regulatedDialogs = /Edit Sample Details|Void Sample Confirmation|Add Laboratory|Electronic [Ss]ignature/;
 const disposals: Array<() => void> = [];
 
 beforeEach(() => {

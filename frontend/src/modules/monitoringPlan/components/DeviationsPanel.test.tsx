@@ -92,12 +92,20 @@ describe("DeviationsPanel", () => {
     await user.click(next);
 
     // The shared signature dialog: own password only (no second signer fields).
-    expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Monitoring deviation closure requested")).closest('[role="alert"]')).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: /^Electronic signature\s*Close monitoring deviations$/ })).toBeTruthy();
+    expect((await screen.findByText("Signature meaning")).nextElementSibling?.textContent).toBe("Monitoring deviation closure requested");
+    const fact = (label: string) => screen.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+    expect(fact("Number of deviations")).toBe("2");
+    expect(fact("Deviations")).toBe(list.items.filter((d) => d.target === "SP 206").map((d) => `${d.number} (${d.target})`).join("\n"));
+    expect(fact("Closure")).toBe("Not applicable: it was before the plan went live");
+    expect(fact("Reason")).toBe("The plan went live in October");
+    expect(screen.getByText("Close monitoring deviations")).toBeTruthy();
+    expect(within(screen.getByRole("dialog", { name: /^Electronic signature/ }))
+      .getByText("The missed occurrences are skipped, so they stop counting against the plan. This cannot be undone.")).toBeTruthy();
     expect(screen.queryByLabelText(/^Second signer username/)).toBeNull();
     expect(screen.queryByLabelText(/^Second signer password/)).toBeNull();
     await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and send for approval" }));
 
     await waitFor(() => expect(MonitoringDeviationApi.close).toHaveBeenCalledTimes(1));
     expect(MonitoringDeviationApi.close).toHaveBeenCalledWith([{ id: 1, version: 1 }, { id: 2, version: 1 }], "NotApplicableBeforeGoLive", {
@@ -148,13 +156,13 @@ describe("DeviationsPanel", () => {
     await user.type(screen.getByLabelText(/^Reason/), "Keep deviation reason");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
     await user.type(await screen.findByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and send for approval" }));
 
     await user.click(await screen.findByRole("button", { name: "Reload" }));
     await waitFor(() => expect(MonitoringDeviationApi.list).toHaveBeenCalledTimes(2));
 
     await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and send for approval" }));
     await waitFor(() => expect(MonitoringDeviationApi.close).toHaveBeenNthCalledWith(2, [{ id: 1, version: 1 }, { id: 2, version: 1 }], "Justified", {
       reason: "Keep deviation reason", password: "pw-1"
     }));
@@ -174,7 +182,7 @@ describe("DeviationsPanel", () => {
     await user.type(screen.getByLabelText(/^Reason/), "Keep deviation reason");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
     await user.type(await screen.findByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and send for approval" }));
   }
 
   it.each([
@@ -192,11 +200,11 @@ describe("DeviationsPanel", () => {
     await signSelection(user);
 
     await user.click(await screen.findByRole("button", { name: "Reload" }));
-    const dialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+    const dialog = within(screen.getByRole("dialog", { name: /^Electronic signature\s*Close monitoring deviations$/ }));
     expect(await dialog.findByText(/removed from your selection: MD-2026-00001 \(SP 206\)/)).toBeTruthy();
 
     await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and send for approval" }));
     await waitFor(() => expect(MonitoringDeviationApi.close).toHaveBeenNthCalledWith(2, [{ id: 2, version: 4 }], "Justified", {
       reason: "Keep deviation reason", password: "pw-1"
     }));
@@ -216,7 +224,7 @@ describe("DeviationsPanel", () => {
     await user.click(await screen.findByRole("button", { name: "Reload" }));
     expect(await screen.findByText("Nothing in your selection can be closed any more. Cancel and choose again.")).toBeTruthy();
     await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    expect((screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Sign and send for approval" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("shows a failed Reload in the signing window, keeps the reason and retries", async () => {
@@ -230,10 +238,10 @@ describe("DeviationsPanel", () => {
     await signSelection(user);
 
     await user.click(await screen.findByRole("button", { name: "Reload" }));
-    const dialog = within(screen.getByRole("dialog", { name: "Electronic Signature" }));
+    const dialog = within(screen.getByRole("dialog", { name: /^Electronic signature\s*Close monitoring deviations$/ }));
     expect(await dialog.findByText("Could not load the deviations.")).toBeTruthy();
     await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    expect((screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Sign and send for approval" }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(dialog.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(dialog.queryByText("Could not load the deviations.")).toBeNull());
     await user.click(dialog.getByRole("button", { name: "Cancel" }));

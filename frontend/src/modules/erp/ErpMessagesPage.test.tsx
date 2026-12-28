@@ -86,19 +86,20 @@ it("opens the QA signing dialog and releases the held row with credentials", asy
   await user.click(screen.getByRole("tab", { name: "Outbox" }));
   await user.click(await screen.findByRole("button", { name: "Row actions for 10" }));
   await user.click(screen.getByRole("menuitem", { name: "Release hold" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Release hold" }));
+  const dialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Release hold$/ }));
   // The server accepts only the signed-in user, so the name is shown, not typed.
   expect(dialog.queryByRole("textbox", { name: /username/i })).toBeNull();
   expect(dialog.getByText("Quality Person")).toBeTruthy();
   expect(await dialog.findByText("Recorded release statement")).toBeTruthy();
+  expect(dialog.getByText("Signature meaning").nextElementSibling?.textContent).toBe("Recorded release statement");
   for (const fact of ["Message 10 · Usage decision", "LOT-10", "Sample 5", "Delivery failed"]) {
     expect(dialog.getByText(fact)).toBeTruthy();
   }
-  const password = dialog.getByLabelText(/Your signing password/);
+  const password = dialog.getByLabelText(/^Password/);
   expect(password.getAttribute("autocomplete")).toBe("current-password");
   await user.type(password, "signature-password");
   await user.type(dialog.getByLabelText(/Reason/), "Delivery verified");
-  await user.click(dialog.getByRole("button", { name: "Sign" }));
+  await user.click(dialog.getByRole("button", { name: "Sign and release" }));
   await waitFor(() => expect(erpService.release).toHaveBeenCalledWith(10, {
     qaUsername: "qa-user", qaPassword: "signature-password", reason: "Delivery verified",
   }));
@@ -115,7 +116,7 @@ it("shows the locked QA gate reason when releasing a held message without Erp.Ap
   const releaseItem = screen.getByRole("menuitem", { name: /Release hold/ });
   expect(releaseItem.getAttribute("aria-disabled")).toBe("true");
   expect(within(releaseItem).getByText("A QA approver must sign to release this hold.")).toBeTruthy();
-  expect(screen.queryByRole("dialog", { name: "Release hold" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Release hold/ })).toBeNull();
 });
 
 it("clears the QA password from state after submitting when release fails", async () => {
@@ -127,12 +128,12 @@ it("clears the QA password from state after submitting when release fails", asyn
   await user.click(screen.getByRole("tab", { name: "Outbox" }));
   await user.click(await screen.findByRole("button", { name: "Row actions for 10" }));
   await user.click(screen.getByRole("menuitem", { name: "Release hold" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Release hold" }));
+  const dialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Release hold$/ }));
   await dialog.findByText("Recorded release statement");
-  const passwordInput = dialog.getByLabelText<HTMLInputElement>(/Your signing password/);
+  const passwordInput = dialog.getByLabelText<HTMLInputElement>(/^Password/);
   await user.type(passwordInput, "wrong-password");
   await user.type(dialog.getByLabelText(/Reason/), "Retry release");
-  await user.click(dialog.getByRole("button", { name: "Sign" }));
+  await user.click(dialog.getByRole("button", { name: "Sign and release" }));
   expect(await dialog.findByText("Could not complete the ERP action.")).toBeTruthy();
   expect(passwordInput.value).toBe("");
 });
@@ -144,14 +145,14 @@ it("keeps signing blocked while the statement cannot be loaded and retries on re
   mount(["Erp.Monitor", "Erp.ApproveCorrection"], "/erp/messages?tab=outbox");
   await user.click(await screen.findByRole("button", { name: "Row actions for 10" }));
   await user.click(screen.getByRole("menuitem", { name: "Release hold" }));
-  const dialog = within(await screen.findByRole("dialog", { name: "Release hold" }));
-  await user.type(dialog.getByLabelText(/Your signing password/), "signature-password");
+  const dialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Release hold$/ }));
+  await user.type(dialog.getByLabelText(/^Password/), "signature-password");
   await user.type(dialog.getByLabelText(/Reason/), "Delivery verified");
-  expect((await dialog.findByRole("alert")).textContent).toContain("unavailable");
-  expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Sign" }).disabled).toBe(true);
-  await user.click(dialog.getByRole("button", { name: "Load the statement again" }));
+  expect((await dialog.findByRole("alert")).textContent).toContain("The recorded signature statement is unavailable.");
+  expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Sign and release" }).disabled).toBe(true);
+  await user.click(dialog.getByRole("button", { name: "Retry" }));
   expect(await dialog.findByText("Recorded release statement")).toBeTruthy();
-  expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Sign" }).disabled).toBe(false);
+  expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Sign and release" }).disabled).toBe(false);
 });
 
 it("takes the tab, filters and page from the URL and writes changes back", async () => {

@@ -20,6 +20,8 @@ import { formatLabCalendarDate, formatUtcDateTime } from "../../utils/formatDate
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_REASON_LENGTH = 1000;
+// A change with more entries than this is counted, not listed, in the signing window.
+const LISTED_IN_SIGNATURE = 5;
 
 function formatChangeValue(
   change: SignatureRequestChange,
@@ -98,6 +100,9 @@ export interface SignatureRequestDetailProps {
 export function SignatureRequestDetail({ request, onUpdated, onReload }: SignatureRequestDetailProps) {
   const { t } = useTranslation(["signatureRequests", "common", "monitoring"]);
   const [signing, setSigning] = useState(false);
+  // The request as it was when the signing window opened: what it shows is what is signed. Kept after the
+  // window closes, so it does not change while it fades.
+  const [signed, setSigned] = useState<SignatureRequestDto | null>(null);
   const [signReason, setSignReason] = useState("");
   const [refusing, setRefusing] = useState(false);
   const [refuseReason, setRefuseReason] = useState("");
@@ -138,7 +143,8 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
   const hasActions = request.canSign || request.canRefuse || request.canWithdraw;
 
   const handleSignConfirm = async (password: string) => {
-    const updated = await signatureRequestService.sign(request.id, request.version, password, signReason.trim());
+    if (!signed) return;
+    const updated = await signatureRequestService.sign(signed.id, signed.version, password, signReason.trim());
     setSigning(false);
     setSignReason("");
     focusStatusAfterDecisionRef.current = true;
@@ -189,6 +195,24 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
       setWithdrawBusy(false);
     }
   };
+
+  const signatureFacts = (target: SignatureRequestDto) => [
+    { label: t("signDialog.record"), value: target.subjectSummary },
+    { label: t("signDialog.requestId"), value: `#${target.id}` },
+    { label: t("fields.requestedBy"), value: target.requestedByName ?? `#${target.requestedByUserId}` },
+    ...target.changes.flatMap((change) => {
+      const oldText = formatChangeValue(change, change.oldValue, t);
+      const newText = formatChangeValue(change, change.newValue, t);
+      const items = change.items ?? [];
+      const transition = change.oldValue !== null || (change.field === "customer" && change.newValue !== null);
+      const value = items.length > 0
+        ? items.length > LISTED_IN_SIGNATURE ? String(items.length) : items.join("\n")
+        : transition && oldText !== null && newText !== null ? `${oldText} ${t("fields.arrow")} ${newText}`
+          : newText ?? oldText;
+      return value ? [{ label: change.label, value }] : [];
+    }),
+    { label: t("fields.requesterReason"), value: target.reason }
+  ];
 
   const readOnlyNotice = () => {
     switch (request.status) {
@@ -445,7 +469,10 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
             <Button
               variant="contained"
               color="primary"
-              onClick={() => setSigning(true)}
+              onClick={() => {
+                setSigned(request);
+                setSigning(true);
+              }}
             >
               {t("actions.sign")}
             </Button>
@@ -455,8 +482,11 @@ export function SignatureRequestDetail({ request, onUpdated, onReload }: Signatu
 
       <SignatureDialog
         open={signing}
-        context={t("signDialog.context", { kind: kindLabel, subject: request.subjectSummary })}
-        meaningStatement={request.secondSignatureMeaningText ?? ""}
+        details={signed ? { facts: signatureFacts(signed) } : undefined}
+        stepName={signed ? t(`kinds.${signed.kind}`, { defaultValue: signed.kind }) : undefined}
+        confirmLabel={t("actions.sign")}
+        confirmColor={signed?.kind === "SampleVoid" ? "error" : "primary"}
+        meaningStatement={signed?.secondSignatureMeaningText ?? ""}
         showComment
         commentRequired
         commentFieldRequired

@@ -1,9 +1,5 @@
 {
   "erp": {
-    "meaningLoading": "Loading the signature statement…",
-    "retryMeaning": "Load the statement again",
-    "signer": "Signer",
-    "signingPassword": "Your signing password",
     "message": "Message",
     "messageNumber": "Message {{id}}",
     "attemptCount": "Attempts: {{n}}",
@@ -175,7 +171,9 @@
     "sampledBy": "Sampled by",
     "stage": "Production stage",
     "none": "None",
-    "grade": "Grade"
+    "grade": "Grade",
+    "signAndRelease": "Sign and release",
+    "signerUnavailable": "Your user name could not be read. Sign in again before signing."
   },
   "common": {
     "reason": "Reason",

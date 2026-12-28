@@ -103,6 +103,8 @@ it.each([
   expect(fact(sign, "Organism or genus")).toBe("Mapped species");
   expect(fact(sign, "Analyst choice")).toBe("Accept");
   expect((sign.getByRole("textbox", { name: "Decision reason" }) as HTMLInputElement).required).toBe(true);
+  const button = sign.getByRole("button", { name: decision === "Reject" ? "Sign and reject" : "Sign and confirm" });
+  expect(button.className).toContain(decision === "Reject" ? "colorError" : "colorPrimary");
 });
 
 it("shows the old and new identity and the replace sentence when a final identity is replaced", async () => {
@@ -121,10 +123,10 @@ it("asks for the Section Head username when the session has none, and never send
   const sign = await openSignature(user, "Confirm choice", details([attempt()], true));
   await user.type(sign.getByRole("textbox", { name: "Decision reason" }), "Newer evidence");
   await user.type(sign.getByLabelText(/^Password/), "head password");
-  expect(sign.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sign.getByRole("button", { name: "Sign and replace identity" })).toHaveProperty("disabled", true);
   expect(sign.queryByText(/signature trail/)).toBeNull();
   await user.type(sign.getByRole("textbox", { name: "Section Head username" }), "head.user");
-  await user.click(sign.getByRole("button", { name: "Sign" }));
+  await user.click(sign.getByRole("button", { name: "Sign and replace identity" }));
   expect(vi.mocked(identificationService.confirm).mock.calls[0][2].replacement?.sectionHeadUsername).toBe("head.user");
 });
 
@@ -145,10 +147,11 @@ const conflict = () => new AxiosError("conflict", undefined, undefined, undefine
 const field = (scope: ReturnType<typeof within>, name: string) =>
   scope.getByRole("textbox", { name }) as HTMLInputElement;
 
-async function typeAndSign(user: ReturnType<typeof userEvent.setup>, scope: ReturnType<typeof within>, reason?: string) {
+async function typeAndSign(user: ReturnType<typeof userEvent.setup>, scope: ReturnType<typeof within>, reason?: string,
+  button = "Sign and confirm") {
   if (reason) await user.type(field(scope, "Decision reason"), reason);
   await user.type(scope.getByLabelText(/^Password/), "head password");
-  await user.click(scope.getByRole("button", { name: "Sign" }));
+  await user.click(scope.getByRole("button", { name: button }));
 }
 
 function refreshed(changes: Partial<AttemptDto>, isolateVersion = 43): IsolateDetails {
@@ -186,7 +189,7 @@ it("says the attempt can no longer be signed after a reload and keeps the typed 
   expect(await sign.findByText(/can no longer be signed/)).toBeTruthy();
   expect(field(sign, "Decision reason").value).toBe("Typed reason");
   await user.type(sign.getByLabelText(/^Password/), "head password");
-  expect(sign.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sign.getByRole("button", { name: "Sign and confirm" })).toHaveProperty("disabled", true);
 });
 
 it.each(["Accept", "GenusOnly", "NotIdentified", "MorphologyOnly"] as const)(
@@ -200,7 +203,7 @@ it.each(["Accept", "GenusOnly", "NotIdentified", "MorphologyOnly"] as const)(
     expect(fact(sign, "Current final identity")).toBe("Old species");
     expect(fact(sign, "New final identity")).toBe("Server new identity");
     expect(sign.queryByRole("textbox", { name: "Second signer username" })).toBeNull();
-    await typeAndSign(user, sign, "Newer evidence");
+    await typeAndSign(user, sign, "Newer evidence", "Sign and replace identity");
     const body = vi.mocked(identificationService.confirm).mock.calls[0][2];
     expect([body.comment, body.replacement]).toEqual(["Newer evidence", null]);
   });
@@ -616,11 +619,11 @@ it("blocks an open accepting window when a reload finds a waiting replacement, k
   const sign = await openSignature(user, "Confirm choice");
   await user.type(sign.getByRole("textbox", { name: "Decision reason" }), "Typed reason");
   await user.type(sign.getByLabelText(/^Password/), "head password");
-  await user.click(sign.getByRole("button", { name: "Sign" }));
+  await user.click(sign.getByRole("button", { name: "Sign and confirm" }));
   vi.mocked(identificationService.getIsolate).mockResolvedValue({ ...details(), waitingRequests: [otherWaiting] });
   await user.click(await sign.findByRole("button", { name: "Reload" }));
   expect(await sign.findByText(ACCEPT_BLOCKED)).toBeTruthy();
   await user.type(sign.getByLabelText(/^Password/), "head password");
-  expect(sign.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+  expect(sign.getByRole("button", { name: "Sign and confirm" })).toHaveProperty("disabled", true);
   expect((sign.getByRole("textbox", { name: "Decision reason" }) as HTMLInputElement).value).toBe("Typed reason");
 });

@@ -15,10 +15,10 @@ import {
 } from "@mui/material";
 import LibraryAddOutlinedIcon from "@mui/icons-material/LibraryAddOutlined";
 import { SampleRecord, ReceiptLabOption } from "../types/receivingTypes";
-import { CategoryBadge } from "../../../components/StatusBadge";
+import { CategoryBadge, categoryLabel } from "../../../components/StatusBadge";
 import { ReceiveService } from "../services/ReceiveService";
 import { FloatingDialog } from "../../../components/FloatingDialog";
-import { SignatureDialog } from "../../../components/SignatureDialog";
+import { SignatureDialog, type SignatureDetails } from "../../../components/SignatureDialog";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { getErrorMessage, hasServerCode, serverMessage } from "../../../utils/errorMessage";
@@ -48,6 +48,9 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
+  // What the signing window shows and sends, taken when it opens. Kept after it closes, so it does not
+  // change while it fades.
+  const [signature, setSignature] = useState<{ sampleId: number; sectionId: number; reason: string; details: SignatureDetails } | null>(null);
   const [loadedVersion, setLoadedVersion] = useState<number | undefined>(sample?.version);
   const [waitingRequest, setWaitingRequest] = useState<{
     requestId: number;
@@ -118,16 +121,36 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
       setReasonError(true);
       return;
     }
+    const lab = options.find((o) => o.sectionId === sectionId);
+    setSignature({
+      sampleId: sample.sampleId,
+      sectionId: Number(sectionId),
+      reason: reason.trim(),
+      details: {
+        facts: [
+          { label: t("addLab.factReference"), value: sample.referenceNumber },
+          { label: t("addLab.factSampleId"), value: `#${sample.sampleId}` },
+          ...(sample.displayName ? [{ label: t("addLab.factItem"), value: sample.displayName }] : []),
+          { label: t("addLab.factItemType"), value: categoryLabel(sample.category, t) },
+          ...(lab ? [
+            { label: t("addLab.laboratory"), value: lab.sectionName },
+            { label: t("addLab.factTests"), value: String(lab.testCount) }
+          ] : [])
+        ],
+        reason: { label: t("addLab.factReason"), value: reason.trim() },
+        note: t("addLab.createsOrders")
+      }
+    });
     setSigning(true);
   };
 
   const handleSign = async (password: string) => {
-    if (!sectionId) return;
+    if (!signature) return;
     try {
       const outcome = await ReceiveService.addLaboratory(
-        sample.sampleId,
-        Number(sectionId),
-        reason.trim(),
+        signature.sampleId,
+        signature.sectionId,
+        signature.reason,
         password,
         loadedVersion,
         approval.preview?.meaning
@@ -350,7 +373,9 @@ export function AddLaboratoryDialog({ open, sample, onClose, onSuccess, onWaitin
         onReload={() => void handleReload()}
         blockedReason={reloadError ?? undefined}
         blockedAction={reloadError ? { label: t("signatureRequests:retry"), onClick: () => void handleReload() } : undefined}
-        context={t("addLab.signatureMeaning")}
+        details={signature?.details}
+        stepName={t("addLab.title")}
+        confirmLabel={approval.preview?.qaRequired ? t("signatureRequests:signAndSendToQa") : t("addLab.signConfirm")}
         onCancel={() => { setSigning(false); setReloadError(null); }}
         onConfirm={handleSign}
       />

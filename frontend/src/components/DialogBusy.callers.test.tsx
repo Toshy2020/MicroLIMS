@@ -225,9 +225,9 @@ describe("G62 regulated FloatingDialog callers block Escape during pending write
         onConfirm={() => deferred.promise}
       />
     );
-    await user.type(screen.getByLabelText(/signing password/i), "qapass");
+    await user.type(screen.getByLabelText(/^Password/), "qapass");
     await user.type(screen.getByLabelText(/reason/i), "Verified ERP lot");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and release" }));
     await assertPendingBlocksEscape(user, onCancel);
     await act(async () => {
       deferred.resolve();

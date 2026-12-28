@@ -12,10 +12,10 @@ import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
 import { Trans } from "react-i18next";
 import { SampleRecord } from "../types/receivingTypes";
-import { CategoryBadge } from "../../../components/StatusBadge";
+import { CategoryBadge, categoryLabel } from "../../../components/StatusBadge";
 import { ReceiveService } from "../services/ReceiveService";
 import { FloatingDialog } from "../../../components/FloatingDialog";
-import { SignatureDialog } from "../../../components/SignatureDialog";
+import { SignatureDialog, type SignatureDetails } from "../../../components/SignatureDialog";
 import { Ltr } from "../../../components/Ltr";
 import { useTranslation } from "../../../i18n";
 import { SentForSignatureAlert } from "../../signatureRequests/SignatureRequestNotice";
@@ -37,6 +37,9 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState(false);
   const [signing, setSigning] = useState(false);
+  // What the signing window shows and sends, taken when it opens. Kept after it closes, so it does not
+  // change while it fades.
+  const [signature, setSignature] = useState<{ sampleId: number; reason: string; details: SignatureDetails } | null>(null);
   const [loadedVersion, setLoadedVersion] = useState<number | undefined>(sample?.version);
   const [waitingRequest, setWaitingRequest] = useState<{
     requestId: number;
@@ -75,16 +78,32 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
       setReasonError(true);
       return;
     }
+    setSignature({
+      sampleId: sample.sampleId,
+      reason: reason.trim(),
+      details: {
+        facts: [
+          { label: t("voidSample.factReference"), value: sample.referenceNumber },
+          { label: t("voidSample.factSampleId"), value: `#${sample.sampleId}` },
+          ...(sample.displayName ? [{ label: t("voidSample.factItem"), value: sample.displayName }] : []),
+          { label: t("voidSample.factItemType"), value: categoryLabel(sample.category, t) },
+          ...(sample.batchNumber ? [{ label: t("voidSample.factBatch"), value: sample.batchNumber }] : []),
+          ...(sample.controlNumber ? [{ label: t("voidSample.factControl"), value: sample.controlNumber }] : [])
+        ],
+        reason: { label: t("voidSample.factReason"), value: reason.trim() }
+      }
+    });
     setSigning(true);
   };
 
   // A failed signature or a refusal is thrown back to the signature dialog,
   // which shows the server's message and stays open.
   const handleSign = async (password: string) => {
+    if (!signature) return;
     try {
       const outcome = await ReceiveService.voidSample(
-        sample.sampleId,
-        reason.trim(),
+        signature.sampleId,
+        signature.reason,
         password,
         loadedVersion,
         approval.preview?.meaning
@@ -333,6 +352,10 @@ export function VoidSampleConfirmationDialog({ open, sample, onClose, onSuccess,
         onReload={() => void handleReload()}
         blockedReason={reloadError ?? undefined}
         blockedAction={reloadError ? { label: t("signatureRequests:retry"), onClick: () => void handleReload() } : undefined}
+        details={signature?.details}
+        stepName={t("voidSample.title")}
+        confirmLabel={approval.preview?.qaRequired ? t("signatureRequests:signAndSendToQa") : t("voidSample.signConfirm")}
+        confirmColor="error"
         onCancel={() => { setSigning(false); setReloadError(null); }}
         onConfirm={handleSign}
       />

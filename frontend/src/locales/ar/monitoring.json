@@ -289,8 +289,7 @@
       "NotApplicableBeforeGoLive": "غير منطبق: كان قبل بدء تطبيق الخطة",
       "Justified": "مُبرَّر ومقبول",
       "Investigated": "تم التحقيق: أُجريت المتابعة أو لا حاجة إليها"
-    },
-    "signatureMeaning": "أقرّ بإغلاق {{count}} من انحرافات المراقبة بوصفها \"{{closure}}\". السبب: {{reason}}"
+    }
   },
   "occurrence": {
     "title": "مهمة دورية",
@@ -310,10 +309,7 @@
     "newTargetDate": "التاريخ المستهدف الجديد",
     "newWindowEnd": "نهاية المهلة الجديدة",
     "chooseWorkingDay": "اختر يوم عمل.",
-    "skipWarning": "يؤدي التخطّي إلى إزالة هذه المهمة الدورية من قائمة العمل المستحق. لا يمكن التراجع عن ذلك.",
-    "skipSignatureMeaning": "أقرّ بتخطّي {{target}} ({{period}}). ستُزال من العمل المستحق ولا يمكن التراجع عن ذلك. السبب: {{reason}}",
-    "windowSignatureMeaning": "أقرّ بتغيير مهلة {{target}} ({{period}}){{targetClause}} بحيث تنتهي في {{end}}. السبب: {{reason}}",
-    "windowTargetClause": " ليصبح استحقاقها في {{date}}"
+    "skipWarning": "يؤدي التخطّي إلى إزالة هذه المهمة الدورية من قائمة العمل المستحق. لا يمكن التراجع عن ذلك."
   },
   "checklist": {
     "title": "خطة المراقبة",

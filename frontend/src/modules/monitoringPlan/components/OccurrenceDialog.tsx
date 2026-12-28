@@ -5,12 +5,12 @@ import { DateField } from "../../../components/DateField";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { Ltr } from "../../../components/Ltr";
 import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
-import { SignatureDialog } from "../../../components/SignatureDialog";
+import { SignatureDialog, type SignatureDetails } from "../../../components/SignatureDialog";
 import { useAuth, useHasPermission } from "../../../contexts/AuthContext";
 import { useTranslation } from "../../../i18n";
 import { PERMISSIONS } from "../../../routes/routes";
 import { serverMessage } from "../../../utils/errorMessage";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../../utils/formatDate";
 import { SentForSignatureAlert, SignatureRequestNotice } from "../../signatureRequests/SignatureRequestNotice";
 import type { RequiredSigner } from "../../../services/signatureRequestService";
 import { MonitoringPlanService } from "../services/MonitoringPlanService";
@@ -94,21 +94,39 @@ export function OccurrenceDialog({
   const trimmedReason = reason.trim();
   const formComplete = trimmedReason.length >= MIN_REASON && (mode !== "window" || !!newEnd);
 
-  const context = summary
-    ? mode === "skip"
-      ? t("occurrence.skipSignatureMeaning", {
-          target: summary.target,
-          period: periodLabel(summary.periodKey, t),
-          reason: trimmedReason
-        })
-      : t("occurrence.windowSignatureMeaning", {
-          target: summary.target,
-          period: periodLabel(summary.periodKey, t),
-          targetClause: newTarget ? t("occurrence.windowTargetClause", { date: newTarget }) : "",
-          end: newEnd,
-          reason: trimmedReason
-        })
-    : undefined;
+  // Built from the same values and record version that sign() sends.
+  const signatureDetails = (): SignatureDetails | undefined => {
+    if (!summary) return undefined;
+    const date = (value: string) => formatLabCalendarDate(value);
+    const target = summary.targetDate ? date(summary.targetDate) : undefined;
+    const record = [
+      { label: t("occurrence.factTarget"), value: summary.target },
+      { label: t("occurrence.factPeriod"), value: periodLabel(summary.periodKey, t) }
+    ];
+    const reasonFact = { label: t("commonFields.reason"), value: trimmedReason };
+    if (mode === "skip") {
+      return {
+        facts: [
+          ...record,
+          { label: t("occurrence.factWindow"), value: `${date(summary.windowStart)} – ${date(summary.windowEnd)}` },
+          ...(target ? [{ label: t("occurrence.factTargetDate"), value: target }] : [])
+        ],
+        reason: reasonFact,
+        warning: t("occurrence.skipWarning")
+      };
+    }
+    // An empty target date is sent as null, and the server then keeps the current one.
+    const targetDate = newTarget ? `${target ?? "—"} → ${date(newTarget)}`
+      : target ? t("occurrence.notChanged", { date: target }) : undefined;
+    return {
+      facts: [
+        ...record,
+        ...(targetDate ? [{ label: t("occurrence.factTargetDate"), value: targetDate }] : []),
+        ...(newEnd ? [{ label: t("occurrence.factWindowEnd"), value: `${date(summary.windowEnd)} → ${date(newEnd)}` }] : [])
+      ],
+      reason: reasonFact
+    };
+  };
 
   // Errors propagate to SignatureDialog, which shows them and stays open.
   const sign = async (password: string) => {
@@ -283,7 +301,10 @@ export function OccurrenceDialog({
       <SignatureDialog
         open={signing}
         meaningStatement={meaning.text ?? ""}
-        context={context}
+        details={signatureDetails()}
+        stepName={t(mode === "skip" ? "occurrence.skipStep" : "occurrence.windowStep")}
+        confirmLabel={t(mode === "skip" ? "occurrence.skipConfirm" : "occurrence.windowConfirm")}
+        confirmColor={mode === "skip" ? "error" : "primary"}
         reloadCodes={["SignatureRequest.AlreadyWaiting"]}
         onReload={() => { if (summary) void reloadForSigning(summary.id); }}
         blockedReason={reloadError ?? undefined}

@@ -27,15 +27,15 @@ it("ERP release signs for the logged-in user and clears password before callback
   localStorage.setItem("microlims_full_name", "QA Reviewer");
   const view = (meaning: string) => (
     <PinnedLightTheme><MemoryRouter><AuthProvider>
-      <QaApprovalDialog title="Release held message" meaning={meaning} context="Separate ERP context" ownSignature
+      <QaApprovalDialog title="Release held message" meaning={meaning} ownSignature
         onConfirm={confirm} onCancel={cancel} />
     </AuthProvider></MemoryRouter></PinnedLightTheme>
   );
   const { rerender } = render(view(" "));
-  const fields = () => within(screen.getByRole("dialog", { name: "Release held message" }));
-  const password = () => fields().getByLabelText(/^Your signing password/);
+  const fields = () => within(screen.getByRole("dialog", { name: /^Electronic signature\s*Release held message$/ }));
+  const password = () => fields().getByLabelText(/^Password/);
   const reason = () => fields().getByRole("textbox", { name: "Reason" });
-  const sign = () => fields().getByRole("button", { name: "Sign" });
+  const sign = () => fields().getByRole("button", { name: "Sign and release" });
   expect(fields().queryByRole("textbox", { name: "QA username" })).toBeNull();
   expect(password().getAttribute("autocomplete")).toBe("current-password");
   expect(reason()).toHaveProperty("required", true);
@@ -53,7 +53,7 @@ it("ERP release signs for the logged-in user and clears password before callback
   await user.keyboard("{Enter}");
   expect(confirm).not.toHaveBeenCalled();
   rerender(view("I release this ERP message."));
-  expect(fields().getByRole("alert").textContent).toBe("I release this ERP message.");
+  expect(fields().getByText("Signature meaning").nextElementSibling?.textContent).toBe("I release this ERP message.");
   await user.clear(reason());
   await user.type(reason(), " ");
   expect(sign()).toHaveProperty("disabled", true);
@@ -61,7 +61,7 @@ it("ERP release signs for the logged-in user and clears password before callback
   await user.click(sign());
   expect(confirm.mock.calls).toEqual([[{ qaUsername: "qa-reviewer", qaPassword: " candidate ", reason: "r" }]]);
   expect(password()).toHaveProperty("value", "");
-  expect(sign()).toHaveProperty("disabled", true);
+  expect(fields().getByRole("button", { name: "Signing..." })).toHaveProperty("disabled", true);
   expect(cancel).not.toHaveBeenCalled();
   await act(() => finish());
 });

@@ -358,7 +358,7 @@ describe("Identification regulated actions characterization", () => {
     await user.click(passwordInput);
     await user.paste("head-secret");
     expect(passwordInput.value).toBe("head-secret");
-    expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+    expect(sigDialog.getByRole("button", { name: "Sign and send to QA" })).toHaveProperty("disabled", true);
 
     expect(sigDialog.queryByRole("textbox", { name: /^Second signer username/i })).toBeNull();
     expect(sigDialog.queryByLabelText(/^Second signer password/)).toBeNull();
@@ -368,12 +368,12 @@ describe("Identification regulated actions characterization", () => {
 
     // Blank Choice reason (replacement reason) keeps Sign disabled with zero writes.
     await user.type(commentInput, "   ");
-    expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+    expect(sigDialog.getByRole("button", { name: "Sign and send to QA" })).toHaveProperty("disabled", true);
     expect(requests).toEqual([]);
 
     await user.clear(commentInput);
     await user.type(commentInput, "  Newer identification  ");
-    const signBtn = sigDialog.getByRole("button", { name: "Sign" });
+    const signBtn = sigDialog.getByRole("button", { name: "Sign and send to QA" });
     expect(signBtn).toHaveProperty("disabled", false);
     await user.click(signBtn);
 
@@ -455,7 +455,7 @@ describe("Identification regulated actions characterization", () => {
     );
     await user.type(sigDialog.getByRole("textbox", { name: "Decision reason" }), "Looks valid");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-secret");
-    expect(sigDialog.getByRole("button", { name: "Sign" })).toHaveProperty("disabled", true);
+    expect(sigDialog.getByRole("button", { name: "Sign and send to QA" })).toHaveProperty("disabled", true);
     expect(requests).toEqual([]);
   });
 
@@ -500,7 +500,7 @@ describe("Identification regulated actions characterization", () => {
     const sigDialog = within(await screen.findByRole("dialog", { name: /^Electronic signature/ }));
     await user.type(sigDialog.getByRole("textbox", { name: "Decision reason" }), "Keep my reason");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-secret");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and send to QA" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -581,7 +581,7 @@ describe("Identification regulated actions characterization", () => {
     const sigDialog = within(await screen.findByRole("dialog", { name: /^Electronic signature/ }));
     await user.type(sigDialog.getByRole("textbox", { name: "Decision reason" }), "Self confirm attempt");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-secret");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and confirm" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -671,7 +671,7 @@ describe("Identification regulated actions characterization", () => {
     const sigDialog = within(await screen.findByRole("dialog", { name: /^Electronic signature/ }));
     await user.type(sigDialog.getByRole("textbox", { name: "Decision reason" }), "Evidence insufficient");
     await user.type(sigDialog.getByLabelText(/^Password/), "head-secret");
-    await user.click(sigDialog.getByRole("button", { name: "Sign" }));
+    await user.click(sigDialog.getByRole("button", { name: "Sign and reject" }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]).toStrictEqual({
@@ -846,7 +846,7 @@ describe("Identification regulated actions characterization", () => {
     expect(sig.queryByLabelText(/^Second signer password/)).toBeNull();
     expect(sig.queryByRole("textbox", { name: "QA approval reason" })).toBeNull();
 
-    const sign = sig.getByRole("button", { name: "Sign" });
+    const sign = sig.getByRole("button", { name: "Sign and send to QA" });
     // Replacing a final identity is signed under the replacement sentence.
     expect(signedSentence(sig)).toBe("Replacement statement from the server.");
     if (sectionHeadUsername) {

@@ -1,5 +1,5 @@
 import { AxiosError, AxiosHeaders } from "axios";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -33,6 +33,10 @@ const detail: OccurrenceDetail = {
   items: [{ itemId: 1, label: "TAMC", progress: "None", sampleReference: null }], events: []
 };
 
+// The sentence being signed, exactly as shown under "Signature meaning".
+const signedSentence = () => screen.getByText("Signature meaning").nextElementSibling?.textContent;
+const fact = (label: string) => screen.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+
 const renderDialog = (onChanged = vi.fn()) =>
   render(<MemoryRouter><ThemeProvider theme={lightTheme}><OccurrenceDialog occurrenceId={5} onClose={() => {}} onChanged={onChanged} /></ThemeProvider></MemoryRouter>);
 
@@ -60,12 +64,18 @@ describe("OccurrenceDialog", () => {
     await user.type(screen.getByLabelText(/^Reason/), "Room closed for validation");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
 
-    expect(await screen.findByText("Electronic Signature")).toBeTruthy();
-    expect((await screen.findByText("Monitoring occurrence skipped")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText(/I am skipping SP 206 \(Week 43, 2026\)/)).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: /^Electronic signature\s*Skip monitoring occurrence$/ })).toBeTruthy();
+    await waitFor(() => expect(signedSentence()).toBe("Monitoring occurrence skipped"));
+    expect(fact("Sampling point")).toBe("SP 206");
+    expect(fact("Period")).toBe("Week 43, 2026");
+    expect(fact("Window")).toBe("25 Oct 2026 – 29 Oct 2026");
+    expect(fact("Reason")).toBe("Room closed for validation");
+    expect(within(screen.getByRole("dialog", { name: /^Electronic signature/ }))
+      .getByText("Skipping removes this occurrence from the work due. It cannot be undone.")).toBeTruthy();
+    expect(screen.queryByText(/I am skipping/)).toBeNull();
     expect(screen.queryByLabelText(/^Second signer username/)).toBeNull();
     await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and skip" }));
 
     await waitFor(() => expect(MonitoringPlanService.skip).toHaveBeenCalledWith(5, 3, {
       reason: "Room closed for validation", password: "pw-1"
@@ -96,8 +106,36 @@ describe("OccurrenceDialog", () => {
     await user.type(screen.getByLabelText(/^Reason/), "Shift window for maintenance");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
 
-    expect((await screen.findByText("Monitoring occurrence window change requested")).closest('[role="alert"]')).toBeTruthy();
-    expect(screen.getByText(/I am changing the window of SP 206 \(Week 43, 2026\)/)).toBeTruthy();
+    await waitFor(() => expect(signedSentence()).toBe("Monitoring occurrence window change requested"));
+    expect(fact("Sampling point")).toBe("SP 206");
+    expect(fact("Window end")).toBe("29 Oct 2026 → 29 Oct 2026");
+    expect(fact("Reason")).toBe("Shift window for maintenance");
+    expect(screen.queryByText("Target date", { selector: "dt" })).toBeNull();
+    expect(screen.queryByText(/I am changing the window/)).toBeNull();
+  });
+
+  it("shows the old and new dates that are sent, and keeps the current target date when it is cleared", async () => {
+    const user = userEvent.setup();
+    vi.mocked(MonitoringPlanService.getDetail).mockResolvedValue({
+      ...detail, summary: { ...detail.summary, targetDate: "2026-10-27" }
+    });
+    vi.mocked(MonitoringPlanService.changeWindow).mockRejectedValue(new Error("refused"));
+    renderDialog();
+    await user.click(await screen.findByRole("button", { name: "Change window" }));
+    const target = within(screen.getByRole("group", { name: /^New target date/ }));
+    await user.click(target.getByRole("spinbutton", { name: "Day" }));
+    await user.keyboard("{Control>}a{/Control}{Delete}");
+    await user.type(screen.getByLabelText(/^Reason/), "  Room closed  ");
+    await user.click(screen.getByRole("button", { name: "Continue to sign" }));
+
+    expect(fact("Target date")).toBe("27 Oct 2026 (not changed)");
+    expect(fact("Window end")).toBe("29 Oct 2026 → 29 Oct 2026");
+    expect(fact("Reason")).toBe("Room closed");
+    await user.type(screen.getByLabelText(/^Password/), "pw-1");
+    await user.click(screen.getByRole("button", { name: "Sign and send for approval" }));
+    await waitFor(() => expect(MonitoringPlanService.changeWindow).toHaveBeenCalledWith(5, 3, {
+      reason: "Room closed", password: "pw-1", newTargetDate: null, newWindowEnd: "2026-10-29"
+    }));
   });
 
   it("renders a lab chip for water occurrence with labSectionCode", async () => {
@@ -134,13 +172,13 @@ describe("OccurrenceDialog", () => {
     await user.type(screen.getByLabelText(/^Reason/), "Keep window reason");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
     await user.type(await screen.findByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and send for approval" }));
 
     await user.click(await screen.findByRole("button", { name: "Reload" }));
     await waitFor(() => expect(MonitoringPlanService.getDetail).toHaveBeenCalledTimes(2));
 
     await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and send for approval" }));
     await waitFor(() => expect(MonitoringPlanService.changeWindow).toHaveBeenNthCalledWith(2, 5, 8, {
       reason: "Keep window reason", password: "pw-1", newTargetDate: null, newWindowEnd: "2026-10-29"
     }));
@@ -156,7 +194,7 @@ describe("OccurrenceDialog", () => {
     await user.type(screen.getByLabelText(/^Reason/), "Keep window reason");
     await user.click(screen.getByRole("button", { name: "Continue to sign" }));
     await user.type(await screen.findByLabelText(/^Password/), "pw-1");
-    await user.click(screen.getByRole("button", { name: "Sign" }));
+    await user.click(screen.getByRole("button", { name: "Sign and send for approval" }));
   }
 
   const refusal = (status: number, code: string, message: string) =>
@@ -184,7 +222,7 @@ describe("OccurrenceDialog", () => {
     await user.click(await screen.findByRole("button", { name: "Reload" }));
     expect(await screen.findByText("Could not load the occurrence.")).toBeTruthy();
     await user.type(screen.getByLabelText(/^Password/), "pw-1");
-    expect((screen.getByRole("button", { name: "Sign" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Sign and send for approval" }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.queryByText("Could not load the occurrence.")).toBeNull());
     await user.click(screen.getByRole("button", { name: "Cancel" }));

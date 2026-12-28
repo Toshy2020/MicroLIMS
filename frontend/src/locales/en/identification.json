@@ -156,6 +156,11 @@
     "Reject": "Reject the identification of {{number}}",
     "Replace": "Replace the final identity of {{number}}"
   },
+  "signConfirm": {
+    "Confirm": "Sign and confirm",
+    "Reject": "Sign and reject",
+    "Replace": "Sign and replace identity"
+  },
   "noChoice": "Not recorded",
   "attemptHeading": "{{method}} identification attempt, {{time}}",
   "organismUnavailable": "Organism name not available",

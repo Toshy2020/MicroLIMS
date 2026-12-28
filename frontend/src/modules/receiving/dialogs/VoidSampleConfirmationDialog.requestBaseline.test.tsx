@@ -86,14 +86,15 @@ const cases = [
     action: "void", title: /Void Sample Confirmation/, reason: /Reason for Voiding/, button: "Sign & Void",
     meaning: "I void this sample record; it is struck from the register.", qaMeaning: signatureMeanings.ErpCorrectionApproved,
     select: undefined,
+    stepName: "Void Sample Confirmation", signLabel: "Sign and void sample",
     request: { method: "post", url: "/samples/7/void", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { reason: "x", password: "actor-pass", expectedMeaning: "SampleVoided" } },
     render: (saved: () => void, close: () => void) => <VoidSampleConfirmationDialog open sample={sample} onSuccess={saved} onClose={close} onWaiting={vi.fn()} />
   },
   {
     action: "add laboratory", title: /Add Laboratory/, reason: /^Reason/, button: "Sign & Add",
     meaning: "Catalogue statement for adding a laboratory.", qaMeaning: "Catalogue statement for the independent QA signer.",
-    signatureContext: "I add this laboratory to the sample; it creates that lab's test orders.",
     select: { name: "Laboratory", option: "Chemistry (2 tests)" },
+    stepName: "Add Laboratory", signLabel: "Sign and add laboratory",
     request: { method: "post", url: "/samples/7/laboratories", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { sectionId: 23, reason: "x", password: "actor-pass", expectedMeaning: "LaboratoryAdded" } },
     render: (saved: () => void, close: () => void) => <AddLaboratoryDialog open sample={sample} onSuccess={saved} onClose={close} onWaiting={vi.fn()} />
   },
@@ -101,6 +102,7 @@ const cases = [
     action: "change customer", title: /Change customer/i, reason: /^Reason/, button: "Save",
     meaning: undefined, qaMeaning: signatureMeanings.ErpCorrectionApproved,
     select: { name: "Customer", option: /New Customer/ },
+    stepName: "", signLabel: "",
     request: { method: "put", url: "/samples/7/customer", headers: { ...standardHeaders, "If-Match": '"31"' }, body: { customerId: 29, reason: "x", expectedQaRequired: false } },
     render: (saved: () => void, close: () => void) => <ChangeCustomerDialog sample={sample} onSaved={saved} onClose={close} onWaiting={vi.fn()} />
   }
@@ -137,7 +139,7 @@ async function openReceivingForm(action: (typeof cases)[number], meanings: Parti
   await user.type(reason, "   ");
   expect(submit()).toHaveProperty("disabled", true);
   expect(network.requests).toEqual([]);
-  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /^Electronic signature/ })).toBeNull();
   await user.type(reason, "x ");
   const meaningText = action.action === "add laboratory" ? meanings.LaboratoryAdded : action.meaning;
   if (action.meaning && meaningText?.trim()) {
@@ -154,14 +156,18 @@ async function start(action: (typeof cases)[number], meanings?: Partial<typeof s
   const { user, saved, close, dialog, ...network } = await openReceivingForm(action, meanings);
   let activeDialog = dialog;
   if (action.meaning) {
-    activeDialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
-    await waitFor(() => expect(activeDialog.getByRole("alert").textContent).toBe(action.meaning));
-    if (action.signatureContext) expect(activeDialog.getByText(action.signatureContext).closest('[role="alert"]')).toBeNull();
-    expect(activeDialog.getByText("receiver")).toBeTruthy();
+    activeDialog = within(await screen.findByRole("dialog", { name: new RegExp(`^Electronic signature\\s*${action.stepName}$`) }));
+    await waitFor(() => expect(activeDialog.getByText("Signature meaning").nextElementSibling?.textContent).toBe(action.meaning));
+    // The sentence the screen wrote itself is gone; the record and the reason that is sent are named.
+    expect(activeDialog.queryByText(/creates that lab's test orders\./)).toBeNull();
+    expect(activeDialog.getByText("Sample ID").nextElementSibling?.textContent).toBe("#7");
+    expect(activeDialog.getByText(action.action === "void" ? "Reason for voiding" : "Reason").nextElementSibling?.textContent).toBe("x");
+    // The signer card shows the printed name (none here, so the user name) and the user name.
+    expect(activeDialog.getAllByText("receiver")).toHaveLength(2);
     await user.type(activeDialog.getByLabelText(/^Password/), "actor-pass");
-    await user.click(activeDialog.getByRole("button", { name: "Sign" }));
+    await user.click(activeDialog.getByRole("button", { name: action.signLabel }));
   } else {
-    expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /^Electronic signature/ })).toBeNull();
   }
   await waitFor(() => expect(network.requests).toHaveLength(1));
   expect(network.requests).toStrictEqual([action.request]);
@@ -219,7 +225,7 @@ it.each(cases)("$action shows a server refusal without opening QA", async action
   if (action.meaning) {
     expect(activeDialog.getByLabelText(/^Password/)).toHaveProperty("value", "");
     await user.click(activeDialog.getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /^Electronic signature/ })).toBeNull());
   }
   await expectPreservedForm(action);
   await waitFor(() => expect(requests).toHaveLength(1));
@@ -231,7 +237,7 @@ const addLaboratory = cases[1];
 
 it("blocks add-lab signing when LaboratoryAdded is blank", async () => {
   const { requests } = await openReceivingForm(addLaboratory, { ...signatureMeanings, LaboratoryAdded: "  " });
-  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /^Electronic signature/ })).toBeNull();
   expect(screen.getByRole("button", { name: "Sign & Add" })).toHaveProperty("disabled", true);
   await waitFor(() => expect(requests).toStrictEqual([]));
 });

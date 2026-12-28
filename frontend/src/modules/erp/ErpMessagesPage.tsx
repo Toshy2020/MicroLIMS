@@ -241,7 +241,7 @@ export function ErpMessagesPage() {
     {held && <QaApprovalDialog title={t("erp.release")} {...releaseMeaning} ownSignature onCancel={() => setHeld(undefined)}
       facts={[
         { label: t("erp.message"), value: `${t("erp.messageNumber", { id: held.id })} · ${typeName(held.type)}` },
-        { label: t("erp.lot"), value: mono(held.inspectionLotNumber) },
+        { label: t("erp.lot"), value: held.inspectionLotNumber },
         { label: t("erp.sample"), value: held.sampleId === null ? null : t("erp.sampleNumber", { id: held.sampleId }) },
         { label: t("erp.holdReason"), value: held.detail },
       ]}

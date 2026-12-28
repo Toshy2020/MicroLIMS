@@ -67,6 +67,12 @@ interface SignatureDialogProps {
   commentFieldRequired?: boolean;
   // Asks before closing drops a typed comment, username or reason. Passwords alone are dropped without asking.
   askBeforeDiscard?: boolean;
+  // With askBeforeDiscard: a typed password alone also asks before it is dropped.
+  askBeforeDiscardPassword?: boolean;
+  // Longest comment the server takes for this signature.
+  commentMaxLength?: number;
+  // Empties the password field as soon as it is sent, not only when the answer arrives.
+  clearPasswordOnSubmit?: boolean;
   // Offered beside the error when the server says the record changed (409). Nothing is retried by itself, and
   // what was typed stays; only the passwords are cleared.
   onReload?: () => void;
@@ -96,7 +102,8 @@ interface SignatureDialogProps {
 export function SignatureDialog({
   open, context, meaningStatement, meaningStatementTranslation, showComment = false, commentLabel, comment, onCommentChange, commentRequired = false,
   focusCancel = false, details, meaningStatus, signerUsername, commentFieldRequired = false, askBeforeDiscard = false, onReload, reloadCodes, blockedReason, blockedAction, warning,
-  stepName, confirmLabel, confirmColor = "primary", commentPlaceholder, errorMessage, onCancel, onConfirm
+  stepName, confirmLabel, confirmColor = "primary", commentPlaceholder, errorMessage, onCancel, onConfirm,
+  askBeforeDiscardPassword = false, commentMaxLength, clearPasswordOnSubmit = false
 }: SignatureDialogProps) {
   const { t, i18n } = useTranslation();
   const isArabic = i18n.language === "ar";
@@ -135,6 +142,7 @@ export function SignatureDialog({
     setError(null);
     setConflict(false);
     try {
+      if (clearPasswordOnSubmit) setPassword("");
       await onConfirm(password);
       setPassword("");
     } catch (e: unknown) {
@@ -162,7 +170,7 @@ export function SignatureDialog({
     setConflict(false);
     onReload?.();
   };
-  const dirty = askBeforeDiscard && !!(comment?.trim() || signerUsername?.value.trim());
+  const dirty = askBeforeDiscard && !!(comment?.trim() || signerUsername?.value.trim() || (askBeforeDiscardPassword && password));
   const guard = useDiscardGuard(dirty, handleCancel);
 
   // The recorded statement is English: it stays first and left-to-right in both languages.
@@ -294,7 +302,8 @@ export function SignatureDialog({
         {showComment && (
           <TextField label={commentLabel ?? t("signature.commentOptional")} multiline rows={2} value={comment ?? ""}
             required={commentFieldRequired || (Boolean(details) && commentRequired)} placeholder={commentPlaceholder}
-            onChange={(e) => onCommentChange?.(e.target.value)} />
+            onChange={(e) => onCommentChange?.(e.target.value)}
+            slotProps={commentMaxLength ? { htmlInput: { maxLength: commentMaxLength } } : undefined} />
         )}
         <TextField
           label={isDirectoryUser && !signerUsername ? t("signature.signingPassword") : t("signature.password")}

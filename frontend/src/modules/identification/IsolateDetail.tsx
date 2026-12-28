@@ -249,8 +249,11 @@ export function IsolateDetail({ id, canRecord, queueItem, onClose }: {
           blockedReason={blocked(signingAttempt.status === "AwaitingConfirmation" && !!signingAttempt.analystChoice,
             t("noLongerSignable")) ?? waitingBlock(signingAttempt, signing.approve)}
           blockedAction={retryRead}
-          context={t(`signContext.${signingDecision}`, { number: isolate.number })}
           details={signatureDetails(signingAttempt, signingDecision)}
+          stepName={t(`signContext.${signingDecision}`, { number: isolate.number })}
+          confirmLabel={replaces && replacementContext?.qaApprovalRequired
+            ? t("signatureRequests:signAndSendToQa") : t(`signConfirm.${signingDecision}`)}
+          confirmColor={signing.approve ? "primary" : "error"}
           // A replacement names its signer; without a session username it is typed, never sent empty.
           signerUsername={sectionHeadSigns && !username?.trim() ? usernameField : undefined}
           commentLabel={t("decisionReason")} comment={comment} onCommentChange={setComment}

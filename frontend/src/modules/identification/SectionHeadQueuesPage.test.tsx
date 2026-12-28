@@ -63,7 +63,7 @@ it("opens the queued isolate and signs its choice using the server meaning and b
   expect(await screen.findByText(meaning)).toBeTruthy();
   await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Reviewed the result");
   await user.type(screen.getByLabelText(/^Password/), "signing password");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(screen.getByRole("button", { name: "Sign and confirm" }));
   expect(identificationService.confirm).toHaveBeenCalledWith(14, 42, {
     approve: true, password: "signing password", comment: "Reviewed the result", attemptVersion: 24, replacement: null
   });
@@ -85,7 +85,7 @@ it("rejects a choice with a reason, the signing password and both versions, with
   await openConfirmation(user, "Reject choice");
   await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Evidence does not support it");
   await user.type(screen.getByLabelText(/^Password/), "signing password");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(screen.getByRole("button", { name: "Sign and reject" }));
   expect(identificationService.confirm).toHaveBeenCalledWith(14, 42, {
     approve: false, password: "signing password", comment: "Evidence does not support it", attemptVersion: 24, replacement: null
   });
@@ -112,7 +112,7 @@ it("submits replacement with own Section Head signature only and shows Sent for 
   expect(screen.queryByLabelText(/^Second signer password/)).toBeNull();
   await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Newer evidence");
   await user.type(screen.getByLabelText(/^Password/), "head password");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
   expect(identificationService.confirm).toHaveBeenCalledTimes(1);
   expect(identificationService.confirm).toHaveBeenCalledWith(14, 42, {
     approve: true, password: "head password", comment: null, attemptVersion: 24,
@@ -151,7 +151,7 @@ it("sends expectedMeaning when server provides signatureMeaningCode on identity 
   expect(await screen.findByText("I request replacing the final identity of this isolate. It takes effect only after QA signs.")).toBeTruthy();
   await user.type(screen.getByRole("textbox", { name: "Decision reason" }), "Newer evidence");
   await user.type(screen.getByLabelText(/^Password/), "head password");
-  await user.click(screen.getByRole("button", { name: "Sign" }));
+  await user.click(screen.getByRole("button", { name: "Sign and send to QA" }));
   expect(identificationService.confirm).toHaveBeenCalledWith(14, 42, {
     approve: true, password: "head password", comment: null, attemptVersion: 24,
     replacement: {

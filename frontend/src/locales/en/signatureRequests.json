@@ -77,8 +77,9 @@
     "cancel": "Cancel"
   },
   "signDialog": {
-    "context": "{{kind}} — {{subject}}",
-    "reasonLabel": "Reason for signing"
+    "reasonLabel": "Reason for signing",
+    "record": "Record",
+    "requestId": "Request"
   },
   "refuseDialog": {
     "title": "Refuse signature request",

@@ -194,12 +194,20 @@ describe("SignatureRequestDetail", () => {
     renderDetail(makeRequest(), { onUpdated });
     await user.click(screen.getByRole("button", { name: "Sign and apply" }));
 
-    const dialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const dialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Void sample$/ }));
     expect(dialog.getByText("I approve this change to the ERP-linked sample after its final decision.")).toBeTruthy();
+    const fact = (label: string) => dialog.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
+    expect(fact("Record")).toBe("FP260001");
+    expect(fact("Request")).toBe("#42");
+    expect(fact("Requested by")).toBe("Alice Head");
+    expect(fact("Status")).toBe("Approved → Voided");
+    expect(fact("Test orders")).toBe("2");
+    expect(fact("Requester reason")).toBe("Duplicate receipt");
+    expect(dialog.getByRole("button", { name: "Sign and apply" }).className).toContain("colorError");
 
     const reasonInput = dialog.getByRole("textbox", { name: /Reason for signing/ }) as HTMLTextAreaElement;
     const passwordInput = dialog.getByLabelText(/Password/) as HTMLInputElement;
-    const submitBtn = dialog.getByRole("button", { name: "Sign" }) as HTMLButtonElement;
+    const submitBtn = dialog.getByRole("button", { name: "Sign and apply" }) as HTMLButtonElement;
 
     expect(submitBtn.disabled).toBe(true);
     await user.type(reasonInput, "Verified lot");
@@ -225,10 +233,10 @@ describe("SignatureRequestDetail", () => {
 
     renderDetail(makeRequest(), { onReload });
     await user.click(screen.getByRole("button", { name: "Sign and apply" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const dialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Void sample$/ }));
     await user.type(dialog.getByRole("textbox", { name: /Reason for signing/ }), "Approved");
     await user.type(dialog.getByLabelText(/Password/), "pw");
-    await user.click(dialog.getByRole("button", { name: "Sign" }));
+    await user.click(dialog.getByRole("button", { name: "Sign and apply" }));
 
     const reloadBtn = await dialog.findByRole("button", { name: "Reload" });
     await user.click(reloadBtn);
@@ -482,10 +490,10 @@ describe("SignatureRequestDetail", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Sign and apply" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Electronic Signature" }));
+    const dialog = within(await screen.findByRole("dialog", { name: /^Electronic signature\s*Void sample$/ }));
     await user.type(dialog.getByRole("textbox", { name: /Reason for signing/ }), "Verified");
     await user.type(dialog.getByLabelText(/Password/), "pw-1");
-    await user.click(dialog.getByRole("button", { name: "Sign" }));
+    await user.click(dialog.getByRole("button", { name: "Sign and apply" }));
 
     const notice = await screen.findByText(/Signed and applied\. This request is now read-only\./);
     await waitFor(() => expect(notice.closest("[tabindex='-1']")).toBe(document.activeElement));

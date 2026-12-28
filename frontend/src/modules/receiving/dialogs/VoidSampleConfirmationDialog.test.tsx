@@ -83,7 +83,7 @@ describe("VoidSampleConfirmationDialog", () => {
     await waitFor(() => expect(signAndVoidBtn.disabled).toBe(false));
     await user.click(signAndVoidBtn);
 
-    const sigDialog = await screen.findByRole("dialog", { name: "التوقيع الإلكتروني" });
+    const sigDialog = await screen.findByRole("dialog", { name: /^Electronic signature/ });
     const english = within(sigDialog).getByText("I void this sample record; it is struck from the register.");
     const arabic = within(sigDialog).getByText("أُبطل سجل العينة هذا؛ ويُشطب من السجل.");
     expect(english.getAttribute("lang")).toBe("en");
@@ -91,7 +91,7 @@ describe("VoidSampleConfirmationDialog", () => {
     expect(english.compareDocumentPosition(arabic) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.type(within(sigDialog).getByLabelText(/^كلمة المرور/), "pw-1");
-    await user.click(within(sigDialog).getByRole("button", { name: "توقيع" }));
+    await user.click(within(sigDialog).getByRole("button", { name: "Sign and void sample" }));
 
     await waitFor(() => expect(ReceiveService.voidSample).toHaveBeenCalledWith(7, "Duplicate entry", "pw-1", undefined, "SampleVoided"));
     expect(onSuccess).toHaveBeenCalledTimes(1);

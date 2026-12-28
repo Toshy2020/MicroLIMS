@@ -276,7 +276,11 @@
       "Justified": "Explained and accepted",
       "Investigated": "Investigated: follow-up done or not needed"
     },
-    "signatureMeaning": "I am closing {{count}} monitoring deviation(s) as \"{{closure}}\". Reason: {{reason}}"
+    "factCount": "Number of deviations",
+    "factDeviations": "Deviations",
+    "factClosure": "Closure",
+    "closeStep": "Close monitoring deviations",
+    "closeConfirm": "Sign and send for approval"
   },
   "occurrence": {
     "title": "Occurrence",
@@ -297,9 +301,16 @@
     "newWindowEnd": "New window end",
     "chooseWorkingDay": "Choose a working day.",
     "skipWarning": "Skipping removes this occurrence from the work due. It cannot be undone.",
-    "skipSignatureMeaning": "I am skipping {{target}} ({{period}}). It will be removed from the work due and cannot be undone. Reason: {{reason}}",
-    "windowSignatureMeaning": "I am changing the window of {{target}} ({{period}}){{targetClause}} and ends on {{end}}. Reason: {{reason}}",
-    "windowTargetClause": " so that it is due on {{date}}"
+    "factTarget": "Sampling point",
+    "factPeriod": "Period",
+    "factWindow": "Window",
+    "factWindowEnd": "Window end",
+    "factTargetDate": "Target date",
+    "notChanged": "{{date}} (not changed)",
+    "skipStep": "Skip monitoring occurrence",
+    "skipConfirm": "Sign and skip",
+    "windowStep": "Change monitoring window",
+    "windowConfirm": "Sign and send for approval"
   },
   "checklist": {
     "title": "Monitoring plan",

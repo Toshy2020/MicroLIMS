@@ -49,6 +49,9 @@ function uniqueWaiting(items: Deviation[]): PendingSignatureRequest[] {
   return [...seen.values()];
 }
 
+// More deviations than this are counted, not listed, in the signing window.
+const LISTED_IN_SIGNATURE = 5;
+
 // Refusals that mean the list on screen is out of date.
 const RELOAD_CODES = [
   "Monitoring.DeviationAlreadyClosed",
@@ -153,11 +156,17 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
   }, t("errors.scanFailed"));
 
   const trimmedReason = reason.trim();
-  const closureContext = t("deviations.signatureMeaning", {
-    count: chosen.length,
-    closure: t(CLOSURE_KEY[closure]),
-    reason: trimmedReason
-  });
+  // Built from the same selection, closure and reason that sign() sends.
+  const signatureDetails = {
+    facts: [
+      { label: t("deviations.factCount"), value: String(chosen.length) },
+      ...(chosen.length > 0 && chosen.length <= LISTED_IN_SIGNATURE
+        ? [{ label: t("deviations.factDeviations"), value: chosen.map((d) => `${d.number} (${d.target})`).join("\n") }] : []),
+      { label: t("deviations.factClosure"), value: t(CLOSURE_KEY[closure]) }
+    ],
+    reason: { label: t("commonFields.reason"), value: trimmedReason },
+    warning: closure === "NotApplicableBeforeGoLive" ? t("deviations.skipWarning") : undefined
+  };
 
   // Errors propagate to SignatureDialog, which shows them and stays open.
   const sign = async (password: string) => {
@@ -422,7 +431,9 @@ export function DeviationsPanel({ onPick }: { onPick: (occurrenceId: number) => 
       <SignatureDialog
         open={signing}
         meaningStatement={meaning.text ?? ""}
-        context={closureContext}
+        details={signatureDetails}
+        stepName={t("deviations.closeStep")}
+        confirmLabel={t("deviations.closeConfirm")}
         reloadCodes={RELOAD_CODES}
         onReload={() => void reloadKeepSelection()}
         warning={droppedText}

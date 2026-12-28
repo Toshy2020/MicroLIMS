@@ -206,16 +206,17 @@ it.each([
   await user.type(caller().getByRole("textbox", { name: /^Reason/ }), "Additional scope");
   await waitFor(() => expect(reads).toEqual([`/samples/${row.id}/change-approval`]));
   expect(caller().getByRole("button", { name: "Sign & Add" })).toHaveProperty("disabled", true);
-  expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /^Electronic signature/ })).toBeNull();
 
   finishRead();
   if (row.outcome === "loaded") {
     await waitFor(() => expect(caller().getByRole("button", { name: "Sign & Add" })).toHaveProperty("disabled", false));
     await user.click(caller().getByRole("button", { name: "Sign & Add" }));
-    await user.type(fields().getByLabelText(/^Password/), "submitted only if enabled");
-    expect(fields().getByText("I add this laboratory to the sample; it creates that lab's test orders.")).toBeInstanceOf(HTMLElement);
-    expect(fields().getByRole("alert").textContent).toBe("Catalogue: I add Chemistry to this specific record.");
-    expect(sign()).toHaveProperty("disabled", false);
+    const signature = within(screen.getByRole("dialog", { name: /^Electronic signature\s*Add Laboratory$/ }));
+    await user.type(signature.getByLabelText(/^Password/), "submitted only if enabled");
+    expect(signature.getByText("Creates that laboratory's test orders on this sample.")).toBeInstanceOf(HTMLElement);
+    expect(signature.getByText("Signature meaning").nextElementSibling?.textContent).toBe("Catalogue: I add Chemistry to this specific record.");
+    expect(signature.getByRole("button", { name: "Sign and add laboratory" })).toHaveProperty("disabled", false);
   } else {
     if (row.outcome === "failed") {
       await caller().findByText(/Could not check whether QA approval is required/);
@@ -223,7 +224,7 @@ it.each([
       await act(() => new Promise((r) => setTimeout(r, 50)));
     }
     expect(caller().getByRole("button", { name: "Sign & Add" })).toHaveProperty("disabled", true);
-    expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /^Electronic signature/ })).toBeNull();
   }
   expect(writes).toEqual([]);
 });

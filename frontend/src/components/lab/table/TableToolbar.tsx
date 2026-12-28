@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Alert, Box, InputAdornment, Stack, TextField } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import { getTable } from "./tableRegistry";
@@ -15,8 +16,13 @@ export interface TableToolbarProps {
   showSearch?: boolean;
   /** Optional additional columns that cannot be hidden via ColumnsMenu. */
   requiredColumns?: readonly string[];
+  /** What "Reset" in the Columns menu shows, when the page's default differs from the registry's. */
+  defaultColumns?: readonly string[];
   children?: ReactNode;
   actions?: ReactNode;
+  // Opt-in (phones): where Views, density and Columns are drawn instead of the toolbar row.
+  // null draws them nowhere.
+  actionsContainer?: HTMLElement | null;
 }
 
 export function TableToolbar({
@@ -25,12 +31,43 @@ export function TableToolbar({
   searchPlaceholder = "Search...",
   showSearch = true,
   requiredColumns,
+  defaultColumns,
   children,
   actions,
+  actionsContainer,
 }: TableToolbarProps) {
   const def = getTable(tableKey);
   const hasSkipped = tableState.skipped.length > 0;
   const hasNotices = Boolean(tableState.viewsNotice) || hasSkipped;
+  const actionBar = (
+        <Box
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 1,
+          }}
+        >
+          {actions}
+          <ViewsMenu tableKey={tableKey} tableState={tableState} />
+          <DensityToggle
+            density={tableState.state.density}
+            onChange={tableState.setDensity}
+          />
+          <ColumnsMenu
+            columns={def.columns}
+            visibleColumns={tableState.state.columns}
+            idColumn={def.idColumn}
+            requiredColumns={requiredColumns}
+            onChange={tableState.setColumns}
+            onReset={() =>
+              tableState.setColumns(
+                defaultColumns ? [...defaultColumns] : def.columns.filter((c) => c.defaultVisible).map((c) => c.key)
+              )
+            }
+          />
+        </Box>
+  );
 
   return (
     <Box
@@ -85,33 +122,7 @@ export function TableToolbar({
           )}
           {children}
         </Box>
-        <Box
-          sx={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: 1,
-          }}
-        >
-          {actions}
-          <ViewsMenu tableKey={tableKey} tableState={tableState} />
-          <DensityToggle
-            density={tableState.state.density}
-            onChange={tableState.setDensity}
-          />
-          <ColumnsMenu
-            columns={def.columns}
-            visibleColumns={tableState.state.columns}
-            idColumn={def.idColumn}
-            requiredColumns={requiredColumns}
-            onChange={tableState.setColumns}
-            onReset={() =>
-              tableState.setColumns(
-                def.columns.filter((c) => c.defaultVisible).map((c) => c.key)
-              )
-            }
-          />
-        </Box>
+        {actionsContainer === undefined ? actionBar : actionsContainer && createPortal(actionBar, actionsContainer)}
       </Box>
       {hasNotices && (
         <Stack spacing={1} sx={{ px: 1.5, pb: 1.5 }}>

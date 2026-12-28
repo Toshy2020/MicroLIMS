@@ -8,6 +8,8 @@ using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs.Responses;
+using MicroLIMS.Application.Services.MasterData;
+using MicroLIMS.Shared.Responses;
 
 namespace MicroLIMS.Application.Services;
 
@@ -202,24 +204,106 @@ public class MaterialService
                 "Moisture content must be at least 0 and below 100.");
     }
 
-    public async Task<List<MaterialResponse>> GetAllAsync(int currentUserId, MaterialType? type = null)
+    public async Task<List<MaterialResponse>> GetAllAsync(int currentUserId, MaterialType? type = null, CancellationToken cancellationToken = default)
     {
-        var scope = await _scope.GetReadableSectionIdsAsync(currentUserId);
-        var query = _db.Materials.Include(m => m.Organism).Include(m => m.MediaProduct).Include(m => m.ReferenceOrganism)
-            .Include(m => m.MaterialMasterEntry).ThenInclude(e => e!.MaterialCategory).AsQueryable();
+        var scope = await _scope.GetReadableSectionIdsAsync(currentUserId, cancellationToken);
+        var query = _db.Materials.AsNoTracking()
+            .Include(m => m.Organism)
+            .Include(m => m.MediaProduct)
+            .Include(m => m.ReferenceOrganism)
+            .Include(m => m.MaterialMasterEntry).ThenInclude(e => e!.MaterialCategory)
+            .AsQueryable();
         if (scope != null)
         {
             query = query.Where(m => scope.Contains(m.SectionId));
         }
         if (type.HasValue) query = query.Where(m => m.MaterialType == type.Value);
-        return (await query.OrderBy(m => m.MaterialType).ThenBy(m => m.MaterialName).ToListAsync()).Select(m => MaterialResponse.From(m, _time.GetUtcNow().UtcDateTime)).ToList();
+        var materials = await query.OrderBy(m => m.MaterialType).ThenBy(m => m.MaterialName).ToListAsync(cancellationToken);
+        return await MapResponsesAsync(materials, cancellationToken);
     }
 
-    // Print/view list per Mohamed's spec: excludes Expired and Depleted rows.
-    public async Task<List<MaterialResponse>> GetForPrintAsync(int currentUserId)
+    public async Task<MaterialResponse?> GetByIdAsync(int id, int currentUserId, CancellationToken cancellationToken = default)
     {
-        var all = await GetAllAsync(currentUserId);
-        return all.Where(m => m.Status == StockStatus.InStock).ToList();
+        await _scope.EnsureMaterialAccessAsync(currentUserId, id, cancellationToken, SectionAccess.Read);
+        var material = await _db.Materials.AsNoTracking()
+            .Include(m => m.Organism)
+            .Include(m => m.MediaProduct)
+            .Include(m => m.ReferenceOrganism)
+            .Include(m => m.MaterialMasterEntry).ThenInclude(e => e!.MaterialCategory)
+            .FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+        if (material is null) return null;
+        return (await MapResponsesAsync([material], cancellationToken))[0];
+    }
+
+    // Print/view list: default lists ReadyToUse and Low only; includeHeld=true adds
+    // WaitingForRelease, Rejected and CertificateMissing. Expired and UsedUp stay out in both.
+    public async Task<List<MaterialResponse>> GetForPrintAsync(int currentUserId, bool includeHeld = false, CancellationToken cancellationToken = default)
+    {
+        var all = await GetAllAsync(currentUserId, cancellationToken: cancellationToken);
+        return all.Where(m => m.UseStatus is MaterialUseStatus.ReadyToUse or MaterialUseStatus.Low
+            || (includeHeld && m.UseStatus is MaterialUseStatus.WaitingForRelease
+                or MaterialUseStatus.Rejected
+                or MaterialUseStatus.CertificateMissing))
+            .ToList();
+    }
+
+    // Loads current-COA presence and actor display names in one batch query each for all lots.
+    private async Task<List<MaterialResponse>> MapResponsesAsync(IReadOnlyList<Material> materials, CancellationToken cancellationToken = default)
+    {
+        if (materials.Count == 0) return [];
+
+        var nowUtc = _time.GetUtcNow().UtcDateTime;
+        var materialIds = materials.Select(m => m.Id).ToList();
+
+        var coaDocumentIds = (await _db.MaterialDocuments
+            .AsNoTracking()
+            .Where(d => materialIds.Contains(d.MaterialId)
+                && d.DocumentType == MaterialDocumentType.COA
+                && d.Status == MaterialDocumentStatus.Current)
+            .Select(d => new { d.MaterialId, d.Id })
+            .ToListAsync(cancellationToken))
+            .GroupBy(d => d.MaterialId)
+            .ToDictionary(g => g.Key, g => g.Max(d => d.Id));
+
+        // The signed decision of every decided lot, in one query.
+        var decisionComments = (await _db.ReviewWorkflowEvents
+            .AsNoTracking()
+            .Where(e => e.EntityType == ReviewEntityTypes.Material
+                && materialIds.Contains(e.EntityId)
+                && e.EventType == ReviewWorkflowEventType.ApprovalDecisionMade)
+            .Select(e => new { e.Id, e.EntityId, e.Comment })
+            .ToListAsync(cancellationToken))
+            .GroupBy(e => e.EntityId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(e => e.Id).First().Comment);
+
+        var userIds = materials
+            .SelectMany(m => m.ApprovedByUserId.HasValue
+                ? new[] { m.CreatedByUserId, m.ApprovedByUserId.Value }
+                : new[] { m.CreatedByUserId })
+            .Distinct()
+            .ToList();
+
+        var userNames = await _db.Users
+            .AsNoTracking()
+            .Where(u => userIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName, cancellationToken);
+
+        return materials.Select(m =>
+        {
+            var category = m.MaterialMasterEntry?.MaterialCategory;
+            return MaterialResponse.From(
+                m,
+                nowUtc,
+                MaterialStockFacts.For(m.MaterialType, category, coaDocumentIds.ContainsKey(m.Id)),
+                approvedByName: m.ApprovedByUserId.HasValue
+                    ? userNames.GetValueOrDefault(m.ApprovedByUserId.Value)
+                    : null,
+                createdByName: userNames.GetValueOrDefault(m.CreatedByUserId),
+                decisionComment: m.ApprovalStatus is ApprovalGateStatus.Approved or ApprovalGateStatus.Rejected
+                    ? decisionComments.GetValueOrDefault(m.Id)
+                    : null,
+                currentCoaDocumentId: coaDocumentIds.TryGetValue(m.Id, out var coaId) ? coaId : null);
+        }).ToList();
     }
 
     public async Task<MaterialResponse> CreateAsync(SaveMaterialRequest r, int currentUserId)
@@ -358,7 +442,16 @@ public class MaterialService
         };
         _db.Materials.Add(entity);
         await _db.SaveChangesAsync();
-        return MaterialResponse.From(entity, _time.GetUtcNow().UtcDateTime);
+        var createdByName = await _db.Users.AsNoTracking()
+            .Where(u => u.Id == currentUserId)
+            .Select(u => u.FullName)
+            .FirstOrDefaultAsync();
+        return MaterialResponse.From(
+            entity,
+            _time.GetUtcNow().UtcDateTime,
+            MaterialStockFacts.For(entity.MaterialType, category, hasCurrentCoa: false),
+            approvedByName: null,
+            createdByName: createdByName);
     }
 
     private static string? NormalizeStorage(string? value)
@@ -376,16 +469,31 @@ public class MaterialService
     // corrections - but QuantityRemaining only moves via ConsumeAsync,
     // so an edit here re-bases the remaining balance by the same delta
     // rather than silently resetting consumption history.
-    public async Task UpdateAsync(int id, SaveMaterialRequest r, int currentUserId)
+    public async Task UpdateAsync(
+        int id,
+        SaveMaterialRequest r,
+        int currentUserId,
+        string? changeReason = null,
+        CancellationToken cancellationToken = default)
     {
-        await _scope.EnsureMaterialAccessAsync(currentUserId, id);
+        await _scope.EnsureMaterialAccessAsync(currentUserId, id, cancellationToken);
 
-        var entity = await _db.Materials.FindAsync(id)
+        var entity = await _db.Materials.FindAsync(new object[] { id }, cancellationToken)
             ?? throw new NotFoundException(
                 MessageCodes.MediaAdditiveMaterialNotFound,
                 $"Material {id} not found.",
                 new Dictionary<string, string> { ["materialId"] = id.ToString(CultureInfo.InvariantCulture) });
         RecordVersion.EnsureCurrent(_db, entity);
+
+        var trimmedReason = changeReason?.Trim();
+        if (string.IsNullOrEmpty(trimmedReason))
+        {
+            const string msg = "A reason for the change is required.";
+            throw new FieldValidationException(
+                MessageCodes.MaterialChangeReasonRequired,
+                msg,
+                [new FieldError(ChangeReasonGuard.FieldName, msg)]);
+        }
 
         if (entity.MaterialType == MaterialType.WorkingStandard || r.MaterialType == MaterialType.WorkingStandard)
             throw new BusinessRuleException(
@@ -566,8 +674,12 @@ public class MaterialService
         entity.MaterialName = materialName;
         entity.ManufacturerName = r.ManufacturerName;
         entity.BatchNumber = r.BatchNumber;
-        entity.ReceivingDate = r.ReceivingDate;
-        entity.ExpiryDate = r.ExpiryDate;
+        // The form works with calendar days. A stored time of day (a working standard is received at its
+        // approval) stays as it is unless the day changes, so an edit records only what the user changed.
+        if (entity.ReceivingDate.Date != r.ReceivingDate.Date)
+            entity.ReceivingDate = r.ReceivingDate;
+        if (entity.ExpiryDate?.Date != r.ExpiryDate?.Date)
+            entity.ExpiryDate = r.ExpiryDate;
         entity.Code = code;
         entity.Location = r.Location;
         entity.AtccNumber = atccNumber;
@@ -582,7 +694,19 @@ public class MaterialService
         entity.LastModifiedByUserId = currentUserId;
         entity.LastModifiedAt = _time.GetUtcNow().UtcDateTime;
 
-        await _db.SaveChangesAsync();
+        if (_db.CurrentUserId is null && currentUserId > 0)
+            _db.CurrentUserId = currentUserId;
+
+        var priorReason = _db.CurrentReason;
+        _db.CurrentReason = trimmedReason;
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            _db.CurrentReason = priorReason;
+        }
     }
 
     public async Task<MaterialTypeOptions> GetTypeOptionsAsync(int currentUserId, int? sectionId)
@@ -616,7 +740,9 @@ public class MaterialService
     public async Task<List<MaterialResponse>> GetUsableReferenceStandardsAsync(int currentUserId)
     {
         var scope = await _scope.GetReadableSectionIdsAsync(currentUserId);
-        var query = _db.Materials.AsNoTracking().AsQueryable();
+        var query = _db.Materials.AsNoTracking()
+            .Include(m => m.MaterialMasterEntry).ThenInclude(e => e!.MaterialCategory)
+            .AsQueryable();
         if (scope != null)
         {
             query = query.Where(m => scope.Contains(m.SectionId));
@@ -627,7 +753,8 @@ public class MaterialService
         query = query.Where(m => m.QuantityRemaining > 0 && (!m.ExpiryDate.HasValue || m.ExpiryDate.Value.Date >= today)
             && (m.ApprovalStatus == null || m.ApprovalStatus == ApprovalGateStatus.Approved));
 
-        return (await query.OrderBy(m => m.MaterialName).ThenBy(m => m.BatchNumber).ToListAsync()).Select(m => MaterialResponse.From(m, _time.GetUtcNow().UtcDateTime)).ToList();
+        var materials = await query.OrderBy(m => m.MaterialName).ThenBy(m => m.BatchNumber).ToListAsync();
+        return await MapResponsesAsync(materials);
     }
 
     // Consumption guard + decrement, called from MediaPreparationService.

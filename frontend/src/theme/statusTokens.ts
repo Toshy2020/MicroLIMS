@@ -193,6 +193,13 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   ExpiringSoon: "action",
   NotQualified: "pending",
 
+  // Stock lot use status (server MaterialUseStatus). Expired and Rejected are mapped above.
+  ReadyToUse: "notDetected",
+  Low: "inconclusive",
+  WaitingForRelease: "action",
+  CertificateMissing: "action",
+  UsedUp: "pending",
+
   // Audit trail review & finding states.
   Signed: "notDetected",
   NoFindings: "notDetected",
@@ -366,6 +373,8 @@ export const STATUS_SHAPE: Record<string, StatusShape> = {
   Withdrawn: "ended",
   Voided: "ended",
   Void: "ended",
+  UsedUp: "ended",
+  WaitingForRelease: "waiting",
   Cancelled: "ended",
   Obsolete: "ended",
   Discontinued: "ended",
@@ -548,6 +557,11 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
   Withdrawn: "statuses.Withdrawn",
   ExpiringSoon: "statuses.ExpiringSoon",
   NotQualified: "statuses.NotQualified",
+  ReadyToUse: "statuses.ReadyToUse",
+  Low: "statuses.Low",
+  WaitingForRelease: "statuses.WaitingForRelease",
+  CertificateMissing: "statuses.CertificateMissing",
+  UsedUp: "statuses.UsedUp",
   Signed: "statuses.Signed",
   NoFindings: "statuses.NoFindings",
   FindingsRecorded: "statuses.FindingsRecorded",

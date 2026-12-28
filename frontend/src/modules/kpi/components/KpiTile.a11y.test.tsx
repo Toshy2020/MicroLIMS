@@ -95,7 +95,7 @@ describe("Stable id focus retention on inventory KPI cards", () => {
     expect(btn.textContent).toContain("In Service");
   });
 
-  it("keeps focus on clicked MaterialKpiCards tile when label gains '(filtered)'", async () => {
+  it("keeps focus on the clicked MaterialKpiCards count when it becomes the active filter", async () => {
     const user = userEvent.setup();
     const { useState } = await import("react");
     const { MaterialKpiCards } = await import("../../inventory/materials/components/MaterialKpiCards");
@@ -112,10 +112,10 @@ describe("Stable id focus retention on inventory KPI cards", () => {
       </ThemeProvider>
     );
 
-    const btn = screen.getByRole("button", { name: /Low Stock/ });
+    const btn = screen.getByRole("button", { name: /Low stock/ });
     await user.click(btn);
     expect(document.activeElement).toBe(btn);
-    expect(btn.textContent).toContain("Low Stock");
+    expect(btn.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("keeps focus on clicked MediaLotKpiCards tile when label gains '(filtered)'", async () => {

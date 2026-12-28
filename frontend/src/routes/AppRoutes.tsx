@@ -142,6 +142,7 @@ export function retentionRoutes() {
 }
 const OosTemplatesPage = lazy(() => import("../modules/oosTracking/OosTemplatesPage").then((m) => ({ default: m.OosTemplatesPage })));
 const MaterialsPage = lazy(() => import("../modules/inventory/materials/MaterialsPage").then((m) => ({ default: m.MaterialsPage })));
+const MaterialRecordPage = lazy(() => import("../modules/inventory/materials/MaterialRecordPage").then((m) => ({ default: m.MaterialRecordPage })));
 const EquipmentInventoryPage = lazy(() => import("../modules/inventory/equipment/EquipmentInventoryPage").then((m) => ({ default: m.EquipmentInventoryPage })));
 const DocumentControlDashboardPage = lazy(() => import("../modules/documentControl/pages/DocumentControlDashboardPage").then((m) => ({ default: m.DocumentControlDashboardPage })));
 const DocumentLibraryPage = lazy(() => import("../modules/documentControl/pages/DocumentLibraryPage").then((m) => ({ default: m.DocumentLibraryPage })));
@@ -440,6 +441,7 @@ export function AppRoutes() {
 
             <Route element={<PermissionRoute code={PERMISSIONS.MATERIALS_MANAGE} />}>
               <Route path="/inventory/materials" element={<MaterialsPage />} />
+              <Route path="/inventory/materials/:materialId" element={<MaterialRecordPage />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.EQUIPMENT_MANAGE} />}>
               <Route path="/inventory/equipment" element={<EquipmentInventoryPage />} />

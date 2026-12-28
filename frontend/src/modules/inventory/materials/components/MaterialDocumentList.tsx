@@ -21,6 +21,7 @@ import type { MaterialDocument, MaterialDocumentStatus } from "../types/material
 import { SupersedeMaterialDocumentDialog } from "./SupersedeMaterialDocumentDialog";
 import { VoidMaterialDocumentDialog } from "./VoidMaterialDocumentDialog";
 import { toast } from "sonner";
+import { LoadErrorAlert } from "../../../../components/LoadErrorAlert";
 
 interface Props {
   materialId: number;
@@ -48,12 +49,13 @@ export function MaterialDocumentList({ materialId, isExpired, refreshKey, onDocu
   const canSupersede = permissions.includes(PERMISSIONS.MATERIALS_DOCUMENT_CONTROL);
 
   const [documents, setDocuments] = useState<MaterialDocument[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [supersedeTarget, setSupersedeTarget] = useState<MaterialDocument | null>(null);
   const [voidTarget, setVoidTarget] = useState<MaterialDocument | null>(null);
   const [supersedeDirty, setSupersedeDirty] = useState(false);
   const [voidDirty, setVoidDirty] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     onDirtyChange?.(supersedeDirty || voidDirty);
@@ -67,7 +69,7 @@ export function MaterialDocumentList({ materialId, isExpired, refreshKey, onDocu
       .then(setDocuments)
       .catch(() => setError(t("materials.docs.loadFailed")))
       .finally(() => setLoading(false));
-  }, [materialId, refreshKey, t]);
+  }, [materialId, refreshKey, retry, t]);
 
   const handleView = async (doc: MaterialDocument) => {
     try {
@@ -88,7 +90,7 @@ export function MaterialDocumentList({ materialId, isExpired, refreshKey, onDocu
   }
 
   if (error) {
-    return <Typography sx={{ fontSize: 12, color: "error.main" }}>{error}</Typography>;
+    return <LoadErrorAlert message={error} onRetry={() => setRetry((n) => n + 1)} />;
   }
 
   if (documents.length === 0) {

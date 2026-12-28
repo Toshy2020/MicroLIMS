@@ -555,7 +555,8 @@ MaterialCategoryController.Update(Int32, SaveMaterialCategoryRequest): SectionHe
 MaterialController.Create(SaveMaterialHttpRequest): SectionHead,Analyst
 MaterialController.GetAll(Nullable`1): SectionHead,Analyst
 MaterialController.GetDefaultUnit(MaterialType): SectionHead,Analyst
-MaterialController.GetForPrint(): SectionHead,Analyst
+MaterialController.GetById(Int32): SectionHead,Analyst
+MaterialController.GetForPrint(Boolean): SectionHead,Analyst
 MaterialController.GetTypeOptions(Nullable`1): SectionHead,Analyst
 MaterialController.GetUsableReferenceStandards(): SectionHead,Analyst
 MaterialController.Update(Int32, SaveMaterialHttpRequest): SectionHead,Analyst

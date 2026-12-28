@@ -351,7 +351,8 @@
       "title": "Audit History · {{entity}} #{{id}}",
       "emptyTitle": "No audit entries recorded",
       "emptyDescription": "No changes have been recorded for this record yet.",
-      "userId": "User #{{id}}"
+      "userId": "User #{{id}}",
+      "reason": "Reason:"
     },
     "fileDropZone": {
       "uploadAria": "Upload file. Accepted formats: {{formats}}",
@@ -452,6 +453,10 @@
       "retry": "Retry",
       "fixIssues": "Please fix the following issues before saving:",
       "goTo": "Go to {{step}}",
+      "changesToSave": "Changes to be saved ({{count}})",
+      "showUnchanged": "Show unchanged fields ({{count}})",
+      "hideUnchanged": "Hide unchanged fields ({{count}})",
+      "nothingChanged": "Nothing has changed, so there is nothing to save.",
       "changes": "Changes",
       "before": "Before",
       "after": "After",
@@ -487,6 +492,7 @@
       "next": "Next",
       "saving": "Saving...",
       "save": "Save",
+      "saveChanges": "Save changes",
       "discardTitle": "Discard unsaved changes?",
       "discardMessage": "You have unsaved changes. Closing now discards them.",
       "discard": "Discard",
@@ -794,6 +800,11 @@
     "Info": "Info",
     "Warning": "Warning",
     "Error": "Error",
+    "ReadyToUse": "Ready to use",
+    "Low": "Low stock",
+    "WaitingForRelease": "Waiting for release",
+    "CertificateMissing": "Certificate missing",
+    "UsedUp": "Used up",
     "Critical": "Critical"
   },
   "workflowEvents": {

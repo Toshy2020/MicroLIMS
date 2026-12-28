@@ -21,6 +21,8 @@ export interface MaterialFormModel extends MaterialFormState {
   categoryId: number | "";
   // Laboratory section picked when the user has several ("" = none picked).
   sectionId: number | "";
+  // Editing only: why the received lot is changed (sent as X-Change-Reason, not part of the payload).
+  changeReason?: string;
 }
 
 // Facts about the surrounding screen that the save rules depend on.
@@ -43,13 +45,6 @@ export function newLotTypesFor(options: { builtIn: MaterialType[] } | null): Mat
   if (!options) return NEW_LOT_TYPES;
   const listed = options.builtIn.filter((t) => !LEGACY_MATERIAL_TYPES.includes(t) && t !== "WorkingStandard");
   return listed.includes("Other") ? listed : [...listed, "Other"];
-}
-
-// A calendar date ("YYYY-MM-DD") as the date fields show it. These are dates, not instants, so
-// there is no time zone to convert or display.
-export function formatCalendarDate(value: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : value;
 }
 
 export const typeOptionLabel = (type: MaterialType): string =>

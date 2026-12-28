@@ -338,8 +338,8 @@ describe("Round 2: D. Laboratory chooser on Materials Stock and Equipment Invent
 
     const chooser = screen.getByRole("combobox", { name: "Laboratory" });
     expect(chooser.textContent).toBe("All assigned laboratories");
-    const totalTile = () => screen.getByText("Total Items").closest("button, .MuiPaper-root")?.textContent;
-    expect(totalTile()).toBe("Total Items2");
+    const totalTile = () => screen.getByText("All lots").closest("button, .MuiPaper-root")?.textContent;
+    expect(totalTile()).toBe("All lots 2");
     await user.click(chooser);
     await user.click(await screen.findByRole("option", { name: "Physicochemical FP" }));
 
@@ -347,7 +347,7 @@ describe("Round 2: D. Laboratory chooser on Materials Stock and Equipment Invent
     await waitFor(() => expect(register().queryByText("Agar Micro")).toBeNull());
     expect(register().getByText("Acetonitrile FP")).toBeTruthy();
     expect(register().queryByRole("columnheader", { name: "Laboratory" })).toBeNull();
-    expect(totalTile()).toBe("Total Items1");
+    expect(totalTile()).toBe("All lots 1");
 
     // Switch back to All -> removes ?lab= and keeps search=A.
     await user.click(screen.getByRole("combobox", { name: "Laboratory" }));

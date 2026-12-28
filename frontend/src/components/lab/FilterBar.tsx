@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Box, Button, IconButton, InputAdornment, Paper, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import ClearIcon from "@mui/icons-material/Clear";
@@ -31,6 +32,11 @@ export interface FilterBarProps {
   onReset?: () => void;
   resetVisible?: boolean;
   resetLabel?: string;
+  // Inside a table's toolbar: no card of its own around the controls.
+  embedded?: boolean;
+  // Opt-in (phones): where the result count and Refresh are drawn instead of the bar's row.
+  // null draws them nowhere; the count is still announced.
+  detailsContainer?: HTMLElement | null;
 }
 
 export function FilterBar({
@@ -46,7 +52,9 @@ export function FilterBar({
   refreshing,
   onReset,
   resetVisible,
-  resetLabel
+  resetLabel,
+  embedded = false,
+  detailsContainer
 }: FilterBarProps) {
   const { t } = useTranslation();
   const searchPlaceholder = placeholder ?? t("components.filterBar.defaultPlaceholder");
@@ -83,10 +91,27 @@ export function FilterBar({
     return () => window.clearTimeout(id);
   }, [resultCount, isLoading]);
 
+  const details = (
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", marginInlineStart: "auto", flexWrap: "wrap" }}>
+          {resultCount !== undefined && (
+            <Typography variant="body2" sx={{ color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
+              {t("components.filterBar.resultCount", { count: resultCount })}
+            </Typography>
+          )}
+          {onRefresh && (
+            <Tooltip title={t("components.filterBar.refresh")}>
+              <span>
+                <IconButton size="small" onClick={onRefresh} disabled={refreshing} aria-label={t("components.filterBar.refresh")}><RefreshIcon /></IconButton>
+              </span>
+            </Tooltip>
+          )}
+        </Stack>
+  );
+
   const isActive = Boolean(text) || (resetVisible !== undefined ? resetVisible : Boolean(search));
 
   return (
-    <Paper role="search" aria-label={landmarkLabel} sx={{ p: 2, minWidth: 0 }}>
+    <Box component={embedded ? "div" : Paper} role="search" aria-label={landmarkLabel} sx={embedded ? { flex: 1, minWidth: 0 } : { p: 2, minWidth: 0 }}>
       {/* useFlexGap: spacing by gap, not child margins - with margins a
           control that wrapped to a new line kept its left margin and sat
           indented under the search box. */}
@@ -100,7 +125,9 @@ export function FilterBar({
           onBlur={onBlur}
           placeholder={searchPlaceholder}
           inputRef={searchInputRef}
-          sx={{ minWidth: { xs: 0, sm: 260 }, width: { xs: "100%", sm: "auto" }, maxWidth: "100%" }}
+          sx={embedded
+            ? { minWidth: { xs: 0, sm: 220 }, flex: { xs: "1 1 160px", sm: "0 1 240px" } }
+            : { minWidth: { xs: 0, sm: 260 }, width: { xs: "100%", sm: "auto" }, maxWidth: "100%" }}
           slotProps={{
             htmlInput: { "aria-label": searchAriaLabel ?? searchPlaceholder },
             input: {
@@ -135,20 +162,7 @@ export function FilterBar({
             {resetLabel ?? t("components.filterBar.reset")}
           </Button>
         )}
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center", marginInlineStart: "auto", flexWrap: "wrap" }}>
-          {resultCount !== undefined && (
-            <Typography variant="body2" sx={{ color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
-              {t("components.filterBar.resultCount", { count: resultCount })}
-            </Typography>
-          )}
-          {onRefresh && (
-            <Tooltip title={t("components.filterBar.refresh")}>
-              <span>
-                <IconButton size="small" onClick={onRefresh} disabled={refreshing} aria-label={t("components.filterBar.refresh")}><RefreshIcon /></IconButton>
-              </span>
-            </Tooltip>
-          )}
-        </Stack>
+        {detailsContainer === undefined ? details : detailsContainer && createPortal(details, detailsContainer)}
       </Stack>
 
       <Box component="span" role="status" aria-live="polite" aria-atomic="true" sx={visuallyHidden}>
@@ -156,6 +170,6 @@ export function FilterBar({
           ? t("components.filterBar.resultCount", { count: announcedCount })
           : ""}
       </Box>
-    </Paper>
+    </Box>
   );
 }

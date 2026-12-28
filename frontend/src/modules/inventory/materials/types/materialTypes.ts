@@ -71,6 +71,18 @@ export const MATERIAL_UNITS: MaterialUnit[] = [
 
 export type StockStatus = "InStock" | "Depleted" | "Expired";
 
+export const MATERIAL_USE_STATUSES = [
+  "ReadyToUse",
+  "Low",
+  "WaitingForRelease",
+  "CertificateMissing",
+  "Expired",
+  "UsedUp",
+  "Rejected"
+] as const;
+
+export type MaterialUseStatus = (typeof MATERIAL_USE_STATUSES)[number];
+
 export interface OrganismSummary {
   id: number;
   scientificName: string;
@@ -126,6 +138,20 @@ export interface MaterialItem {
   categoryName?: string | null;
   labelRequired?: boolean;
   isUsable?: boolean;
+  // Computed by the server. Lots nested in media and cryovial answers carry null (the facts are not
+  // loaded there): nothing may be guessed from a missing value.
+  useStatus?: MaterialUseStatus | null;
+  expiresSoon?: boolean;
+  daysToExpiry?: number | null;
+  isLowStock?: boolean | null;
+  coaRequired?: boolean;
+  hasCurrentCoa?: boolean | null;
+  approvedByName?: string | null;
+  createdByName?: string | null;
+  createdAt?: string;
+  // The comment signed with the release or rejection, and the certificate on file now.
+  decisionComment?: string | null;
+  currentCoaDocumentId?: number | null;
 }
 
 export interface MaterialFormState {
@@ -151,7 +177,7 @@ export interface MaterialFormState {
   materialMasterEntryId: number | null;
 }
 
-export type MaterialKpiFilter = "all" | "in_stock" | "low_stock" | "out_of_stock" | "expiring_soon";
+export type MaterialKpiFilter = "all" | "ready" | "waiting" | "low" | "expiring_soon" | "cannot_use";
 
 export interface MaterialFilterState {
   search: string;

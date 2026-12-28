@@ -183,6 +183,7 @@ function RegisterTableInner<T>(props: RegisterTableProps<T>) {
           onSetSort={setSort}
           isSelectable={isSelectable}
           renderPhoneDetails={renderPhoneDetails}
+          phoneSortContainer={props.phoneSortContainer}
         />
       ) : (
         <RegisterDesktopView

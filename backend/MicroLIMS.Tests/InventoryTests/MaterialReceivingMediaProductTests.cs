@@ -118,7 +118,7 @@ public class MaterialReceivingMediaProductTests
         var updateReq = CreateRequest(
             MaterialType.DehydratedMedia, "Different Requested Name", "DIFF", mediaProductId: product.Id);
 
-        await service.UpdateAsync(material.Id, updateReq, 1);
+        await service.UpdateAsync(material.Id, updateReq, 1, "Update lot media product");
 
         var reloaded = await db.Materials.FindAsync(material.Id);
         Assert.NotNull(reloaded);
@@ -166,7 +166,7 @@ public class MaterialReceivingMediaProductTests
             MaterialType.DehydratedMedia, "TSA 2", "TSA2", mediaProductId: product2.Id);
 
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(
-            () => service.UpdateAsync(material.Id, updateReq, 1));
+            () => service.UpdateAsync(material.Id, updateReq, 1, "Try changing locked media product"));
         Assert.Contains("its media product can't be changed", ex.Message);
     }
 
@@ -206,7 +206,7 @@ public class MaterialReceivingMediaProductTests
         var updateReq = CreateRequest(
             MaterialType.DehydratedMedia, "Tryptic Soy Agar", "TSA", mediaProductId: product.Id);
 
-        await service.UpdateAsync(material.Id, updateReq, 1);
+        await service.UpdateAsync(material.Id, updateReq, 1, "Update lot media product");
 
         var reloaded = await db.Materials.FindAsync(material.Id);
         Assert.NotNull(reloaded);
@@ -244,7 +244,7 @@ public class MaterialReceivingMediaProductTests
         var updateReq = CreateRequest(
             MaterialType.DehydratedMedia, "TSA 2", "TSA2", mediaProductId: product2.Id);
 
-        await service.UpdateAsync(material.Id, updateReq, 1);
+        await service.UpdateAsync(material.Id, updateReq, 1, "Update lot media product");
 
         var reloaded = await db.Materials.FindAsync(material.Id);
         Assert.NotNull(reloaded);

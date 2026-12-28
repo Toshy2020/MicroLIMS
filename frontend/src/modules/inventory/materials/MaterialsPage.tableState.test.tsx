@@ -75,6 +75,7 @@ const lot = (over: Partial<MaterialItem>): MaterialItem => ({
   unit: "Gram",
   minimumStockLevel: null,
   status: "InStock",
+  useStatus: "ReadyToUse",
   ...over
 });
 
@@ -82,15 +83,15 @@ const ROWS: MaterialItem[] = [
   lot({ id: 1, stockId: "STK-1", materialName: "Sodium Hydroxide", batchNumber: "LOT-A1" }),
   lot({
     id: 2, stockId: "STK-2", materialType: "DehydratedMedia", materialName: "Peptone Water", manufacturerName: "Oxoid",
-    batchNumber: "LOT-B2", location: "Fridge", status: "Expired", mediaProductId: 4, code: "MD-002"
+    batchNumber: "LOT-B2", location: "Fridge", status: "Expired", useStatus: "Expired", mediaProductId: 4, code: "MD-002"
   }),
   lot({
     id: 3, stockId: "STK-3", materialName: "Acetone AR", manufacturerName: "ChemCorp", batchNumber: "LOT-C3",
-    quantityRemaining: 2, minimumStockLevel: 5, sectionId: 2, code: "RG-003"
+    quantityRemaining: 2, minimumStockLevel: 5, sectionId: 2, useStatus: "Low", isLowStock: true, code: "RG-003"
   }),
   lot({
     id: 4, stockId: "STK-4", materialName: "Glycerol", manufacturerName: "Merck", batchNumber: "LOT-D4",
-    approvalStatus: "PendingReview", code: "RG-004"
+    approvalStatus: "PendingReview", useStatus: "WaitingForRelease", code: "RG-004"
   })
 ];
 
@@ -130,8 +131,15 @@ const hasHeader = (label: string) =>
   registerRoot().getAllByRole("columnheader").some((h) => h.textContent?.trim() === label);
 
 async function pick(user: ReturnType<typeof userEvent.setup>, comboName: string, option: string) {
+  // Status, Manufacturer and Expiry are folded behind "More filters".
+  const folded = ["Manufacturer", "Status", "Expiry"].includes(comboName);
+  if (folded) await user.click(screen.getByRole("button", { name: /^More filters/ }));
   await user.click(screen.getByRole("combobox", { name: comboName }));
   await user.click(await screen.findByRole("option", { name: option }));
+  if (folded) {
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "More filters" })).toBeNull());
+  }
 }
 
 describe("MaterialsPage on the shared table state", () => {
@@ -169,14 +177,14 @@ describe("MaterialsPage on the shared table state", () => {
     const first = renderPage("/?lab=MICRO");
     await ready();
     await user.type(screen.getByRole("textbox", { name: "Search by name, lot no., code..." }), "merck");
-    await pick(user, "Status", "In Stock");
-    await user.click(screen.getByRole("button", { name: /^In Stock/ }));
-    await waitFor(() => expect(address().get("f.kpi")).toBe("in_stock"));
+    await pick(user, "Status", "Ready to use");
+    await user.click(screen.getByRole("button", { name: /^Ready to use/ }));
+    await waitFor(() => expect(address().get("f.kpi")).toBe("ready"));
     expect(address().get("q")).toBe("merck");
-    expect(address().get("f.status")).toBe("InStock");
+    expect(address().get("f.status")).toBe("ReadyToUse");
     expect(address().get("lab")).toBe("MICRO");
     const url = `/${screen.getByLabelText("Address").textContent}`;
-    await waitFor(() => expect(registerRows()).toHaveLength(2), { timeout: 5000 });
+    await waitFor(() => expect(registerRows()).toHaveLength(1), { timeout: 5000 });
     const before = registerRows();
     first.unmount();
 
@@ -184,7 +192,7 @@ describe("MaterialsPage on the shared table state", () => {
     await waitFor(() => expect(registerRoot().getByText("Sodium Hydroxide")).toBeTruthy());
     expect(registerRows()).toEqual(before);
     expect((screen.getByRole("textbox", { name: "Search by name, lot no., code..." }) as HTMLInputElement).value).toBe("merck");
-    expect(screen.getByRole("button", { name: /^In Stock \(filtered\)/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Ready to use/, pressed: true })).toBeTruthy();
   });
 
   it("Reset clears every filter from the address but keeps ?lab=", async () => {
@@ -212,8 +220,38 @@ describe("MaterialsPage on the shared table state", () => {
       expect(hasLot("Peptone Water")).toBe(true);
     }, { timeout: 5000 });
     expect(registerRoot().getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean)).toEqual([
-      "Laboratory", "Type", "Material Name", "Batch/Lot No.", "Actions"
+      "Type", "Material", "Lot", "Laboratory", "Actions"
     ]);
+  });
+
+  it("an address made before the server status (in_stock, InStock) still opens a sensible list", async () => {
+    renderPage("/?f.kpi=in_stock&f.status=InStock");
+    await waitFor(() => expect(registerRows()).toHaveLength(1));
+    expect(hasLot("Sodium Hydroxide")).toBe(true);
+    expect(screen.getByRole("button", { name: /^Ready to use/, pressed: true })).toBeTruthy();
+  });
+
+  it.each([
+    ["out_of_stock", "Cannot be used", "Peptone Water"],
+    ["low_stock", "Low stock", "Acetone AR"]
+  ])("maps the old tile %s to %s", async (old, tile, material) => {
+    renderPage(`/?f.kpi=${old}`);
+    await waitFor(() => expect(registerRows()).toHaveLength(1));
+    expect(hasLot(material)).toBe(true);
+    expect(screen.getByRole("button", { name: new RegExp(`^${tile}`), pressed: true })).toBeTruthy();
+  });
+
+  it.each([
+    ["expiring_30", ["Day 0", "Day 30"]],
+    ["expiring_60", ["Day 0", "Day 30", "Day 31", "Day 60"]]
+  ])("%s compares the server's day count and leaves expired lots out", async (range, shown) => {
+    const rows = ([[-1, "Day -1"], [0, "Day 0"], [30, "Day 30"], [31, "Day 31"], [60, "Day 60"], [61, "Day 61"], [null, "No expiry"]] as const)
+      // The expiry dates are far in the past: a browser date rule would give a different answer.
+      .map(([daysToExpiry, name], i) => lot({ id: i + 1, materialName: name, batchNumber: name, daysToExpiry, expiryDate: daysToExpiry === null ? null : "2001-01-01" }));
+    vi.mocked(MaterialService.getAll).mockResolvedValue(rows);
+    renderPage(`/?f.expiryRange=${range}`);
+    await waitFor(() => expect(registerRows()).toHaveLength(shown.length));
+    shown.forEach((name) => expect(registerRoot().getAllByText(name).length).toBeGreaterThan(0));
   });
 
   it("the toolbar offers saved views and a column chooser that hides and shows a column", async () => {
@@ -230,5 +268,15 @@ describe("MaterialsPage on the shared table state", () => {
     await user.click(await screen.findByRole("checkbox", { name: "Manufacturer" }));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(hasHeader("Manufacturer")).toBe(true));
+    // Received date is not shown to start with, stays available, and Reset goes back to the page's default.
+    expect(hasHeader("Received")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Received" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(hasHeader("Received")).toBe(true));
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(await screen.findByRole("button", { name: /Reset/ }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(hasHeader("Received")).toBe(false));
   });
 });

@@ -33,7 +33,7 @@ export interface RegisterRowCellsProps<T> {
   };
   leadingCell?: { label: string; render(row: T): ReactNode };
   displayedColumns: RegisterColumn<T>[];
-  trailingCell?: { label: string; render(row: T): ReactNode };
+  trailingCell?: { label: string; render(row: T): ReactNode; align?: "left" };
   rowActions?: (row: T) => RegisterRowAction[];
   onOpenMenu: OpenRowMenuHandler<T>;
   cellPy: number;
@@ -127,7 +127,7 @@ export function RegisterRowCells<T>({
         );
       })}
       {trailingCell && (
-        <TableCell align="center" sx={{ py: cellPy }}>
+        <TableCell align={trailingCell.align ?? "center"} sx={{ py: cellPy }}>
           {trailingCell.render(row)}
         </TableCell>
       )}

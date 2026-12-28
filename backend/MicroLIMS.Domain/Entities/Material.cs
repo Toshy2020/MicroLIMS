@@ -96,6 +96,8 @@ public class Material : IVersionedEntity
     public int LastModifiedByUserId { get; set; }
     public DateTime LastModifiedAt { get; set; } = DateTime.UtcNow;
 
+    public const int ExpiringSoonDays = 30;
+
     // Not mapped - computed from live data so it can never drift from
     // the truth. The print view (MaterialService.GetForPrintAsync)
     // excludes Expired and Depleted.
@@ -104,6 +106,39 @@ public class Material : IVersionedEntity
         ExpiryDate.HasValue && ExpiryDate.Value.Date < nowUtc.Date ? StockStatus.Expired :
         QuantityRemaining <= 0 ? StockStatus.Depleted :
         StockStatus.InStock;
+
+    public bool IsExpiredAt(DateTime nowUtc) =>
+        ExpiryDate.HasValue && ExpiryDate.Value.Date < nowUtc.Date;
+
+    // Whole calendar days to expiry on the same date basis as StatusAt: 0 on the expiry date,
+    // negative once expired, null when the lot has no expiry date.
+    public int? DaysToExpiryAt(DateTime nowUtc) =>
+        ExpiryDate.HasValue ? (ExpiryDate.Value.Date - nowUtc.Date).Days : null;
+
+    // Same calendar-date basis as StatusAt; expired lots are never "soon".
+    public bool IsExpiresSoonAt(DateTime nowUtc, int days = ExpiringSoonDays) =>
+        ExpiryDate.HasValue
+        && !IsExpiredAt(nowUtc)
+        && ExpiryDate.Value.Date <= nowUtc.Date.AddDays(days);
+
+    // One status rule, first match wins:
+    // Rejected > Expired > UsedUp (only when quantityTracked) > WaitingForRelease >
+    // CertificateMissing > Low (only when quantityTracked and minimum > 0) > ReadyToUse.
+    public MaterialUseStatus UseStatusAt(
+        DateTime nowUtc,
+        bool coaRequired,
+        bool hasCurrentCoa,
+        bool quantityTracked = true)
+    {
+        if (IsRejected) return MaterialUseStatus.Rejected;
+        if (IsExpiredAt(nowUtc)) return MaterialUseStatus.Expired;
+        if (quantityTracked && QuantityRemaining <= 0) return MaterialUseStatus.UsedUp;
+        if (IsAwaitingRelease) return MaterialUseStatus.WaitingForRelease;
+        if (coaRequired && !hasCurrentCoa) return MaterialUseStatus.CertificateMissing;
+        if (quantityTracked && MinimumStockLevel is > 0 && QuantityRemaining <= MinimumStockLevel.Value)
+            return MaterialUseStatus.Low;
+        return MaterialUseStatus.ReadyToUse;
+    }
 
     // Used by MediaPreparationService's consumption guard before any
     // mutation - same shape as EquipmentGuard-style checks elsewhere.

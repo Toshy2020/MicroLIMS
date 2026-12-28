@@ -92,6 +92,11 @@ const renderLight = (ui: React.ReactNode) =>
 // Literal table of every key of STATUS_TONE and its expected tone + semantic icon shape.
 // Changing any tone or shape intentionally requires updating this literal list.
 const EXPECTED_STATUS_ENTRIES: Record<string, [StatusTone, StatusShape]> = {
+  "ReadyToUse": ["notDetected", "done"],
+  "Low": ["inconclusive", "warning"],
+  "WaitingForRelease": ["action", "waiting"],
+  "CertificateMissing": ["action", "attention"],
+  "UsedUp": ["pending", "ended"],
   "Received": ["pending", "waiting"],
   "Waiting": ["pending", "waiting"],
   "Running": ["info", "info"],
@@ -316,6 +321,11 @@ const EXPECTED_ICON_TESTID_BY_SHAPE: Record<StatusShape, string> = {
 
 // Literal visible English words where they differ from the raw STATUS_TONE key.
 const EXPECTED_STATUS_WORDS: Record<string, string> = {
+  "ReadyToUse": "Ready to use",
+  "Low": "Low stock",
+  "WaitingForRelease": "Waiting for release",
+  "CertificateMissing": "Certificate missing",
+  "UsedUp": "Used up",
   "InProgress": "In Progress",
   "ReadyToRead": "Ready to Read",
   "EnterResult": "Enter Result",

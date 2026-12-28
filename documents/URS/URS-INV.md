@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-INV |
 | Title | Inventory materials and equipment register user requirements |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-11-16 | AI coding agent, draft from code | Added Add Material wizard requirement (URS-INV-011). |
+| 0.3 | 2026-12-26 | AI coding agent, draft from code | Updated URS-INV-004 to require a change reason on every stock lot edit (W5-3.7a Part A, CONF-254) and URS-INV-007 to describe the stock print list as built (W5-3.7a Part B). |
 
 ## Requirements
 
@@ -41,7 +42,7 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Status:** Active
 
 ### URS-INV-004
-**Requirement:** The system shall let an authorised user correct a stock lot, shall refuse the correction when the form is out of date, shall keep the consumption already recorded when the quantity received is corrected, and shall not allow the media product or reference organism of a lot to change once media lots or cryovial batches have been prepared from it.
+**Requirement:** The system shall let an authorised user correct a stock lot, shall refuse the correction when the form is out of date or when no change reason is provided, shall record the trimmed reason in the audit trail of that change, shall keep the lot's existing release status, approver and approval time unchanged, shall keep the consumption already recorded when the quantity received is corrected, and shall not allow the media product or reference organism of a lot to change once media lots or cryovial batches have been prepared from it.
 **GxP:** Yes
 **Serves:** 21 CFR 11.10(e) audit trail; ALCOA+ (to be confirmed by QA)
 **Status:** Active
@@ -59,7 +60,7 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Status:** Active
 
 ### URS-INV-007
-**Requirement:** The system shall list the stock lots in the user's sections, a print list without expired and depleted lots, and the reference and working standards that are in stock, not expired and not held or rejected.
+**Requirement:** The system shall list the stock lots in the user's sections; print a stock list of the lots that may be used, adding lots that are waiting for release, rejected or without a required certificate only when the user asks and then marked with their status, and never expired or used up lots; and list the reference and working standards that are in stock, not expired and not held or rejected.
 **GxP:** No
 **Status:** Active
 

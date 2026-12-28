@@ -1872,6 +1872,21 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     notes: "Menu requires MICRO or FP lab membership + Materials.Manage; route only checks Materials.Manage."
   },
   {
+    path: "/inventory/materials/:materialId",
+    samplePath: "/inventory/materials/12",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [[P.MATERIALS_MANAGE]],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Materials.Manage)",
+    expectedOutcome: { kind: "heading", name: /^Stock lot$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
+    finding: null,
+    notes: "One stock lot; the server answers 403 for another laboratory."
+  },
+  {
     path: "/inventory/equipment",
     samplePath: "/inventory/equipment",
     kind: "page",

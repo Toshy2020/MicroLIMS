@@ -286,13 +286,13 @@ public class ReferenceOrganismTests
         SaveMaterialRequest Edit(int? strainId, string location) => new(MaterialType.LyophilizedMicroorganism, "E. coli (old)", "M", "OLD-1",
             legacy.ReceivingDate, legacy.ExpiryDate, "ECO", location, 5, MaterialUnit.Disc, null, "8739", ecoli.Id, ReferenceOrganismId: strainId);
 
-        await materials.UpdateAsync(legacy.Id, Edit(null, "Freezer 2"), w.UserId);
+        await materials.UpdateAsync(legacy.Id, Edit(null, "Freezer 2"), w.UserId, "Test change");
         var untouched = await w.Db.Materials.SingleAsync();
         Assert.Equal("Freezer 2", untouched.Location);
         Assert.Null(untouched.ReferenceOrganismId);
         Assert.Equal("E. coli (old)", untouched.MaterialName);
 
-        await materials.UpdateAsync(legacy.Id, Edit(strain.Id, "Freezer 2"), w.UserId);
+        await materials.UpdateAsync(legacy.Id, Edit(strain.Id, "Freezer 2"), w.UserId, "Test change");
         var linked = await w.Db.Materials.SingleAsync();
         Assert.Equal(strain.Id, linked.ReferenceOrganismId);
         Assert.Equal(ecoli.Id, linked.OrganismId);
@@ -300,7 +300,7 @@ public class ReferenceOrganismTests
         Assert.Equal("ORG-001", linked.Code);
 
         // An update that omits the strain keeps it and keeps the snapshot.
-        await materials.UpdateAsync(legacy.Id, Edit(null, "Freezer 3") with { MaterialName = "Typed", Code = "TYPED", OrganismId = null }, w.UserId);
+        await materials.UpdateAsync(legacy.Id, Edit(null, "Freezer 3") with { MaterialName = "Typed", Code = "TYPED", OrganismId = null }, w.UserId, "Test change");
         var kept = await w.Db.Materials.SingleAsync();
         Assert.Equal(strain.Id, kept.ReferenceOrganismId);
         Assert.Equal(ecoli.Id, kept.OrganismId);
@@ -430,7 +430,7 @@ public class ReferenceOrganismTests
         Assert.Contains("inactive", config.Message);
 
         // The batch already received keeps working: editing it is not blocked by the product being inactive.
-        await materials.UpdateAsync(existing.Id, Powder(tsa.Id, "B-1") with { Location = "Shelf 2" }, w.UserId);
+        await materials.UpdateAsync(existing.Id, Powder(tsa.Id, "B-1") with { Location = "Shelf 2" }, w.UserId, "Test change");
         Assert.Equal("Shelf 2", (await w.Db.Materials.SingleAsync(m => m.Id == existing.Id)).Location);
 
         await products.SetActiveAsync(tsa.Id, true);

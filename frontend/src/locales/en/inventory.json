@@ -33,21 +33,25 @@
   },
   "status": {
     "InStock": "In Stock",
-    "LowStock": "Low Stock",
+    "LowStock": "Low stock",
     "Depleted": "Depleted",
     "Expired": "Expired"
   },
   "materials": {
     "page": {
       "title": "Materials Stock",
-      "subtitle": "Media, discs, kits, reagents, chemicals, disposables: receiving, expiry, and quantity received/remaining.",
-      "print": "Print (excludes expired / depleted)",
+      "print": "Print stock list",
       "add": "Add to Stock",
+      "addShort": "Add",
+      "moreActions": "More actions",
       "loadError": "Failed to load materials stock.",
       "notLinked": "Not linked to a media product",
       "purity": "Purity: {{value}}%",
       "awaitingRelease": "Awaiting release",
-      "rejected": "Rejected"
+      "rejected": "Rejected",
+      "ofReceived": "of {{value}}",
+      "minimum": "Minimum {{value}}",
+      "expiresSoon": "Expires soon"
     },
     "columns": {
       "type": "Type",
@@ -63,7 +67,10 @@
       "qtyReceived": "Qty Received",
       "qtyRemaining": "Qty Remaining",
       "minStock": "Min Stock",
-      "status": "Status"
+      "status": "Status",
+      "material": "Material",
+      "lot": "Lot",
+      "remaining": "Remaining"
     },
     "actions": {
       "lotDetails": "Lot details and documents",
@@ -78,10 +85,12 @@
       "description": "Receive the first material lot."
     },
     "kpi": {
-      "total": "Total Items",
-      "outOfStock": "Out of Stock",
-      "expiringSoon": "Expiring Soon",
-      "filtered": "{{label}} (filtered)"
+      "total": "All lots",
+      "expiringSoon": "Expires soon",
+      "label": "Show lots",
+      "ready": "Ready to use",
+      "waiting": "Waiting for release",
+      "cannotUse": "Cannot be used"
     },
     "filter": {
       "placeholder": "Search by name, lot no., code...",
@@ -98,13 +107,25 @@
       "expiry": "Expiry",
       "allExpiry": "All Expiry",
       "expiring30": "Expiring in 30 Days",
-      "expiring60": "Expiring in 60 Days",
       "valid": "Valid / Unexpired",
-      "reset": "Reset"
+      "reset": "Reset",
+      "toggle": "Filters",
+      "more": "More filters",
+      "moreCount": "More filters ({{count}})",
+      "remove": "Remove filter {{filter}}",
+      "toggleCount": "Filters ({{count}})",
+      "expiring60": "Expiring in 60 Days"
     },
     "release": {
       "title": "Release Lot: {{name}}",
-      "continue": "Continue to sign",
+      "choose": "Choose a decision",
+      "continueApprove": "Continue to approve",
+      "continueReject": "Continue to reject",
+      "storage": "Storage",
+      "stockAndLot": "Stock ID · Lot",
+      "commentHint": "Required when you reject.",
+      "certificateMissingTitle": "Certificate of Analysis: missing.",
+      "certificateMissing": "Even if you approve, the lot cannot be used until the certificate is uploaded.",
       "intro": "This lot can't be used until a second person releases it. Lot {{lot}}.",
       "introCategory": "This lot can't be used until a second person releases it. Lot {{lot}}, {{category}}.",
       "decision": "Decision",
@@ -116,27 +137,19 @@
       "requiredToReject": "Required to reject.",
       "lotLabel": "{{name}} (lot {{lot}})",
       "released": "{{label}} released for use.",
-      "rejectedMessage": "{{label}} rejected."
+      "rejectedMessage": "{{label}} rejected.",
+      "decided": "This lot has already been decided.",
+      "reread": "Read the lot again",
+      "rereadFailed": "The lot could not be read again."
     },
     "lot": {
-      "title": "Lot Details",
       "upload": "Upload Document",
-      "manufacturer": "Manufacturer",
-      "stockId": "Stock ID",
-      "batchLot": "Batch / Lot",
-      "received": "Received",
-      "expiry": "Expiry",
-      "none": "None",
-      "purity": "Purity",
-      "quantity": "Quantity",
-      "status": "Status",
       "historical": "Historical, lot expired",
-      "checkingCoa": "Checking COA status…",
-      "coaFailed": "The COA status of this lot could not be checked. Close and reopen the lot to try again.",
       "coaSatisfied": "<b>COA Requirement Satisfied</b>: a current COA is on file.",
       "coaRequired": "COA Required",
       "coaCannotUse": "This lot cannot be used until a current COA is available. Upload a COA to enable consumption.",
-      "documents": "Documents"
+      "documents": "Documents",
+      "openCertificate": "Open certificate"
     },
     "docs": {
       "loadFailed": "Failed to load documents.",
@@ -157,7 +170,8 @@
       "solution": "Solution",
       "prepared": "Prepared",
       "status": "Status",
-      "inProgress": "#{{id}} (In Progress)"
+      "inProgress": "#{{id}} (In Progress)",
+      "loadFailed": "The preparations that consumed this lot could not be loaded."
     },
     "upload": {
       "title": "Upload Document",
@@ -191,9 +205,105 @@
       "failed": "Void operation failed. Please try again.",
       "info": "The document <b><ltr>{{name}}</ltr></b> will be marked <b>Voided</b>. The file and metadata are retained for audit purposes but this document will no longer satisfy any COA requirement.",
       "reason": "Reason for Voiding *"
+    },
+    "print": {
+      "title": "Print stock list",
+      "laboratory": "Laboratory: {{name}}",
+      "includeHeld": "Include lots that are waiting for release, rejected or without certificate",
+      "never": "Expired and used up lots are never listed.",
+      "submit": "Print",
+      "failed": "The list to print could not be loaded. Try again."
+    },
+    "certificate": {
+      "current": "Current",
+      "missing": "Missing",
+      "notRequired": "Not required"
+    },
+    "record": {
+      "title": "Stock lot",
+      "back": "Back to Materials Stock",
+      "loading": "Loading the lot...",
+      "notFound": "There is no stock lot at this address.",
+      "noAccess": "You do not have access to this lot.",
+      "loadFailed": "The lot could not be loaded.",
+      "release": "Release or reject",
+      "tabsLabel": "Parts of the lot",
+      "tabs": {
+        "overview": "Overview",
+        "documents": "Documents",
+        "used": "Used in",
+        "history": "History"
+      },
+      "lotNo": "Lot",
+      "remainingOf": "{{remaining}} of {{received}}",
+      "groups": {
+        "identity": "Identity",
+        "quantity": "Quantity and storage",
+        "release": "Release and certificate"
+      },
+      "releaseReleased": "Released",
+      "releaseRejected": "Rejected",
+      "releaseWaiting": "Waiting for release",
+      "releaseNotNeeded": "Not required",
+      "facts": {
+        "type": "Category or type",
+        "organism": "Organism",
+        "atcc": "ATCC No.",
+        "manufacturer": "Manufacturer",
+        "batch": "Batch / Lot",
+        "stockId": "Stock ID",
+        "code": "Code",
+        "received": "Received",
+        "expiry": "Expiry",
+        "purity": "Purity",
+        "moisture": "Moisture content",
+        "remaining": "Remaining",
+        "decisionComment": "Decision comment",
+        "quantityReceived": "Quantity received",
+        "minimum": "Minimum stock",
+        "location": "Location",
+        "storage": "Storage condition",
+        "laboratory": "Laboratory",
+        "certificate": "Certificate of Analysis",
+        "releasedBy": "Released by",
+        "rejectedBy": "Rejected by",
+        "release": "Release",
+        "receivedBy": "Received into stock by"
+      },
+      "problems": {
+        "rejected": "Lot {{lot}} was rejected and cannot be used. Next: receive a replacement lot if more is needed.",
+        "expired": "Lot {{lot}} expired on {{date}} and cannot be used. Next: receive a new lot.",
+        "usedUp": "Lot {{lot}} has nothing left. Next: receive a new lot.",
+        "waiting": "Lot {{lot}} is waiting for release and cannot be used. Next: a second person releases or rejects it.",
+        "certificateMissing": "Lot {{lot}} has no current Certificate of Analysis and cannot be used. Next: upload the certificate.",
+        "low": "Lot {{lot}} is low: {{remaining}} left, minimum {{minimum}}. Next: order more.",
+        "expiresSoon": "Lot {{lot}} expires on {{date}}. Next: use it before then or receive a new lot.",
+        "decisionOpen": "The release decision for this lot is still open.",
+        "cannotBeUsed": "Lot {{lot}} cannot be used",
+        "cannotBeUsedYet": "Lot {{lot}} cannot be used yet",
+        "attention": "Lot {{lot}} needs attention",
+        "items": {
+          "rejected": "Rejected. Next: receive a replacement lot if more is needed.",
+          "expired": "Expired on {{date}}. Next: receive a new lot.",
+          "usedUp": "Nothing is left. Next: receive a new lot.",
+          "waiting": "Waiting for release. Next: a second person releases or rejects it.",
+          "certificateMissing": "No current Certificate of Analysis. Next: upload the certificate.",
+          "decisionOpen": "The release decision for this lot is still open.",
+          "low": "Low: {{remaining}} left, minimum {{minimum}}. Next: order more.",
+          "expiresSoon": "Expires on {{date}}. Next: use it before then or receive a new lot."
+        }
+      }
     }
   },
   "wizard": {
+    "changes": {
+      "customType": "Custom type",
+      "mediaProduct": "Media product",
+      "referenceOrganism": "Reference organism",
+      "organism": "Organism",
+      "atccNumber": "ATCC number",
+      "masterEntry": "Master entry"
+    },
     "steps": {
       "material": "Material",
       "lot": "Batch and storage",
@@ -314,6 +424,12 @@
       "strainsManaged": "Strains are managed under Organisms > Reference organisms.",
       "organismStored": "Organism (stored)",
       "atccStored": "ATCC No. (stored)"
+    },
+    "reason": {
+      "label": "Reason for change",
+      "hint": "Recorded in the audit trail.",
+      "required": "Enter a reason for the change.",
+      "released": "This lot is released. The release stays valid; your change and reason are kept in the audit trail."
     }
   },
   "cryovials": {

@@ -96,6 +96,7 @@ const lot = (over: Partial<MaterialItem>): MaterialItem => ({
   unit: "Gram",
   minimumStockLevel: null,
   status: "InStock",
+  useStatus: "ReadyToUse",
   ...over
 });
 
@@ -182,7 +183,8 @@ describe("MaterialsPage stock ID", () => {
       </PinnedLightTheme>
     );
     expect((await screen.findAllByText("STK-000123")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Stock ID").length).toBeGreaterThanOrEqual(2);
+    // Changed in W5-3.7a: on screen the stock ID stands under the lot; the printed list keeps its column.
+    expect(screen.getByRole("columnheader", { name: "Stock ID", hidden: true })).toBeTruthy();
     expect(screen.getByText("LOT-OLD", { selector: "span" })).toBeTruthy();
   });
 });

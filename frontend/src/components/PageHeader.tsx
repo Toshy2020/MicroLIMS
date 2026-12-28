@@ -2,7 +2,7 @@ import { Typography, Box, useTheme } from "@mui/material";
 import type { ReactNode } from "react";
 import { useInRouterContext, useLocation } from "react-router-dom";
 import { FavouriteStar } from "../modules/navigation/FavouriteStar";
-import { canonicalFavouritePath, LAB_FAVOURITE_PATHS } from "../modules/navigation/favourites";
+import { canonicalFavouritePath, LAB_FAVOURITE_PATHS, type Favourite } from "../modules/navigation/favourites";
 import { useProvidedLabAccess, useProvidedLandingSections, useProvidedMenuGroups } from "../modules/navigation/MenuGroupsContext";
 import { findNavTrail } from "../routes/navigation";
 
@@ -18,7 +18,7 @@ import { findNavTrail } from "../routes/navigation";
 // The star appears only when the current location is itself a menu page (or a
 // detached landing section page) in the user's own menu. On lab-scoped pages
 // carrying an accepted ?lab= parameter, the star stores that lab address.
-export function PageHeaderStar() {
+export function usePageFavourite(): { favourite: Favourite; name: string } | null {
   const location = useLocation();
   const groups = useProvidedMenuGroups();
   const landingSections = useProvidedLandingSections();
@@ -34,20 +34,27 @@ export function PageHeaderStar() {
       ? new URLSearchParams(targetPath.slice(targetPath.indexOf("?") + 1)).get("lab")
       : null;
     const name = lab ? `${trail.item.label} (${lab})` : trail.item.label;
-    return <FavouriteStar favourite={{ t: "p", path: targetPath }} name={name} />;
+    return { favourite: { t: "p", path: targetPath }, name };
   }
   const detached = landingSections.find((s) => s.path === location.pathname);
   if (detached && detached.path) {
-    return <FavouriteStar favourite={{ t: "p", path: detached.path }} name={detached.label} />;
+    return { favourite: { t: "p", path: detached.path }, name: detached.label };
   }
   return null;
+}
+
+export function PageHeaderStar() {
+  const page = usePageFavourite();
+  return page && <FavouriteStar favourite={page.favourite} name={page.name} />;
 }
 
 export function PageHeader({
   title,
   subtitle,
   children,
-  hideStar = false
+  hideStar = false,
+  titleAside,
+  oneRow = false
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -55,6 +62,10 @@ export function PageHeader({
   children?: ReactNode;
   // Suppress the favourite star on generic fallback pages such as Access not available.
   hideStar?: boolean;
+  // A control that belongs to the whole page (the laboratory chooser), beside the title.
+  titleAside?: ReactNode;
+  // Keeps the actions beside the title (they are few and short) where they would wrap below it.
+  oneRow?: boolean;
 }) {
   const theme = useTheme();
   const inRouter = useInRouterContext();
@@ -65,13 +76,13 @@ export function PageHeader({
         display: "flex",
         justifyContent: "space-between",
         alignItems: "flex-start",
-        flexWrap: "wrap",
-        columnGap: 2,
+        flexWrap: oneRow ? "nowrap" : "wrap",
+        columnGap: oneRow ? 1 : 2,
         rowGap: 1.5
       }}
     >
-      <Box sx={{ minWidth: 0, flex: "1 1 320px" }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+      <Box sx={{ minWidth: 0, flex: oneRow ? "1 1 0" : "1 1 320px" }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
           <Typography
             component="h1"
             variant="h5"
@@ -80,6 +91,7 @@ export function PageHeader({
             {title}
           </Typography>
           {inRouter && !hideStar && <PageHeaderStar />}
+          {titleAside && <Box sx={{ marginInlineStart: 1.5 }}>{titleAside}</Box>}
         </Box>
         {subtitle && (
           <Typography
@@ -91,7 +103,7 @@ export function PageHeader({
         )}
       </Box>
       {children && (
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>{children}</Box>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: oneRow ? "nowrap" : "wrap", flexShrink: oneRow ? 0 : undefined }}>{children}</Box>
       )}
     </Box>
   );

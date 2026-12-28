@@ -189,7 +189,7 @@ public class MaterialSectionScopeTests
             OrganismId: null);
 
         var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
-            service.UpdateAsync(otherMat.Id, updateReq, microUser.Id));
+            service.UpdateAsync(otherMat.Id, updateReq, microUser.Id, "Cross-section edit attempt"));
         Assert.Equal("This material belongs to a laboratory section you are not assigned to.", ex.Message);
     }
 
@@ -218,7 +218,7 @@ public class MaterialSectionScopeTests
             OrganismId: null,
             SectionId: otherSec.Id); // Intentionally attempting to change SectionId to otherSec
 
-        await service.UpdateAsync(microMat.Id, updateReq, microUser.Id);
+        await service.UpdateAsync(microMat.Id, updateReq, microUser.Id, "Attempt section change on edit");
 
         var reloaded = await db.Materials.FindAsync(microMat.Id);
         Assert.Equal("Renamed Buffer", reloaded!.MaterialName);

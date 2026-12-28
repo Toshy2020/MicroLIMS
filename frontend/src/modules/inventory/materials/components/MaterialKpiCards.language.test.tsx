@@ -10,9 +10,9 @@ describe("MaterialKpiCards in Arabic", () => {
   });
 
   it("shows the stock tiles in Arabic and marks the selected one as filtered", async () => {
-    await renderInArabic(<MaterialKpiCards items={[]} activeFilter="low_stock" onFilterSelect={() => {}} />, ["common", "inventory"]);
-    expect(screen.getByText("إجمالي العناصر")).toBeTruthy();
-    expect(screen.getByText("نفد من المخزون")).toBeTruthy();
-    expect(screen.getByText("مخزون منخفض (مُصفّى)")).toBeTruthy();
+    await renderInArabic(<MaterialKpiCards items={[]} activeFilter="low" onFilterSelect={() => {}} />, ["common", "inventory"]);
+    expect(screen.getByRole("button", { name: /^إجمالي العناصر/ })).toBeTruthy();
+    // The "Out of stock" tile went with W5-3.7a; the new tiles have no Arabic yet (translation batch).
+    expect(screen.getByRole("button", { name: /^مخزون منخفض/, pressed: true })).toBeTruthy();
   });
 });

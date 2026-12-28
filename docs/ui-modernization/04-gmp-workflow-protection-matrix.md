@@ -75,7 +75,7 @@ Key: **Sig** e-signature with meaning shown · **Rsn** reason · **CC** change-c
 | 37 | Change media/material/organism code dialogs | Master code changes | `masterDataOptions` | Yes | Required | `If-Match` | — | — | Yes |
 | 38 | `cryovials/CryovialsPage.tsx` | Reference strain cryovial approval | `/cryovials/{id}/approve` | Yes | comment | — | — | — | Yes |
 | 39 | Items, SpecificationWizard, TestMaster | Item / specification / test master edits | `ItemService`, `SpecificationService`, `masterDataOptions` | selected dialogs | varies; **change control: yes** (`useChangeControlGate`, `X-Change-Control` — the only area using it) | `If-Match` + banner | — | — | ItemWorkspace history |
-| 40 | `inventory/materials/components/MaterialReleaseDialog.tsx` | Material release | `/materials/{id}/release` | Yes | comment | `EnsureCurrent` | receiver cannot release | — | AuditHistory |
+| 40 | `inventory/materials/components/MaterialReleaseDialog.tsx` (from `MaterialsPage` and `MaterialRecordPage`) | Material release (no decision preselected; certificate state shown, never blocking) | `/materials/{id}/release` | Yes | comment (required on reject) | `EnsureCurrent` | receiver cannot release | — | AuditHistory |
 | 41 | `inventory/equipment/components/RecordCalibrationDialog.tsx` | Record calibration (drives eligibility) | `…/instruments/{id}/calibrations` | Yes | — | — | `EquipmentWorkRecord` | — | AuditHistory |
 | 42 | `RegisterEquipmentDialog.tsx` | Equipment status change (e.g. out of service) | `PUT /inventory/equipment/{id}` | ⚠ — | Required | `If-Match` | — | — | AuditHistory |
 | 43 | `AddLogEntryDialog.tsx`, `MaintenanceLogSection.tsx` | Maintenance log add / void | `…/maintenance-log` | Yes | Yes (void) | — | — | — | Yes |

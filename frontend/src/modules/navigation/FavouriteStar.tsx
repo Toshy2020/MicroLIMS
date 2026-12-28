@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { IconButton, Tooltip } from "@mui/material";
+import { forwardRef } from "react";
+import { IconButton, MenuItem, Tooltip, type MenuItemProps } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import StarIcon from "@mui/icons-material/Star";
 import StarBorderIcon from "@mui/icons-material/StarBorder";
@@ -55,3 +56,17 @@ export function FavouriteStar({ favourite, name, size = "medium" }: FavouriteSta
     </>
   );
 }
+
+// The same choice as a menu line, for headers with no room for the star.
+export const FavouriteMenuItem = forwardRef<HTMLLIElement, MenuItemProps & { favourite: Favourite; name: string }>(
+  function FavouriteMenuItem({ favourite, name, ...menuProps }, ref) {
+    const { t } = useTranslation("navigation");
+    const { isFavourite, toggle, loaded } = useFavourites();
+    const active = isFavourite(favourite);
+    return (
+      <MenuItem {...menuProps} ref={ref} disabled={!loaded} onClick={() => void toggle(favourite)}>
+        {active ? t("favourites.removeAria", { name }) : t("favourites.addAria", { name })}
+      </MenuItem>
+    );
+  }
+);

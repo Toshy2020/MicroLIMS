@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "../../../../i18n";
 import { DraftGuard } from "../../../../components/DraftGuard";
 import { ConfigWizard } from "../../../../components/config/ConfigWizard";
@@ -11,6 +12,8 @@ import { createMaterialStep } from "./MaterialStep";
 import { useMaterialLookups, type MaterialLookups } from "./materialLookups";
 import { firstMaterialError, fromMaterial, toMaterialPayload, type MaterialFormModel } from "./materialFormModel";
 import { buildMaterialContext } from "./materialSelections";
+import { ChangeReasonReview } from "./ChangeReasonReview";
+import { materialChanges, type MaterialChange } from "./materialChanges";
 
 export interface CreatedMaterialRef {
   id: number;
@@ -29,6 +32,8 @@ export interface MaterialWizardProps {
 }
 
 export const MATERIAL_DRAFT_FIELDS: readonly (keyof MaterialFormModel)[] = [
+  // Editing only; kept with the draft so a refused or interrupted save does not lose it.
+  "changeReason",
   "materialType",
   "customType",
   "materialName",
@@ -90,6 +95,31 @@ function OpenMaterialWizard({ open, onClose, onSuccess, editingItem, onDirtyChan
     [getContext]
   );
 
+  const [reasonMissing, setReasonMissing] = useState(false);
+  const released = editingItem?.approvalStatus === "Approved";
+  const extraReview = useMemo(
+    () =>
+      editingItem
+        ? (model: MaterialFormModel, set: (patch: Partial<MaterialFormModel>) => void) => (
+            <ChangeReasonReview
+              value={model.changeReason ?? ""}
+              onChange={(changeReason) => set({ changeReason })}
+              missing={reasonMissing}
+              released={released}
+            />
+          )
+        : undefined,
+    [editingItem, reasonMissing, released]
+  );
+
+  const changeReview = useMemo(
+    () =>
+      editingItem
+        ? (original: MaterialFormModel, model: MaterialFormModel) => materialChanges(original, model, getContext, editingItem)
+        : undefined,
+    [editingItem, getContext]
+  );
+
   const reloadedMaterialRef = useRef<MaterialItem | null>(null);
   useEffect(() => {
     reloadedMaterialRef.current = null;
@@ -112,7 +142,7 @@ function OpenMaterialWizard({ open, onClose, onSuccess, editingItem, onDirtyChan
   );
 
   const handleSave = useCallback(
-    async (model: MaterialFormModel, _reason: string | null, saveCtx: WizardSaveContext<MaterialFormModel>) => {
+    async (model: MaterialFormModel, serverAsked: string | null, saveCtx: WizardSaveContext<MaterialFormModel>) => {
       const ctx = getContext(model);
       // The steps check as the user goes; this also covers a form reached by jumping to Review.
       const message = firstMaterialError(model, ctx);
@@ -120,8 +150,13 @@ function OpenMaterialWizard({ open, onClose, onSuccess, editingItem, onDirtyChan
       const payload = toMaterialPayload(model, ctx);
 
       if (editingItem) {
+        const reason = (serverAsked ?? model.changeReason ?? "").trim();
+        if (!reason) {
+          setReasonMissing(true);
+          throw new Error(t("wizard.reason.required"));
+        }
         const version = saveCtx.recordVersion ?? editingItem.version;
-        await MaterialService.update(editingItem.id, payload, version);
+        await MaterialService.update(editingItem.id, payload, version, reason);
         onSuccess(t("wizard.saved.updated"));
         return;
       }
@@ -155,6 +190,8 @@ function OpenMaterialWizard({ open, onClose, onSuccess, editingItem, onDirtyChan
       onClose={onClose}
       onDirtyChange={onDirtyChange}
       guardSearch={guardSearch}
+      extraReview={extraReview}
+      changeReview={changeReview}
     />
   );
 }
@@ -172,9 +209,11 @@ interface WizardFrameProps {
   onClose: () => void;
   onDirtyChange?: (dirty: boolean) => void;
   guardSearch?: boolean;
+  extraReview?: (model: MaterialFormModel, set: (patch: Partial<MaterialFormModel>) => void) => ReactNode;
+  changeReview?: (original: MaterialFormModel, model: MaterialFormModel) => MaterialChange[];
 }
 
-function WizardFrame({ title, mode, draftKey, steps, initial, recordVersion, getRecordVersion, reloadOriginal, onSave, onClose, onDirtyChange, guardSearch = true }: WizardFrameProps) {
+function WizardFrame({ title, mode, draftKey, steps, initial, recordVersion, getRecordVersion, reloadOriginal, onSave, onClose, onDirtyChange, guardSearch = true, extraReview, changeReview }: WizardFrameProps) {
   const [dirty, setDirty] = useState(false);
   const handleDirtyChange = useCallback((next: boolean) => {
     setDirty(next);
@@ -198,6 +237,8 @@ function WizardFrame({ title, mode, draftKey, steps, initial, recordVersion, get
         onSave={onSave}
         onClose={onClose}
         onDirtyChange={handleDirtyChange}
+        extraReview={extraReview}
+        changeReview={changeReview}
       />
     </>
   );

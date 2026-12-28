@@ -1,5 +1,5 @@
-import { apiClient, ifMatch } from "../../../../services/apiClient";
-import type { MaterialDocumentType, MaterialType } from "../types/materialTypes";
+import { apiClient, ifMatch, withChangeReason } from "../../../../services/apiClient";
+import type { MaterialDocumentType, MaterialItem, MaterialType } from "../types/materialTypes";
 
 export interface SaveMaterialPayload {
   materialType: string;
@@ -30,22 +30,28 @@ export const MaterialService = {
   // ---- Materials Stock ----
   getAll: (materialType?: string) =>
     apiClient.get("/inventory/materials", { params: materialType ? { type: materialType } : {} }).then((r) => r.data.data),
+  getById: (id: number, signal?: AbortSignal) =>
+    apiClient.get(`/inventory/materials/${id}`, { signal }).then((r) => r.data.data as MaterialItem),
   getTypeOptions: (sectionId?: number) =>
     apiClient
       .get("/inventory/materials/type-options", { params: sectionId ? { sectionId } : {} })
       .then((r) => r.data.data as { builtIn: MaterialType[]; custom: string[] }),
   getUsableReferenceStandards: () =>
     apiClient.get("/inventory/materials/usable-reference-standards").then((r) => r.data.data),
-  getForPrint: () => apiClient.get("/inventory/materials/print").then((r) => r.data.data),
+  // Without includeHeld the server lists only the lots that may be used.
+  getForPrint: (includeHeld = false) =>
+    apiClient.get("/inventory/materials/print", includeHeld ? { params: { includeHeld } } : undefined).then((r) => r.data.data),
   getDefaultUnit: (materialType: string) =>
     apiClient.get("/inventory/materials/default-unit", { params: { materialType } }).then((r) => r.data.data.unit),
   create: (payload: SaveMaterialPayload) => apiClient.post("/inventory/materials", payload).then((r) => r.data.data),
-  update: (id: number, payload: SaveMaterialPayload, version?: number) => apiClient.put(`/inventory/materials/${id}`, payload, ifMatch(version)).then((r) => r.data.data),
+  update: (id: number, payload: SaveMaterialPayload, version: number | undefined, reason: string) =>
+    apiClient.put(`/inventory/materials/${id}`, payload, withChangeReason(version, reason)).then((r) => r.data.data),
 
   // Release gate for lots in categories that need approval before use. The server refuses the
   // lot's receiver and requires a comment to reject; the signature is the password.
-  release: (id: number, payload: { password: string; approved: boolean; comment: string | null }) =>
-    apiClient.post(`/materials/${id}/release`, payload).then((r) => r.data.data),
+  // version: of the lot whose facts the signer was shown; the server refuses a newer record (409).
+  release: (id: number, payload: { password: string; approved: boolean; comment: string | null }, version: number | undefined) =>
+    apiClient.post(`/materials/${id}/release`, payload, ifMatch(version)).then((r) => r.data.data),
 
   // ---- Lot Documents ----
   getDocuments: (materialId: number) =>

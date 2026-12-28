@@ -42,14 +42,22 @@ const renderDialog = (onSuccess = vi.fn(), onClose = vi.fn()) =>
     </PinnedLightTheme>
   );
 
-const continueButton = () => screen.getByRole("button", { name: "Continue to sign" }) as HTMLButtonElement;
+const continueButton = () => screen.getByRole("button", { name: /^(Choose a decision|Continue to (approve|reject))$/ }) as HTMLButtonElement;
 
 describe("MaterialReleaseDialog", () => {
   it("needs a comment to reject, but not to approve", async () => {
     renderDialog();
+    // Nothing is chosen for the signer.
+    expect(screen.getAllByRole("radio").map((r) => (r as HTMLInputElement).checked)).toEqual([false, false]);
+    expect(continueButton().textContent).toBe("Choose a decision");
+    expect(continueButton().disabled).toBe(true);
+
+    await userEvent.click(screen.getByLabelText("Approve"));
+    expect(continueButton().textContent).toBe("Continue to approve");
     expect(continueButton().disabled).toBe(false);
 
     await userEvent.click(screen.getByLabelText("Reject"));
+    expect(continueButton().textContent).toBe("Continue to reject");
     expect(continueButton().disabled).toBe(true);
 
     await userEvent.type(screen.getByLabelText(/^Comment/), "Seal was broken");
@@ -62,6 +70,7 @@ describe("MaterialReleaseDialog", () => {
     const onClose = vi.fn();
     renderDialog(onSuccess, onClose);
 
+    await userEvent.click(screen.getByLabelText("Approve"));
     await userEvent.click(continueButton());
     const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve material lot release$/ });
     expect(dialog.textContent).toContain("I approve the release of this record for its intended use.");
@@ -73,7 +82,7 @@ describe("MaterialReleaseDialog", () => {
     await userEvent.type(screen.getByLabelText(/Password/), "secret");
     await userEvent.click(screen.getByRole("button", { name: "Sign and approve" }));
 
-    await waitFor(() => expect(MaterialService.release).toHaveBeenCalledWith(12, { password: "secret", approved: true, comment: null }));
+    await waitFor(() => expect(MaterialService.release).toHaveBeenCalledWith(12, { password: "secret", approved: true, comment: null }, undefined));
     expect(onSuccess).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
@@ -98,7 +107,7 @@ describe("MaterialReleaseDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Sign and reject" }));
 
     expect(await screen.findByText("The person who received this lot can't release it.")).toBeTruthy();
-    expect(MaterialService.release).toHaveBeenCalledWith(12, { password: "secret", approved: false, comment: "Seal was broken" });
+    expect(MaterialService.release).toHaveBeenCalledWith(12, { password: "secret", approved: false, comment: "Seal was broken" }, undefined);
     expect(onSuccess).not.toHaveBeenCalled();
   });
 });

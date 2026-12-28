@@ -74,9 +74,17 @@ async function pick(user: User, combo: RegExp | string, option: RegExp | string)
   await user.click(await screen.findByRole("option", { name: option }));
 }
 
-async function save(user: User) {
+// Editing a received lot asks for a reason on the review step (W5-3.7a).
+// An edit can only be saved once something differs; the manufacturer is on the first step.
+const correct = async (user: User) => user.type(screen.getByRole("textbox", { name: /Manufacturer/ }), " Ltd");
+
+const giveReason = async (user: User) =>
+  user.type(await within(dialog()).findByRole("textbox", { name: /Reason for change/ }), "Supplier correction");
+
+async function save(user: User, editing = false) {
   await next(user);
-  const button = await within(dialog()).findByRole("button", { name: /^Save$/ });
+  if (editing) await giveReason(user);
+  const button = await within(dialog()).findByRole("button", { name: /^Save( changes)?$/ });
   await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
   await user.click(button);
 }
@@ -205,7 +213,7 @@ describe("MaterialWizard Other material receipt", () => {
     await next(user);
 
     expect(await screen.findByText("Supplement lots need an expiry date.")).toBeTruthy();
-    expect(within(dialog()).queryByRole("button", { name: /^Save$/ })).toBeNull();
+    expect(within(dialog()).queryByRole("button", { name: /^Save( changes)?$/ })).toBeNull();
     expect(MaterialService.create).not.toHaveBeenCalled();
   }, 30000);
 });
@@ -232,9 +240,10 @@ describe("MaterialWizard editing a lot received before categories", () => {
     const props = renderWizard({ editingItem: legacyItem });
     await screen.findByRole("dialog");
     await waitFor(() => expect(MaterialService.getTypeOptions).toHaveBeenCalled());
+    await correct(user);
     await next(user);
     await next(user);
-    await save(user);
+    await save(user, true);
 
     await waitFor(() => expect(MaterialService.update).toHaveBeenCalledTimes(1));
     const [id, payload, version] = vi.mocked(MaterialService.update).mock.calls[0];
@@ -245,15 +254,74 @@ describe("MaterialWizard editing a lot received before categories", () => {
     expect(props.onClose).toHaveBeenCalled();
   }, 20000);
 
+  it("asks for a reason before an edit is saved, and keeps the input when the server refuses [FS-INV-012]", async () => {
+    const user = userEvent.setup();
+    const released: MaterialItem = { ...legacyItem, approvalStatus: "Approved" };
+    vi.mocked(MaterialService.update).mockRejectedValue({ response: { status: 409, data: { message: "Lot is locked for stocktake." } } });
+    const props = renderWizard({ editingItem: released });
+    await screen.findByRole("dialog");
+    await waitFor(() => expect(MaterialService.getTypeOptions).toHaveBeenCalled());
+    await correct(user);
+    await next(user);
+    await next(user);
+    await next(user);
+    expect(
+      await within(dialog()).findByText(
+        "This lot is released. The release stays valid; your change and reason are kept in the audit trail."
+      )
+    ).toBeTruthy();
+
+    const saveButton = await within(dialog()).findByRole("button", { name: /^Save( changes)?$/ });
+    await waitFor(() => expect((saveButton as HTMLButtonElement).disabled).toBe(false));
+    await user.click(saveButton);
+    expect(await within(dialog()).findAllByText("Enter a reason for the change.")).not.toHaveLength(0);
+    expect(MaterialService.update).not.toHaveBeenCalled();
+
+    await giveReason(user);
+    await user.click(await within(dialog()).findByRole("button", { name: /^Save( changes)?$/ }));
+    await waitFor(() => expect(MaterialService.update).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(MaterialService.update).mock.calls[0][3]).toBe("Supplier correction");
+    expect((within(dialog()).getByRole("textbox", { name: /Reason for change/ }) as HTMLInputElement).value).toBe(
+      "Supplier correction"
+    );
+    expect(props.onClose).not.toHaveBeenCalled();
+  }, 30000);
+
+  it("keeps the reason with the saved draft, so it comes back after a refused save [FS-INV-012]", async () => {
+    const user = userEvent.setup();
+    vi.mocked(MaterialService.update).mockRejectedValue({ response: { status: 400, data: { message: "Refused." } } });
+    renderWizard({ editingItem: legacyItem });
+    await screen.findByRole("dialog");
+    await waitFor(() => expect(MaterialService.getTypeOptions).toHaveBeenCalled());
+    await correct(user);
+    await next(user);
+    await next(user);
+    await save(user, true);
+    await waitFor(() => expect(MaterialService.update).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 600));
+    cleanup();
+
+    renderWizard({ editingItem: legacyItem });
+    const notice = await screen.findByRole("region", { name: "Unsaved entry found" });
+    await user.click(within(notice).getByRole("button", { name: "Restore entry" }));
+    await next(user);
+    await next(user);
+    await next(user);
+    expect((await within(dialog()).findByRole("textbox", { name: /Reason for change/ }) as HTMLInputElement).value).toBe(
+      "Supplier correction"
+    );
+  }, 30000);
+
   it("keeps the custom type of an old Other lot when saving", async () => {
     const user = userEvent.setup();
     renderWizard({ editingItem: EDITED_LOTS.oldOtherCustomType });
     await screen.findByRole("dialog");
     await waitFor(() => expect(MaterialService.getTypeOptions).toHaveBeenCalled());
     expect((screen.getByLabelText(/Material Type/) as HTMLInputElement).value).toBe("Culture Collection Media");
+    await correct(user);
     await next(user);
     await next(user);
-    await save(user);
+    await save(user, true);
 
     await waitFor(() => expect(MaterialService.update).toHaveBeenCalledTimes(1));
     expect(vi.mocked(MaterialService.update).mock.calls[0][1]).toMatchObject({
@@ -331,9 +399,10 @@ describe("MaterialWizard lyophilized microorganism receipt", () => {
     await screen.findByRole("dialog");
     await waitFor(() => expect(MaterialService.getTypeOptions).toHaveBeenCalled());
     expect((screen.getByLabelText(/Material Name/) as HTMLInputElement).disabled).toBe(false);
+    await correct(user);
     await next(user);
     await next(user);
-    await save(user);
+    await save(user, true);
 
     await waitFor(() => expect(MaterialService.update).toHaveBeenCalledTimes(1));
     expect(vi.mocked(MaterialService.update).mock.calls[0][1]).toMatchObject({
@@ -395,14 +464,14 @@ describe("MaterialWizard review", () => {
 
     const review = within(dialog());
     expect(await review.findByText("2.5 Liter")).toBeTruthy();
-    expect(review.getByText("02/11/2026")).toBeTruthy();
-    expect(review.getByText("31/05/2029")).toBeTruthy();
+    expect(review.getByText("02 Nov 2026")).toBeTruthy();
+    expect(review.getByText("31 May 2029")).toBeTruthy();
     expect(review.getByText("Acetone AR")).toBeTruthy();
     // Receiving and expiry are calendar dates, not instants: no time zone is shown for them.
     expect(review.queryByText(/UTC|GMT/)).toBeNull();
     expect(MaterialService.create).not.toHaveBeenCalled();
 
-    await user.click(review.getByRole("button", { name: /^Save$/ }));
+    await user.click(review.getByRole("button", { name: /^Save( changes)?$/ }));
     await waitFor(() => expect(MaterialService.create).toHaveBeenCalledTimes(1));
     expect(props.onSuccess).toHaveBeenCalledWith("Material added to stock as STK-91.", {
       id: 91,
@@ -439,7 +508,7 @@ describe("MaterialWizard documents", () => {
     expect(screen.getByText(/uploaded from the lot's details and documents/)).toBeTruthy();
     expect(screen.queryByLabelText(/file/i)).toBeNull();
     await next(user);
-    await user.click(within(dialog()).getByRole("button", { name: /^Save$/ }));
+    await user.click(within(dialog()).getByRole("button", { name: /^Save( changes)?$/ }));
     await waitFor(() => expect(MaterialService.create).toHaveBeenCalledTimes(1));
     expect(Object.keys(MaterialService)).not.toContain("uploadDocument");
   }, 40000);
@@ -474,13 +543,13 @@ describe("MaterialWizard when lists fail to load", () => {
     const props = renderWizard({ editingItem: legacyItem });
     await screen.findByRole("dialog");
     await waitFor(() => expect(MaterialService.getTypeOptions).toHaveBeenCalled());
+    await correct(user);
     await next(user);
     await next(user);
-    await save(user);
+    await save(user, true);
 
-    await screen.findByRole("alert");
-    await user.click(screen.getByRole("button", { name: "Review and save again" }));
-    const saveButton = await within(dialog()).findByRole("button", { name: /^Save$/ });
+    await user.click(await screen.findByRole("button", { name: "Review and save again" }, { timeout: 4000 }));
+    const saveButton = await within(dialog()).findByRole("button", { name: /^Save( changes)?$/ });
     await user.click(saveButton);
 
     await waitFor(() => expect(MaterialService.update).toHaveBeenCalledTimes(2));
@@ -488,4 +557,43 @@ describe("MaterialWizard when lists fail to load", () => {
     expect(vi.mocked(MaterialService.update).mock.calls[1][2]).toBe(8);
     expect(props.onSuccess).toHaveBeenCalledWith("Material stock updated successfully.");
   }, 20000);
+});
+
+describe("MaterialWizard edit review", () => {
+  it("lists only what changes, folds the rest away and saves only when something changed [FS-INV-012]", async () => {
+    const user = userEvent.setup();
+    vi.mocked(MaterialService.getTypeOptions).mockResolvedValue({ builtIn: ["DehydratedMedia", "Other"], custom: [] });
+    renderWizard({ editingItem: EDITED_LOTS.legacySupplement });
+    await screen.findByRole("dialog");
+    await waitFor(() => expect(MaterialService.getTypeOptions).toHaveBeenCalled());
+    await next(user);
+    await next(user);
+    await next(user);
+    const saveButton = () => within(dialog()).getByRole("button", { name: "Save changes" }) as HTMLButtonElement;
+
+    expect(await within(dialog()).findByText("Changes to be saved (0)")).toBeTruthy();
+    expect(within(dialog()).getByText("Nothing has changed, so there is nothing to save.")).toBeTruthy();
+    expect(saveButton().disabled).toBe(true);
+    expect(within(dialog()).getByRole("button", { name: "Cancel" })).toBeTruthy();
+
+    await user.click(within(dialog()).getByRole("button", { name: "Back" }));
+    await user.click(within(dialog()).getByRole("button", { name: "Back" }));
+    await user.click(within(dialog()).getByRole("button", { name: "Back" }));
+    await correct(user);
+    await next(user);
+    await next(user);
+    await next(user);
+
+    expect(await within(dialog()).findByText("Changes to be saved (1)")).toBeTruthy();
+    const table = within(dialog()).getByRole("table", { name: "Changed fields" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Field", "Before", "After"]);
+    expect(within(table).getAllByRole("row")[1].textContent).toBe("Manufacturer—Ltd");
+    expect(saveButton().disabled).toBe(false);
+
+    const toggle = within(dialog()).getByRole("button", { name: /^Show unchanged fields \(\d+\)$/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(within(dialog()).queryByRole("button", { name: "Edit" })).toBeNull();
+    await user.click(toggle);
+    expect(within(dialog()).getAllByRole("button", { name: "Edit" })).toHaveLength(3);
+  }, 30000);
 });

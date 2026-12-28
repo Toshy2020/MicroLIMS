@@ -109,7 +109,7 @@ public class MaterialStockIdTests
         var lot = await service.CreateAsync(request, userId);
         var before = lot.StockId;
 
-        await service.UpdateAsync(lot.Id, request with { Location = "Shelf 9", BatchNumber = "A2" }, userId);
+        await service.UpdateAsync(lot.Id, request with { Location = "Shelf 9", BatchNumber = "A2" }, userId, "Correct storage location and batch");
 
         var reloaded = await db.Materials.AsNoTracking().SingleAsync(m => m.Id == lot.Id);
         Assert.Equal("Shelf 9", reloaded.Location);

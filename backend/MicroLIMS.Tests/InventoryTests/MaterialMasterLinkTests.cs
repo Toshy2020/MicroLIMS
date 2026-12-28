@@ -185,7 +185,7 @@ public class MaterialMasterLinkTests
         db.Materials.Add(legacy);
         await db.SaveChangesAsync();
 
-        await svc.UpdateAsync(legacy.Id, Req(MaterialType.Chemical, materialName: "Legacy Chem Renamed"), fpUserId);
+        await svc.UpdateAsync(legacy.Id, Req(MaterialType.Chemical, materialName: "Legacy Chem Renamed"), fpUserId, "Rename legacy unlinked lot");
 
         var reloaded = await db.Materials.FindAsync(legacy.Id);
         Assert.Null(reloaded!.MaterialMasterEntryId);
@@ -202,7 +202,7 @@ public class MaterialMasterLinkTests
         var lot = await svc.CreateAsync(Req(MaterialType.Chemical, entry.Id), fpUserId);
         await masterSvc.SetActiveAsync(entry.Id, false, fpUserId);
 
-        await svc.UpdateAsync(lot.Id, Req(MaterialType.Chemical, entry.Id, materialName: "Doesn't matter"), fpUserId);
+        await svc.UpdateAsync(lot.Id, Req(MaterialType.Chemical, entry.Id, materialName: "Doesn't matter"), fpUserId, "Save linked lot with inactive entry");
 
         var reloaded = await db.Materials.FindAsync(lot.Id);
         Assert.Equal(entry.Id, reloaded!.MaterialMasterEntryId);

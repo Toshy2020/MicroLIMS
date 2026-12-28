@@ -6,7 +6,7 @@ import { Ltr } from "./Ltr";
 import { Link as RouterLink } from "react-router-dom";
 import { groupLabel, groupPath, NavTrail } from "../routes/navigation";
 import type { MenuGroup } from "../routes/menuConfig";
-import { useBreadcrumbStandalone, usePageBreadcrumb } from "./breadcrumbContext";
+import { useBreadcrumbOwnTrail, useBreadcrumbStandalone, usePageBreadcrumb } from "./breadcrumbContext";
 import { useTranslation } from "../i18n";
 import { useMenuText } from "../routes/menuText";
 
@@ -33,6 +33,7 @@ export function AppBreadcrumbs({ trail, groups }: { trail: NavTrail | null; grou
   const pageLabel = usePageBreadcrumb();
   const standalone = useBreadcrumbStandalone();
   const effectiveTrail = standalone ? null : trail;
+  const ownTrail = useBreadcrumbOwnTrail();
   // Same parts as the trail, most specific first; a label still loading is left out.
   const loadedLabel = typeof pageLabel === "string" ? pageLabel : null;
   const trailLabel = effectiveTrail ? menu.label(effectiveTrail.item.label) : undefined;
@@ -43,7 +44,7 @@ export function AppBreadcrumbs({ trail, groups }: { trail: NavTrail | null; grou
     document.title = title;
   }, [title]);
 
-  if (!effectiveTrail && pageLabel === undefined) return null;
+  if (ownTrail || (!effectiveTrail && pageLabel === undefined)) return null;
 
   const crumbSx = { fontSize: 13, lineHeight: 1.5 };
   const pageCrumb = pageLabel === undefined ? null : (

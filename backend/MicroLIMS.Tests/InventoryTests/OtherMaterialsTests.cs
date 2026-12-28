@@ -309,7 +309,7 @@ public class OtherMaterialsTests
         await w.Db.SaveChangesAsync();
         var lots = TestServiceFactory.Material(w.Db);
 
-        await lots.UpdateAsync(legacy.Id, Receive(entry.Id, NextYear, MaterialUnit.Milliliter, type: MaterialType.Supplement) with { Location = "Fridge 2", QuantityReceived = 5m }, w.ReceiverId);
+        await lots.UpdateAsync(legacy.Id, Receive(entry.Id, NextYear, MaterialUnit.Milliliter, type: MaterialType.Supplement) with { Location = "Fridge 2", QuantityReceived = 5m }, w.ReceiverId, "Correct storage location");
 
         var reloaded = await w.Db.Materials.AsNoTracking().SingleAsync();
         Assert.Equal(MaterialType.Supplement, reloaded.MaterialType);

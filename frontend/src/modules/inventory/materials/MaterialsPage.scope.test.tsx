@@ -86,7 +86,8 @@ const ROWS: MaterialItem[] = [
     quantityRemaining: 5,
     unit: "Gram",
     minimumStockLevel: null,
-    status: "InStock"
+    status: "InStock",
+    useStatus: "ReadyToUse"
   },
   {
     id: 2,
@@ -107,7 +108,8 @@ const ROWS: MaterialItem[] = [
     quantityRemaining: 10,
     unit: "Liter",
     minimumStockLevel: null,
-    status: "InStock"
+    status: "InStock",
+    useStatus: "ReadyToUse"
   }
 ];
 
@@ -170,6 +172,12 @@ afterEach(() => {
   resetUiStateCache();
 });
 
+// The chooser beside the title is what says whose stock is shown.
+const labValue = () => {
+  const heading = screen.getByRole("heading", { level: 1, hidden: true });
+  return within(heading.parentElement as HTMLElement).getByRole("combobox", { hidden: true }).textContent ?? "";
+};
+
 describe("MaterialsPage visible scope safety", () => {
   it("shows unavailable scope notice for unknown ?lab= and fetches zero rows; Open <lab> switches and fetches (items 9, 21)", async () => {
     const user = userEvent.setup();
@@ -213,10 +221,10 @@ describe("MaterialsPage visible scope safety", () => {
 
     renderAt("/?lab=MICRO");
 
-    expect(await screen.findByText(/Laboratory:\s*Microbiology Unit A/i)).toBeTruthy();
+    await waitFor(() => expect(labValue()).toContain("Microbiology Unit A"));
     await waitFor(() => expect(within(registerTable()).getByText("Agar Micro")).toBeTruthy());
     expect(within(registerTable()).queryByText("Acetonitrile FP")).toBeNull();
-    const totalTile = screen.getByRole("button", { name: /total/i });
+    const totalTile = screen.getByRole("button", { name: /all lots/i });
     expect(totalTile.textContent).toContain("1");
   });
 
@@ -274,7 +282,7 @@ describe("MaterialsPage visible scope safety", () => {
     await user.click(screen.getByRole("button", { name: /^cancel$/i }));
     await waitFor(() => expect(screen.queryByRole("alertdialog", { name: /discard/i })).toBeNull());
     expect((screen.getByRole("textbox", { name: /manufacturer/i }) as HTMLInputElement).value).toBe("Dirty Mfg");
-    expect(screen.getByText(/Laboratory:\s*Physicochemical Unit B/i)).toBeTruthy();
+    expect(labValue()).toContain("Physicochemical Unit B");
 
     await act(async () => {
       await router.navigate("/?lab=NOPE");
@@ -306,10 +314,10 @@ describe("MaterialsPage visible scope safety", () => {
     expect(screen.getAllByRole("button", { name: /add to stock/i }).every((b) => b.hasAttribute("disabled"))).toBe(true);
   });
 
-  it("handles in-place ?lab= switch with MaterialReleaseDialog and MaterialLotDetailsDialog input (r2 item 3)", async () => {
+  it("handles in-place ?lab= switch with MaterialReleaseDialog input (r2 item 3)", async () => {
     const user = userEvent.setup();
     seedAuth([PERMISSIONS.MATERIALS_MANAGE, PERMISSIONS.MATERIALS_RELEASE]);
-    const pendingLot: MaterialItem = { ...ROWS[0], approvalStatus: "PendingReview" };
+    const pendingLot: MaterialItem = { ...ROWS[0], approvalStatus: "PendingReview", useStatus: "WaitingForRelease" };
     vi.mocked(laboratorySectionService.getMySections).mockResolvedValue([MICRO, FP]);
     vi.mocked(getMySections).mockResolvedValue([MICRO, FP]);
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([MICRO, FP]);
@@ -332,7 +340,7 @@ describe("MaterialsPage visible scope safety", () => {
     await user.click(screen.getByRole("button", { name: /^cancel$/i }));
     await waitFor(() => expect(screen.queryByRole("alertdialog", { name: /discard/i })).toBeNull());
     expect((screen.getByRole("textbox", { name: /comment/i }) as HTMLInputElement).value).toBe("Hold for COA");
-    expect(screen.getByText(/Laboratory:\s*Microbiology Unit A/i)).toBeTruthy();
+    expect(labValue()).toContain("Microbiology Unit A");
 
     // Confirm closes release dialog and commits FP
     await act(async () => {
@@ -341,18 +349,6 @@ describe("MaterialsPage visible scope safety", () => {
     expect(await screen.findByRole("alertdialog", { name: /discard/i })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /discard changes/i }));
     await waitFor(() => expect(within(registerTable()).getByText("Acetonitrile FP")).toBeTruthy());
-
-    // MaterialLotDetailsDialog: clean closes, dirty upload asks
-    await user.click(within(registerTable()).getByText("Acetonitrile FP"));
-    await user.click(await screen.findByRole("button", { name: /upload/i }));
-    const fileInput = document.getElementById("doc-file-input") as HTMLInputElement;
-    await user.upload(fileInput, new File(["pdf"], "lot-coa.pdf", { type: "application/pdf" }));
-    await act(async () => {
-      await router.navigate("/?lab=NOPE");
-    });
-    expect(await screen.findByRole("alertdialog", { name: /discard/i })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /^cancel$/i }));
-    expect(screen.getByText("lot-coa.pdf")).toBeTruthy();
   });
 
   it("keeps Add to Stock enabled after a failed non-403 initial list load (r2 item 5)", async () => {
@@ -364,5 +360,23 @@ describe("MaterialsPage visible scope safety", () => {
     renderAt("/?lab=MICRO");
     await waitFor(() => expect(MaterialService.getAll).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByRole("button", { name: /add to stock/i }).hasAttribute("disabled")).toBe(false));
+  });
+
+  it("a failed list load says so with Retry, not an endless skeleton and not an empty list", async () => {
+    const user = userEvent.setup();
+    vi.mocked(laboratorySectionService.getMySections).mockResolvedValue([MICRO]);
+    vi.mocked(getMySections).mockResolvedValue([MICRO]);
+    vi.mocked(laboratorySectionService.getSections).mockResolvedValue([MICRO]);
+    vi.mocked(MaterialService.getAll).mockRejectedValueOnce(new Error("500")).mockResolvedValue([ROWS[0]]);
+
+    renderAt("/?lab=MICRO");
+    expect((await screen.findByRole("alert")).textContent).toContain("Failed to load materials stock.");
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByText("No materials in stock")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^All lots/ })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(within(registerTable()).getByText("Agar Micro")).toBeTruthy());
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

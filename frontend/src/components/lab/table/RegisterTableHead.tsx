@@ -20,7 +20,7 @@ export interface RegisterTableHeadProps<T> {
     page?(count: number, allSelected: boolean): string;
   };
   leadingCell?: { label: string; render(row: T): ReactNode };
-  trailingCell?: { label: string; render(row: T): ReactNode };
+  trailingCell?: { label: string; render(row: T): ReactNode; align?: "left" };
   hasRowActions: boolean;
   sort: RegisterSort | null;
   isColumnSortable: (col: RegisterColumn<T>) => boolean;
@@ -106,7 +106,7 @@ export function RegisterTableHead<T>({
           );
         })}
         {trailingCell && (
-          <TableCell align="center" sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
+          <TableCell align={trailingCell.align ?? "center"} sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
             {trailingCell.label}
           </TableCell>
         )}

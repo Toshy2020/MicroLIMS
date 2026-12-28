@@ -3,7 +3,7 @@ import { evidenceRoute } from "./evidenceRoute";
 
 it.each<[string, string | null]>([
   ["equipment", null],
-  ["material", "/inventory/materials?materialId=17"],
+  ["material", "/inventory/materials/17"],
   ["media", "/media/17/report"],
   ["solutionPreparation", "/preparation/17"],
   ["oosInvestigation", "/oos-tracking/17"],

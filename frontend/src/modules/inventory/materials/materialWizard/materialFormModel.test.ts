@@ -11,7 +11,6 @@ import {
   MATERIAL_STRAIN_MESSAGE,
   createEmptyMaterialFormModel,
   firstMaterialError,
-  formatCalendarDate,
   fromMaterial,
   newLotTypesFor,
   toMaterialPayload,
@@ -161,10 +160,5 @@ describe("validation messages (the old save handler's, split by step)", () => {
 describe("helpers", () => {
   it("offers what the server lists plus the Other path, never legacy types", () => {
     expect(newLotTypesFor({ builtIn: ["DehydratedMedia", "Supplement", "Chemical"] })).toEqual(["DehydratedMedia", "Chemical", "Other"]);
-  });
-
-  it("shows a calendar date as the date fields do", () => {
-    expect(formatCalendarDate("2026-11-02")).toBe("02/11/2026");
-    expect(formatCalendarDate("")).toBe("");
   });
 });

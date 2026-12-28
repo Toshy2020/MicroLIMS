@@ -44,10 +44,12 @@ const stepper = (user: ReturnType<typeof userEvent.setup>) => ({
   }
 });
 
-async function reviewAndSave(user: ReturnType<typeof userEvent.setup>) {
+async function reviewAndSave(user: ReturnType<typeof userEvent.setup>, reason?: string) {
   const dialog = screen.getByRole("dialog");
   await user.click(within(dialog).getByRole("button", { name: /^Next$/ }));
-  const save = await within(dialog).findByRole("button", { name: /^Save$/ });
+  // Changed in W5-3.7a: every edit of a received lot asks for a reason on the review step.
+  if (reason) await user.type(await within(dialog).findByRole("textbox", { name: /Reason for change/ }), reason);
+  const save = await within(dialog).findByRole("button", { name: reason ? /^Save changes$/ : /^Save$/ });
   await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false));
   await user.click(save);
 }
@@ -89,7 +91,7 @@ describe("material dialog payload characterisation", () => {
       <PinnedLightTheme>
         <AuthProvider>
         <MemoryRouter>
-        <MaterialWizard open onClose={vi.fn()} onSuccess={vi.fn()} editingItem={fixture.editing ?? null} />
+        <MaterialWizard open onClose={vi.fn()} onSuccess={vi.fn()} editingItem={fixture.editing ? { ...fixture.editing, batchNumber: "BEFORE-CORRECTION" } : null} />
         </MemoryRouter>
         </AuthProvider>
       </PinnedLightTheme>
@@ -97,10 +99,10 @@ describe("material dialog payload characterisation", () => {
     await screen.findByRole("dialog");
     await waitFor(() => expect(MaterialService.getTypeOptions).toHaveBeenCalledWith(1), { timeout: 4000 });
     await fillMaterial(user, fixture, stepper(user));
-    await reviewAndSave(user);
+    await reviewAndSave(user, "Supplier correction");
 
     await waitFor(() => expect(MaterialService.update).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(MaterialService.update).mock.calls[0]).toStrictEqual([5, fixture.payload, 4]);
+    expect(vi.mocked(MaterialService.update).mock.calls[0]).toStrictEqual([5, fixture.payload, 4, "Supplier correction"]);
     expect(MaterialService.create).not.toHaveBeenCalled();
   }, 30000);
 });

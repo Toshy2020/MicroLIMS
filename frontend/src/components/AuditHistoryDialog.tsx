@@ -10,7 +10,7 @@ import {
 } from "@mui/material";
 import HistoryIcon from "@mui/icons-material/History";
 import { useTranslation } from "../i18n";
-import { formatDateTimeWithTimeZone } from "../utils/formatDate";
+import { formatUtcDateTime } from "../utils/formatDate";
 import { FloatingDialog } from "./FloatingDialog";
 import { DialogBodySkeleton } from "./DialogBodySkeleton";
 import { EmptyState } from "./lab/EmptyState";
@@ -36,15 +36,17 @@ const ACTION_COLORS: Record<string, "success" | "warning" | "error" | "default">
   Delete: "error"
 };
 
-export function AuditHistoryDialog({
-  open,
-  onClose,
-  entityName,
-  entityId,
-  note
-}: AuditHistoryDialogProps) {
+interface AuditHistoryListProps {
+  entityName: string;
+  entityId: number | string | null;
+  note?: string;
+  // False while the window that holds the list is closed: nothing is read then.
+  active?: boolean;
+}
+
+// The record's audit entries, in a window (AuditHistoryDialog) or on the record's own page.
+export function AuditHistoryList({ entityName, entityId, note, active = true }: AuditHistoryListProps) {
   const { t } = useTranslation();
-  const theme = useTheme();
   const [entries, setEntries] = useState<AuditLogItem[] | null>(null);
   const [loading, setLoading] = useState(false);
   // A failed load used to be stored as an empty list, so the dialog stated
@@ -54,7 +56,7 @@ export function AuditHistoryDialog({
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (open && entityId != null) {
+    if (active && entityId != null) {
       setLoading(true);
       setEntries(null);
       setError(null);
@@ -63,32 +65,12 @@ export function AuditHistoryDialog({
         .catch((err) => setError(getErrorMessage(err, t("components.auditHistoryDialog.loadFailed"))))
         .finally(() => setLoading(false));
     }
-  }, [open, entityName, entityId, reloadKey, t]);
-
-  const friendlyEntity = ENTITY_DISPLAY_NAMES[entityName] ?? entityName;
+  }, [active, entityName, entityId, reloadKey, t]);
 
   return (
-    <FloatingDialog
-      open={open}
-      onClose={onClose}
-      maxWidth="md"
-      titleSx={{ pb: 1.5, bgcolor: theme.custom.status.purple.bg }}
-      title={
-        <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <HistoryIcon sx={{ color: theme.palette.primary.main }} />
-          <Typography component="span" variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
-            {t("components.auditHistoryDialog.title", { entity: friendlyEntity, id: entityId })}
-          </Typography>
-        </Box>
-      }
-      actions={
-        <Button onClick={onClose} color="inherit">
-          {t("actions.close")}
-        </Button>
-      }
-    >
+    <>
       {note && <Typography variant="body2" sx={{ mb: 1.5 }}>{note}</Typography>}
-      {loading ? (
+      {loading || (entries === null && !error) ? (
         <DialogBodySkeleton blocks={5} blockHeight={32} />
       ) : error ? (
         <Alert
@@ -147,9 +129,16 @@ export function AuditHistoryDialog({
                 </Box>
 
                 <Typography component="time" dateTime={entry.timestamp} sx={{ fontSize: 12.5, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
-                  {formatDateTimeWithTimeZone(entry.timestamp)}
+                  {formatUtcDateTime(entry.timestamp)}
                 </Typography>
               </Box>
+
+              {/* Why, when the change was saved with a reason */}
+              {entry.reason && (
+                <Typography variant="body2" sx={{ mb: 1.5, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>
+                  <Box component="span" sx={{ fontWeight: 600 }}>{t("components.auditHistoryDialog.reason")}</Box> {entry.reason}
+                </Typography>
+              )}
 
               {/* Field-level diff */}
               <Box sx={{ mb: 1.5 }}>
@@ -173,6 +162,42 @@ export function AuditHistoryDialog({
           ))}
         </Stack>
       )}
+    </>
+  );
+}
+
+export function AuditHistoryDialog({
+  open,
+  onClose,
+  entityName,
+  entityId,
+  note
+}: AuditHistoryDialogProps) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const friendlyEntity = ENTITY_DISPLAY_NAMES[entityName] ?? entityName;
+
+  return (
+    <FloatingDialog
+      open={open}
+      onClose={onClose}
+      maxWidth="md"
+      titleSx={{ pb: 1.5, bgcolor: theme.custom.status.purple.bg }}
+      title={
+        <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <HistoryIcon sx={{ color: theme.palette.primary.main }} />
+          <Typography component="span" variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
+            {t("components.auditHistoryDialog.title", { entity: friendlyEntity, id: entityId })}
+          </Typography>
+        </Box>
+      }
+      actions={
+        <Button onClick={onClose} color="inherit">
+          {t("actions.close")}
+        </Button>
+      }
+    >
+      <AuditHistoryList entityName={entityName} entityId={entityId} note={note} active={open} />
     </FloatingDialog>
   );
 }

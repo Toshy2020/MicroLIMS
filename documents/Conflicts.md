@@ -1486,3 +1486,14 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Question:** Must the approver of a revision differ from the user who generated the draft?
 - **Decision:** Yes. The approver must differ from the user who generated the current draft; regeneration records the regenerating user, so the original generator may approve a draft that someone else regenerated. The service refuses with `Monitoring.PlanApprovalRequiresDifferentUser`. User decision (G32/G33), 2026-12-18, `docs/ui-modernization/10-execution-plan.md` section 6.
 - **Date:** 2026-12-18
+
+### CONF-254
+- **Area:** INV (Materials Stock, W5-3.7a)
+- **Status:** Decided
+- **What the code did:** `MaterialService.UpdateAsync` accepted edits to released stock lots without a change reason. `MaterialService.GetForPrintAsync` filtered only by `StockStatus.InStock`, so waiting-for-release, rejected, and COA-missing lots appeared unmarked in the stock print list. No single server status combined approval state, expiry, quantity tracking, remaining stock, and COA state.
+- **What the other source says:** Design review `w5-3-7-inventory-design-review.md` (P1, P2, P3, P7, P11) flagged the mismatch between displayed status, print output, `ConsumeAsync`, and unreasoned edits to released lots.
+- **Question:** How should stock lot status, the print list, and editing a released stock lot work?
+- **Decision:** User decisions, 2026-12-26: (1) One server-computed status (`MaterialUseStatus`) everywhere, with missing required COA as its own status (`CertificateMissing`, added by lead so it agrees with `ConsumeAsync`): `Rejected > Expired > UsedUp (when quantity tracked) > WaitingForRelease > CertificateMissing > Low (when quantity tracked and minimum > 0) > ReadyToUse`. (2) Stock print list (`GET api/inventory/materials/print?includeHeld=false`) defaults to `ReadyToUse` and `Low` only; `includeHeld=true` adds `WaitingForRelease`, `Rejected`, and `CertificateMissing` (with every row carrying `UseStatus` so included held lots are marked); `Expired` and `UsedUp` are always excluded. (3) Editing any stock lot (including a released lot) requires a non-empty `X-Change-Reason` header recorded in `AuditLog.Reason`, and the lot's release status, approver, and approval time stay valid without re-release. (4) Dedicated lot page follows in Part B. Part A (server and documents) is built on branch `ui/w5-3-7a-materials`.
+- **Where the one status applies:** the stock register and its tiles and filters, the lot page, the stock print list, the audit traceability chain (material lot and media preparation chains), and the consumption guard agrees with it. The release window shows the facts and offers a decision whenever `ApprovalStatus` is `PendingReview`.
+- **Open:** the report dataset `StockDataset` keeps its own status and approval columns and does not use `MaterialUseStatus`.
+- **Date:** 2026-12-26

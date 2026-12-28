@@ -59,7 +59,10 @@ export interface ConfigWizardProps<M> {
   saveAndNext?:
     | WizardSaveAndNextAction
     | ((model: M) => WizardSaveAndNextAction | null);
-  extraReview?(model: M): ReactNode;
+  extraReview?(model: M, set: (patch: Partial<M>) => void): ReactNode;
+  // Edit only, opt in: the review shows these changes with the unchanged fields folded, and saving
+  // is off while the list is empty. It must list every difference that would be sent.
+  changeReview?(original: M, model: M): { field: string; label: string; before: string; after: string }[];
 }
 
 export interface UsageLoadState {

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Enums;
+using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Helpers;
 
@@ -446,7 +448,7 @@ public class AuditTraceabilityService
     private async Task<AuditTraceabilityResult> BuildMediaChainAsync(int mediaId)
     {
         var media = await _db.Media
-            .Include(m => m.Material)
+            .Include(m => m.Material!.MaterialMasterEntry!.MaterialCategory)
             .Include(m => m.AutoclaveEquipment)
             .FirstOrDefaultAsync(m => m.Id == mediaId);
 
@@ -463,7 +465,7 @@ public class AuditTraceabilityService
                 "Material",
                 media.Material.BatchNumber,
                 media.Material.MaterialName,
-                media.Material.StatusAt(_time.GetUtcNow().UtcDateTime).ToString(),
+                await UseStatusAsync(media.Material),
                 $"Source powder/material: {media.Material.MaterialName}",
                 media.Material.Id,
                 "materials",
@@ -501,9 +503,21 @@ public class AuditTraceabilityService
         return new AuditTraceabilityResult("MediaPreparation", media.LotNumber, nodes);
     }
 
+    // The stock lot's one status, the same rule as the register (Material.UseStatusAt).
+    private async Task<string> UseStatusAsync(Material material)
+    {
+        var hasCurrentCoa = await _db.MaterialDocuments.AnyAsync(d => d.MaterialId == material.Id
+            && d.DocumentType == MaterialDocumentType.COA
+            && d.Status == MaterialDocumentStatus.Current);
+        var facts = MaterialStockFacts.For(material.MaterialType, material.MaterialMasterEntry?.MaterialCategory, hasCurrentCoa);
+        return material.UseStatusAt(_time.GetUtcNow().UtcDateTime, facts.CoaRequired, facts.HasCurrentCoa, facts.QuantityTracked)
+            .ToString();
+    }
+
     private async Task<AuditTraceabilityResult> BuildMaterialChainAsync(int materialId)
     {
         var material = await _db.Materials
+            .Include(m => m.MaterialMasterEntry!.MaterialCategory)
             .FirstOrDefaultAsync(m => m.Id == materialId);
 
         if (material == null)
@@ -517,7 +531,7 @@ public class AuditTraceabilityService
                 "Material",
                 material.BatchNumber,
                 $"{material.MaterialName} (Lot: {material.BatchNumber})",
-                material.StatusAt(_time.GetUtcNow().UtcDateTime).ToString(),
+                await UseStatusAsync(material),
                 $"Type: {material.MaterialType}, Qty remaining: {material.QuantityRemaining} {material.Unit}",
                 material.Id,
                 "materials",

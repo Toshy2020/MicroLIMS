@@ -8,7 +8,8 @@ import type { MaterialItem } from "../types/materialTypes";
 import { wizardText as tw } from "./wizardText";
 import { StepErrorAlert } from "./StepErrorAlert";
 import type { MaterialLookups } from "./materialLookups";
-import { formatCalendarDate, validateStep, type MaterialFormModel, type MaterialModelContext } from "./materialFormModel";
+import { formatLabCalendarDate } from "../../../../utils/formatDate";
+import { validateStep, type MaterialFormModel, type MaterialModelContext } from "./materialFormModel";
 import { deriveMaterialView } from "./materialSelections";
 
 interface DatesStepProps {
@@ -69,8 +70,8 @@ export function createDatesStep(
     ),
     // Calendar dates, not instants: there is no time zone to show.
     summary: (model) => [
-      { label: tw("wizard.dates.receiving"), value: model.receivingDate ? formatCalendarDate(model.receivingDate) : "—", field: "receivingDate" },
-      { label: tw("wizard.dates.expiry"), value: model.expiryDate ? formatCalendarDate(model.expiryDate) : "—", field: "expiryDate" }
+      { label: tw("wizard.dates.receiving"), value: model.receivingDate ? formatLabCalendarDate(model.receivingDate) : "—", field: "receivingDate" },
+      { label: tw("wizard.dates.expiry"), value: model.expiryDate ? formatLabCalendarDate(model.expiryDate) : "—", field: "expiryDate" }
     ]
   };
 }

@@ -148,7 +148,8 @@ public class EquipmentConfigurationService
                 new Dictionary<string, string> { ["inventoryEquipmentId"] = inventoryEquipmentId.ToString(CultureInfo.InvariantCulture) });
 
         var normalizedCode = inv.Code.Trim().ToLower();
-        var existingMaster = await _db.Equipment.FirstOrDefaultAsync(e => e.Code.ToLower() == normalizedCode);
+        var existingMaster = await _db.Equipment.FirstOrDefaultAsync(e => e.EquipmentInventoryId == inv.Id)
+            ?? await _db.Equipment.FirstOrDefaultAsync(e => e.Code.ToLower() == normalizedCode);
         if (existingMaster != null)
             return EquipmentResponse.From(existingMaster);
 
@@ -170,7 +171,8 @@ public class EquipmentConfigurationService
             Location = inv.Location,
             CalibrationDueDate = inv.CalibrationDueDate,
             SetPointTemperature = type == EquipmentType.Incubator ? 32.5m : null,
-            SectionId = sectionId
+            SectionId = sectionId,
+            EquipmentInventoryId = inv.Id
         };
 
         _db.Equipment.Add(master);

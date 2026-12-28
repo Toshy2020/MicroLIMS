@@ -4334,6 +4334,9 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<int?>("ElectronicSignatureId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("EquipmentInventoryId")
                         .HasColumnType("integer");
 
@@ -4353,6 +4356,8 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("ChangedByUserId");
 
+                    b.HasIndex("ElectronicSignatureId");
+
                     b.HasIndex("EquipmentInventoryId");
 
                     b.HasIndex("EquipmentInventoryId", "ChangedAt");
@@ -4370,6 +4375,9 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.Property<int?>("CalibrationDocumentId")
                         .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("CalibrationNextDue")
+                        .HasColumnType("date");
 
                     b.Property<DateOnly?>("CompletedOn")
                         .HasColumnType("date");
@@ -20958,6 +20966,11 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasForeignKey("ChangedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", "ElectronicSignature")
+                        .WithMany()
+                        .HasForeignKey("ElectronicSignatureId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MicroLIMS.Domain.Entities.EquipmentInventory", "EquipmentInventory")
                         .WithMany()
                         .HasForeignKey("EquipmentInventoryId")
@@ -20965,6 +20978,8 @@ namespace MicroLIMS.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("ChangedByUser");
+
+                    b.Navigation("ElectronicSignature");
 
                     b.Navigation("EquipmentInventory");
                 });

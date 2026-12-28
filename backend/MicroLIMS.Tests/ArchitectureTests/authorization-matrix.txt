@@ -318,15 +318,17 @@ EquipmentDocumentController.GetDocuments(Int32): SectionHead,Analyst
 EquipmentDocumentController.Supersede(Int32, Int32, IFormFile, String): SectionHead
 EquipmentDocumentController.Upload(Int32, IFormFile, EquipmentDocumentType): SectionHead,Analyst
 EquipmentDocumentController.Void(Int32, Int32, VoidEquipmentDocumentRequest): SectionHead
-EquipmentInventoryController.Create(SaveEquipmentInventoryHttpRequest): SectionHead,Analyst
+EquipmentInventoryController.ChangeStatus(Int32, ChangeEquipmentStatusRequest, CancellationToken): SectionHead,Analyst
+EquipmentInventoryController.Create(RegisterEquipmentHttpRequest): SectionHead,Analyst
 EquipmentInventoryController.GetActiveActivities(Int32): SectionHead,Analyst
 EquipmentInventoryController.GetActiveEquipment(): SectionHead,Analyst
 EquipmentInventoryController.GetAll(): SectionHead,Analyst
 EquipmentInventoryController.GetById(Int32): SectionHead,Analyst
+EquipmentInventoryController.GetCalibrations(Int32, CancellationToken): SectionHead,Analyst
 EquipmentInventoryController.GetForPrint(): SectionHead,Analyst
 EquipmentInventoryController.GetHistory(Int32, String, Nullable`1, Nullable`1): SectionHead,Analyst
 EquipmentInventoryController.GetStatusHistory(Int32): SectionHead,Analyst
-EquipmentInventoryController.Update(Int32, SaveEquipmentInventoryHttpRequest): SectionHead,Analyst
+EquipmentInventoryController.Update(Int32, UpdateEquipmentHttpRequest): SectionHead,Analyst
 EquipmentInventoryController.WhereIsIt(String): SectionHead,Analyst
 EquipmentMasterDataController.CreateColumn(CreateChromatographyColumnRequest): SectionHead,Analyst
 EquipmentMasterDataController.CreateEquipment(CreateEquipmentRequest): SystemAdministrator,SectionHead

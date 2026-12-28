@@ -65,7 +65,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: null,
             PmIntervalValue: null,
             PmIntervalUnit: null,
-            LastPmOn: null);
+            LastPmOn: null,
+            Reason: "Plan review");
 
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
             w.Service.SaveScheduleAsync(w.Equipment.Id, reqCal, w.Equipment.Version, UserId));
@@ -77,7 +78,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: null,
             PmIntervalValue: 4,
             PmIntervalUnit: null,
-            LastPmOn: null);
+            LastPmOn: null,
+            Reason: "Plan review");
 
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
             w.Service.SaveScheduleAsync(w.Equipment.Id, reqPm, w.Equipment.Version, UserId));
@@ -89,7 +91,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: null,
             PmIntervalValue: null,
             PmIntervalUnit: null,
-            LastPmOn: null);
+            LastPmOn: null,
+            Reason: "Plan review");
 
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
             w.Service.SaveScheduleAsync(w.Equipment.Id, reqCalUnitOnly, w.Equipment.Version, UserId));
@@ -108,7 +111,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: tomorrow,
             PmIntervalValue: null,
             PmIntervalUnit: null,
-            LastPmOn: null);
+            LastPmOn: null,
+            Reason: "Plan review");
 
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
             w.Service.SaveScheduleAsync(w.Equipment.Id, reqCalFuture, w.Equipment.Version, UserId));
@@ -119,7 +123,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: null,
             PmIntervalValue: 1,
             PmIntervalUnit: IntervalUnit.Months,
-            LastPmOn: tomorrow);
+            LastPmOn: tomorrow,
+            Reason: "Plan review");
 
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
             w.Service.SaveScheduleAsync(w.Equipment.Id, reqPmFuture, w.Equipment.Version, UserId));
@@ -137,7 +142,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: null,
             PmIntervalValue: null,
             PmIntervalUnit: null,
-            LastPmOn: null);
+            LastPmOn: null,
+            Reason: "Plan review");
 
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
             w.Service.SaveScheduleAsync(w.Equipment.Id, req, w.Equipment.Version, UserId));
@@ -148,7 +154,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: null,
             PmIntervalValue: null,
             PmIntervalUnit: null,
-            LastPmOn: null);
+            LastPmOn: null,
+            Reason: "Plan review");
 
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
             w.Service.SaveScheduleAsync(w.Equipment.Id, reqZero, w.Equipment.Version, UserId));
@@ -159,7 +166,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: null,
             PmIntervalValue: null,
             PmIntervalUnit: null,
-            LastPmOn: null);
+            LastPmOn: null,
+            Reason: "Plan review");
 
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
             w.Service.SaveScheduleAsync(w.Equipment.Id, reqMonthsOver60, w.Equipment.Version, UserId));
@@ -178,7 +186,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: baseline,
             PmIntervalValue: 2,
             PmIntervalUnit: IntervalUnit.Weeks,
-            LastPmOn: baseline);
+            LastPmOn: baseline,
+            Reason: "Plan review");
 
         var result = await w.Service.SaveScheduleAsync(w.Equipment.Id, req, w.Equipment.Version, UserId);
 
@@ -242,7 +251,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: new DateOnly(2026, 2, 1), // Changed!
             PmIntervalValue: null,
             PmIntervalUnit: null,
-            LastPmOn: null);
+            LastPmOn: null,
+            Reason: "Plan review");
 
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
             w.Service.SaveScheduleAsync(w.Equipment.Id, reqEdit, w.Equipment.Version, UserId));
@@ -254,7 +264,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: initialBaseline, // Unchanged
             PmIntervalValue: 1,
             PmIntervalUnit: IntervalUnit.Months,
-            LastPmOn: null);
+            LastPmOn: null,
+            Reason: "Plan review");
 
         var result = await w.Service.SaveScheduleAsync(w.Equipment.Id, reqKeep, w.Equipment.Version, UserId);
         Assert.Equal(12, result.CalibrationIntervalValue);
@@ -275,7 +286,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: null,
             PmIntervalValue: null,
             PmIntervalUnit: null,
-            LastPmOn: null);
+            LastPmOn: null,
+            Reason: "Plan review");
 
         // Version mismatch: entity is 5, caller sends 4
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
@@ -293,7 +305,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: null,
             PmIntervalValue: null,
             PmIntervalUnit: null,
-            LastPmOn: null);
+            LastPmOn: null,
+            Reason: "Plan review");
 
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             w.Service.SaveScheduleAsync(w.Equipment.Id, reqCal, w.Equipment.Version, UserId));
@@ -305,7 +318,8 @@ public class EquipmentBaselineServiceTests
             LastCalibratedOn: null,
             PmIntervalValue: 6,
             PmIntervalUnit: IntervalUnit.Years,
-            LastPmOn: null);
+            LastPmOn: null,
+            Reason: "Plan review");
 
         var exPm = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             w.Service.SaveScheduleAsync(w.Equipment.Id, reqPm, w.Equipment.Version, UserId));

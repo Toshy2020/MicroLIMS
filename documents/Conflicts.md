@@ -653,17 +653,17 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **What the code does:** One physical asset has two records, matched only by code text. The incubator check (FS-EQP-012 place 1) reads the configuration record and looks at its calibration due date and set point only; it does not read the register status. The register record carries the status, the calibration plan and the automatic out-of-service scan. The scan changes the register row only. A calibration record updates both due dates, but a manual edit of the register (`EquipmentInventoryService.UpdateAsync`) or of the configuration item (`EquipmentMasterDataService.UpdateEquipmentAsync`) changes only its own record, with no reason for the date. The configured summary shows the configuration date or, if that is empty, the register date. So an incubator can be shown as having a past due date and be out of service in the register while the incubator check still offers it. The HPLC and ICP availability checks read both records. Location: `backend/MicroLIMS.Application/Services/IncubatorEligibilityService.cs` — `GetEligibleIncubatorsAsync`; `backend/MicroLIMS.Application/Services/HplcRunService.cs` — `DetermineUnavailableReasonAsync`; `backend/MicroLIMS.Application/Services/EquipmentPlan/EquipmentWorkService.cs` — `ApplyOverdueAsync`, `RecordCalibrationAsync`; `backend/MicroLIMS.Application/Services/EquipmentConfigurationService.cs` — `GetConfiguredEquipmentSummaryAsync`.
 - **What the other source says:** Decision CONF-003 (`documents/Conflicts.md`): equipment with no calibration due date counts as in calibration. The decision does not say which of the two records holds the due date, or whether an out-of-service register status makes an incubator ineligible. `CLAUDE.md` line 103 says equipment must be within valid calibration status.
 - **Question:** Which record is the single source for calibration due date and service status? Should the incubator check refuse an incubator that is OutOfService or Retired in the register, as the HPLC and ICP checks do? When the configuration date is empty and the register date is set, which one decides?
-- **Decision:** Not decided.
-- **Date:** Not applicable
+- **Decision:** Partly decided by the user 2026-12-28: after registration the calibration due date changes only through a signed calibration, and the register holds it; the configuration item of a registered instrument follows it and cannot be given another date. An overdue instrument cannot go back in service, and a status change is signed. Implemented in W5-3.7b (`EquipmentStatusChangePostgresTests`). Still open: whether the incubator check must refuse an incubator that is OutOfService or Retired in the register.
+- **Date:** 2026-12-28 (part)
 
 ### CONF-127
 - **Area:** INV
-- **Status:** Open
+- **Status:** Resolved
 - **What the code does:** The activity type shown in equipment traceability is decided by text: a step name containing "Pathogen", or a test code starting with "PAT", gives "Pathogen Test"; a step name containing "GPT" gives "GPT"; anything else gives "Media Incubation". The media evaluation incubation has the step name "MediaEvaluation", so it shows as "Media Incubation". The category of idle equipment is decided from the instrument type text and the code prefixes INC, AUT and LAF. The same text rule is written three times. Location: `backend/MicroLIMS.Application/Services/EquipmentInventoryService.cs` — `GetActiveActivitiesForEquipmentInternalAsync` (and the history and where-is-it methods), `ClassifyEquipmentCategory`.
 - **What the other source says:** `CLAUDE.md` line 100 (Rule 3.2): never branch on a test code. `CLAUDE.md` Principle 1: workflow type comes from configuration, not from code text.
 - **Question:** Should the activity type come from the configured workflow type of the test or step instead of the test code prefix and step name text? Should media evaluation incubations be shown as their own type?
-- **Decision:** Not decided.
-- **Date:** Not applicable
+- **Decision:** Resolved with the equipment design approved by the user 2026-12-28: the text rules were removed. The screens show the kind of record (incubation, identity confirmation, media lot, vial batch, run) and the instrument type as registered. `EquipmentUseService` replaces the methods named above.
+- **Date:** 2026-12-28
 
 ### CONF-128
 - **Area:** EQP

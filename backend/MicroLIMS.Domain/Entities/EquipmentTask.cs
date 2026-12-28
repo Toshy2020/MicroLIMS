@@ -29,6 +29,9 @@ public class EquipmentTask : IVersionedEntity
     public int? CalibrationDocumentId { get; set; }
     public EquipmentDocument? CalibrationDocument { get; set; }
 
+    // The due date this calibration gave the instrument, kept as it was signed. Null = not recorded.
+    public DateOnly? CalibrationNextDue { get; set; }
+
     public int? MaintenanceLogEntryId { get; set; }
     public MaintenanceLogEntry? MaintenanceLogEntry { get; set; }
 

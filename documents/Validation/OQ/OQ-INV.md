@@ -6,7 +6,7 @@ Use isolated qualification records and retain evidence under the assigned execut
 
 ## Acceptance criteria on hold
 
-Hold calibration-date and service-status precedence across the equipment master and register (CONF-126) and equipment activity type/category classification (CONF-127).
+Hold calibration-date and service-status precedence across the equipment master and register (CONF-126).
 
 ### OQ-INV-01
 
@@ -68,16 +68,17 @@ Record any failed step on the deviation form and retain the original result.
 
 **ID:** OQ-INV-03
 
-**Requirements:** URS-INV-008, URS-INV-009
+**Requirements:** URS-INV-008, URS-INV-009, URS-INV-010
 
-**Objective:** Verify equipment identity, status history and stale edits.
+**Objective:** Verify equipment identity, signed status changes, use of the instrument and stale edits.
 
 **Preconditions and test data:** Equipment register fixture with code, serial, manufacturer, location, calibration date and section, plus active and retired items and concurrent edit sessions.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
 | 1 | In Equipment register the fixture and challenge a duplicate code and a duplicate manufacturer and serial on a non-retired item. Inspect the saved equipment details. | Duplicate entries are refused and the valid record retains its supplied identity and section fields. | | | |
-| 2 | Edit operational status without a comment and with a stale form, then submit a valid current edit with a comment. | Invalid edits preserve the record. The valid status change appears in history with previous and new states, comment, user and time. | | | |
+| 2 | Change the service status without a reason, with a wrong password and from a stale form. Try to return an instrument with an overdue calibration to service. Then submit a valid change with a reason and the correct password. | The invalid changes preserve the record. The valid change appears in the history with previous and new states, reason, user, time with time zone and the meaning of the signature. | | | |
+| 3 | Open an instrument that holds running incubations, one incubation past its planned end, a stored media lot and a vial batch, and a second instrument of the same type that holds nothing. Search for the media lot. | The first shows only its own contents and states that the removal of the late incubation is not recorded. The second shows nothing in use. The search shows every place of the lot now and earlier. | | | |
 
 **Actual result:**
 

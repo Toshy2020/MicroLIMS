@@ -7,6 +7,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Infrastructure.Storage;
 using MicroLIMS.Application.Abstractions.Storage;
 using MicroLIMS.Persistence.DbContext;
+using MicroLIMS.Tests.Fixtures;
 using Xunit;
 
 namespace MicroLIMS.Tests.InventoryTests;
@@ -85,96 +86,15 @@ public class EquipmentStatusAndDocumentTests
     // =========================================================================
 
     [Fact]
-    [Trait("Requirement", "FS-INV-010")]
-    public async Task StatusChange_InServiceToOutOfService_WithComment_RecordsHistory()
-    {
-        await using var db = NewDb();
-        var eq = await SeedEquipment(db, EquipmentOperationalStatus.InService);
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
-
-        var request = new SaveEquipmentInventoryRequest(
-            eq.InstrumentType, eq.ManufacturerName, eq.SerialNumber, eq.FirmwareVersion,
-            eq.Code, eq.Location, eq.CalibrationDueDate, EquipmentOperationalStatus.OutOfService,
-            StatusChangeComment: "Sent to vendor for annual calibration and preventative maintenance.", SectionId: eq.SectionId);
-
-        await service.UpdateAsync(eq.Id, request, 1);
-
-        var updated = await db.EquipmentInventories.FindAsync(eq.Id);
-        Assert.NotNull(updated);
-        Assert.Equal(EquipmentOperationalStatus.OutOfService, updated.Status);
-
-        var history = await service.GetStatusHistoryAsync(eq.Id, 1);
-        Assert.Single(history);
-        Assert.Equal(EquipmentOperationalStatus.InService, history[0].PreviousStatus);
-        Assert.Equal(EquipmentOperationalStatus.OutOfService, history[0].NewStatus);
-        Assert.Equal("Sent to vendor for annual calibration and preventative maintenance.", history[0].Comment);
-        Assert.Equal("Mohamed Analyst", history[0].ChangedByName);
-    }
-
-    [Fact]
-    public async Task StatusChange_OutOfServiceToInService_WithComment_RecordsSecondHistory()
-    {
-        await using var db = NewDb();
-        var eq = await SeedEquipment(db, EquipmentOperationalStatus.OutOfService);
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
-
-        var request = new SaveEquipmentInventoryRequest(
-            eq.InstrumentType, eq.ManufacturerName, eq.SerialNumber, eq.FirmwareVersion,
-            eq.Code, eq.Location, eq.CalibrationDueDate, EquipmentOperationalStatus.InService,
-            StatusChangeComment: "Calibration completed and verified against certificate CAL-2026-044.", SectionId: eq.SectionId);
-
-        await service.UpdateAsync(eq.Id, request, 1);
-
-        var history = await service.GetStatusHistoryAsync(eq.Id, 1);
-        Assert.Single(history);
-        Assert.Equal(EquipmentOperationalStatus.OutOfService, history[0].PreviousStatus);
-        Assert.Equal(EquipmentOperationalStatus.InService, history[0].NewStatus);
-    }
-
-    [Fact]
-    [Trait("Requirement", "FS-INV-010")]
-    public async Task StatusChange_WithoutComment_ThrowsInvalidOperationException()
-    {
-        await using var db = NewDb();
-        var eq = await SeedEquipment(db, EquipmentOperationalStatus.InService);
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
-
-        var request = new SaveEquipmentInventoryRequest(
-            eq.InstrumentType, eq.ManufacturerName, eq.SerialNumber, eq.FirmwareVersion,
-            eq.Code, eq.Location, eq.CalibrationDueDate, EquipmentOperationalStatus.OutOfService,
-            StatusChangeComment: null, SectionId: eq.SectionId);
-
-        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => service.UpdateAsync(eq.Id, request, 1));
-        Assert.Contains("comment explaining the reason for changing the operational status is required", ex.Message);
-    }
-
-    [Fact]
-    public async Task StatusChange_WithWhitespaceOnlyComment_ThrowsInvalidOperationException()
-    {
-        await using var db = NewDb();
-        var eq = await SeedEquipment(db, EquipmentOperationalStatus.InService);
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
-
-        var request = new SaveEquipmentInventoryRequest(
-            eq.InstrumentType, eq.ManufacturerName, eq.SerialNumber, eq.FirmwareVersion,
-            eq.Code, eq.Location, eq.CalibrationDueDate, EquipmentOperationalStatus.Retired,
-            StatusChangeComment: "    \t  \n  ", SectionId: eq.SectionId);
-
-        var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => service.UpdateAsync(eq.Id, request, 1));
-        Assert.Contains("comment explaining the reason for changing the operational status is required", ex.Message);
-    }
-
-    [Fact]
     public async Task UpdateMetadata_WithoutStatusChange_DoesNotRequireComment_AndDoesNotRecordHistory()
     {
         await using var db = NewDb();
         var eq = await SeedEquipment(db, EquipmentOperationalStatus.InService);
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         var request = new SaveEquipmentInventoryRequest(
             eq.InstrumentType, "Updated Manufacturer", eq.SerialNumber, "v2.0.0",
-            eq.Code, "Updated Room 105", eq.CalibrationDueDate, EquipmentOperationalStatus.InService,
-            StatusChangeComment: null, SectionId: eq.SectionId);
+            eq.Code, "Updated Room 105", SectionId: eq.SectionId);
 
         await service.UpdateAsync(eq.Id, request, 1);
 
@@ -191,7 +111,7 @@ public class EquipmentStatusAndDocumentTests
     public async Task GetStatusHistory_NonExistentEquipment_ThrowsNotFoundException()
     {
         await using var db = NewDb();
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         await Assert.ThrowsAsync<NotFoundException>(() => service.GetStatusHistoryAsync(99999, 1));
     }
@@ -393,7 +313,7 @@ public class EquipmentStatusAndDocumentTests
     {
         await using var db = NewDb();
         var existing = await SeedEquipment(db, EquipmentOperationalStatus.InService, code: "EQ-EXISTING");
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         var reqDup = new SaveEquipmentInventoryRequest(
             "Incubator",
@@ -402,8 +322,6 @@ public class EquipmentStatusAndDocumentTests
             "v1.0.0",
             "EQ-NEW",
             "Lab 2",
-            DateTime.UtcNow.AddMonths(6),
-            EquipmentOperationalStatus.InService,
             SectionId: existing.SectionId);
 
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
@@ -418,8 +336,6 @@ public class EquipmentStatusAndDocumentTests
             "v1.0.0",
             "EQ-DIFF-MAN",
             "Lab 2",
-            DateTime.UtcNow.AddMonths(6),
-            EquipmentOperationalStatus.InService,
             SectionId: existing.SectionId);
         var createdDiff = await service.CreateAsync(reqDiffMan, 1);
         Assert.NotNull(createdDiff);
@@ -432,8 +348,6 @@ public class EquipmentStatusAndDocumentTests
             "v1.0.0",
             "EQ-NO-SERIAL",
             "Lab 2",
-            DateTime.UtcNow.AddMonths(6),
-            EquipmentOperationalStatus.InService,
             SectionId: existing.SectionId);
         var createdEmpty = await service.CreateAsync(reqEmptySerial, 1);
         Assert.NotNull(createdEmpty);
@@ -445,7 +359,7 @@ public class EquipmentStatusAndDocumentTests
     {
         await using var db = NewDb();
         var retired = await SeedEquipment(db, EquipmentOperationalStatus.Retired, code: "EQ-RETIRED");
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         var req = new SaveEquipmentInventoryRequest(
             "Incubator",
@@ -454,8 +368,6 @@ public class EquipmentStatusAndDocumentTests
             "v1.0.0",
             "EQ-REPLACEMENT",
             "Lab 2",
-            DateTime.UtcNow.AddMonths(6),
-            EquipmentOperationalStatus.InService,
             SectionId: retired.SectionId);
 
         var created = await service.CreateAsync(req, 1);
@@ -483,7 +395,7 @@ public class EquipmentStatusAndDocumentTests
         db.EquipmentInventories.Add(eq2);
         await db.SaveChangesAsync();
 
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         // Updating eq2 to eq1's serial should be refused
         var reqDup = new SaveEquipmentInventoryRequest(
@@ -493,8 +405,6 @@ public class EquipmentStatusAndDocumentTests
             eq2.FirmwareVersion,
             eq2.Code,
             eq2.Location,
-            eq2.CalibrationDueDate,
-            eq2.Status,
             SectionId: eq2.SectionId);
 
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
@@ -509,8 +419,6 @@ public class EquipmentStatusAndDocumentTests
             eq1.FirmwareVersion,
             eq1.Code,
             "New Room 204",
-            eq1.CalibrationDueDate,
-            eq1.Status,
             SectionId: eq1.SectionId);
 
         await service.UpdateAsync(eq1.Id, reqSelf, 1);
@@ -523,7 +431,7 @@ public class EquipmentStatusAndDocumentTests
     {
         await using var db = NewDb();
         var existing = await SeedEquipment(db, EquipmentOperationalStatus.InService, code: "LAF-01");
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         var req1 = new SaveEquipmentInventoryRequest(
             "LAF Cabinet",
@@ -532,8 +440,6 @@ public class EquipmentStatusAndDocumentTests
             null,
             existing.Code,
             "Cleanroom 1",
-            null,
-            EquipmentOperationalStatus.InService,
             SectionId: existing.SectionId);
         await service.UpdateAsync(existing.Id, req1, 1);
 
@@ -545,8 +451,6 @@ public class EquipmentStatusAndDocumentTests
             null,
             "LAF-02",
             "Cleanroom 2",
-            null,
-            EquipmentOperationalStatus.InService,
             SectionId: existing.SectionId);
         var created = await service.CreateAsync(req2, 1);
         Assert.NotNull(created);
@@ -560,8 +464,6 @@ public class EquipmentStatusAndDocumentTests
             null,
             "LAF-02",
             "Cleanroom 2",
-            null,
-            EquipmentOperationalStatus.InService,
             SectionId: existing.SectionId);
         await service.UpdateAsync(created.Id, req2Update, 1);
 

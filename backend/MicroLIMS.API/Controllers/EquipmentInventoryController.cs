@@ -9,7 +9,7 @@ using MicroLIMS.Shared.Responses;
 
 namespace MicroLIMS.API.Controllers;
 
-public record SaveEquipmentInventoryHttpRequest(
+public record RegisterEquipmentHttpRequest(
     string InstrumentType,
     string ManufacturerName,
     string? SerialNumber,
@@ -17,8 +17,16 @@ public record SaveEquipmentInventoryHttpRequest(
     string Code,
     string Location,
     DateTime? CalibrationDueDate,
-    EquipmentOperationalStatus Status,
-    string? StatusChangeComment = null,
+    int? SectionId = null);
+
+// No status and no calibration due date: those change only by signature.
+public record UpdateEquipmentHttpRequest(
+    string InstrumentType,
+    string ManufacturerName,
+    string? SerialNumber,
+    string? FirmwareVersion,
+    string Code,
+    string Location,
     int? SectionId = null);
 
 [ApiController]
@@ -27,10 +35,12 @@ public record SaveEquipmentInventoryHttpRequest(
 public class EquipmentInventoryController : ControllerBase
 {
     private readonly EquipmentInventoryService _service;
+    private readonly EquipmentUseService _use;
     private readonly IUserSectionScopeService _scopeService;
 
-    public EquipmentInventoryController(EquipmentInventoryService service, IUserSectionScopeService scopeService)
+    public EquipmentInventoryController(EquipmentInventoryService service, EquipmentUseService use, IUserSectionScopeService scopeService)
     {
+        _use = use;
         _service = service;
         _scopeService = scopeService;
     }
@@ -55,38 +65,47 @@ public class EquipmentInventoryController : ControllerBase
 
     [HttpGet("active")]
     public async Task<IActionResult> GetActiveEquipment() =>
-        Ok(ApiResponse<object>.Ok(await _service.GetActiveEquipmentAsync(await _scopeService.GetReadableSectionIdsAsync(CurrentUserId))));
+        Ok(ApiResponse<object>.Ok(await _use.GetInUseAsync(await _scopeService.GetReadableSectionIdsAsync(CurrentUserId))));
 
     [HttpGet("{id:int}/activities")]
     public async Task<IActionResult> GetActiveActivities(int id)
     {
-        return Ok(ApiResponse<object>.Ok(await _service.GetActiveActivitiesForEquipmentAsync(id, CurrentUserId)));
+        return Ok(ApiResponse<object>.Ok(await _use.GetCurrentAsync(id, CurrentUserId)));
     }
 
     [HttpGet("{id:int}/history")]
-    public async Task<IActionResult> GetHistory(int id, [FromQuery] string? itemCode, [FromQuery] DateTime? fromDate, [FromQuery] DateTime? toDate)
+    public async Task<IActionResult> GetHistory(int id, [FromQuery] string? itemCode, [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate)
     {
-        return Ok(ApiResponse<object>.Ok(await _service.GetHistoricalActivitiesForEquipmentAsync(id, CurrentUserId, itemCode, fromDate, toDate)));
+        return Ok(ApiResponse<object>.Ok(await _use.GetEarlierAsync(id, CurrentUserId, itemCode, fromDate, toDate)));
     }
 
     [HttpGet("where-is-it")]
     public async Task<IActionResult> WhereIsIt([FromQuery] string query) =>
-        Ok(ApiResponse<object>.Ok(await _service.WhereIsItAsync(query, await _scopeService.GetReadableSectionIdsAsync(CurrentUserId))));
+        Ok(ApiResponse<object>.Ok(await _use.WhereIsItAsync(query, await _scopeService.GetReadableSectionIdsAsync(CurrentUserId))));
 
     [HttpPost]
-    public async Task<IActionResult> Create(SaveEquipmentInventoryHttpRequest r) =>
+    public async Task<IActionResult> Create(RegisterEquipmentHttpRequest r) =>
         Ok(ApiResponse<object>.Ok(await _service.CreateAsync(new SaveEquipmentInventoryRequest(
             r.InstrumentType, r.ManufacturerName, r.SerialNumber, r.FirmwareVersion, r.Code, r.Location,
-            r.CalibrationDueDate, r.Status, SectionId: r.SectionId), CurrentUserId)));
+            r.SectionId, r.CalibrationDueDate), CurrentUserId)));
 
     [HttpPut("{id:int}")]
-    public async Task<IActionResult> Update(int id, SaveEquipmentInventoryHttpRequest r)
+    public async Task<IActionResult> Update(int id, UpdateEquipmentHttpRequest r)
     {
         await _service.UpdateAsync(id, new SaveEquipmentInventoryRequest(
             r.InstrumentType, r.ManufacturerName, r.SerialNumber, r.FirmwareVersion, r.Code, r.Location,
-            r.CalibrationDueDate, r.Status, r.StatusChangeComment, r.SectionId), CurrentUserId);
+            r.SectionId), CurrentUserId);
         return Ok(ApiResponse<object>.Ok(new { }));
     }
+
+    [HttpPost("{id:int}/status")]
+    public async Task<IActionResult> ChangeStatus(int id, ChangeEquipmentStatusRequest r, CancellationToken ct) =>
+        Ok(ApiResponse<object>.Ok(await _service.ChangeStatusAsync(
+            id, r, CurrentUserId, HttpContext.Connection.RemoteIpAddress?.ToString(), ct)));
+
+    [HttpGet("{id:int}/calibrations")]
+    public async Task<IActionResult> GetCalibrations(int id, CancellationToken ct) =>
+        Ok(ApiResponse<object>.Ok(await _service.GetCalibrationsAsync(id, CurrentUserId, ct)));
 
     [HttpGet("{id:int}/status-history")]
     public async Task<IActionResult> GetStatusHistory(int id)

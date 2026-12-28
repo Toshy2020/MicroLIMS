@@ -34,6 +34,7 @@ public static class ReportVocabulary
         ["TitrantDueAcknowledged"] = "I acknowledge that this titrant is due for standardization and accept its use for this result.",
         ["BiologicalWasteDestroyed"] = "I confirm that the listed items were destroyed as biological waste.",
         ["CalibrationRecorded"] = "I confirm that this calibration is recorded accurately.",
+        ["EquipmentStatusChanged"] = "I change the service status of this instrument for the reason stated.",
         ["MaintenanceEntryRecorded"] = "I confirm that this logbook entry is accurate.",
         ["MaintenanceEntryVoided"] = "I void this logbook entry.",
         ["MonitoringPlanApproved"] = "I approve this monitoring plan revision.",

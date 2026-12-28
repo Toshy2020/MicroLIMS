@@ -108,9 +108,6 @@ public class EquipmentInventoryLabTests
             FirmwareVersion: null,
             Code: code,
             Location: "Lab",
-            CalibrationDueDate: null,
-            Status: EquipmentOperationalStatus.InService,
-            StatusChangeComment: null,
             SectionId: sectionId);
 
     [Fact]
@@ -118,7 +115,7 @@ public class EquipmentInventoryLabTests
     {
         await using var db = NewDb();
         var (_, _, microUser, _) = SeedBase(db);
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         var request = BuildRequest("INC-NEW-01", sectionId: null);
 
@@ -144,7 +141,7 @@ public class EquipmentInventoryLabTests
 
         var fpAsset = SeedAsset(db, fpSec.Id, "INC-FP-01");
 
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
         var scopeService = new UserSectionScopeService(db);
 
         var microScope = await scopeService.GetReadableSectionIdsAsync(microUser.Id);
@@ -172,7 +169,7 @@ public class EquipmentInventoryLabTests
         var (_, fpSec, microUser, _) = SeedBase(db);
         var fpAsset = SeedAsset(db, fpSec.Id, "INC-FP-02");
 
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.GetByIdAsync(fpAsset.Id, microUser.Id));
         Assert.Equal("This equipment belongs to a laboratory section you are not assigned to.", ex.Message);
@@ -184,7 +181,7 @@ public class EquipmentInventoryLabTests
     {
         await using var db = NewDb();
         var (_, fpSec, microUser, _) = SeedBase(db);
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         var request = BuildRequest("INC-FP-NEW-01", sectionId: fpSec.Id);
 
@@ -206,7 +203,7 @@ public class EquipmentInventoryLabTests
         fpAsset.LastPmOn = new DateOnly(2026, 2, 20);
         await db.SaveChangesAsync();
 
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         var found = await service.GetByIdAsync(fpAsset.Id, adminUser.Id);
         Assert.NotNull(found);
@@ -224,7 +221,7 @@ public class EquipmentInventoryLabTests
     {
         await using var db = NewDb();
         var (microSec, _, microUser, _) = SeedBase(db);
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         var request = BuildRequest("INC-MICRO-02", sectionId: microSec.Id);
         var created = await service.CreateAsync(request, microUser.Id);
@@ -238,7 +235,7 @@ public class EquipmentInventoryLabTests
         await using var db = NewDb();
         var (microSec, _, microUser, _) = SeedBase(db);
         var asset = SeedAsset(db, microSec.Id, "INC-MICRO-03");
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         var request = BuildRequest(asset.Code, sectionId: null);
 
@@ -253,7 +250,7 @@ public class EquipmentInventoryLabTests
         await using var db = NewDb();
         var (_, fpSec, microUser, _) = SeedBase(db);
         var fpAsset = SeedAsset(db, fpSec.Id, "INC-FP-04");
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         var request = BuildRequest(fpAsset.Code, sectionId: fpSec.Id);
 
@@ -268,7 +265,7 @@ public class EquipmentInventoryLabTests
         var (_, _, microUser, adminUser) = SeedBase(db);
         var legacyAsset = SeedAsset(db, sectionId: null, code: "INC-LEGACY-01");
 
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Inventory(db);
 
         var ex = await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.GetByIdAsync(legacyAsset.Id, microUser.Id));
         Assert.Equal("This equipment belongs to a laboratory section you are not assigned to.", ex.Message);
@@ -337,20 +334,20 @@ public class EquipmentInventoryLabTests
         });
         await db.SaveChangesAsync();
 
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Use(db);
         var scopeService = new UserSectionScopeService(db);
 
         var microScope = await scopeService.GetReadableSectionIdsAsync(microUser.Id);
         var microResult = await service.WhereIsItAsync("FP-REF-900", microScope);
-        Assert.Null(microResult.CurrentActivity);
-        Assert.Empty(microResult.History);
+        Assert.Empty(microResult.Now);
+        Assert.Empty(microResult.Earlier);
 
         var fpScope = await scopeService.GetReadableSectionIdsAsync(fpUser.Id);
         var fpResult = await service.WhereIsItAsync("FP-REF-900", fpScope);
-        Assert.Single(fpResult.History);
+        Assert.Single(fpResult.Now);
 
         var adminResult = await service.WhereIsItAsync("FP-REF-900", null);
-        Assert.Single(adminResult.History);
+        Assert.Single(adminResult.Now);
     }
 
     [Fact]
@@ -388,19 +385,19 @@ public class EquipmentInventoryLabTests
         });
         await db.SaveChangesAsync();
 
-        var service = new EquipmentInventoryService(db, new UserSectionScopeService(db));
+        var service = EquipmentServices.Use(db);
         var scopeService = new UserSectionScopeService(db);
 
         var microScope = await scopeService.GetReadableSectionIdsAsync(microUser.Id);
         var microResult = await service.WhereIsItAsync("FP-LOT-951", microScope);
-        Assert.Null(microResult.CurrentActivity);
-        Assert.Empty(microResult.History);
+        Assert.Empty(microResult.Now);
+        Assert.Empty(microResult.Earlier);
 
         var fpScope = await scopeService.GetReadableSectionIdsAsync(fpUser.Id);
         var fpResult = await service.WhereIsItAsync("FP-LOT-951", fpScope);
-        Assert.Single(fpResult.History);
+        Assert.Single(fpResult.Now);
 
         var adminResult = await service.WhereIsItAsync("FP-LOT-951", null);
-        Assert.Single(adminResult.History);
+        Assert.Single(adminResult.Now);
     }
 }

@@ -26,4 +26,8 @@ public class EquipmentStatusHistory
     public int? ChangedByUserId { get; set; }
     public User? ChangedByUser { get; set; }
     public DateTime ChangedAt { get; set; } = DateTime.UtcNow;
+
+    // Null = changed automatically by the system, or recorded before the change was signed.
+    public int? ElectronicSignatureId { get; set; }
+    public ElectronicSignature? ElectronicSignature { get; set; }
 }

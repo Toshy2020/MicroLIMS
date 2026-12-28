@@ -90,7 +90,8 @@ public enum QualityLinkTargetType
     HplcMethod = 17,
     WaterSamplingPoint = 18,
     Room = 19,
-    StabilityProtocol = 20
+    StabilityProtocol = 20,
+    RegisteredInstrument = 21
 }
 
 public enum QualityStepKind

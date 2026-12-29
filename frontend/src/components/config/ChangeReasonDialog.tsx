@@ -13,6 +13,7 @@ export interface ChangeReasonDialogProps {
   error?: string | null;
   minLength?: number;
   maxLength?: number;
+  onDirtyChange?: (dirty: boolean) => void;
   onConfirm: (reason: string) => void | Promise<void>;
   onCancel: () => void;
 }
@@ -33,6 +34,7 @@ export function ChangeReasonDialog({
   error = null,
   minLength = DEFAULT_MIN_LENGTH,
   maxLength = DEFAULT_MAX_LENGTH,
+  onDirtyChange,
   onConfirm,
   onCancel,
 }: ChangeReasonDialogProps) {
@@ -49,6 +51,12 @@ export function ChangeReasonDialog({
       setAttempted(false);
     }
   }, [open]);
+
+  useEffect(() => {
+    onDirtyChange?.(open && reason.trim().length > 0);
+  }, [open, reason, onDirtyChange]);
+
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const trimmed = reason.trim();
   const isTooShort = trimmed.length < minLength;

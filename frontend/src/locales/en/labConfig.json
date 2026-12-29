@@ -2024,6 +2024,7 @@
     "prep": {
       "prepareError": "Could not prepare sample.",
       "loadingPoints": "Loading sampling points...",
+      "testDefsLoadError": "Could not load test definitions.",
       "storageCondition": "Storage Condition *",
       "storageAria": "Storage condition",
       "selectStorage": "Select storage condition",
@@ -2251,7 +2252,8 @@
     "prep": {
       "machinePart": "Machine Part",
       "prepareError": "Could not prepare sample.",
-      "loading": "Loading machine parts..."
+      "loading": "Loading machine parts...",
+      "testDefsLoadError": "Could not load test definitions."
     },
     "pathogen": {
       "ownedByOther": "Owned by another laboratory",

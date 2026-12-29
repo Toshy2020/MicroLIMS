@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { TitrationDefinitionFields } from "../modules/laboratoryConfiguration/masterDataSimple/titrationConfig";
 import { reportClientError } from "../services/errorReporter";
 import type { PhyschemArea } from "../modules/laboratoryConfiguration/masterDataSimple/testMasterArea";
@@ -58,7 +58,7 @@ export interface TestDefinitionOption extends TitrationDefinitionFields {
   icpSampleForm?: "Solid" | "Liquid" | null;
   icpTheoreticalAmount?: number | null;
   icpSpecificGravity?: number | null;
-  icpElements?: { id: number; displayOrder: number; symbol: string; targetPpm?: number | null }[] | null;
+  icpElements?: { id: number; displayOrder: number; symbol: string; targetPpm?: number | null; cleaningLimitPpm?: number | null }[] | null;
   sectionId?: number;
   section?: {
     id: number;
@@ -92,20 +92,29 @@ export interface TestDefinitionOption extends TitrationDefinitionFields {
 export function useTestDefinitions() {
   const [options, setOptions] = useState<TestDefinitionOption[]>([]);
   const [loading, setLoading] = useState(true);
-
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState(false);
+  const seqRef = useRef(0);
 
-  const reload = () => masterDataOptions.getTestDefinitions().then((data: TestDefinitionOption[]) => {
-    setOptions(data);
-    setLoading(false);
-    setError(false);
-  }, (failure: unknown) => {
-    setError(true);
-    throw failure;
-  });
+  const reload = useCallback(() => {
+    const seq = ++seqRef.current;
+    setLoading(true);
+    return masterDataOptions.getTestDefinitions().then((data: TestDefinitionOption[]) => {
+      if (seq !== seqRef.current) return;
+      setOptions(data);
+      setHasLoaded(true);
+      setLoading(false);
+      setError(false);
+    }, (failure: unknown) => {
+      if (seq !== seqRef.current) return;
+      setLoading(false);
+      setError(true);
+      throw failure;
+    });
+  }, []);
 
   // A caller that does not show `error` must not fail silently: the failed load reaches the error log.
-  useEffect(() => { reload().catch((failure: unknown) => reportClientError({ error: failure, source: "unhandledRejection" })); }, []);
+  useEffect(() => { reload().catch((failure: unknown) => reportClientError({ error: failure, source: "unhandledRejection" })); }, [reload]);
 
   // Adds a brand-new test to the Test Master (from the Test Master page's
   // Add Test dialog) and returns it so the caller can open it immediately.
@@ -151,8 +160,8 @@ export function useTestDefinitions() {
     return updated as TestDefinitionOption;
   };
 
-  const setActive = async (id: number, isActive: boolean, reason?: string, changeControl?: string) => {
-    const version = options.find((o) => o.id === id)?.version;
+  const setActive = async (id: number, isActive: boolean, reason?: string, changeControl?: string, versionOverride?: number) => {
+    const version = versionOverride ?? options.find((o) => o.id === id)?.version;
     if (isActive) {
       if (changeControl) await masterDataOptions.unfreezeTestDefinition(id, version, reason, changeControl);
       else if (reason) await masterDataOptions.unfreezeTestDefinition(id, version, reason);
@@ -165,5 +174,5 @@ export function useTestDefinitions() {
     await reload();
   };
 
-  return { options, activeOptions: options.filter((o) => o.isActive), loading, error, addNew, addWithSteps, update, setActive, reload };
+  return { options, activeOptions: options.filter((o) => o.isActive), loading, hasLoaded, error, addNew, addWithSteps, update, setActive, reload };
 }

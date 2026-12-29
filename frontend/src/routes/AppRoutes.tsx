@@ -48,6 +48,7 @@ const MediaReportPage = lazy(() => import("../modules/laboratoryConfiguration/me
 const CryovialReportPage = lazy(() => import("../modules/laboratoryConfiguration/cryovials/CryovialReportPage").then((m) => ({ default: m.CryovialReportPage })));
 const ItemsPage = lazy(() => import("../modules/laboratoryConfiguration/items/ItemsPage").then((m) => ({ default: m.ItemsPage })));
 const TestMasterPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/TestMasterPage").then((m) => ({ default: m.TestMasterPage })));
+const TestMasterRecordPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/testMaster/TestMasterRecordPage").then((m) => ({ default: m.TestMasterRecordPage })));
 const EquationTypesPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/EquationTypesPage").then((m) => ({ default: m.EquationTypesPage })));
 const OrganismsPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/OrganismsPage").then((m) => ({ default: m.OrganismsPage })));
 const MasterDataWorkbookPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataWorkbook/MasterDataWorkbookPage").then((m) => ({ default: m.MasterDataWorkbookPage })));
@@ -182,6 +183,20 @@ export function LegacyFpInstrumentsRedirect() {
   const params = new URLSearchParams(location.search);
   if (!params.has("lab")) params.set("lab", "FP");
   return <Navigate to={`/laboratory-configuration/equipment?${params.toString()}`} replace />;
+}
+
+export function LegacyTestMasterRedirect({ area }: { area: "fp" | "rmpm" }) {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const testId = params.get("test");
+  params.set("lab", "FP");
+  params.set("area", area);
+  if (testId && /^\d+$/.test(testId)) {
+    params.delete("test");
+    const from = `/laboratory-configuration/test-master?${params.toString()}`;
+    return <Navigate to={`/laboratory-configuration/test-master/${testId}`} state={{ from }} replace />;
+  }
+  return <Navigate to={`/laboratory-configuration/test-master?${params.toString()}`} replace />;
 }
 
 export function AppRoutes() {
@@ -425,9 +440,10 @@ export function AppRoutes() {
               <Route path="/laboratory-configuration/items" element={<ItemsPage />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.MASTER_DATA_MANAGE} />}>
-              <Route path="/laboratory-configuration/test-master" element={<TestMasterPage lab="micro" />} />
-              <Route path="/laboratory-configuration/fp-test-master" element={<TestMasterPage key="fp" lab="fp" area="fp" />} />
-              <Route path="/laboratory-configuration/rm-pm-test-master" element={<TestMasterPage key="rmpm" lab="fp" area="rmpm" />} />
+              <Route path="/laboratory-configuration/test-master" element={<TestMasterPage />} />
+              <Route path="/laboratory-configuration/test-master/:id" element={<TestMasterRecordPage />} />
+              <Route path="/laboratory-configuration/fp-test-master" element={<LegacyTestMasterRedirect area="fp" />} />
+              <Route path="/laboratory-configuration/rm-pm-test-master" element={<LegacyTestMasterRedirect area="rmpm" />} />
               <Route path="/laboratory-configuration/equation-types" element={<EquationTypesPage />} />
               <Route path="/laboratory-configuration/organisms" element={<OrganismsPage />} />
               <Route path="/laboratory-configuration/master-data-workbook" element={<MasterDataWorkbookPage />} />

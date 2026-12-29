@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../../../contexts/AuthContext";
 import { resetDraftDb, signInForTest } from "../../../../services/drafts/draftTestUtils";
+import { PERMISSIONS } from "../../../../routes/routes";
 import { TestMasterPage } from "../TestMasterPage";
 import * as laboratorySectionService from "../../../../services/laboratorySectionService";
 import { masterDataOptions } from "../../../../services/masterDataOptions";
@@ -210,6 +211,7 @@ describe("TestMasterPage payload characterisation", () => {
     vi.clearAllMocks();
     await resetDraftDb();
     signInForTest(7);
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.MASTER_DATA_MANAGE]));
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([fpSection, microSection]);
     vi.mocked(laboratorySectionService.getMySections).mockResolvedValue([fpSection]);
     vi.mocked(masterDataOptions.getTestDefinitions).mockResolvedValue([]);

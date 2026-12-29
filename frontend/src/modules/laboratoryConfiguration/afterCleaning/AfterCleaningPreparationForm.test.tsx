@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AfterCleaningPreparationForm } from "./AfterCleaningPreparationForm";
 import type { TestDefinitionOption } from "../../../hooks/useTestDefinitions";
@@ -83,11 +84,17 @@ vi.mock("./services/AfterCleaningPreparationService", () => ({
   AfterCleaningPreparationService: acServiceMock
 }));
 
+const testDefsMock = vi.hoisted(() => ({
+  error: null as Error | null,
+  reload: vi.fn().mockResolvedValue(undefined)
+}));
+
 vi.mock("../../../hooks/useTestDefinitions", () => ({
   useTestDefinitions: () => ({
-    options: mockTestDefs,
+    options: testDefsMock.error ? [] : mockTestDefs,
     loading: false,
-    reload: vi.fn(),
+    error: testDefsMock.error,
+    reload: testDefsMock.reload,
     addNew: vi.fn()
   })
 }));
@@ -97,6 +104,8 @@ vi.mock("../../monitoringPlan/components/MonitoringChecklist", () => ({
 }));
 
 beforeEach(() => {
+  testDefsMock.error = null;
+  testDefsMock.reload.mockReset().mockResolvedValue(undefined);
   acServiceMock.getPartsForMachine.mockReset().mockResolvedValue(mockParts);
   acServiceMock.getPartConfigurations.mockReset().mockImplementation((partId: number) =>
     Promise.resolve(mockPartConfigs[partId] ?? [])
@@ -270,5 +279,19 @@ describe("AfterCleaningPreparationForm filtering", () => {
       expect(acServiceMock.prepare).toHaveBeenCalledWith(103, [31, 32], []);
       expect(onComplete).toHaveBeenCalled();
     });
+  });
+
+  it("shows LoadErrorAlert with Retry when test definitions fail to load", async () => {
+    const user = userEvent.setup();
+    testDefsMock.error = new Error("network down");
+    render(
+      <PinnedLightTheme>
+        <AfterCleaningPreparationForm sampleId={104} machineId={10} labSectionId={2} onComplete={vi.fn()} />
+      </PinnedLightTheme>
+    );
+    expect(await screen.findByText("Could not load test definitions.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Start Testing/i })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Retry/i }));
+    expect(testDefsMock.reload).toHaveBeenCalledTimes(1);
   });
 });

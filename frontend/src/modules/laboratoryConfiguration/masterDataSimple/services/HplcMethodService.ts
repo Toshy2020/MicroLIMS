@@ -241,11 +241,11 @@ export interface HplcMethodHistoryEntry {
 }
 
 export const HplcMethodService = {
-  getAll: async (activeOnly?: boolean, technique?: HplcTechnique): Promise<HplcMethodListItem[]> => {
+  getAll: async (activeOnly?: boolean, technique?: HplcTechnique, signal?: AbortSignal): Promise<HplcMethodListItem[]> => {
     const params: Record<string, boolean | string> = {};
     if (activeOnly !== undefined) params.activeOnly = activeOnly;
     if (technique !== undefined) params.technique = technique;
-    const res = await apiClient.get<ApiResponse<HplcMethodListItem[]>>("/masterdata/hplc-methods", { params });
+    const res = await apiClient.get<ApiResponse<HplcMethodListItem[]>>("/masterdata/hplc-methods", { params, signal });
     const data = res.data?.data;
     return Array.isArray(data) ? data : [];
   },

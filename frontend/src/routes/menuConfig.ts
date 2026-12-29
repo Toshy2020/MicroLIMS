@@ -151,7 +151,7 @@ function buildLandingSections(role: Role | null, permissions: string[]): MenuIte
       icon: BiotechOutlinedIcon,
       lab: "MICRO",
       children: [
-        { label: "Test Master", path: "/laboratory-configuration/test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Microbiology test definitions, steps, media and limits." },
+        { label: "Test masters", path: "/laboratory-configuration/test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: ["MICRO", "FP"], description: "Test definitions, workflow steps, media, and physicochemical settings." },
         { label: "Environmental Monitoring", path: "/laboratory-configuration/environmental-monitoring", icon: AirOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "EM locations, sampling methods and alert/action limits." },
         { label: "Solutions", path: "/laboratory-configuration/solution-master?lab=MICRO", icon: WaterOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Diluent, reagent and neutralizer recipes." },
         { label: "Equipment settings", path: "/laboratory-configuration/equipment", icon: SettingsOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Equipment settings, set points, autoclave programs and data systems." },
@@ -184,8 +184,7 @@ function buildLandingSections(role: Role | null, permissions: string[]): MenuIte
       icon: MedicationOutlinedIcon,
       lab: "FP",
       children: [
-        { label: "FP Test Master", path: "/laboratory-configuration/fp-test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Finished product test definitions and specifications." },
-        { label: "RM & PM Test Master", path: "/laboratory-configuration/rm-pm-test-master", icon: FactCheckOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Raw material and packaging test definitions." },
+        { label: "Test masters", path: "/laboratory-configuration/test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: ["MICRO", "FP"], description: "Test definitions, workflow steps, media, and physicochemical settings." },
         { label: "Equation Types", path: "/laboratory-configuration/equation-types", icon: FunctionsOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Calculation equations used by physicochemical tests." },
         { label: "Equipment settings", path: "/laboratory-configuration/equipment", icon: SettingsOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: ["MICRO", "FP"], description: "Equipment settings, set points, autoclave programs and data systems." },
         { label: "Chromatography Columns", path: "/laboratory-configuration/columns", icon: ViewColumnOutlinedIcon, permission: PERMISSIONS.EQUIPMENT_MANAGE, description: "Chromatography columns and their usage history." },
@@ -362,9 +361,7 @@ function buildSidebarItems(role: Role | null, permissions: string[]): MenuItem[]
       group: LAB_CONFIGURATION,
       children: [
         { label: "Items", path: "/laboratory-configuration/items", description: "Items the labs test and the tests auto-assigned on receipt.", icon: Inventory2OutlinedIcon, permission: [PERMISSIONS.ITEMS_MANAGE, PERMISSIONS.NOT_APPLICABLE_TESTS_FINAL_APPROVE] },
-        { label: "Test Master", path: "/laboratory-configuration/test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: "MICRO", description: "Microbiology test definitions, steps, media and limits." },
-        { label: "FP Test Master", path: "/laboratory-configuration/fp-test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: "FP", description: "Finished product test definitions and specifications." },
-        { label: "RM & PM Test Master", path: "/laboratory-configuration/rm-pm-test-master", icon: FactCheckOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: "FP", description: "Raw material and packaging test definitions." },
+        { label: "Test masters", path: "/laboratory-configuration/test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: ["MICRO", "FP"], description: "Test definitions, workflow steps, media, and physicochemical settings." },
         { label: "Organisms", path: "/laboratory-configuration/organisms", icon: BiotechOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Reference and environmental organism master list." },
         { label: "Master Testing Materials", description: "Reagents, standards, culture media, reference organisms and other materials the labs receive into stock.", path: "/laboratory-configuration/master-testing-materials", icon: GrainOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE },
         { label: "Master Data Workbook", description: "Load master data and specifications from one Excel workbook.", path: "/laboratory-configuration/master-data-workbook", icon: TableViewOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE }

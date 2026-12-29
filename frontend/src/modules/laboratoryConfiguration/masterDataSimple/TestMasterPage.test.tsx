@@ -7,6 +7,7 @@ import { TestMasterPage } from "./TestMasterPage";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { resetDraftDb, signInForTest } from "../../../services/drafts/draftTestUtils";
+import { PERMISSIONS } from "../../../routes/routes";
 import * as laboratorySectionService from "../../../services/laboratorySectionService";
 import { masterDataOptions } from "../../../services/masterDataOptions";
 import { masterDataUsageService } from "../../../services/masterDataUsageService";
@@ -139,6 +140,7 @@ describe("TestMasterPage flag visibility and interaction", () => {
     vi.clearAllMocks();
     await resetDraftDb();
     signInForTest(7);
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.MASTER_DATA_MANAGE]));
     setupCommonMocks();
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([
       { sectionId: 1, sectionCode: "FP", sectionName: "Finished Product" }
@@ -310,6 +312,7 @@ describe("TestMasterPage - saving, validation and server refusal", () => {
     vi.clearAllMocks();
     await resetDraftDb();
     signInForTest(7);
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.MASTER_DATA_MANAGE]));
     setupCommonMocks();
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([
       { sectionId: 1, sectionCode: "FP", sectionName: "Finished Product" },
@@ -490,6 +493,7 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
     vi.clearAllMocks();
     await resetDraftDb();
     signInForTest(7);
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.MASTER_DATA_MANAGE]));
     setupCommonMocks();
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([
       { sectionId: 1, sectionCode: "FP", sectionName: "Finished Product" },
@@ -525,12 +529,8 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
     await user.type(within(dialog).getByLabelText(/^Display Name/), "New Micro Test");
     await advanceWizardAndSave(user, dialog);
 
-    expect(await screen.findByText(/Details & Workflow Steps: NEW-MICRO/)).toBeTruthy();
-    await waitFor(() => {
-      expect(masterDataOptions.getTestWorkflowSteps).toHaveBeenCalledWith(31);
-    });
-    expect(screen.getByText('Test "NEW-MICRO" added to the Test Master.')).toBeTruthy();
-    expect(locationText()).toBe("/x?test=31");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(locationText()).toBe("/laboratory-configuration/test-master/31"));
   });
 
   it("does not open workflow steps after adding a physicochemical test", async () => {
@@ -656,25 +656,15 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
     expect((within(dialog).getByLabelText(/^Code/) as HTMLInputElement).value).toBe("GRAV-DUP");
   });
 
-  it("opens the details dialog named by ?test= and removes the parameter on close, keeping others", async () => {
+  it("redirects ?test= to the record page, keeping other parameters in the return state", async () => {
     asMicroUser();
     vi.mocked(masterDataOptions.getTestDefinitions).mockResolvedValue([microTest]);
-    const user = userEvent.setup();
     renderInRouter(<TestMasterPage lab="micro" />, ["/x?test=20&keep=1"]);
 
-    expect(await screen.findByText(/Details & Workflow Steps: TAMC-01/)).toBeTruthy();
-    expect(masterDataOptions.getTestWorkflowSteps).toHaveBeenCalledWith(20);
-    expect(locationText()).toBe("/x?test=20&keep=1");
-
-    await user.click(screen.getByRole("button", { name: "Close dialog" }));
-
-    await waitFor(() => {
-      expect(screen.queryByText(/Details & Workflow Steps/)).toBeNull();
-    });
-    expect(locationText()).toBe("/x?keep=1");
+    await waitFor(() => expect(locationText()).toBe("/laboratory-configuration/test-master/20"));
   });
 
-  it("clicking a row puts its id in the URL", async () => {
+  it("clicking a row opens its record page", async () => {
     asMicroUser();
     vi.mocked(masterDataOptions.getTestDefinitions).mockResolvedValue([microTest]);
     const user = userEvent.setup();
@@ -682,20 +672,15 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
 
     await user.click(await screen.findByText("Total Aerobic Count"));
 
-    expect(await screen.findByText(/Details & Workflow Steps: TAMC-01/)).toBeTruthy();
-    expect(locationText()).toBe("/x?test=20");
+    await waitFor(() => expect(locationText()).toBe("/laboratory-configuration/test-master/20"));
   });
 
-  it("ignores a ?test= that matches no test on this page and removes it", async () => {
+  it("redirects an unknown ?test= id to its record route (where AccessNotAvailable handles it)", async () => {
     asMicroUser();
     vi.mocked(masterDataOptions.getTestDefinitions).mockResolvedValue([microTest]);
     renderInRouter(<TestMasterPage lab="micro" />, ["/x?test=999"]);
 
-    expect(await screen.findByText("Total Aerobic Count")).toBeTruthy();
-    await waitFor(() => {
-      expect(locationText()).toBe("/x");
-    });
-    expect(screen.queryByText(/Details & Workflow Steps/)).toBeNull();
+    await waitFor(() => expect(locationText()).toBe("/laboratory-configuration/test-master/999"));
   });
 });
 
@@ -748,6 +733,7 @@ describe("TestMasterPage - method acceptance fields are required, never defaulte
     vi.clearAllMocks();
     await resetDraftDb();
     signInForTest(7);
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.MASTER_DATA_MANAGE]));
     setupCommonMocks();
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([
       { sectionId: 1, sectionCode: "FP", sectionName: "Finished Product" }
@@ -987,8 +973,7 @@ describe("TestMasterPage - method acceptance fields are required, never defaulte
     const user = userEvent.setup();
     renderInRouter(<TestMasterPage lab="fp" area="fp" />);
 
-    const menus = await screen.findAllByRole("button", { name: /Row actions/i });
-    await user.click(menus[0]);
+    await user.click(await screen.findByRole("button", { name: "Row actions for QUAL-01" }));
     await user.click(await screen.findByRole("menuitem", { name: "Freeze" }));
     await user.type(await screen.findByLabelText(/Reason for change/i), "Method retired from SOP");
     await user.click(screen.getByRole("button", { name: "Freeze" }));
@@ -997,8 +982,7 @@ describe("TestMasterPage - method acceptance fields are required, never defaulte
       expect(masterDataOptions.freezeTestDefinition).toHaveBeenCalledWith(1, undefined, "Method retired from SOP")
     );
 
-    const menusAfter = await screen.findAllByRole("button", { name: /Row actions/i });
-    await user.click(menusAfter[1]);
+    await user.click(await screen.findByRole("button", { name: "Row actions for GRAV-01" }));
     await user.click(await screen.findByRole("menuitem", { name: "Unfreeze" }));
     await user.type(await screen.findByLabelText(/Reason for change/i), "Restored for stability run");
     await user.click(screen.getByRole("button", { name: "Unfreeze" }));

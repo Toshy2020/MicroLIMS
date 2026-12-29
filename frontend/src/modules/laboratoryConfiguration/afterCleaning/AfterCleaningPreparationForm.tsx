@@ -5,6 +5,7 @@ import { MonitoringChecklist } from "../../monitoringPlan/components/MonitoringC
 import { AfterCleaningPreparationService } from "./services/AfterCleaningPreparationService";
 import { SamplingPointGrid, SamplingPointGridItem } from "../../testPreparation/components/SamplingPointGrid";
 import { useTestDefinitions } from "../../../hooks/useTestDefinitions";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { isTestCodeInLab } from "../water/WaterPreparationForm";
 import { cleaningTechniqueOf } from "./cleaningTechniques";
 
@@ -31,7 +32,7 @@ export function AfterCleaningPreparationForm({ sampleId, machineId, labSectionId
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
-  const { options: testDefinitions, loading: testDefsLoading } = useTestDefinitions();
+  const { options: testDefinitions, loading: testDefsLoading, error: testDefsError, reload: reloadTestDefs } = useTestDefinitions();
 
   useEffect(() => {
     let cancelled = false;
@@ -120,7 +121,12 @@ export function AfterCleaningPreparationForm({ sampleId, machineId, labSectionId
   return (
     <Box>
       <MonitoringChecklist sampleId={sampleId} onChange={setMonitoringIds} />
-      {isStillLoading ? (
+      {testDefsError && testDefinitions.length === 0 ? (
+        <LoadErrorAlert
+          message={t("afterCleaning.prep.testDefsLoadError")}
+          onRetry={() => { void reloadTestDefs().catch(() => {}); }}
+        />
+      ) : isStillLoading ? (
         <Typography sx={{ fontSize: 13, color: "text.secondary", py: 2 }}>
           {t("afterCleaning.prep.loading")}
         </Typography>

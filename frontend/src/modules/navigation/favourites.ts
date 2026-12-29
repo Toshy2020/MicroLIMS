@@ -30,6 +30,7 @@ const TABLE_ROUTES: Record<string, string> = {
   "inventory.materials": "/inventory/materials",
   "inventory.equipment": "/inventory/equipment",
   "labConfig.equipmentSettings": "/laboratory-configuration/equipment",
+  "labConfig.testMaster": "/laboratory-configuration/test-master",
   "labConfig.cryovials": "/laboratory-configuration/cryovials",
   "labConfig.mediaLots": "/laboratory-configuration/media"
 };
@@ -118,13 +119,16 @@ export const LAB_FAVOURITE_PATHS = new Set([
   "/inventory/equipment",
   "/preparation",
   "/laboratory-configuration/solution-master",
-  "/laboratory-configuration/equipment"
+  "/laboratory-configuration/equipment",
+  "/laboratory-configuration/test-master"
 ]);
 
 // Old saved favourites that point at retired routes open their replacement with
 // the original laboratory preselected.
 const LEGACY_FAVOURITE_ROUTES: Record<string, string> = {
-  "/laboratory-configuration/fp-instruments": "/laboratory-configuration/equipment?lab=FP"
+  "/laboratory-configuration/fp-instruments": "/laboratory-configuration/equipment?lab=FP",
+  "/laboratory-configuration/fp-test-master": "/laboratory-configuration/test-master?lab=FP&area=fp",
+  "/laboratory-configuration/rm-pm-test-master": "/laboratory-configuration/test-master?lab=FP&area=rmpm"
 };
 
 export function isLabFavouriteAllowed(labCode: string, labAccess?: LabAccess): boolean {

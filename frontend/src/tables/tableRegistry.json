@@ -304,15 +304,16 @@
   },
   {
     "key": "labConfig.testMaster",
-    "title": "Test Master",
+    "title": "Test masters",
     "idColumn": "code",
     "columns": [
+      { "key": "isActive", "label": "Status", "defaultVisible": true },
       { "key": "code", "label": "Code", "defaultVisible": true },
-      { "key": "displayName", "label": "Display Name", "defaultVisible": true },
-      { "key": "section", "label": "Section", "defaultVisible": true },
-      { "key": "isActive", "label": "Status", "defaultVisible": true }
+      { "key": "displayName", "label": "Test name", "defaultVisible": true },
+      { "key": "type", "label": "Type", "defaultVisible": true },
+      { "key": "areas", "label": "Areas", "defaultVisible": true }
     ],
-    "filters": ["search"]
+    "filters": ["search", "type"]
   },
   {
     "key": "labConfig.workingStandardCatalog",

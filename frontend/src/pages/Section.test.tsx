@@ -134,7 +134,7 @@ describe("SectionPage live counters and legacy group redirects", () => {
   it("asks for no figures on a detached configuration landing page without a counter source", async () => {
     renderAt("/sections/microbiology-configuration");
 
-    expect(await screen.findByText("Test Master")).toBeTruthy();
+    expect(await screen.findByText("Test masters")).toBeTruthy();
     expect(sectionCountersService.get).not.toHaveBeenCalled();
   });
 

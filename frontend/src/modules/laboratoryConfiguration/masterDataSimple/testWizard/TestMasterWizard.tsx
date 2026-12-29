@@ -70,6 +70,8 @@ export interface TestMasterWizardProps {
     changeControl?: string
   ) => Promise<TestDefinitionOption>;
   onReloadDefinitions?: () => Promise<void>;
+  onDirtyChange?: (dirty: boolean) => void;
+  onExited?: () => void;
   onClose: () => void;
   onSaved?: (saved: TestDefinitionOption, model: TestFormModel, mode: "create" | "edit") => void;
 }
@@ -94,6 +96,13 @@ function needsStepFetch(workflowType?: string): boolean {
  * the existing separate test, stage-replicate, and workflow-step endpoints.
  */
 export function TestMasterWizard(props: TestMasterWizardProps) {
+  const { open, onExited } = props;
+  // The wizard unmounts when closed, so fire onExited after its closing transition completes.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) onExited?.();
+    wasOpen.current = open;
+  }, [open, onExited]);
   if (!props.open) return null;
   return <OpenTestMasterWizard {...props} />;
 }
@@ -111,6 +120,7 @@ function OpenTestMasterWizard({
   onCreateWithSteps,
   onUpdateTest,
   onReloadDefinitions,
+  onDirtyChange,
   onClose,
   onSaved
 }: TestMasterWizardProps) {
@@ -471,6 +481,7 @@ function OpenTestMasterWizard({
       usage={usageFn}
       reasonRequired={(u) => (u?.openWorkCount ?? 0) > 0}
       reloadOriginal={reloadOriginal}
+      onDirtyChange={onDirtyChange}
       onSave={handleSave}
       onClose={onClose}
       extraReview={(model) => (

@@ -244,7 +244,11 @@ export function NotApplicableTestsSection({
 
   return (
     <Box>
-      <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={{ xs: 1.5, sm: 2 }}
+        sx={{ justifyContent: "space-between", alignItems: { xs: "stretch", sm: "center" }, mb: 2 }}
+      >
         <Box>
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
             {t("items.notApplicable.title")}
@@ -259,7 +263,14 @@ export function NotApplicableTestsSection({
             size="small"
             startIcon={<AddIcon />}
             onClick={handleOpenDeclare}
-            sx={{ textTransform: "none", fontWeight: 600 }}
+            sx={{
+              textTransform: "none",
+              fontWeight: 600,
+              minHeight: { xs: 44, sm: "auto" },
+              width: { xs: "100%", sm: "auto" },
+              whiteSpace: "nowrap",
+              flexShrink: 0,
+            }}
           >
             {t("items.notApplicable.declareButton")}
           </Button>

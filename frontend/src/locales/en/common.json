@@ -521,7 +521,8 @@
       "alert": "Alert",
       "action": "Action",
       "specification": "Specification",
-      "checkValues": "Check the values before saving."
+      "checkValues": "Check the values before saving.",
+      "invalidNumber": "Enter a valid number."
     },
     "structuredFrequency": {
       "daily": "Daily",
@@ -636,6 +637,9 @@
       "title": "Signed Timeline",
       "empty": "No electronic signatures recorded yet.",
       "entryMeta": "{{name}} ({{role}}) · {{date}}"
+    },
+    "testCodePicker": {
+      "loadFailed": "Could not load the test list."
     }
   },
   "statuses": {

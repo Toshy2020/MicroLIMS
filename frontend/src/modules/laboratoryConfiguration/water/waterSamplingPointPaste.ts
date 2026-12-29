@@ -114,7 +114,7 @@ export function buildWaterSamplingPointPastePlan({
   return {
     title: "Paste preview — Water sampling points",
     maxRows: MAX_WATER_BATCH_ROWS,
-    refusal: departments.length === 0 ? "Create a water system before pasting sample locations." : undefined,
+    refusal: departments.length === 0 ? "Create a water system before pasting sampling points." : undefined,
     columns: [
       {
         key: "code",

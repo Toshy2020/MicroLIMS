@@ -7,14 +7,16 @@ import type { CreateWaterSamplingPointPayload, SamplingPoint } from "../waterCon
 // from WaterService.ts, which is the calculation engine used inside the
 // Testing Workspace dialog.
 export const WaterConfigService = {
-  getWaterDepartments: () => apiClient.get("/masterdata/water-departments").then((r) => r.data.data),
+  getWaterDepartments: (signal?: AbortSignal) =>
+    apiClient.get("/masterdata/water-departments", { signal }).then((r) => r.data.data),
   createWaterDepartment: (name: string) =>
     apiClient.post("/masterdata/water-departments", { name }).then((r) => r.data.data),
   updateWaterDepartment: (id: number, name: string, version?: number) =>
     apiClient.put(`/masterdata/water-departments/${id}`, { name }, ifMatch(version)).then((r) => r.data.data),
   deleteWaterDepartment: (id: number) => apiClient.delete(`/masterdata/water-departments/${id}`),
 
-  getSamplingPoints: () => apiClient.get("/masterdata/water-sampling-points").then((r) => r.data.data),
+  getSamplingPoints: (signal?: AbortSignal) =>
+    apiClient.get("/masterdata/water-sampling-points", { signal }).then((r) => r.data.data),
   createSamplingPoint: (code: string, location: string, testingFrequency: string, assignedTestCodes: string[], waterDepartmentId: number, frequency?: object) =>
     apiClient.post("/masterdata/water-sampling-points", { code, location, testingFrequency, assignedTestCodes, waterDepartmentId, frequency }).then((r) => r.data.data),
   createSamplingPointsBatch: (points: CreateWaterSamplingPointPayload[]): Promise<SamplingPoint[]> =>
@@ -30,8 +32,8 @@ export const WaterConfigService = {
   deletePointLabFrequency: (pointId: number, sectionId: number) =>
     apiClient.delete(`/masterdata/water/points/${pointId}/lab-frequencies/${sectionId}`),
 
-  getSamplingConfigurations: (pointId: number) =>
-    apiClient.get("/masterdata/water-sampling-configurations", { params: { pointId } }).then((r) => r.data.data),
+  getSamplingConfigurations: (pointId: number, signal?: AbortSignal) =>
+    apiClient.get("/masterdata/water-sampling-configurations", { params: { pointId }, signal }).then((r) => r.data.data),
   createSamplingConfiguration: (
     waterSamplingPointId: number,
     testCode: string,

@@ -1920,10 +1920,10 @@
     }
   },
   "water": {
-    "locationCount_one": "{{count}} location",
-    "locationCount_other": "{{count}} locations",
-    "sampleLocationCount_one": "{{count}} sample location",
-    "sampleLocationCount_other": "{{count}} sample locations",
+    "locationCount_one": "{{count}} point",
+    "locationCount_other": "{{count}} points",
+    "sampleLocationCount_one": "{{count}} sampling point",
+    "sampleLocationCount_other": "{{count}} sampling points",
     "pending": {
       "columns": {
         "code": "Point code",
@@ -1932,9 +1932,9 @@
         "frequency": "Frequency",
         "tests": "Assigned tests"
       },
-      "title": "Pending sample locations ({{count}})",
+      "title": "Pending sampling points ({{count}})",
       "subtitle": "Review the {{locations}} below. Nothing is saved until you click Save.",
-      "aria": "Pending sample locations"
+      "aria": "Pending sampling points"
     },
     "deptPanel": {
       "nameRequired": "Name is required.",
@@ -1943,10 +1943,11 @@
       "saveError": "Could not save this water system.",
       "overline": "Water system",
       "rename": "Rename {{name}}",
-      "add": "Add water system",
+      "add": "Add system",
       "saveChanges": "Save changes",
       "nameLabel": "Name",
-      "namePlaceholder": "e.g. Purified Water System"
+      "namePlaceholder": "e.g. Purified Water System",
+      "deletedByOther": "This water system was deleted by someone else."
     },
     "list": {
       "headers": {
@@ -1963,10 +1964,10 @@
       "setLimits": "Set limits",
       "setForAll": "Set for all count tests",
       "noCountTests": "No count tests",
-      "editLocation": "Edit location",
+      "editLocation": "Edit point",
       "editAria": "Edit {{code}}",
-      "cannotDelete": "Cannot delete: location has tests belonging to another laboratory.",
-      "deleteLocation": "Delete location",
+      "cannotDelete": "Cannot delete: point has tests belonging to another laboratory.",
+      "deleteLocation": "Delete point",
       "deleteAria": "Delete {{code}}",
       "hideLimits": "Hide limits",
       "showLimits": "Show limits",
@@ -1977,25 +1978,33 @@
       "limitsNotSetChip": "Limits not set",
       "editLimits": "Edit limits",
       "presence_one": "{{codes}} is a presence/absence test - no numeric limits needed.",
-      "presence_other": "{{codes}} are presence/absence tests - no numeric limits needed."
+      "presence_other": "{{codes}} are presence/absence tests - no numeric limits needed.",
+      "cannotDeleteLabs": "This point cannot be deleted: it has tests of the {{labs}} laboratory.",
+      "presenceShort": "Absent",
+      "presenceSubtitle": "Presence / absence",
+      "testsConfigured_one": "{{count}} test configured",
+      "testsConfigured_other": "{{count}} tests configured",
+      "editPoint": "Edit point",
+      "deleteShort": "Delete",
+      "cannotDeleteLabsAndOther": "This point cannot be deleted: it has tests of the {{labs}} and another laboratory."
     },
     "page": {
       "loadError": "Could not load the water configuration.",
       "addedLocations": "{{locations}} added.",
-      "batchError": "Could not save sample locations. Nothing was created.",
-      "noLocationsYet": "No locations yet",
+      "batchError": "Could not save sampling points. Nothing was created.",
+      "noLocationsYet": "No sampling points yet",
       "needAttention_one": "{{count}} needs attention",
       "needAttention_other": "{{count}} need attention",
       "complete": "Complete",
       "deleted": "\"{{name}}\" deleted.",
       "deleteDeptError": "Could not delete this water system.",
-      "pointDeleted": "Sample location {{code}} deleted.",
-      "deletePointError": "Could not delete this sample location.",
+      "pointDeleted": "Sampling point {{code}} deleted.",
+      "deletePointError": "Could not delete this sampling point.",
       "title": "Water",
-      "subtitle": "Water systems, their sample locations, assigned tests and per-location limits.",
-      "addSystem": "Add water system",
-      "pasteLocations": "Paste locations",
-      "addLocation": "Add sample location",
+      "subtitle": "Water systems, their sampling points, assigned tests and per-point limits.",
+      "addSystem": "Add system",
+      "pasteLocations": "Paste points",
+      "addLocation": "Add sampling point",
       "pasteLabel": "Paste spreadsheet rows",
       "pastePlaceholder": "Paste rows copied from a spreadsheet (Point code, Water system, Point name, Frequency, Assigned tests)",
       "pasteHelper": "Columns in order: Point code, Water system, Point name, Frequency (optional), Assigned tests (optional, comma-separated).",
@@ -2003,14 +2012,14 @@
       "retry": "Retry",
       "tiles": {
         "systems": "Water systems",
-        "locations": "Sample locations",
+        "locations": "Sampling points",
         "missingLimits": "Missing limits",
         "noTests": "No tests assigned"
       },
-      "searchLabel": "Find a system or location",
-      "searchPlaceholder": "e.g. PW-02 or WFI",
+      "searchLabel": "Search systems or points",
+      "searchPlaceholder": "Search systems or points",
       "noMatch": "Nothing matches your search.",
-      "noSystems": "No water systems yet. Use “Add water system” to create one.",
+      "noSystems": "No water systems yet. Use “Add system” to create one.",
       "loading": "Loading...",
       "selectSystem": "Select a water system",
       "rename": "Rename",
@@ -2018,12 +2027,17 @@
       "deleteAria": "Delete {{name}}",
       "filterAll": "All ({{count}})",
       "filterAttention": "Needs attention ({{count}})",
-      "allSet": "Every location here has its tests and limits set.",
-      "noSearchMatch": "No locations here match your search.",
-      "noLocations": "No sample locations yet.",
-      "addLocationTo": "Add sample location to {{name}}",
+      "allSet": "Every sampling point here has its tests and limits set.",
+      "noSearchMatch": "No sampling points here match your search.",
+      "noLocations": "No sampling points yet.",
+      "addLocationTo": "Add sampling point to {{name}}",
       "deleteDeptConfirm": "Delete water system \"{{name}}\"? This cannot be undone.",
-      "deletePointConfirm": "Delete sample location \"{{code}}\"? This cannot be undone."
+      "deletePointConfirm": "Delete sampling point \"{{code}}\"? This cannot be undone.",
+      "renameSystem": "Rename system",
+      "backToSystems": "Back to systems",
+      "failedBanner_one": "Tests and limits could not be loaded for {{count}} sampling point ({{codes}}). This does not mean the point has no tests.",
+      "failedBanner_other": "Tests and limits could not be loaded for {{count}} sampling points ({{codes}}). This does not mean the point has no tests.",
+      "historyNote": "Tests and limits are recorded under SamplingConfiguration; laboratory frequency overrides are recorded under WaterPointLabFrequency."
     },
     "prep": {
       "prepareError": "Could not prepare sample.",
@@ -2043,31 +2057,31 @@
       "upperRequired": "{{code}}: Upper limit is required for Not More Than.",
       "lowerRequired": "{{code}}: Lower limit is required for Not Less Than.",
       "expectedRequired": "{{code}}: Expected result text is required for Qualitative.",
-      "saveLocationFirst": "Save the location details first to configure frequencies per lab.",
+      "saveLocationFirst": "Save the point details first to configure frequencies per lab.",
       "weeklyNeedsDay": "A weekly frequency needs a sampling weekday.",
       "labSaveError": "Could not save lab frequency override.",
       "labResetError": "Could not reset lab frequency.",
       "otherLab": "Other laboratory",
       "codeAndSystemRequired": "Point code and water system are required.",
-      "saveError": "Could not save this sample location.",
+      "saveError": "Could not save this sampling point.",
       "couldNotBeSaved": "could not be saved",
-      "limitsNotSaved": "The location was saved, but some limits were not. {{failures}}",
-      "updated": "Sample location {{code}} updated.",
-      "added": "Sample location {{code}} added.",
-      "editTitle": "Edit sample location {{code}}",
-      "addTitle": "Add sample location",
+      "limitsNotSaved": "The sampling point was saved, but some limits were not. {{failures}}",
+      "updated": "Sampling point {{code}} updated.",
+      "added": "Sampling point {{code}} added.",
+      "editTitle": "Edit sampling point {{code}}",
+      "addTitle": "Add sampling point",
       "saveChanges": "Save changes",
-      "section1": "1 · Location details",
+      "section1": "1 · Point details",
       "pointCode": "Point code",
       "waterSystem": "Water system",
       "pointName": "Point name",
       "pointNamePlaceholder": "e.g. Manufacturing hall tap",
       "section2": "2 · Assigned tests",
-      "section2Hint": "Every test here is ordered when a sample from this location is received.",
+      "section2Hint": "Every test here is ordered when a sample from this point is received.",
       "assignedTests": "Assigned tests",
       "section3": "3 · Frequency per lab",
       "section3Hint": "Sampling frequency overrides per laboratory section.",
-      "saveFirstNote": "Save the sample location first to configure frequencies per lab.",
+      "saveFirstNote": "Save the sampling point first to configure frequencies per lab.",
       "assignFirstNote": "Assign tests to configure frequencies per lab.",
       "pointDefault": "Point default",
       "edit": "Edit",
@@ -2082,7 +2096,13 @@
       "assignToSetLimits": "Assign tests to set limits.",
       "unitCount": "e.g. CFU/mL",
       "unitChem": "e.g. pH, µS/cm",
-      "labReadOnly": "{{lab}} · Read-only"
+      "labReadOnly": "{{lab}} · Read-only",
+      "invalidNumber": "{{code}}: Enter a valid number.",
+      "savedValue": "Saved value",
+      "deletedByOther": "This sampling point was deleted by someone else.",
+      "partialSavedList": "Saved: {{items}}.",
+      "testListMissingNote": "Test types could not be checked while the test list failed to load.",
+      "labReadOnlyUnknown": "Owned by another laboratory · Read-only"
     }
   },
   "environmentalMonitoring": {
@@ -2134,7 +2154,8 @@
       "saveChanges": "Save changes",
       "name": "Name",
       "class": "Class",
-      "classPlaceholder": "e.g. Grade C"
+      "classPlaceholder": "e.g. Grade C",
+      "deletedByOther": "This department was deleted by someone else."
     },
     "roomPanel": {
       "required": "Room name and department are required.",
@@ -2156,7 +2177,8 @@
       "sitsIn": "Sits in room",
       "sameAsDept": "Same as department",
       "usesDept": "Uses the department's frequency: {{frequency}}.",
-      "noDeptFrequency": "The department has no structured frequency yet."
+      "noDeptFrequency": "The department has no structured frequency yet.",
+      "deletedByOther": "This room was deleted by someone else."
     },
     "testPanel": {
       "chooseTest": "Choose the test to run.",
@@ -2172,7 +2194,9 @@
       "test": "Test",
       "section2": "2 · Limits",
       "hintUnit": "{{type}} reports the unit you enter here, so it is required.",
-      "hintBlank": "Leave a limit blank if it does not apply."
+      "hintBlank": "Leave a limit blank if it does not apply.",
+      "deletedByOther": "This test configuration was deleted by someone else.",
+      "testDefsLoadError": "Could not load the test list."
     },
     "roomCount_one": "{{count}} room",
     "roomCount_other": "{{count}} rooms",
@@ -2239,7 +2263,7 @@
         "roomsWithoutTests": "Rooms without tests"
       },
       "searchLabel": "Find a department or room",
-      "searchPlaceholder": "e.g. Filling",
+      "searchPlaceholder": "Search departments or rooms",
       "noMatch": "Nothing matches your search.",
       "noDepartments": "No departments yet. Use “Add department” to create one.",
       "loading": "Loading...",
@@ -2249,7 +2273,13 @@
       "deleteDepartment": "Delete department",
       "deleteAria": "Delete {{name}}",
       "addRoomTo": "Add room to {{name}}",
-      "noRoomMatch": "No rooms here match your search."
+      "noRoomMatch": "No rooms here match your search.",
+      "backToDepartments": "Back to departments",
+      "allSet": "Every room here has its tests set.",
+      "failedBanner_one": "Tests and limits could not be loaded for {{count}} room ({{names}}). This does not mean the room has no tests.",
+      "failedBanner_other": "Tests and limits could not be loaded for {{count}} rooms ({{names}}). This does not mean the room has no tests.",
+      "historyNote": "Room tests and limits are recorded under RoomTestConfiguration.",
+      "deletedByOther": "This record was deleted by someone else."
     }
   },
   "afterCleaning": {
@@ -2305,7 +2335,8 @@
       "addTitle": "Add machine",
       "saveChanges": "Save changes",
       "nameLabel": "Machine name",
-      "namePlaceholder": "e.g. Filling line 2"
+      "namePlaceholder": "e.g. Filling line 2",
+      "deletedByOther": "This machine was deleted by someone else."
     },
     "part": {
       "required": "Part name and machine are required.",
@@ -2319,7 +2350,8 @@
       "addPart": "Add part",
       "partName": "Part name",
       "partPlaceholder": "e.g. Filling needles",
-      "machine": "Machine"
+      "machine": "Machine",
+      "deletedByOther": "This machine part was deleted by someone else."
     },
     "count": {
       "chooseTest": "Choose the test to run.",
@@ -2345,7 +2377,9 @@
       "hintCount": "Results for {{type}} samples are reported in {{unit}}.",
       "limitFromMethod": "Limit from the method",
       "limitFromIcp": "Limit from the ICP test",
-      "unitChem": "e.g. ppm, µg/swab"
+      "unitChem": "e.g. ppm, µg/swab",
+      "deletedByOther": "This test configuration was deleted by someone else.",
+      "methodCheckLocked": "Limits are locked until the test list loads to confirm whether this test uses a method limit."
     },
     "pathogenPanel": {
       "couldNotAdd": "could not be added",
@@ -2357,7 +2391,9 @@
       "sectionTitle": "Pathogens tested on this part",
       "sectionHint": "Choose as many as needed. Each is a presence/absence test with its own test order - no numeric limits.",
       "toAdd": "{{count}} to add",
-      "toRemove": "{{count}} to remove"
+      "toRemove": "{{count}} to remove",
+      "partialSaved": "Saved: {{items}}.",
+      "deletedByOther": "This pathogen configuration was changed or deleted by someone else."
     },
     "partCount_one": "{{count}} part",
     "partCount_other": "{{count}} parts",
@@ -2386,7 +2422,7 @@
         "partsWithoutTests": "Parts without tests"
       },
       "searchLabel": "Find a machine or part",
-      "searchPlaceholder": "e.g. Filling needles",
+      "searchPlaceholder": "Search machines or parts",
       "noMatch": "Nothing matches your search.",
       "noMachines": "No machines yet. Use “Add machine” to create one.",
       "loading": "Loading...",
@@ -2395,7 +2431,12 @@
       "deleteMachineTitle": "Delete machine",
       "deleteAria": "Delete {{name}}",
       "addPartTo": "Add part to {{name}}",
-      "noPartMatch": "No parts here match your search."
+      "noPartMatch": "No parts here match your search.",
+      "backToMachines": "Back to machines",
+      "allSet": "Every part here has its tests set.",
+      "failedBanner_one": "Tests and limits could not be loaded for {{count}} part ({{names}}). This does not mean the part has no tests.",
+      "failedBanner_other": "Tests and limits could not be loaded for {{count}} parts ({{names}}). This does not mean the part has no tests.",
+      "historyNote": "Part tests and limits are recorded under MachinePartConfiguration."
     }
   },
   "signature": {
@@ -2509,5 +2550,49 @@
     "emptyFilter": "No specifications match the selected status.",
     "emptyOnlyRetired": "All specifications are retired. Choose the Retired filter to see them.",
     "loadError": "Could not load specifications."
+  },
+  "places": {
+    "breadcrumbRoot": "Laboratory configuration",
+    "failedToLoad": "Failed to load",
+    "showTests": "Show tests",
+    "hideTests": "Hide tests",
+    "all": "All",
+    "needsAttention": "Needs attention",
+    "knownCount": "{{count}} known",
+    "couldNotLoadCount": "{{count}} could not load",
+    "history": "History",
+    "menuAria": "More actions for {{name}}",
+    "frozen": "Frozen",
+    "filterAria": "Filter points",
+    "filterRoomsAria": "Filter rooms",
+    "filterPartsAria": "Filter parts",
+    "cardFailedTitle": "Could not load the tests and limits for this sampling point.",
+    "cardFailedBody": "Try again to check its limits. Do not assume this point has no tests.",
+    "roomFailedTitle": "Could not load the tests and limits for this room.",
+    "roomFailedBody": "Try again to check its tests. Do not assume this room has no tests.",
+    "partFailedTitle": "Could not load the tests and limits for this part.",
+    "partFailedBody": "Try again to check its tests. Do not assume this part has no tests.",
+    "staleBanner": "Could not refresh tests and limits. Showing previously loaded values — not current. Edit and delete are locked until a refresh succeeds.",
+    "lockedReason": "Edit and delete are locked until this sampling point loads.",
+    "roomLockedReason": "Edit and delete are locked until this room loads.",
+    "partLockedReason": "Edit and delete are locked until this part loads.",
+    "columns": {
+      "test": "Test",
+      "owner": "Owner",
+      "limit": "Limit",
+      "combinedLimit": "Alert / Action / Limit"
+    },
+    "reloadLatestVersion": "Reload the latest version",
+    "editableCodesUnknown": "Could not check which tests you may change.",
+    "otherLabReadOnly": "Owned by another laboratory · Read-only",
+    "cannotDeleteUnknownLab": "This point cannot be deleted: it has tests owned by another laboratory.",
+    "presenceOnly": "Presence / absence",
+    "unknownTestTypeLocked": "Limits are locked until the test list loads.",
+    "limitRemovedByOther": "Removed by another user.",
+    "cannotJudgeAttention": "Could not check every item because loading failed.",
+    "limitConflictRange": "Range {{low}} – {{high}}{{unit}}",
+    "limitConflictNmt": "Not more than {{high}}{{unit}}",
+    "limitConflictNlt": "Not less than {{low}}{{unit}}",
+    "limitConflictQualitative": "Qualitative: {{text}}{{unit}}"
   }
 }

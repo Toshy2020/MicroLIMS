@@ -418,7 +418,8 @@
     "helperWeek": "Due on any working day of that lab week.",
     "helperMonth": "Due on any working day of that month.",
     "helperDay": "Choose a working day.",
-    "reasonOptional": "Reason (optional)"
+    "reasonOptional": "Reason (optional)",
+    "testDefsLoadError": "Could not load the test list. Retry to choose the laboratory for this water point."
   },
   "eventDialog": {
     "addTitle": "Add calendar event",

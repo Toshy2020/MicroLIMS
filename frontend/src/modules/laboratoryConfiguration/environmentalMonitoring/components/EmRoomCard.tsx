@@ -1,105 +1,186 @@
-import { useTranslation } from "../../../../i18n";
-import { Box, Button, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
+import { Button, IconButton, Stack, Tooltip, Typography, useMediaQuery, useTheme } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { FrequencyColumns, LimitPills, ToneChip, frequencyLabel } from "../../../../components/configHierarchy";
-import { EmRoom, RoomTestConfig, emTestTypeLabel } from "../emConfigTypes";
+import EditIcon from "@mui/icons-material/Edit";
+import { useTranslation } from "../../../../i18n";
+import { type FrequencyColumns, frequencyLabel } from "../../../../components/configHierarchy";
+import { MetaBadge } from "../../../../components/StatusBadge";
+import { PlaceCard, PlaceTestsTable, type PlaceCardBadge, type PlaceLoadState, type PlaceTestRow } from "../../places";
+import { type EmRoom, type RoomTestConfig, emTestTypeLabel } from "../emConfigTypes";
 import { GradeChip } from "./GradeChip";
 
 interface Props {
   room: EmRoom;
-  // The department's rule, used when the room has none of its own.
   deptFrequency?: FrequencyColumns;
   configs: RoomTestConfig[];
-  onEditRoom: () => void;
-  onDeleteRoom: () => void;
-  onAddConfig: () => void;
-  onEditConfig: (c: RoomTestConfig) => void;
-  onDeleteConfig: (c: RoomTestConfig) => void;
+  loadState: PlaceLoadState;
+  hasLoaded: boolean;
+  expanded: boolean;
+  canViewHistory?: boolean;
+  onToggleExpand: () => void;
+  onRetry: () => void;
+  onHistory?: (opener?: HTMLElement | null) => void;
+  onEditRoom: (opener?: HTMLElement | null) => void;
+  onDeleteRoom: (opener?: HTMLElement | null) => void;
+  onAddConfig: (opener?: HTMLElement | null) => void;
+  onEditConfig: (c: RoomTestConfig, opener?: HTMLElement | null) => void;
+  onDeleteConfig: (c: RoomTestConfig, opener?: HTMLElement | null) => void;
 }
 
-// One room: its grade, and every test configured for it with limits.
-// A room with no tests is highlighted, since samples from it would have
-// nothing to run.
-export function EmRoomCard({ room, deptFrequency, configs, onEditRoom, onDeleteRoom, onAddConfig, onEditConfig, onDeleteConfig }: Props) {
+export function EmRoomCard({
+  room,
+  deptFrequency,
+  configs,
+  loadState,
+  hasLoaded,
+  expanded,
+  canViewHistory = false,
+  onToggleExpand,
+  onRetry,
+  onHistory,
+  onEditRoom,
+  onDeleteRoom,
+  onAddConfig,
+  onEditConfig,
+  onDeleteConfig
+}: Props) {
   const { t } = useTranslation("labConfig");
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("md"));
   const empty = configs.length === 0;
-  return (
-    <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden", display: "flex", flexDirection: "column", borderColor: empty ? "warning.light" : "divider" }}>
-      <Stack direction="row" sx={{ p: 2, alignItems: "flex-start", gap: 1 }}>
-        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-          <Typography component="h3" sx={{ fontSize: 16, fontWeight: 600, overflowWrap: "anywhere" }}>{room.name}</Typography>
-          <Stack useFlexGap direction="row" spacing={0.75} sx={{ mt: 0.75, alignItems: "center", flexWrap: "wrap" }}>
-            <GradeChip grade={room.gradeClassification} />
-            {room.kind === "LAF" && <ToneChip label="LAF" tone="pending" />}
-            {frequencyLabel(room) ? (
-              <ToneChip label={frequencyLabel(room)} tone="pending" />
-            ) : (
-              deptFrequency && frequencyLabel(deptFrequency) && (
-                <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("environmentalMonitoring.room.fromDepartment", { frequency: frequencyLabel(deptFrequency) })}</Typography>
-              )
-            )}
-            {empty ? (
-              <ToneChip label={t("environmentalMonitoring.room.noTests")} tone="inconclusive" />
-            ) : (
-              <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                {t("environmentalMonitoring.room.testCount", { count: configs.length })}
-              </Typography>
-            )}
-          </Stack>
-        </Box>
-        <Tooltip title={t("environmentalMonitoring.room.editRoom")}>
-          <IconButton aria-label={t("environmentalMonitoring.room.editAria", { name: room.name })} onClick={onEditRoom}>
-            <EditIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={t("environmentalMonitoring.room.deleteRoom")}>
-          <IconButton aria-label={t("environmentalMonitoring.room.deleteAria", { name: room.name })} color="error" onClick={onDeleteRoom}>
-            <DeleteIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      </Stack>
+  const isLocked = loadState !== "loaded";
 
-      <Box sx={{ px: 2, py: 1.5, borderTop: "1px solid", borderColor: "divider", bgcolor: "background.default", flexGrow: 1, display: "flex", flexDirection: "column", gap: 1 }}>
-        {empty ? (
-          <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
-            {t("environmentalMonitoring.room.emptyNote")}
+  let badge: PlaceCardBadge | undefined;
+  if (loadState === "failed") {
+    badge = { label: t("places.failedToLoad", { defaultValue: "Failed to load" }), tone: "detected", shape: "attention" };
+  } else if (loadState === "loading") {
+    badge = { label: t("environmentalMonitoring.page.loading"), tone: "info", shape: "waiting" };
+  } else if (empty) {
+    badge = { label: t("environmentalMonitoring.room.noTests"), tone: "inconclusive", shape: "warning" };
+  } else {
+    badge = { label: t("environmentalMonitoring.page.complete"), tone: "notDetected", shape: "done" };
+  }
+
+  const freqText = frequencyLabel(room) || (deptFrequency && frequencyLabel(deptFrequency) ? t("environmentalMonitoring.room.fromDepartment", { frequency: frequencyLabel(deptFrequency) }) : "");
+
+  const summaryParts: string[] = [];
+  if (hasLoaded) {
+    summaryParts.push(empty ? t("environmentalMonitoring.room.noTests") : t("environmentalMonitoring.room.testCount", { count: configs.length }));
+  }
+  if (freqText) summaryParts.push(freqText);
+
+  const rows: PlaceTestRow[] = configs.map((c) => {
+    const typeText = t(`environmentalMonitoring.testTypes.${c.testType}`, { defaultValue: emTestTypeLabel(c.testType) });
+    return {
+      key: String(c.id),
+      code: c.testCode,
+      name: typeText,
+      typeOrFrequency: typeText,
+      alert: c.alertLimit || "—",
+      action: c.actionLimit || "—",
+      limit: c.specLimit || "—",
+      unit: c.unit || "—",
+      phoneSummaryLimit: `${c.alertLimit || "—"} / ${c.actionLimit || "—"} / ${c.specLimit || "—"}${c.unit ? ` ${c.unit}` : ""}`,
+      trailingActions: (
+        <Stack direction="row" spacing={0.5} sx={{ justifyContent: "flex-end" }}>
+          <Tooltip title={t("environmentalMonitoring.room.editTest")}>
+            <span>
+              <IconButton
+                size="small"
+                disabled={isLocked}
+                aria-label={t("environmentalMonitoring.room.editTestAria", { type: emTestTypeLabel(c.testType), code: c.testCode })}
+                onClick={(e) => onEditConfig(c, e.currentTarget)}
+                sx={{ minWidth: { xs: 44, sm: 32 }, minHeight: { xs: 44, sm: 32 } }}
+              >
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+          <Tooltip title={t("environmentalMonitoring.room.deleteTest")}>
+            <span>
+              <IconButton
+                size="small"
+                color="error"
+                disabled={isLocked}
+                aria-label={t("environmentalMonitoring.room.deleteTestAria", { type: emTestTypeLabel(c.testType), code: c.testCode })}
+                onClick={(e) => onDeleteConfig(c, e.currentTarget)}
+                sx={{ minWidth: { xs: 44, sm: 32 }, minHeight: { xs: 44, sm: 32 } }}
+              >
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Stack>
+      )
+    };
+  });
+
+  return (
+    <PlaceCard
+      id={room.id}
+      title={
+        <Stack useFlexGap direction="row" spacing={0.75} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+          <Typography component="span" sx={{ fontSize: 15, fontWeight: 700, overflowWrap: "anywhere" }}>
+            {room.name}
           </Typography>
-        ) : (
-          configs.map((c) => (
-            <Stack key={c.id} spacing={0.75} sx={{ p: 1.25, borderRadius: 1, bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}>
-              <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                  <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{emTestTypeLabel(c.testType)}</Typography>
-                  <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{c.testCode}</Typography>
-                </Box>
-                <Tooltip title={t("environmentalMonitoring.room.editTest")}>
-                  <IconButton size="small" aria-label={t("environmentalMonitoring.room.editTestAria", { type: emTestTypeLabel(c.testType), code: c.testCode })} onClick={() => onEditConfig(c)}>
-                    <EditIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-                <Tooltip title={t("environmentalMonitoring.room.deleteTest")}>
-                  <IconButton size="small" color="error" aria-label={t("environmentalMonitoring.room.deleteTestAria", { type: emTestTypeLabel(c.testType), code: c.testCode })} onClick={() => onDeleteConfig(c)}>
-                    <DeleteIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              </Stack>
-              <LimitPills {...c} />
-            </Stack>
-          ))
-        )}
-        <Button
-          size="small"
-          variant={empty ? "contained" : "outlined"}
-          startIcon={<AddIcon />}
-          onClick={onAddConfig}
-          aria-label={t("environmentalMonitoring.room.addAria", { name: room.name })}
-          sx={{ alignSelf: "flex-start", textTransform: "none", fontWeight: 600, borderStyle: empty ? undefined : "dashed" }}
-        >
-          {empty ? t("environmentalMonitoring.room.addFirst") : t("environmentalMonitoring.room.add")}
-        </Button>
-      </Box>
-    </Paper>
+          <GradeChip grade={room.gradeClassification} />
+          {room.kind === "LAF" && <MetaBadge label="LAF" />}
+        </Stack>
+      }
+      collapsedSummary={summaryParts.join(" · ")}
+      badge={badge}
+      loadState={loadState}
+      hasLoaded={hasLoaded}
+      expanded={expanded}
+      onToggleExpand={onToggleExpand}
+      showTestsLabel={t("places.showTests", { defaultValue: "Show tests" })}
+      hideTestsLabel={t("places.hideTests", { defaultValue: "Hide tests" })}
+      editLabel={t("environmentalMonitoring.room.editRoom")}
+      editAriaLabel={t("environmentalMonitoring.room.editAria", { name: room.name })}
+      deleteLabel={t("water.list.deleteShort", { defaultValue: "Delete" })}
+      deleteAriaLabel={t("environmentalMonitoring.room.deleteAria", { name: room.name })}
+      onEdit={onEditRoom}
+      onDelete={onDeleteRoom}
+      onRetry={onRetry}
+      retryLabel={t("environmentalMonitoring.page.retry")}
+      failedTitle={t("places.roomFailedTitle", { defaultValue: "Could not load the tests and limits for this room." })}
+      failedBody={t("places.roomFailedBody", { defaultValue: "Try again to check its tests. Do not assume this room has no tests." })}
+      staleBannerText={t("places.staleBanner", { defaultValue: "Could not refresh tests and limits. Showing previously loaded values — not current. Edit and delete are locked until a refresh succeeds." })}
+      lockedReasonText={t("places.roomLockedReason", { defaultValue: "Edit and delete are locked until this room loads." })}
+      canViewHistory={canViewHistory}
+      historyLabel={t("places.history", { defaultValue: "History" })}
+      menuAriaLabel={t("places.menuAria", { name: room.name, defaultValue: `More actions for ${room.name}` })}
+      onHistory={onHistory}
+    >
+      <PlaceTestsTable
+        rows={rows}
+        emptyText={t("environmentalMonitoring.room.emptyNote")}
+        isPhone={isPhone}
+        showActionsColumn={!isPhone}
+        columnLabels={{
+          test: t("places.columns.test", { defaultValue: "Test" }),
+          typeOrFrequency: t("environmentalMonitoring.page.configColumns.testType"),
+          alert: t("components.limitFields.alert", { ns: "common" }),
+          action: t("components.limitFields.action", { ns: "common" }),
+          limit: t("places.columns.limit", { defaultValue: "Limit" }),
+          unit: t("components.limitFields.unit", { ns: "common" }),
+          combinedLimit: t("places.columns.combinedLimit", { defaultValue: "Alert / Action / Limit" }),
+          actions: ""
+        }}
+        footerSlot={
+          <Button
+            size="small"
+            variant={empty ? "contained" : "outlined"}
+            startIcon={<AddIcon />}
+            disabled={isLocked}
+            onClick={(e) => onAddConfig(e.currentTarget)}
+            aria-label={t("environmentalMonitoring.room.addAria", { name: room.name })}
+            sx={{ minHeight: { xs: 44, sm: 32 }, textTransform: "none", fontWeight: 600, borderStyle: empty ? undefined : "dashed" }}
+          >
+            {empty ? t("environmentalMonitoring.room.addFirst") : t("environmentalMonitoring.room.add")}
+          </Button>
+        }
+      />
+    </PlaceCard>
   );
 }

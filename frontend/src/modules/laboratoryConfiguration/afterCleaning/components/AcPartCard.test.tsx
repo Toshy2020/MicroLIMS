@@ -39,7 +39,9 @@ vi.mock("../../../../hooks/useEditableTestCodes", () => ({
   useEditableTestCodes: () => ({
     codes: ["SWAB_TAMC"],
     editableCodes: new Set(["SWAB_TAMC"]),
+    status: "loaded" as const,
     loading: false,
+    error: false,
     reload: vi.fn()
   })
 }));

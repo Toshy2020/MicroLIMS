@@ -2,6 +2,14 @@ import { useMemo } from "react";
 import { Alert, Autocomplete, Button, Stack, TextField, type SxProps, type Theme } from "@mui/material";
 import { useTestDefinitions, TestDefinitionOption } from "../hooks/useTestDefinitions";
 
+export interface ExternalTestDefs {
+  options: TestDefinitionOption[];
+  activeOptions?: TestDefinitionOption[];
+  loading?: boolean;
+  error?: boolean;
+  reload: () => Promise<void>;
+}
+
 interface TestCodePickerProps {
   value: string;
   onChange: (code: string) => void;
@@ -13,15 +21,22 @@ interface TestCodePickerProps {
   // For a caller editing a stored reference: frozen tests are offered too and labelled, a stored
   // code stays shown when the list does not hold it, and a failed load is said and can be retried.
   stored?: { frozen: string; loadFailed: string; retry: string };
+  testDefs?: ExternalTestDefs;
 }
 
-// Single TestCode picker sourced from the Test Master (GET
-// /masterdata/test-definitions). It only chooses tests that already exist;
-// tests are created on the Test Master page, so a mistyped code can never
-// become a regulated master record from here. The Autocomplete is not
-// freeSolo, so typed text can never be emitted as a code.
-export function TestCodePicker({ value, onChange, label = "Test", size = "small", sx, editableCodes, required, stored }: TestCodePickerProps) {
-  const { options, activeOptions, error, reload } = useTestDefinitions();
+function TestCodePickerInner({
+  value,
+  onChange,
+  label = "Test",
+  size = "small",
+  sx,
+  editableCodes,
+  required,
+  stored,
+  defs
+}: Omit<TestCodePickerProps, "testDefs"> & { defs: ExternalTestDefs }) {
+  const { options, error, reload } = defs;
+  const activeOptions = defs.activeOptions ?? options.filter((o) => o.isActive);
   // Looked up against the full list (not just activeOptions) so a value
   // already assigned to a since-frozen test still displays correctly.
   const unlisted = useMemo<TestDefinitionOption | null>(
@@ -70,4 +85,19 @@ export function TestCodePicker({ value, onChange, label = "Test", size = "small"
       </Alert>}
     </Stack>
   );
+}
+
+function TestCodePickerWithHook(props: Omit<TestCodePickerProps, "testDefs">) {
+  const defs = useTestDefinitions();
+  return <TestCodePickerInner {...props} defs={defs} />;
+}
+
+// Single TestCode picker sourced from the Test Master (GET
+// /masterdata/test-definitions). It only chooses tests that already exist;
+// tests are created on the Test Master page, so a mistyped code can never
+// become a regulated master record from here. The Autocomplete is not
+// freeSolo, so typed text can never be emitted as a code.
+export function TestCodePicker({ testDefs, ...props }: TestCodePickerProps) {
+  if (testDefs) return <TestCodePickerInner {...props} defs={testDefs} />;
+  return <TestCodePickerWithHook {...props} />;
 }

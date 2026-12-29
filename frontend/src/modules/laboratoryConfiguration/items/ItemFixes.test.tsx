@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
+import { Toaster } from "sonner";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
 import { resetDraftDb, signInForTest } from "../../../services/drafts/draftTestUtils";
@@ -132,6 +133,7 @@ function renderRouter(entry: string) {
     ...render(
       <PinnedLightTheme>
         <AuthProvider>
+          <Toaster />
           <RouterProvider router={router} />
         </AuthProvider>
       </PinnedLightTheme>
@@ -208,6 +210,27 @@ describe("Batch 3b review fixes", () => {
     expect(await screen.findByText(/Could not load specifications/i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Edit: ASSAY-01/i })).toBeNull();
     expect(screen.queryByText(/Limits set for/i)).toBeNull();
+  });
+
+  it("Point 3: keeps loaded rows visible but locks edits when a refresh fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(SpecificationService.getForItem).mockResolvedValueOnce([SPEC_ACTIVE]);
+    vi.mocked(SpecificationService.remove).mockResolvedValueOnce({ deletedCount: 0, retiredCount: 1 } as never);
+    renderRouter("/laboratory-configuration/items/1?tab=specifications");
+
+    expect(await screen.findByRole("button", { name: /^Edit: ASSAY-01/i })).toBeTruthy();
+
+    vi.mocked(SpecificationService.getForItem).mockRejectedValueOnce(new Error("refresh down"));
+    await user.click(screen.getByRole("button", { name: /^Retire: ASSAY-01/i }));
+    const confirm = await screen.findByRole("dialog");
+    await user.type(within(confirm).getByLabelText(/Reason for change/i), "Retire for refresh test");
+    await user.click(within(confirm).getByRole("button", { name: /Delete|Retire|Confirm/i }));
+
+    expect(await screen.findByText(/Could not load specifications/i)).toBeTruthy();
+    expect(screen.getByText("ASSAY-01")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Edit: ASSAY-01/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Retire: ASSAY-01/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add parameter/i })).toBeNull();
   });
 
   it("Point 5: ItemAssignedTestsSection keeps startEdit snapshot & version across background refresh", async () => {
@@ -317,6 +340,7 @@ describe("Batch 3b review fixes", () => {
 
     await waitFor(() => expect(screen.getByTestId("loc").textContent).toBe("/laboratory-configuration/items"));
     expect(screen.queryByRole("alertdialog", { name: /Discard unsaved changes/i })).toBeNull();
+    expect(await screen.findByText('Item "Paracetamol 500 mg" deleted.')).toBeTruthy();
   });
 
   it("Point 14, 15, 20: ItemsPage supports search/category/status filters, Clear filters, and anchor focus return", async () => {

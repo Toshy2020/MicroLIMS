@@ -1,561 +1,331 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { ClipboardEvent as ReactClipboardEvent } from "react";
-import type { TFunction } from "i18next";
-import { i18n, useTranslation } from "../../../i18n";
-import { Alert, Box, Button, IconButton, Paper, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Button, Paper, Stack, TextField, Typography, useMediaQuery, useTheme } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import ContentPasteIcon from "@mui/icons-material/ContentPaste";
-import DeleteIcon from "@mui/icons-material/Delete";
-import { PageHeader } from "../../../components/PageHeader";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { i18n, useTranslation } from "../../../i18n";
+import { AuditHistoryDialog } from "../../../components/AuditHistoryDialog";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
-import { ConfigMasterList, MasterListItem, SummaryTiles, ToneChip, frequencyLabel } from "../../../components/configHierarchy";
-import { parseClipboardTable } from "../../../components/entry/parseClipboardTable";
+import { DraftGuard } from "../../../components/DraftGuard";
+import { frequencyLabel } from "../../../components/configHierarchy";
 import { PastePreviewDialog } from "../../../components/entry/PastePreviewDialog";
-import type { PasteAcceptedRow } from "../../../components/entry/PastePreviewDialog";
 import { PendingBatchList } from "../../../components/entry/PendingBatchList";
-import type { PendingBatchColumn } from "../../../components/entry/PendingBatchList";
+import type { SummaryTile } from "../../../components/lab";
+import { MetaBadge } from "../../../components/StatusBadge";
+import { useHasPermission } from "../../../contexts/AuthContext";
 import { useTestDefinitions } from "../../../hooks/useTestDefinitions";
-import { monospaceFontFamily } from "../../../theme/palette";
+import { PERMISSIONS } from "../../../routes/routes";
 import { getErrorMessage } from "../../../utils/errorMessage";
-import { extractBatchSaveErrors } from "../../../utils/fieldErrors";
+import { PlacesDetailHeader, PlacesLayout, PlacesMasterList, usePlacesLoader, type PlacesMasterItem } from "../places";
 import { EMConfigService } from "./services/EMConfigService";
-import { EmDepartment, EmRoom, RoomTestConfig, emTestTypeLabel } from "./emConfigTypes";
+import { type EmDepartment, type EmRoom, type RoomTestConfig, emTestTypeLabel } from "./emConfigTypes";
 import { EmRoomCard } from "./components/EmRoomCard";
 import { EmDepartmentPanel, EmRoomPanel, EmTestConfigPanel } from "./components/EmPanels";
-import {
-  buildEmRoomPastePlan,
-  toCreateRoomPayload,
-  toPendingEmRooms
-} from "./emRoomPaste";
-import type { PendingEmRoom } from "./emRoomPaste";
-import {
-  buildEmRoomTestConfigPastePlan,
-  toCreateRoomTestConfigPayload,
-  toPendingEmTestConfigs
-} from "./emRoomTestConfigPaste";
-import type { PendingEmTestConfig } from "./emRoomTestConfigPaste";
+import { getEmConfigPendingColumns, getEmRoomPendingColumns, useEmPaste } from "./useEmPaste";
 
-type PasteMode = "rooms" | "configs";
-
+type Filter = "all" | "attention";
 type PendingDelete =
   | { kind: "dept"; dept: EmDepartment }
   | { kind: "room"; room: EmRoom }
   | { kind: "config"; config: RoomTestConfig; room: EmRoom };
 
-function getRoomPendingColumns(t: TFunction<"labConfig">): PendingBatchColumn<PendingEmRoom>[] {
-  return [
-  { key: "name", label: t("environmentalMonitoring.page.roomsColumns.name"), sx: { fontWeight: 600 }, render: (r) => r.name },
-  { key: "departmentName", label: t("environmentalMonitoring.page.roomsColumns.department"), render: (r) => r.departmentName },
-  { key: "gradeClassification", label: t("environmentalMonitoring.page.roomsColumns.grade"), render: (r) => t("environmentalMonitoring.grade", { grade: r.gradeClassification }) },
-  { key: "kind", label: t("environmentalMonitoring.page.roomsColumns.type"), render: (r) => r.kind },
-  { key: "parentRoomName", label: t("environmentalMonitoring.page.roomsColumns.sitsIn"), render: (r) => r.parentRoomName || "—" },
-  { key: "frequencyLabelText", label: t("environmentalMonitoring.page.roomsColumns.frequency"), render: (r) => r.frequencyLabelText || t("environmentalMonitoring.page.sameAsDepartment") }
-  ];
-}
-
-function getConfigPendingColumns(t: TFunction<"labConfig">): PendingBatchColumn<PendingEmTestConfig>[] {
-  return [
-  { key: "roomLabel", label: t("environmentalMonitoring.page.configColumns.room"), sx: { fontWeight: 600 }, render: (r) => r.roomLabel },
-  { key: "testTypeLabel", label: t("environmentalMonitoring.page.configColumns.testType"), render: (r) => r.testTypeLabel },
-  {
-    key: "testCode",
-    label: t("environmentalMonitoring.page.configColumns.test"),
-    sx: { fontFamily: monospaceFontFamily, fontWeight: 600 },
-    render: (r) => r.testCode
-  },
-  {
-    key: "alertLimit",
-    label: t("environmentalMonitoring.page.configColumns.alert"),
-    sx: { fontVariantNumeric: "tabular-nums" },
-    render: (r) => r.alertLimit || "—"
-  },
-  {
-    key: "actionLimit",
-    label: t("environmentalMonitoring.page.configColumns.action"),
-    sx: { fontVariantNumeric: "tabular-nums" },
-    render: (r) => r.actionLimit || "—"
-  },
-  {
-    key: "specLimit",
-    label: t("environmentalMonitoring.page.configColumns.spec"),
-    sx: { fontVariantNumeric: "tabular-nums" },
-    render: (r) => r.specLimit || "—"
-  },
-  { key: "unit", label: t("environmentalMonitoring.page.configColumns.unit"), render: (r) => r.unit || "—" }
-  ];
-}
-
-// Departments -> rooms (with grade) -> per-room test configurations and
-// limits. Master/detail like the Water page: departments on the left,
-// the selected department's rooms as cards on the right, every add/edit
-// in a side panel.
 export function EMConfigPage() {
   const { t } = useTranslation("labConfig");
-  const roomPendingColumns = getRoomPendingColumns(t);
-  const configPendingColumns = getConfigPendingColumns(t);
-  const { options: testOptions } = useTestDefinitions();
-  const [departments, setDepartments] = useState<EmDepartment[]>([]);
-  const [configsByRoom, setConfigsByRoom] = useState<Record<number, RoomTestConfig[]>>({});
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("md"));
+  const navigate = useNavigate();
+  const location = useLocation();
+  const fromList = Boolean((location.state as { fromList?: boolean } | null)?.fromList);
+  const canViewHistory = useHasPermission(PERMISSIONS.AUDIT_VIEW);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const testDefs = useTestDefinitions();
+  const { options: testOptions, error: testDefsError, reload: reloadTestDefs } = testDefs;
+
+  const {
+    parents: departments, entries, loading, hasLoadedParents, loadError, reloadAll,
+    refreshParents, reloadPlace, reloadPlaces, retryFailed, removePlaceEntry, getEntry
+  } = usePlacesLoader<EmDepartment, EmRoom, RoomTestConfig>({
+    fetchParents: (signal) => EMConfigService.getDepartments(signal),
+    getPlaces: (d) => d.rooms ?? [],
+    getPlaceId: (r) => r.id,
+    fetchPlaceConfigs: (roomId, signal) => EMConfigService.getRoomTestConfigurations(roomId, signal),
+    loadErrorFallback: i18n.t("environmentalMonitoring.page.loadError", { ns: "labConfig" }),
+    placeErrorFallback: i18n.t("places.roomFailedTitle", { ns: "labConfig" })
+  });
+
+  useEffect(() => {
+    void reloadAll();
+  }, [reloadAll]);
+
+  const rawDeptParam = searchParams.get("department");
+  const urlSelectedId = rawDeptParam && /^\d+$/.test(rawDeptParam) ? Number(rawDeptParam) : null;
+  const filter: Filter = searchParams.get("filter") === "attention" ? "attention" : "all";
+
+  const selectedDeptId = useMemo(() => {
+    if (urlSelectedId != null && departments.some((d) => d.id === urlSelectedId)) return urlSelectedId;
+    if (isPhone) return null;
+    return departments[0]?.id ?? null;
+  }, [urlSelectedId, departments, isPhone]);
+
+  const selectDept = useCallback((id: number | null, pushHistory = false) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (id == null) next.delete("department");
+      else next.set("department", String(id));
+      next.delete("filter");
+      return next;
+    }, pushHistory ? { replace: false, state: { fromList: true } } : { replace: true });
+  }, [setSearchParams]);
+
+  const handlePhoneBack = useCallback(() => {
+    if (fromList) navigate(-1);
+    else selectDept(null, false);
+  }, [fromList, navigate, selectDept]);
+
+  const setFilter = useCallback((nextFilter: Filter) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (nextFilter === "all") next.delete("filter");
+      else next.set("filter", nextFilter);
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
+
+  const [pendingSelectDept, setPendingSelectDept] = useState<{ id: number; push: boolean } | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
-
-  const [selectedDeptId, setSelectedDeptId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
-
+  const [expandedRooms, setExpandedRooms] = useState<Set<number>>(new Set());
+  const [expandedInitializedFor, setExpandedInitializedFor] = useState<number | null>(null);
   const [deptPanel, setDeptPanel] = useState<{ open: boolean; dept: EmDepartment | null }>({ open: false, dept: null });
   const [roomPanel, setRoomPanel] = useState<{ open: boolean; room: EmRoom | null }>({ open: false, room: null });
   const [configPanel, setConfigPanel] = useState<{ open: boolean; room: EmRoom | null; config: RoomTestConfig | null }>({ open: false, room: null, config: null });
+  const [deptDirty, setDeptDirty] = useState(false);
+  const [roomDirty, setRoomDirty] = useState(false);
+  const [configDirty, setConfigDirty] = useState(false);
+  const [historyRoom, setHistoryRoom] = useState<EmRoom | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const [pasteMode, setPasteMode] = useState<PasteMode | null>(null);
-  const [pastePreview, setPastePreview] = useState<{ mode: PasteMode; cells: string[][] } | null>(null);
-
-  const [pendingRooms, setPendingRooms] = useState<PendingEmRoom[]>([]);
-  const [savingRooms, setSavingRooms] = useState(false);
-  const [roomsBatchError, setRoomsBatchError] = useState<string | null>(null);
-
-  const [pendingConfigs, setPendingConfigs] = useState<PendingEmTestConfig[]>([]);
-  const [savingConfigs, setSavingConfigs] = useState(false);
-  const [configsBatchError, setConfigsBatchError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const depts: EmDepartment[] = await EMConfigService.getDepartments();
-      const rooms = depts.flatMap((d) => d.rooms ?? []);
-      // No bulk endpoint - one request per room, in parallel.
-      const configs = await Promise.all(
-        rooms.map((r) => EMConfigService.getRoomTestConfigurations(r.id).catch(() => [] as RoomTestConfig[]))
-      );
-      setDepartments(depts);
-      setConfigsByRoom(Object.fromEntries(rooms.map((r, i) => [r.id, configs[i] ?? []])));
-      setLoadError(null);
-      setSelectedDeptId((current) => (current != null && depts.some((d) => d.id === current) ? current : depts[0]?.id ?? null));
-    } catch (e: unknown) {
-      setLoadError(getErrorMessage(e, i18n.t("environmentalMonitoring.page.loadError", { ns: "labConfig" })));
-    } finally {
-      setLoading(false);
-    }
+  const openerRef = useRef<HTMLElement | null>(null);
+  const restoreFocus = useCallback(() => {
+    const el = openerRef.current;
+    openerRef.current = null;
+    window.setTimeout(() => { if (el && document.contains(el)) el.focus(); }, 0);
   }, []);
 
+  const selectedDept = departments.find((d) => d.id === selectedDeptId) ?? null;
   useEffect(() => {
-    load();
-  }, [load]);
+    if (!selectedDept || expandedInitializedFor === selectedDept.id) return;
+    const first = selectedDept.rooms?.[0];
+    setExpandedRooms(first ? new Set([first.id]) : new Set());
+    setExpandedInitializedFor(selectedDept.id);
+  }, [selectedDept, expandedInitializedFor]);
+
+  const toggleRoomExpand = (roomId: number) =>
+    setExpandedRooms((prev) => { const next = new Set(prev); if (next.has(roomId)) next.delete(roomId); else next.add(roomId); return next; });
 
   const allRooms = useMemo(() => departments.flatMap((d) => d.rooms ?? []), [departments]);
-  const roomsWithoutTests = allRooms.filter((r) => (configsByRoom[r.id] ?? []).length === 0).length;
-  const configCount = Object.values(configsByRoom).reduce((n, list) => n + list.length, 0);
+  const configsByRoom = useMemo(() => Object.fromEntries(allRooms.map((r) => [r.id, entries[r.id]?.data ?? []])) as Record<number, RoomTestConfig[]>, [allRooms, entries]);
+  const anyModalOpen = deptPanel.open || roomPanel.open || configPanel.open || pendingDelete !== null || historyRoom !== null;
+  const paste = useEmPaste({ departments, configsByRoom, testOptions, anyModalOpen, onMessage: setMessage, refreshParents, reloadPlaces });
 
-  const roomPastePlan = useMemo(() => buildEmRoomPastePlan({ departments }), [departments]);
-  const configPastePlan = useMemo(
-    () => buildEmRoomTestConfigPastePlan({ departments, configsByRoom, testOptions }),
-    [departments, configsByRoom, testOptions]
-  );
-
-  const anyModalOpen =
-    deptPanel.open ||
-    roomPanel.open ||
-    configPanel.open ||
-    pendingDelete !== null ||
-    pastePreview !== null;
-
-  useEffect(() => {
-    if (anyModalOpen || pasteMode === null) return;
-    const handleDocumentPaste = (e: ClipboardEvent) => {
-      if (e.defaultPrevented) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      const text = e.clipboardData?.getData("text/plain") ?? "";
-      const table = parseClipboardTable(text);
-      if (table.length === 0) return;
-      e.preventDefault();
-      setPastePreview({ mode: pasteMode, cells: table });
-    };
-    document.addEventListener("paste", handleDocumentPaste);
-    return () => document.removeEventListener("paste", handleDocumentPaste);
-  }, [anyModalOpen, pasteMode]);
-
-  const handlePasteInput = (e: ReactClipboardEvent<HTMLElement>) => {
-    if (!pasteMode) return;
-    const table = parseClipboardTable(e.clipboardData.getData("text/plain"));
-    if (table.length === 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setPastePreview({ mode: pasteMode, cells: table });
-  };
-
-  const handleAcceptPaste = (rows: PasteAcceptedRow[]) => {
-    if (!pastePreview) return;
-    if (pastePreview.mode === "rooms") {
-      setPendingRooms(toPendingEmRooms(rows, departments));
-      setRoomsBatchError(null);
-    } else {
-      setPendingConfigs(toPendingEmTestConfigs(rows, departments, testOptions));
-      setConfigsBatchError(null);
-    }
-    setPastePreview(null);
-    setPasteMode(null);
-  };
-
-  const saveRoomsBatch = async () => {
-    if (pendingRooms.length === 0) return;
-    setSavingRooms(true);
-    setRoomsBatchError(null);
-    try {
-      const payload = pendingRooms.map(toCreateRoomPayload);
-      await EMConfigService.createRoomsBatch(payload);
-      const count = pendingRooms.length;
-      setPendingRooms([]);
-      setMessage({ text: t("environmentalMonitoring.page.roomsAdded", { rooms: t("environmentalMonitoring.roomCount", { count }) }), ok: true });
-      await load();
-    } catch (e: unknown) {
-      const { summary, rowErrors } = extractBatchSaveErrors(
-        e,
-        t("environmentalMonitoring.page.roomsBatchError")
-      );
-      if (rowErrors) {
-        setPendingRooms((prev) => prev.map((row, idx) => ({ ...row, errors: rowErrors[idx] })));
-      }
-      setRoomsBatchError(summary);
-    } finally {
-      setSavingRooms(false);
-    }
-  };
-
-  const saveConfigsBatch = async () => {
-    if (pendingConfigs.length === 0) return;
-    setSavingConfigs(true);
-    setConfigsBatchError(null);
-    try {
-      const payload = pendingConfigs.map(toCreateRoomTestConfigPayload);
-      await EMConfigService.createRoomTestConfigurationsBatch(payload);
-      const count = pendingConfigs.length;
-      setPendingConfigs([]);
-      setMessage({ text: t("environmentalMonitoring.page.configsAdded", { configs: t("environmentalMonitoring.configCount", { count }) }), ok: true });
-      await load();
-    } catch (e: unknown) {
-      const { summary, rowErrors } = extractBatchSaveErrors(
-        e,
-        t("environmentalMonitoring.page.configsBatchError")
-      );
-      if (rowErrors) {
-        setPendingConfigs((prev) => prev.map((row, idx) => ({ ...row, errors: rowErrors[idx] })));
-      }
-      setConfigsBatchError(summary);
-    } finally {
-      setSavingConfigs(false);
-    }
-  };
+  // Only status === "loaded" counts as known; stale/failed rooms count once under failed.
+  const failedRooms = useMemo(() => allRooms.filter((r) => getEntry(r.id).status === "failed"), [allRooms, getEntry]);
+  const loadingRoomsCount = useMemo(() => allRooms.filter((r) => getEntry(r.id).status === "loading").length, [allRooms, getEntry]);
+  const knownLoadedRooms = useMemo(() => allRooms.filter((r) => getEntry(r.id).status === "loaded"), [allRooms, getEntry]);
+  const hasUnknownRooms = failedRooms.length > 0 || loadingRoomsCount > 0;
+  const knownRoomsWithoutTests = knownLoadedRooms.filter((r) => (entries[r.id]?.data ?? []).length === 0).length;
+  const knownConfigCount = knownLoadedRooms.reduce((n, r) => n + (entries[r.id]?.data ?? []).length, 0);
 
   const q = search.trim().toLowerCase();
   const matchesRoom = (r: EmRoom) => !q || r.name.toLowerCase().includes(q);
-
-  const listItems: MasterListItem[] = departments
+  const listItems: PlacesMasterItem[] = departments
     .filter((d) => !q || d.name.toLowerCase().includes(q) || (d.rooms ?? []).some(matchesRoom))
     .map((d) => {
       const rooms = d.rooms ?? [];
-      const empty = rooms.filter((r) => (configsByRoom[r.id] ?? []).length === 0).length;
-      const details = [rooms.length === 0 ? t("environmentalMonitoring.page.noRoomsYet") : t("environmentalMonitoring.roomCount", { count: rooms.length }), frequencyLabel(d) || d.testingFrequency].filter(Boolean).join(" · ");
-      return {
-        id: d.id,
-        title: d.name,
-        subtitle: details,
-        badge: rooms.length === 0 ? undefined : empty > 0 ? { label: t("environmentalMonitoring.roomsWithoutTests", { count: empty }), tone: "inconclusive" } : { label: t("environmentalMonitoring.page.complete"), tone: "notDetected" }
-      };
+      const failedCount = rooms.filter((r) => getEntry(r.id).status === "failed").length;
+      const pendingLoadCount = rooms.filter((r) => getEntry(r.id).status === "loading").length;
+      const empty = rooms.filter((r) => getEntry(r.id).status === "loaded" && (entries[r.id]?.data ?? []).length === 0).length;
+      const badge: PlacesMasterItem["badge"] = rooms.length === 0
+        ? undefined
+        : failedCount > 0 ? { label: t("places.failedToLoad"), tone: "detected", shape: "attention" }
+        : pendingLoadCount > 0 ? { label: t("environmentalMonitoring.page.loading"), tone: "info", shape: "waiting" }
+        : empty > 0 ? { label: t("environmentalMonitoring.roomsWithoutTests", { count: empty }), tone: "inconclusive", shape: "warning" }
+        : { label: t("environmentalMonitoring.page.complete"), tone: "notDetected", shape: "done" };
+      return { id: d.id, title: d.name, subtitle: [rooms.length === 0 ? t("environmentalMonitoring.page.noRoomsYet") : t("environmentalMonitoring.roomCount", { count: rooms.length }), frequencyLabel(d) || d.testingFrequency].filter(Boolean).join(" · "), badge };
     });
 
-  const selectedDept = departments.find((d) => d.id === selectedDeptId) ?? null;
   const deptRooms = (selectedDept?.rooms ?? []).filter(matchesRoom);
+  const deptFailedCount = (selectedDept?.rooms ?? []).filter((r) => getEntry(r.id).status === "failed").length;
+  const deptLoadingCount = (selectedDept?.rooms ?? []).filter((r) => getEntry(r.id).status === "loading").length;
+  const deptAllKnown = deptFailedCount === 0 && deptLoadingCount === 0;
+  const attentionRooms = deptRooms.filter((r) => { const e = getEntry(r.id); return e.status === "failed" || (e.status === "loaded" && e.data.length === 0); });
+  const shownRooms = filter === "attention" ? attentionRooms : deptRooms;
 
-  const afterSave = (text: string, selectId?: number) => {
+  const afterDeptSaved = async (text: string, savedId?: number) => {
+    const isNew = deptPanel.dept == null;
+    setDeptPanel({ open: false, dept: null });
+    setDeptDirty(false);
+    setMessage({ text, ok: true });
+    restoreFocus();
+    await refreshParents();
+    if (savedId != null) setPendingSelectDept({ id: savedId, push: isPhone && isNew });
+  };
+
+  useEffect(() => {
+    if (!pendingSelectDept || deptDirty || roomDirty || configDirty) return;
+    const { id, push } = pendingSelectDept;
+    setPendingSelectDept(null);
+    selectDept(id, push);
+  }, [pendingSelectDept, deptDirty, roomDirty, configDirty, selectDept]);
+  const closeAllPanels = () => {
     setDeptPanel({ open: false, dept: null });
     setRoomPanel({ open: false, room: null });
     setConfigPanel({ open: false, room: null, config: null });
-    setMessage({ text, ok: true });
-    if (selectId != null) setSelectedDeptId(selectId);
-    load();
+    setDeptDirty(false);
+    setRoomDirty(false);
+    setConfigDirty(false);
   };
+  const afterRoomSaved = async (text: string, departmentId?: number, roomId?: number) => { setRoomPanel({ open: false, room: null }); setRoomDirty(false); setMessage({ text, ok: true }); restoreFocus(); await refreshParents(); if (departmentId != null) selectDept(departmentId, false); if (roomId != null) await reloadPlace(roomId); };
+  const afterConfigSaved = async (text: string, roomId?: number) => { setConfigPanel({ open: false, room: null, config: null }); setConfigDirty(false); setMessage({ text, ok: true }); restoreFocus(); if (roomId != null) await reloadPlace(roomId); };
 
   const confirmDelete = async () => {
-    const target = pendingDelete;
-    setPendingDelete(null);
-    if (!target) return;
-    setMessage(null);
+    if (!pendingDelete || deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
     try {
-      if (target.kind === "dept") {
-        await EMConfigService.deleteDepartment(target.dept.id);
-        setMessage({ text: t("environmentalMonitoring.page.deptDeleted", { name: target.dept.name }), ok: true });
-      } else if (target.kind === "room") {
-        await EMConfigService.deleteRoom(target.room.id);
-        setMessage({ text: t("environmentalMonitoring.page.roomDeleted", { name: target.room.name }), ok: true });
+      if (pendingDelete.kind === "dept") {
+        await EMConfigService.deleteDepartment(pendingDelete.dept.id);
+        setMessage({ text: t("environmentalMonitoring.page.deptDeleted", { name: pendingDelete.dept.name }), ok: true });
+        setPendingDelete(null);
+        const updated = await refreshParents();
+        if (selectedDeptId === pendingDelete.dept.id) selectDept(updated?.[0]?.id ?? null, false);
+      } else if (pendingDelete.kind === "room") {
+        await EMConfigService.deleteRoom(pendingDelete.room.id);
+        removePlaceEntry(pendingDelete.room.id);
+        setMessage({ text: t("environmentalMonitoring.page.roomDeleted", { name: pendingDelete.room.name }), ok: true });
+        setPendingDelete(null);
+        await refreshParents();
       } else {
-        await EMConfigService.deleteRoomTestConfiguration(target.config.id);
-        setMessage({ text: t("environmentalMonitoring.page.testRemoved", { room: target.room.name }), ok: true });
+        await EMConfigService.deleteRoomTestConfiguration(pendingDelete.config.id);
+        setMessage({ text: t("environmentalMonitoring.page.testRemoved", { room: pendingDelete.room.name }), ok: true });
+        setPendingDelete(null);
+        await reloadPlace(pendingDelete.room.id);
       }
-      load();
+      restoreFocus();
     } catch (e: unknown) {
-      setMessage({ text: getErrorMessage(e, t("environmentalMonitoring.page.deleteError")), ok: false });
+      setDeleteError(getErrorMessage(e, t("environmentalMonitoring.page.deleteError")));
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const deleteMessage = !pendingDelete
-    ? ""
-    : pendingDelete.kind === "dept"
-      ? t("environmentalMonitoring.page.deleteDept", { name: pendingDelete.dept.name })
-      : pendingDelete.kind === "room"
-        ? t("environmentalMonitoring.page.deleteRoom", { name: pendingDelete.room.name })
-        : t("environmentalMonitoring.page.removeTest", {
-          type: t(`environmentalMonitoring.testTypes.${pendingDelete.config.testType}`, { defaultValue: emTestTypeLabel(pendingDelete.config.testType) }),
-          code: pendingDelete.config.testCode,
-          room: pendingDelete.room.name
-        });
+  const deleteMessage = !pendingDelete ? ""
+    : pendingDelete.kind === "dept" ? t("environmentalMonitoring.page.deleteDept", { name: pendingDelete.dept.name })
+    : pendingDelete.kind === "room" ? t("environmentalMonitoring.page.deleteRoom", { name: pendingDelete.room.name })
+    : t("environmentalMonitoring.page.removeTest", { type: t(`environmentalMonitoring.testTypes.${pendingDelete.config.testType}`, { defaultValue: emTestTypeLabel(pendingDelete.config.testType) }), code: pendingDelete.config.testCode, room: pendingDelete.room.name });
 
-  const pasteBarHelper =
-    pasteMode === "rooms"
-      ? t("environmentalMonitoring.page.pasteRoomsHelper")
-      : t("environmentalMonitoring.page.pasteConfigsHelper");
+  const initialLoadFailed = Boolean(loadError && !hasLoadedParents);
+  const tiles: SummaryTile[] = initialLoadFailed
+    ? [
+        { label: t("environmentalMonitoring.page.tiles.departments"), value: "—" },
+        { label: t("environmentalMonitoring.page.tiles.rooms"), value: "—" },
+        { label: t("environmentalMonitoring.page.tiles.testsConfigured"), value: "—" },
+        { label: t("environmentalMonitoring.page.tiles.roomsWithoutTests"), value: "—" }
+      ]
+    : [
+        { label: t("environmentalMonitoring.page.tiles.departments"), value: departments.length },
+        { label: t("environmentalMonitoring.page.tiles.rooms"), value: allRooms.length },
+        failedRooms.length > 0
+          ? { label: t("places.failedToLoad"), value: t("environmentalMonitoring.roomCount", { count: failedRooms.length }), tone: "detected", alarm: true }
+          : { label: t("environmentalMonitoring.page.tiles.testsConfigured"), value: hasUnknownRooms ? t("places.knownCount", { count: knownConfigCount }) : knownConfigCount },
+        { label: t("environmentalMonitoring.page.tiles.roomsWithoutTests"), value: hasUnknownRooms ? t("places.knownCount", { count: knownRoomsWithoutTests }) : t("environmentalMonitoring.roomCount", { count: knownRoomsWithoutTests }), tone: knownRoomsWithoutTests > 0 ? "inconclusive" : undefined }
+      ];
 
-  const pasteBarPlaceholder =
-    pasteMode === "rooms"
-      ? t("environmentalMonitoring.page.pasteRoomsPlaceholder")
-      : t("environmentalMonitoring.page.pasteConfigsPlaceholder");
+  const anyPanelDirty = deptDirty || roomDirty || configDirty;
 
   return (
-    <Box sx={{ pb: 4 }}>
-      <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 1.5, mb: 2 }}>
-        <PageHeader title={t("environmentalMonitoring.page.title")} subtitle={t("environmentalMonitoring.page.subtitle")} />
-        <Stack direction="row" sx={{ gap: 1.5, flexWrap: "wrap" }}>
-          <Button variant="outlined" onClick={() => setDeptPanel({ open: true, dept: null })} sx={{ textTransform: "none", fontWeight: 700, whiteSpace: "nowrap" }}>
-            {t("environmentalMonitoring.page.addDepartment")}
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<ContentPasteIcon />}
-            disabled={departments.length === 0}
-            aria-expanded={pasteMode === "rooms"}
-            onClick={() => setPasteMode((m) => (m === "rooms" ? null : "rooms"))}
-            sx={{ textTransform: "none", fontWeight: 700, whiteSpace: "nowrap" }}
-          >
-            {t("environmentalMonitoring.page.pasteRooms")}
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<ContentPasteIcon />}
-            disabled={allRooms.length === 0}
-            aria-expanded={pasteMode === "configs"}
-            onClick={() => setPasteMode((m) => (m === "configs" ? null : "configs"))}
-            sx={{ textTransform: "none", fontWeight: 700, whiteSpace: "nowrap" }}
-          >
-            {t("environmentalMonitoring.page.pasteConfigs")}
-          </Button>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            disabled={departments.length === 0}
-            onClick={() => setRoomPanel({ open: true, room: null })}
-            sx={{ textTransform: "none", fontWeight: 700, whiteSpace: "nowrap" }}
-          >
-            {t("environmentalMonitoring.page.addRoom")}
-          </Button>
-        </Stack>
-      </Stack>
-
-      {pasteMode !== null && (
-        <Paper variant="outlined" sx={{ p: 2, mb: 2, borderRadius: 2 }}>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-start" } }}>
-            <TextField
-              autoFocus
-              size="small"
-              fullWidth
-              label={pasteMode === "rooms" ? t("environmentalMonitoring.page.pasteRoomsLabel") : t("environmentalMonitoring.page.pasteConfigsLabel")}
-              placeholder={pasteBarPlaceholder}
-              value=""
-              onChange={() => {}}
-              onPaste={handlePasteInput}
-              helperText={pasteBarHelper}
-            />
-            <Button onClick={() => setPasteMode(null)} sx={{ textTransform: "none", flexShrink: 0 }}>
-              {t("environmentalMonitoring.page.close")}
-            </Button>
-          </Stack>
-        </Paper>
-      )}
-
-      {loadError && (
-        <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={load}>{t("environmentalMonitoring.page.retry")}</Button>}>
-          {loadError}
-        </Alert>
-      )}
-      {message && (
-        <Alert severity={message.ok ? "success" : "error"} sx={{ mb: 2 }} onClose={() => setMessage(null)}>
-          {message.text}
-        </Alert>
-      )}
-
-      <PendingBatchList
-        title={t("environmentalMonitoring.page.pendingRoomsTitle", { count: pendingRooms.length })}
-        subtitle={t("environmentalMonitoring.page.pendingSubtitle", { items: t("environmentalMonitoring.roomCount", { count: pendingRooms.length }) })}
-        ariaLabel={t("environmentalMonitoring.page.pendingRoomsAria")}
-        columns={roomPendingColumns}
-        rows={pendingRooms}
-        getRowKey={(r, i) => `${r.departmentId}-${r.name}-${i}`}
-        getRowLabel={(r) => r.name}
-        saving={savingRooms}
-        error={roomsBatchError}
-        onSave={saveRoomsBatch}
-        onDiscard={() => {
-          setPendingRooms([]);
-          setRoomsBatchError(null);
-        }}
-        onRemoveRow={(index) => {
-          setPendingRooms((prev) => prev.filter((_, i) => i !== index));
-          setRoomsBatchError(null);
-        }}
-      />
-
-      <PendingBatchList
-        title={t("environmentalMonitoring.page.pendingConfigsTitle", { count: pendingConfigs.length })}
-        subtitle={t("environmentalMonitoring.page.pendingSubtitle", { items: t("environmentalMonitoring.configCount", { count: pendingConfigs.length }) })}
-        ariaLabel={t("environmentalMonitoring.page.pendingConfigsAria")}
-        columns={configPendingColumns}
-        rows={pendingConfigs}
-        getRowKey={(r, i) => `${r.roomId}-${r.testType}-${r.testCode}-${i}`}
-        getRowLabel={(r) => `${r.roomName} ${r.testCode}`}
-        saving={savingConfigs}
-        error={configsBatchError}
-        onSave={saveConfigsBatch}
-        onDiscard={() => {
-          setPendingConfigs([]);
-          setConfigsBatchError(null);
-        }}
-        onRemoveRow={(index) => {
-          setPendingConfigs((prev) => prev.filter((_, i) => i !== index));
-          setConfigsBatchError(null);
-        }}
-      />
-
-      <SummaryTiles
-        tiles={[
-          { label: t("environmentalMonitoring.page.tiles.departments"), value: departments.length },
-          { label: t("environmentalMonitoring.page.tiles.rooms"), value: allRooms.length },
-          { label: t("environmentalMonitoring.page.tiles.testsConfigured"), value: configCount },
-          { label: t("environmentalMonitoring.page.tiles.roomsWithoutTests"), value: t("environmentalMonitoring.roomCount", { count: roomsWithoutTests }), tone: roomsWithoutTests > 0 ? "inconclusive" : undefined }
+    <>
+      <DraftGuard dirty={anyPanelDirty || paste.pendingRooms.length > 0 || paste.pendingConfigs.length > 0} guardSearch={anyPanelDirty} onDiscard={closeAllPanels} />
+      <PlacesLayout
+        title={t("environmentalMonitoring.page.title")}
+        moreLabel={t("itemsRecord.moreActions")}
+        primaryAction={{ id: "add-room", label: t("environmentalMonitoring.page.addRoom"), icon: <AddIcon />, disabled: departments.length === 0, onClick: (opener) => { openerRef.current = opener ?? (document.activeElement as HTMLElement | null); setRoomPanel({ open: true, room: null }); } }}
+        secondaryActions={[
+          { id: "paste-rooms", label: t("environmentalMonitoring.page.pasteRooms"), icon: <ContentPasteIcon />, disabled: departments.length === 0, ariaExpanded: paste.pasteMode === "rooms", onClick: () => paste.setPasteMode((m) => (m === "rooms" ? null : "rooms")) },
+          { id: "paste-configs", label: t("environmentalMonitoring.page.pasteConfigs"), icon: <ContentPasteIcon />, disabled: allRooms.length === 0, ariaExpanded: paste.pasteMode === "configs", onClick: () => paste.setPasteMode((m) => (m === "configs" ? null : "configs")) },
+          { id: "add-department", label: t("environmentalMonitoring.page.addDepartment"), onClick: (opener) => { openerRef.current = opener ?? (document.activeElement as HTMLElement | null); setDeptPanel({ open: true, dept: null }); } }
         ]}
-      />
-
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "300px minmax(0, 1fr)" }, gap: 2.5, alignItems: "start" }}>
-        <ConfigMasterList
-          searchLabel={t("environmentalMonitoring.page.searchLabel")}
-          searchPlaceholder={t("environmentalMonitoring.page.searchPlaceholder")}
-          search={search}
-          onSearchChange={setSearch}
-          items={listItems}
-          selectedId={selectedDeptId}
-          onSelect={setSelectedDeptId}
-          loading={loading}
-          emptyText={q ? t("environmentalMonitoring.page.noMatch") : t("environmentalMonitoring.page.noDepartments")}
-        />
-
-        <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
-          {!selectedDept ? (
-            <Box sx={{ p: 4, textAlign: "center" }}>
-              <Typography sx={{ fontWeight: 600 }}>{loading ? t("environmentalMonitoring.page.loading") : t("environmentalMonitoring.page.selectDepartment")}</Typography>
-            </Box>
+        tiles={tiles}
+        loadErrorBanner={loadError ? { message: loadError, onRetry: () => void reloadAll(), retryLabel: t("environmentalMonitoring.page.retry") } : null}
+        failedBanner={failedRooms.length > 0 ? { message: t("environmentalMonitoring.page.failedBanner", { count: failedRooms.length, names: failedRooms.map((r) => r.name).join(", ") }), onRetry: () => void retryFailed(), retryLabel: t("environmentalMonitoring.page.retry") } : null}
+        testDefsBanner={testDefsError ? { message: t("environmentalMonitoring.testPanel.testDefsLoadError"), onRetry: () => void reloadTestDefs().catch(() => {}), retryLabel: t("environmentalMonitoring.page.retry") } : null}
+        topSlot={
+          <>
+            {paste.pasteMode !== null && (
+              <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "flex-start" } }}>
+                  <TextField autoFocus size="small" fullWidth label={paste.pasteMode === "rooms" ? t("environmentalMonitoring.page.pasteRoomsLabel") : t("environmentalMonitoring.page.pasteConfigsLabel")} placeholder={paste.pasteMode === "rooms" ? t("environmentalMonitoring.page.pasteRoomsPlaceholder") : t("environmentalMonitoring.page.pasteConfigsPlaceholder")} value="" onChange={() => {}} onPaste={paste.handlePasteInput} helperText={paste.pasteMode === "rooms" ? t("environmentalMonitoring.page.pasteRoomsHelper") : t("environmentalMonitoring.page.pasteConfigsHelper")} />
+                  <Button onClick={() => paste.setPasteMode(null)} sx={{ textTransform: "none", flexShrink: 0, minHeight: { xs: 44, sm: "auto" } }}>{t("environmentalMonitoring.page.close")}</Button>
+                </Stack>
+              </Paper>
+            )}
+            {message && <Alert severity={message.ok ? "success" : "error"} onClose={() => setMessage(null)}>{message.text}</Alert>}
+            <PendingBatchList title={t("environmentalMonitoring.page.pendingRoomsTitle", { count: paste.pendingRooms.length })} subtitle={t("environmentalMonitoring.page.pendingSubtitle", { items: t("environmentalMonitoring.roomCount", { count: paste.pendingRooms.length }) })} ariaLabel={t("environmentalMonitoring.page.pendingRoomsAria")} columns={getEmRoomPendingColumns(t)} rows={paste.pendingRooms} getRowKey={(r, i) => `${r.departmentId}-${r.name}-${i}`} getRowLabel={(r) => r.name} saving={paste.savingRooms} error={paste.roomsBatchError} onSave={paste.saveRoomsBatch} onDiscard={paste.requestDiscardRooms} onRemoveRow={(i) => { paste.setPendingRooms((prev) => prev.filter((_, idx) => idx !== i)); paste.setRoomsBatchError(null); }} />
+            <PendingBatchList title={t("environmentalMonitoring.page.pendingConfigsTitle", { count: paste.pendingConfigs.length })} subtitle={t("environmentalMonitoring.page.pendingSubtitle", { items: t("environmentalMonitoring.configCount", { count: paste.pendingConfigs.length }) })} ariaLabel={t("environmentalMonitoring.page.pendingConfigsAria")} columns={getEmConfigPendingColumns(t)} rows={paste.pendingConfigs} getRowKey={(r, i) => `${r.roomId}-${r.testType}-${r.testCode}-${i}`} getRowLabel={(r) => `${r.roomName} ${r.testCode}`} saving={paste.savingConfigs} error={paste.configsBatchError} onSave={paste.saveConfigsBatch} onDiscard={paste.requestDiscardConfigs} onRemoveRow={(i) => { paste.setPendingConfigs((prev) => prev.filter((_, idx) => idx !== i)); paste.setConfigsBatchError(null); }} />
+          </>
+        }
+        masterSlot={<PlacesMasterList searchLabel={t("environmentalMonitoring.page.searchLabel")} searchPlaceholder={t("environmentalMonitoring.page.searchPlaceholder")} search={search} onSearchChange={setSearch} items={listItems} selectedId={selectedDeptId} onSelect={(id) => selectDept(id, isPhone)} loading={loading} emptyText={initialLoadFailed ? (loadError ?? t("environmentalMonitoring.page.loadError")) : q ? t("environmentalMonitoring.page.noMatch") : t("environmentalMonitoring.page.noDepartments")} />}
+        detailSlot={
+          !selectedDept ? (
+            <Paper variant="outlined" sx={{ borderRadius: 2, p: 4, textAlign: "center" }}><Typography sx={{ fontWeight: 600 }}>{loading ? t("environmentalMonitoring.page.loading") : initialLoadFailed ? (loadError ?? t("environmentalMonitoring.page.loadError")) : t("environmentalMonitoring.page.selectDepartment")}</Typography></Paper>
           ) : (
-            <>
-              <Stack direction="row" sx={{ px: 2.75, py: 2.25, borderBottom: "1px solid", borderColor: "divider", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                  <Typography component="h2" sx={{ fontSize: 20, fontWeight: 700 }}>{selectedDept.name}</Typography>
-                  <Stack useFlexGap direction="row" spacing={0.75} sx={{ mt: 0.5, alignItems: "center", flexWrap: "wrap" }}>
-                    {selectedDept.class && <ToneChip label={selectedDept.class} tone="pending" />}
-                    {(frequencyLabel(selectedDept) || selectedDept.testingFrequency) && <ToneChip label={t("environmentalMonitoring.page.tested", { frequency: (frequencyLabel(selectedDept) || selectedDept.testingFrequency).toLowerCase() })} tone="pending" />}
-                    <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{t("environmentalMonitoring.roomCount", { count: (selectedDept.rooms ?? []).length })}</Typography>
-                  </Stack>
-                </Box>
-                <Button variant="outlined" onClick={() => setDeptPanel({ open: true, dept: selectedDept })}>
-                  {t("environmentalMonitoring.page.editDepartment")}
-                </Button>
-                <Tooltip title={t("environmentalMonitoring.page.deleteDepartment")}>
-                  <IconButton aria-label={t("environmentalMonitoring.page.deleteAria", { name: selectedDept.name })} color="error" onClick={() => setPendingDelete({ kind: "dept", dept: selectedDept })}>
-                    <DeleteIcon />
-                  </IconButton>
-                </Tooltip>
-              </Stack>
-
-              <Box sx={{ p: 2.75, display: "grid", gridTemplateColumns: { xs: "1fr", lg: "repeat(2, minmax(0, 1fr))" }, gap: 2 }}>
-                {deptRooms.map((room) => (
+            <Stack spacing={1.5}>
+              <PlacesDetailHeader
+                title={selectedDept.name}
+                subtitle={[t("environmentalMonitoring.roomCount", { count: (selectedDept.rooms ?? []).length }), deptFailedCount > 0 ? t("places.couldNotLoadCount", { count: deptFailedCount }) : null].filter(Boolean).join(" · ")}
+                badges={<>{selectedDept.class && <MetaBadge label={selectedDept.class} />}{(frequencyLabel(selectedDept) || selectedDept.testingFrequency) && (() => { const raw = frequencyLabel(selectedDept) || selectedDept.testingFrequency; const freqInSentence = raw ? raw.charAt(0).toLowerCase() + raw.slice(1) : ""; return <MetaBadge label={t("environmentalMonitoring.page.tested", { frequency: freqInSentence })} />; })()}</>}
+                renameLabel={t("environmentalMonitoring.page.editDepartment")} deleteLabel={t("water.list.deleteShort")} deleteAriaLabel={t("environmentalMonitoring.page.deleteAria", { name: selectedDept.name })}
+                onRename={(opener) => { openerRef.current = opener ?? null; setDeptPanel({ open: true, dept: selectedDept }); }}
+                onDelete={(opener) => { openerRef.current = opener ?? null; setDeleteError(null); setPendingDelete({ kind: "dept", dept: selectedDept }); }}
+                filter={filter} onFilterChange={setFilter} allCount={deptRooms.length} attentionCount={attentionRooms.length}
+                allLabel={t("places.all")} attentionLabel={t("places.needsAttention")} filterAriaLabel={t("places.filterRoomsAria")}
+              />
+              {shownRooms.map((room) => {
+                const entry = getEntry(room.id);
+                return (
                   <EmRoomCard
-                    key={room.id}
-                    room={room}
-                    deptFrequency={selectedDept}
-                    configs={configsByRoom[room.id] ?? []}
-                    onEditRoom={() => setRoomPanel({ open: true, room: { ...room, departmentId: selectedDept.id } })}
-                    onDeleteRoom={() => setPendingDelete({ kind: "room", room })}
-                    onAddConfig={() => setConfigPanel({ open: true, room, config: null })}
-                    onEditConfig={(config) => setConfigPanel({ open: true, room, config })}
-                    onDeleteConfig={(config) => setPendingDelete({ kind: "config", config, room })}
+                    key={room.id} room={room} deptFrequency={selectedDept} configs={entry.data} loadState={entry.status} hasLoaded={entry.hasLoaded}
+                    expanded={expandedRooms.has(room.id)} canViewHistory={canViewHistory}
+                    onToggleExpand={() => toggleRoomExpand(room.id)} onRetry={() => void reloadPlace(room.id)}
+                    onHistory={(opener) => { openerRef.current = opener ?? null; setHistoryRoom(room); }}
+                    onEditRoom={(opener) => { openerRef.current = opener ?? null; setRoomPanel({ open: true, room: { ...room, departmentId: selectedDept.id } }); }}
+                    onDeleteRoom={(opener) => { openerRef.current = opener ?? null; setDeleteError(null); setPendingDelete({ kind: "room", room }); }}
+                    onAddConfig={(opener) => { openerRef.current = opener ?? null; setConfigPanel({ open: true, room, config: null }); }}
+                    onEditConfig={(config, opener) => { openerRef.current = opener ?? null; setConfigPanel({ open: true, room, config }); }}
+                    onDeleteConfig={(config, opener) => { openerRef.current = opener ?? null; setDeleteError(null); setPendingDelete({ kind: "config", config, room }); }}
                   />
-                ))}
-                <Button
-                  variant="outlined"
-                  startIcon={<AddIcon />}
-                  onClick={() => setRoomPanel({ open: true, room: null })}
-                  sx={{ minHeight: 120, borderStyle: "dashed", borderRadius: 2, textTransform: "none", fontWeight: 600 }}
-                >
-                  {t("environmentalMonitoring.page.addRoomTo", { name: selectedDept.name })}
-                </Button>
-              </Box>
-              {q && deptRooms.length === 0 && (
-                <Typography sx={{ px: 2.75, pb: 2.75, fontSize: 14, color: "text.secondary" }}>{t("environmentalMonitoring.page.noRoomMatch")}</Typography>
-              )}
-            </>
-          )}
-        </Paper>
-      </Box>
-
-      <EmDepartmentPanel open={deptPanel.open} dept={deptPanel.dept} onClose={() => setDeptPanel({ open: false, dept: null })} onSaved={afterSave} />
-      <EmRoomPanel
-        open={roomPanel.open}
-        room={roomPanel.room}
-        defaultDepartmentId={selectedDeptId}
-        departments={departments}
-        onClose={() => setRoomPanel({ open: false, room: null })}
-        onSaved={afterSave}
-      />
-      <EmTestConfigPanel
-        open={configPanel.open}
-        room={configPanel.room}
-        config={configPanel.config}
-        onClose={() => setConfigPanel({ open: false, room: null, config: null })}
-        onSaved={(text) => afterSave(text)}
+                );
+              })}
+              {shownRooms.length === 0 && <Paper variant="outlined" sx={{ borderRadius: 2, p: 2.5 }}><Typography sx={{ fontSize: 14, color: "text.secondary" }}>{filter === "attention" ? (deptAllKnown ? t("environmentalMonitoring.page.allSet") : deptLoadingCount > 0 ? t("environmentalMonitoring.page.loading") : t("places.cannotJudgeAttention")) : q ? t("environmentalMonitoring.page.noRoomMatch") : t("environmentalMonitoring.page.noRoomsYet")}</Typography></Paper>}
+              <Button variant="outlined" startIcon={<AddIcon />} onClick={(e) => { openerRef.current = e.currentTarget; setRoomPanel({ open: true, room: null }); }} sx={{ minHeight: { xs: 44, sm: 40 }, borderStyle: "dashed", textTransform: "none", fontWeight: 600 }}>{t("environmentalMonitoring.page.addRoomTo", { name: selectedDept.name })}</Button>
+            </Stack>
+          )
+        }
+        phoneShowDetail={urlSelectedId != null && selectedDept != null}
+        phoneBackLabel={t("environmentalMonitoring.page.backToDepartments")}
+        onPhoneBack={handlePhoneBack}
       />
 
-      <ConfirmationDialog
-        destructive
-        open={pendingDelete != null}
-        message={deleteMessage}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={confirmDelete}
-      />
-
-      {pastePreview && (
-        <PastePreviewDialog
-          open
-          plan={pastePreview.mode === "rooms" ? roomPastePlan : configPastePlan}
-          cells={pastePreview.cells}
-          onAccept={handleAcceptPaste}
-          onCancel={() => setPastePreview(null)}
-        />
-      )}
-    </Box>
+      <EmDepartmentPanel open={deptPanel.open} dept={deptPanel.dept} onClose={() => { setDeptPanel({ open: false, dept: null }); setDeptDirty(false); restoreFocus(); }} onSaved={(text, id) => void afterDeptSaved(text, id)} onDirtyChange={setDeptDirty} />
+      <EmRoomPanel open={roomPanel.open} room={roomPanel.room} defaultDepartmentId={selectedDeptId} departments={departments} onClose={() => { setRoomPanel({ open: false, room: null }); setRoomDirty(false); restoreFocus(); }} onSaved={(text, deptId, roomId) => void afterRoomSaved(text, deptId, roomId)} onDirtyChange={setRoomDirty} />
+      <EmTestConfigPanel open={configPanel.open} room={configPanel.room} config={configPanel.config} testDefs={testDefs} onClose={() => { setConfigPanel({ open: false, room: null, config: null }); setConfigDirty(false); restoreFocus(); }} onSaved={(text, roomId) => void afterConfigSaved(text, roomId)} onDirtyChange={setConfigDirty} />
+      <ConfirmationDialog destructive open={pendingDelete != null} loading={deleting} message={pendingDelete ? <><Typography variant="body2">{deleteMessage}</Typography>{deleteError && <Alert severity="error" sx={{ mt: 1.5 }}>{deleteError}</Alert>}</> : ""} onCancel={() => { if (!deleting) { setPendingDelete(null); setDeleteError(null); } }} onConfirm={() => void confirmDelete()} onClosed={restoreFocus} />
+      {canViewHistory && <AuditHistoryDialog open={historyRoom != null} onClose={() => { setHistoryRoom(null); restoreFocus(); }} entityName="Room" entityId={historyRoom?.id ?? null} recordName={historyRoom?.name} note={t("environmentalMonitoring.page.historyNote")} />}
+      {paste.pastePreview && <PastePreviewDialog open plan={paste.pastePreview.mode === "rooms" ? paste.roomPastePlan : paste.configPastePlan} cells={paste.pastePreview.cells} onAccept={paste.handleAcceptPaste} onCancel={() => paste.setPastePreview(null)} />}
+      {paste.discardRoomsConfirmation}
+      {paste.discardConfigsConfirmation}
+    </>
   );
 }

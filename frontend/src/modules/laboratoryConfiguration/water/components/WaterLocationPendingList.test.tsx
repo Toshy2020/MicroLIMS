@@ -34,7 +34,7 @@ const renderList = () =>
 describe("WaterLocationPendingList language", () => {
   it("shows the English title with the count", () => {
     renderList();
-    expect(screen.getByText("Pending sample locations (2)")).toBeTruthy();
+    expect(screen.getByText("Pending sampling points (2)")).toBeTruthy();
   });
 
   it("shows the Arabic title and column header when Arabic is active", async () => {

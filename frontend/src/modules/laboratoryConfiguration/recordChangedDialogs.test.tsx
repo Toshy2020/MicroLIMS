@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AuthProvider } from "../../contexts/AuthContext";
 import { LiveProvider } from "../../contexts/LiveContext";
+import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { createFakeLiveConnection, type FakeLiveConnection } from "../../contexts/testing/fakeLiveConnection";
 import { AcMachinePanel } from "./afterCleaning/components/AcPanels";
 import { AfterCleaningConfigService } from "./afterCleaning/services/AfterCleaningConfigService";
@@ -53,9 +54,11 @@ async function mount(connection: FakeLiveConnection, ui: React.ReactElement) {
   localStorage.setItem("microlims_token", "h.e30=.s");
   localStorage.setItem("microlims_user_id", String(ME));
   render(
-    <AuthProvider>
-      <LiveProvider connection={connection}>{ui}</LiveProvider>
-    </AuthProvider>
+    <PinnedLightTheme>
+      <AuthProvider>
+        <LiveProvider connection={connection}>{ui}</LiveProvider>
+      </AuthProvider>
+    </PinnedLightTheme>
   );
   await settle();
 }
@@ -149,8 +152,12 @@ describe("EM department panel", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("asks before discarding unsaved edits on Reload", async () => {
+  it("merges reloaded changes per field without discarding unsaved edits on Reload and sends reloaded version", async () => {
     const user = userEvent.setup();
+    vi.mocked(EMConfigService.getDepartments).mockResolvedValue([
+      { ...dept, version: 2, name: "Filling hall server", class: "B" }
+    ]);
+    vi.mocked(EMConfigService.updateDepartment).mockResolvedValue({ ...dept, version: 3 });
     const connection = createFakeLiveConnection();
     await mount(connection, <EmDepartmentPanel open dept={dept} onClose={vi.fn()} onSaved={vi.fn()} />);
     await user.type(screen.getByLabelText(/^Name/), " x");
@@ -158,8 +165,21 @@ describe("EM department panel", () => {
     signal(connection, "department", 7, OTHER);
     await user.click(screen.getByRole("button", { name: "Reload" }));
 
-    expect(await screen.findByText("Discard your unsaved changes?")).toBeTruthy();
-    expect(EMConfigService.getDepartments).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Saved value: Filling hall server/i)).toBeTruthy();
+    expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe("Filling x");
+    expect((screen.getByLabelText(/^Class/) as HTMLInputElement).value).toBe("B");
+
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(EMConfigService.updateDepartment).toHaveBeenCalledWith(
+        7,
+        "Filling x",
+        "B",
+        expect.anything(),
+        2,
+        expect.anything()
+      )
+    );
   });
 });
 

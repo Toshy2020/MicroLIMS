@@ -1,24 +1,39 @@
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { masterDataOptions } from "../services/masterDataOptions";
+
+export type EditableCodesStatus = "loading" | "loaded" | "failed";
 
 export function useEditableTestCodes() {
   const [codes, setCodes] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<EditableCodesStatus>("loading");
+  const seqRef = useRef(0);
 
-  const reload = async () => {
+  const reload = useCallback(async () => {
+    const seq = ++seqRef.current;
+    setStatus("loading");
     try {
       const data = await masterDataOptions.getEditableTestCodes();
+      if (seq !== seqRef.current) return;
       setCodes(data ?? []);
-    } finally {
-      setLoading(false);
+      setStatus("loaded");
+    } catch {
+      if (seq !== seqRef.current) return;
+      setStatus("failed");
     }
-  };
-
-  useEffect(() => {
-    reload();
   }, []);
 
-  const editableCodes = useMemo(() => new Set(codes), [codes]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
 
-  return { codes, editableCodes, loading, reload };
+  const editableCodes = useMemo(() => (status === "loaded" ? new Set(codes) : undefined), [codes, status]);
+
+  return {
+    codes,
+    editableCodes,
+    status,
+    loading: status === "loading",
+    error: status === "failed",
+    reload
+  };
 }

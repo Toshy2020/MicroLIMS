@@ -3,7 +3,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/re
 import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
 import { AcCountTestPanel } from "./AcPanels";
 import { AfterCleaningConfigService } from "../services/AfterCleaningConfigService";
-import type { MachinePart, PartConfig } from "../acConfigTypes";
+import type { MachinePart } from "../acConfigTypes";
 import type { TestDefinitionOption } from "../../../../hooks/useTestDefinitions";
 
 const mockTestDefs: TestDefinitionOption[] = [
@@ -60,7 +60,9 @@ vi.mock("../../../../hooks/useEditableTestCodes", () => ({
   useEditableTestCodes: () => ({
     codes: ["TAMC-Swab", "UV-Clean", "HPLC-Clean", "ICP-Clean"],
     editableCodes: new Set(["TAMC-Swab", "UV-Clean", "HPLC-Clean", "ICP-Clean"]),
+    status: "loaded" as const,
     loading: false,
+    error: false,
     reload: vi.fn()
   })
 }));

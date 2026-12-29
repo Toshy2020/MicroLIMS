@@ -61,6 +61,8 @@ it("reloads a changed lab override without resetting edits to the water location
   await user.type(location, " Updated locally");
   await user.click(row.getByRole("button", { name: "Edit" }));
   await waitFor(() => expect(connection.invoke).toHaveBeenCalledWith("WatchRecord", "waterPointLabFrequency", 41));
+  await user.click(row.getByRole("combobox", { name: /Frequency/i }));
+  await user.click(await screen.findByRole("option", { name: "Weekly" }));
 
   act(() => connection.emitSignal({ kind: "record", key: "waterPointLabFrequency:41", actorUserId: 99 }));
   await user.click(await row.findByRole("button", { name: "Reload" }));

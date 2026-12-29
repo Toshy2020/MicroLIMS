@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../../contexts/AuthContext";
 import { renderWithTheme } from "../../../components/bench/benchTestUtils";
 import { i18n } from "../../../i18n";
 import type { TestDefinitionOption } from "../../../hooks/useTestDefinitions";
@@ -86,9 +87,11 @@ function makeBatchError(fieldErrors: Array<{ field: string; message: string; row
 
 async function renderPage() {
   renderWithTheme(
-    <MemoryRouter>
-      <EMConfigPage />
-    </MemoryRouter>,
+    <AuthProvider>
+      <MemoryRouter>
+        <EMConfigPage />
+      </MemoryRouter>
+    </AuthProvider>,
     { bench: false }
   );
   await screen.findByRole("heading", { name: "Sterile Filling" });

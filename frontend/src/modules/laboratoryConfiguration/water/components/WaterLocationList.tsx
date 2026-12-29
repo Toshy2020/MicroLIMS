@@ -1,37 +1,82 @@
-import { useState } from "react";
-import { useTranslation } from "../../../../i18n";
-import { Box, Button, IconButton, Link, Paper, Stack, Tooltip, Typography } from "@mui/material";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/Delete";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import { useEffect, useState } from "react";
+import { Button, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import { LimitPills, ToneChip, frequencyLabel } from "../../../../components/configHierarchy";
+import { useTranslation } from "../../../../i18n";
+import { frequencyLabel } from "../../../../components/configHierarchy";
+import { formatChemistryLimit } from "../../../../components/configHierarchy/LimitPills";
+import { MetaBadge, ToneBadge } from "../../../../components/StatusBadge";
+import type { ExternalTestDefs } from "../../../../components/TestCodePicker";
+import type { EditableCodesStatus } from "../../../../hooks/useEditableTestCodes";
 import { useTestDefinitions } from "../../../../hooks/useTestDefinitions";
-import { PointHealth, SamplingConfig, SamplingPoint, countTestsOf } from "../waterConfigTypes";
+import { PlaceCard, PlaceTestsTable, type PlaceCardBadge, type PlaceTestRow } from "../../places";
+import type { PlaceEntry } from "../../places";
+import type { PointHealth, SamplingConfig, SamplingPoint } from "../waterConfigTypes";
+import { classifyWaterTest, getWaterPointBadge, lockedLabNamesForPoint } from "./waterLimitHelpers";
 
 interface Props {
+  systemKey?: number | null;
   points: SamplingPoint[];
-  configsByPoint: Record<number, SamplingConfig[]>;
+  getEntry: (pointId: number) => PlaceEntry<SamplingConfig>;
   healthByPoint: Record<number, PointHealth>;
   isCountTest: (code: string) => boolean;
   testName: (code: string) => string;
-  onEdit: (point: SamplingPoint) => void;
-  onDelete: (point: SamplingPoint) => void;
-  onAdd: () => void;
+  testDefsError?: boolean;
+  testDefsLoading?: boolean;
+  testDefs?: ExternalTestDefs;
+  canViewHistory?: boolean;
+  onEdit: (point: SamplingPoint, opener?: HTMLElement | null) => void;
+  onDelete: (point: SamplingPoint, opener?: HTMLElement | null) => void;
+  onRetry: (pointId: number) => void;
+  onHistory?: (point: SamplingPoint, opener?: HTMLElement | null) => void;
+  onAdd: (opener?: HTMLElement | null) => void;
   addLabel: string;
   editableCodes?: Set<string>;
+  editableCodesStatus?: EditableCodesStatus;
 }
 
-const COLS = { xs: "1fr", md: "100px minmax(0, 1.3fr) 110px minmax(0, 1.4fr) minmax(0, 1.2fr) 112px" };
-
-// Sample locations of one water system: one row each, expandable to its
-// count-test limits. Problems (no tests / missing limits) are flagged on
-// the row with a direct link to fix them.
-export function WaterLocationList({ points, configsByPoint, healthByPoint, isCountTest, testName, onEdit, onDelete, onAdd, addLabel, editableCodes }: Props) {
+function WaterLocationListInner(props: Omit<Props, "testDefs"> & { testDefs: ExternalTestDefs }) {
+  const {
+    systemKey,
+    points,
+    getEntry,
+    healthByPoint,
+    isCountTest,
+    testName,
+    testDefsError = false,
+    testDefsLoading = false,
+    testDefs,
+    canViewHistory = false,
+    onEdit,
+    onDelete,
+    onRetry,
+    onHistory,
+    onAdd,
+    addLabel,
+    editableCodes,
+    editableCodesStatus = "loaded"
+  } = props;
   const { t } = useTranslation("labConfig");
-  const { options } = useTestDefinitions();
-  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const { t: tCommon } = useTranslation("common");
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("md"));
+  const { options } = testDefs;
+  const testDefsUnavailable = Boolean(testDefsError || testDefsLoading || testDefs.error || testDefs.loading);
+  const ownershipUnknown = editableCodesStatus !== "loaded";
+
+  const [expanded, setExpanded] = useState<Set<number>>(() => {
+    const first = points[0];
+    return first ? new Set([first.id]) : new Set();
+  });
+  const [expandedInitializedFor, setExpandedInitializedFor] = useState<number | null>(systemKey ?? null);
+
+  // Auto-expand the first card when switching water systems (same pattern as EM and After Cleaning).
+  useEffect(() => {
+    if (systemKey == null || expandedInitializedFor === systemKey) return;
+    const first = points[0];
+    setExpanded(first ? new Set([first.id]) : new Set());
+    setExpandedInitializedFor(systemKey);
+  }, [systemKey, expandedInitializedFor, points]);
+
   const toggle = (id: number) =>
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -40,158 +85,208 @@ export function WaterLocationList({ points, configsByPoint, healthByPoint, isCou
       return next;
     });
 
-  const labName = (code: string) => options.find((o) => o.code === code)?.section?.name || t("water.list.otherLab");
+  const labName = (code: string) =>
+    options.find((o) => o.code === code)?.section?.name || t("water.list.otherLab");
 
   return (
-    <Stack spacing={1.25}>
-      <Box sx={{ display: { xs: "none", md: "grid" }, gridTemplateColumns: COLS.md, gap: 1.5, px: 1.75 }}>
-        {[t("water.list.headers.code"), t("water.list.headers.location"), t("water.list.headers.frequency"), t("water.list.headers.tests"), t("water.list.headers.limits"), ""].map((h, hi) => (
-          <Typography key={hi} sx={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", color: "text.secondary" }}>
-            {h}
-          </Typography>
-        ))}
-      </Box>
-
+    <Stack spacing={1.5}>
       {points.map((p) => {
+        const entry = getEntry(p.id);
         const health = healthByPoint[p.id];
-        const configs = configsByPoint[p.id] ?? [];
+        const configs = entry.data;
         const isOpen = expanded.has(p.id);
-        const countCodes = countTestsOf(p, isCountTest);
         const assignedCodes = p.assignedTestCodes ?? [];
-        const isObservation = (code: string) => options.find((o) => o.code === code)?.workflowType === "Observation";
-        const observationCodes = assignedCodes.filter(isObservation);
 
-        const isLockedCode = (code: string) => editableCodes === undefined || !editableCodes.has(code);
-        const hasLockedCodes = (p.assignedTestCodes ?? []).some(isLockedCode);
+        const { knownNames, hasUnknownLab } = ownershipUnknown
+          ? { knownNames: [] as string[], hasUnknownLab: false }
+          : lockedLabNamesForPoint(assignedCodes, editableCodes, options);
+        const hasLockedCodes = knownNames.length > 0 || hasUnknownLab;
+        const freqText = frequencyLabel(p) || p.testingFrequency || "—";
+
+        const badge: PlaceCardBadge | undefined = getWaterPointBadge(
+          entry.status,
+          Boolean(health?.noTests),
+          Boolean(health && health.missingLimitCodes.length > 0),
+          testDefsUnavailable,
+          t
+        );
+
+        const cannotDeleteInfo = ownershipUnknown
+          ? t("places.editableCodesUnknown")
+          : hasLockedCodes
+            ? knownNames.length === 0
+              ? t("places.cannotDeleteUnknownLab")
+              : hasUnknownLab
+                ? t("water.list.cannotDeleteLabsAndOther", { labs: knownNames.join(", ") })
+                : t("water.list.cannotDeleteLabs", {
+                    labs: knownNames.join(", "),
+                    defaultValue: `This point cannot be deleted: it has tests of the ${knownNames.join(", ")} laboratory.`
+                  })
+            : null;
+
+        const rows: PlaceTestRow[] = assignedCodes.map((code) => {
+          const def = options.find((o) => o.code === code);
+          const cfg = configs.find((x) => x.testCode === code);
+          const isLocked = !ownershipUnknown && editableCodes !== undefined && !editableCodes.has(code);
+          const kind = classifyWaterTest(code, options, isCountTest, cfg, testDefsUnavailable);
+          const isObservation = def?.workflowType === "Observation";
+          const displayName = testName(code);
+
+          const overrideFreq = p.labFrequencies?.find((lf) => lf.sectionId === (def?.section?.id ?? def?.sectionId));
+          const rowFreq = overrideFreq ? (overrideFreq.description || frequencyLabel(overrideFreq) || freqText) : freqText;
+
+          let alertCell: React.ReactNode = "—";
+          let actionCell: React.ReactNode = "—";
+          let limitCell: React.ReactNode = "—";
+          const unitCell: React.ReactNode = cfg?.unit || "—";
+          let phoneSummary: React.ReactNode = "—";
+
+          if (cfg) {
+            if (kind === "chemistry" || cfg.limitType) {
+              const formatted = formatChemistryLimit(
+                {
+                  limitType: cfg.limitType,
+                  lowerLimit: cfg.lowerLimit,
+                  upperLimit: cfg.upperLimit,
+                  expectedResultText: cfg.expectedResultText,
+                  unit: null,
+                  specLimit: cfg.specLimit
+                },
+                tCommon
+              );
+              limitCell = formatted;
+              phoneSummary = cfg.unit ? `${formatted} ${cfg.unit}` : formatted;
+            } else {
+              alertCell = cfg.alertLimit || "—";
+              actionCell = cfg.actionLimit || "—";
+              limitCell = cfg.specLimit || "—";
+              phoneSummary = `${cfg.alertLimit || "—"} / ${cfg.actionLimit || "—"} / ${cfg.specLimit || "—"}${cfg.unit ? ` ${cfg.unit}` : ""}`;
+            }
+          } else if (isObservation) {
+            // Do not invent "Absent" when no limit is stored.
+            limitCell = "—";
+            phoneSummary = "—";
+          } else if (kind === "count" && !testDefsUnavailable) {
+            limitCell = (
+              <ToneBadge
+                tone="inconclusive"
+                shape="warning"
+                label={t("water.list.limitsNotSetChip")}
+              />
+            );
+            phoneSummary = limitCell;
+          }
+
+          return {
+            key: code,
+            code,
+            name: isObservation
+              ? t("water.list.presenceSubtitle", { defaultValue: "Presence / absence" })
+              : displayName !== code
+                ? displayName
+                : undefined,
+            ownerLab: isLocked ? labName(code) : undefined,
+            readOnly: isLocked,
+            readOnlyLabel: isLocked ? (
+              <MetaBadge locked label={t("water.panel.readOnly")} />
+            ) : undefined,
+            typeOrFrequency: rowFreq,
+            alert: alertCell,
+            action: actionCell,
+            limit: limitCell,
+            unit: unitCell,
+            phoneSummaryLimit: phoneSummary
+          };
+        });
+
+        const summaryParts: string[] = [];
+        if (assignedCodes.length === 0) summaryParts.push(t("water.list.noTestsAssigned"));
+        else summaryParts.push(t("water.list.testsConfigured", { count: assignedCodes.length, defaultValue: `${assignedCodes.length} test${assignedCodes.length === 1 ? "" : "s"} configured` }));
+        if (freqText !== "—") summaryParts.push(freqText);
 
         return (
-          <Paper key={p.id} variant="outlined" sx={{ borderRadius: 1.5, overflow: "hidden", borderColor: isOpen ? "primary.main" : "divider" }}>
-            <Box sx={{ display: "grid", gridTemplateColumns: COLS, gap: 1.5, px: 1.75, py: 1.5, alignItems: "center" }}>
-              <Typography sx={{ fontFamily: "monospace", fontSize: 14, fontWeight: 600 }}>{p.code}</Typography>
-              <Typography sx={{ fontSize: 14, overflowWrap: "anywhere" }}>{p.location || "—"}</Typography>
-              <Box>
-                {frequencyLabel(p) || p.testingFrequency ? <ToneChip label={frequencyLabel(p) || p.testingFrequency} tone="pending" /> : <Typography sx={{ fontSize: 13, color: "text.secondary" }}>—</Typography>}
-                {p.labFrequencies && p.labFrequencies.length > 0 && (
-                  <Typography sx={{ fontSize: 11, color: "text.secondary", mt: 0.25 }}>
-                    {p.labFrequencies.map((lf) => `${lf.sectionCode}: ${lf.description || frequencyLabel(lf)}`).join(" · ")}
-                  </Typography>
-                )}
-              </Box>
-              <Box>
-                {health?.noTests ? (
-                  <Stack spacing={0.25}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: "warning.dark" }}>{t("water.list.noTests")}</Typography>
-                    <Link component="button" type="button" onClick={() => onEdit(p)} sx={{ fontSize: 13, fontWeight: 600, textAlign: "left" }}>
-                      {t("water.list.assignTests")}
-                    </Link>
-                  </Stack>
-                ) : (
-                  <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.5 }}>
-                    {(p.assignedTestCodes ?? []).map((code) => (
-                      <Tooltip key={code} title={testName(code)}>
-                        <span>
-                          <ToneChip label={code} tone="purple" />
-                        </span>
-                      </Tooltip>
-                    ))}
-                  </Stack>
-                )}
-              </Box>
-              <Box>
-                {health && health.missingLimitCodes.length > 0 ? (
-                  <Stack spacing={0.25}>
-                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: "warning.dark" }}>
-                      {t("water.list.limitsNotSet", { codes: health.missingLimitCodes.join(", ") })}
-                    </Typography>
-                    <Link component="button" type="button" onClick={() => onEdit(p)} sx={{ fontSize: 13, fontWeight: 600, textAlign: "left" }}>
-                      {t("water.list.setLimits")}
-                    </Link>
-                  </Stack>
-                ) : countCodes.length > 0 ? (
-                  <Typography sx={{ fontSize: 13, fontWeight: 600, color: "success.dark" }}>{t("water.list.setForAll")}</Typography>
-                ) : (
-                  <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{health?.noTests ? "—" : t("water.list.noCountTests")}</Typography>
-                )}
-              </Box>
-              <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
-                <Tooltip title={t("water.list.editLocation")}>
-                  <IconButton aria-label={t("water.list.editAria", { code: p.code })} onClick={() => onEdit(p)}>
-                    <EditIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-                <Tooltip title={hasLockedCodes ? t("water.list.cannotDelete") : t("water.list.deleteLocation")}>
-                  <span>
-                    <IconButton
-                      aria-label={t("water.list.deleteAria", { code: p.code })}
-                      color="error"
-                      disabled={hasLockedCodes}
-                      onClick={() => onDelete(p)}
-                    >
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </span>
-                </Tooltip>
-                <Tooltip title={isOpen ? t("water.list.hideLimits") : t("water.list.showLimits")}>
-                  <IconButton aria-label={t(isOpen ? "water.list.hideAria" : "water.list.showAria", { code: p.code })} aria-expanded={isOpen} onClick={() => toggle(p.id)}>
-                    {isOpen ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
-                  </IconButton>
-                </Tooltip>
-              </Stack>
-            </Box>
-
-            {isOpen && (
-              <Box sx={{ px: 2, py: 1.75, borderTop: "1px solid", borderColor: "divider", bgcolor: "background.default" }}>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", color: "text.secondary", mb: 1 }}>
-                  {t("water.list.limitsHeading")}
+          <PlaceCard
+            key={p.id}
+            id={p.id}
+            title={
+              <>
+                <Typography component="span" sx={{ fontFamily: "monospace", fontWeight: 700 }}>
+                  {p.code}
                 </Typography>
-                {assignedCodes.length === 0 ? (
-                  <Typography sx={{ fontSize: 13, color: "text.secondary" }}>
-                    {t("water.list.noTestsAssigned")}
-                  </Typography>
-                ) : (
-                  <Stack spacing={1}>
-                    {assignedCodes.map((code) => {
-                      const c = configs.find((x) => x.testCode === code);
-                      const isEditable = editableCodes !== undefined && editableCodes.has(code);
-                      return (
-                        <Stack key={code} direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "center" }, p: 1.25, border: "1px solid", borderColor: "divider", borderRadius: 1, bgcolor: "background.paper" }}>
-                          <Typography sx={{ fontSize: 14, fontWeight: 600, minWidth: 110 }}>{code}</Typography>
-                          <Box sx={{ flexGrow: 1 }}>
-                            {c ? <LimitPills {...c} /> : <ToneChip label={t("water.list.limitsNotSetChip")} tone="inconclusive" />}
-                          </Box>
-                          {isEditable ? (
-                            <Link component="button" type="button" onClick={() => onEdit(p)} sx={{ fontSize: 13, fontWeight: 600 }}>
-                              {c ? t("water.list.editLimits") : t("water.list.setLimits")}
-                            </Link>
-                          ) : (
-                            <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
-                              {labName(code)}
-                            </Typography>
-                          )}
-                        </Stack>
-                      );
-                    })}
-                  </Stack>
-                )}
-                {observationCodes.length > 0 && (
-                  <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 1 }}>
-                    {t("water.list.presence", { count: observationCodes.length, codes: observationCodes.join(", ") })}
-                  </Typography>
-                )}
-              </Box>
-            )}
-          </Paper>
+                {p.location ? ` · ${p.location}` : ""}
+              </>
+            }
+            collapsedSummary={summaryParts.join(" · ")}
+            badge={badge}
+            loadState={entry.status}
+            hasLoaded={entry.hasLoaded}
+            expanded={isOpen}
+            onToggleExpand={() => toggle(p.id)}
+            showTestsLabel={t("places.showTests", { defaultValue: "Show tests" })}
+            hideTestsLabel={t("places.hideTests", { defaultValue: "Hide tests" })}
+            editLabel={t("water.list.editPoint", { defaultValue: "Edit point" })}
+            editAriaLabel={t("water.list.editAria", { code: p.code })}
+            deleteLabel={t("water.list.deleteShort", { defaultValue: "Delete" })}
+            deleteAriaLabel={t("water.list.deleteAria", { code: p.code })}
+            deleteDisabled={ownershipUnknown || hasLockedCodes}
+            deleteDisabledReason={cannotDeleteInfo ?? undefined}
+            onEdit={(opener) => onEdit(p, opener)}
+            onDelete={(opener) => onDelete(p, opener)}
+            onRetry={() => onRetry(p.id)}
+            retryLabel={t("water.page.retry")}
+            failedTitle={t("places.cardFailedTitle", { defaultValue: "Could not load the tests and limits for this sampling point." })}
+            failedBody={t("places.cardFailedBody", { defaultValue: "Try again to check its limits. Do not assume this point has no tests." })}
+            staleBannerText={t("places.staleBanner", { defaultValue: "Could not refresh tests and limits. Showing previously loaded values — not current. Edit and delete are locked until a refresh succeeds." })}
+            lockedReasonText={t("places.lockedReason", { defaultValue: "Edit and delete are locked until this sampling point loads." })}
+            infoBanner={cannotDeleteInfo}
+            canViewHistory={canViewHistory}
+            historyLabel={t("places.history", { defaultValue: "History" })}
+            menuAriaLabel={t("places.menuAria", { name: p.code, defaultValue: `More actions for ${p.code}` })}
+            onHistory={onHistory ? (opener) => onHistory(p, opener) : undefined}
+          >
+            <PlaceTestsTable
+              rows={rows}
+              emptyText={t("water.list.noTestsAssigned")}
+              isPhone={isPhone}
+              columnLabels={{
+                test: t("places.columns.test", { defaultValue: "Test" }),
+                owner: t("places.columns.owner", { defaultValue: "Owner" }),
+                typeOrFrequency: t("water.list.headers.frequency"),
+                alert: t("components.limitFields.alert", { ns: "common" }),
+                action: t("components.limitFields.action", { ns: "common" }),
+                limit: t("places.columns.limit", { defaultValue: "Limit" }),
+                unit: t("components.limitFields.unit", { ns: "common" }),
+                combinedLimit: t("places.columns.combinedLimit", { defaultValue: "Alert / Action / Limit" })
+              }}
+            />
+          </PlaceCard>
         );
       })}
 
       <Button
         variant="outlined"
         startIcon={<AddIcon />}
-        onClick={onAdd}
-        sx={{ borderStyle: "dashed", py: 1.25, textTransform: "none", fontWeight: 600 }}
+        onClick={(e) => onAdd(e.currentTarget)}
+        sx={{
+          borderStyle: "dashed",
+          minHeight: { xs: 44, sm: 40 },
+          py: 1,
+          textTransform: "none",
+          fontWeight: 600
+        }}
       >
         {addLabel}
       </Button>
     </Stack>
   );
+}
+
+function WaterLocationListWithHook(props: Omit<Props, "testDefs">) {
+  const testDefs = useTestDefinitions();
+  return <WaterLocationListInner {...props} testDefs={testDefs} />;
+}
+
+export function WaterLocationList({ testDefs, ...props }: Props) {
+  if (testDefs) return <WaterLocationListInner {...props} testDefs={testDefs} />;
+  return <WaterLocationListWithHook {...props} />;
 }

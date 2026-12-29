@@ -173,6 +173,8 @@ public class CryovialService
                 $"Cryovial {cryovialId} not found.",
                 new Dictionary<string, string> { ["cryovialId"] = cryovialId.ToString(CultureInfo.InvariantCulture) });
 
+        RecordVersion.EnsureCurrent(_db, cryovial);
+
         if (cryovial.ApprovalStatus != ApprovalGateStatus.PendingReview)
             throw new BusinessRuleException(
                 MessageCodes.CryovialAlreadyDecided,
@@ -225,9 +227,12 @@ public class CryovialService
                 $"Cryovial {cryovialId} not found.",
                 new Dictionary<string, string> { ["cryovialId"] = cryovialId.ToString(CultureInfo.InvariantCulture) });
 
-        var thaw = CryovialThaw.Record(_db, cryovial, userId, notes, _time.GetUtcNow().UtcDateTime);
+        RecordVersion.EnsureCurrent(_db, cryovial);
+
+        var now = _time.GetUtcNow().UtcDateTime;
+        var thaw = CryovialThaw.Record(_db, cryovial, userId, notes, now);
         await _db.SaveChangesAsync();
-        return ThawEventResponse.From(thaw);
+        return ThawEventResponse.From(thaw, now);
     }
 
     // Withdraws the whole batch: nothing more can be thawed from it, its
@@ -243,6 +248,7 @@ public class CryovialService
                 MessageCodes.CryovialNotFound,
                 $"Cryovial {cryovialId} not found.",
                 new Dictionary<string, string> { ["cryovialId"] = cryovialId.ToString(CultureInfo.InvariantCulture) });
+        RecordVersion.EnsureCurrent(_db, cryovial);
         cryovial.IsDestroyed = true;
         await _db.SaveChangesAsync();
     }
@@ -279,6 +285,8 @@ public class CryovialService
                 MessageCodes.CryovialNotFound,
                 $"Cryovial {cryovialId} not found.",
                 new Dictionary<string, string> { ["cryovialId"] = cryovialId.ToString(CultureInfo.InvariantCulture) });
+
+        RecordVersion.EnsureCurrent(_db, cryovial);
 
         if (cryovial.ApprovalStatus != ApprovalGateStatus.Approved)
             throw new BusinessRuleException(

@@ -29,9 +29,10 @@ public class IdentityConfirmationEntry
 // Material's own OrganismId at preparation time; OrganismNameSnapshot is
 // a copy of Organism.ScientificName taken at the same time so the record
 // stays readable even if the Organism master row is later corrected.
-public class Cryovial
+public class Cryovial : IVersionedEntity
 {
     public int Id { get; set; }
+    public uint Version { get; set; }
     public string Code { get; set; } = string.Empty; // {Material name/code}/{seq:D2}/{yy}
 
     public int MaterialId { get; set; }

@@ -1,4 +1,6 @@
 using MicroLIMS.Application.DTOs.Instruments;
+using MicroLIMS.Application.Services;
+using MicroLIMS.Application.Workflows;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 
@@ -10,6 +12,7 @@ namespace MicroLIMS.Application.DTOs.Responses;
 public class CryovialResponse
 {
     public int Id { get; init; }
+    public uint Version { get; init; }
     public string Code { get; init; } = null!;
     public int MaterialId { get; init; }
     public MaterialResponse? Material { get; init; }
@@ -35,6 +38,7 @@ public class CryovialResponse
     public int? ApprovedByUserId { get; init; }
     public DateTime? ApprovedAt { get; init; }
     public bool IsDestroyed { get; init; }
+    public bool IsExpired { get; init; }
     public List<IdentityConfirmationEntryResponse> IdentityConfirmations { get; init; } = new();
     public List<ThawEventResponse> ThawHistory { get; init; } = new();
 
@@ -42,6 +46,7 @@ public class CryovialResponse
     public static CryovialResponse From(Cryovial e, DateTime nowUtc) => new()
     {
         Id = e.Id,
+        Version = e.Version,
         Code = e.Code,
         MaterialId = e.MaterialId,
         Material = e.Material is null ? null : MaterialResponse.From(e.Material, nowUtc),
@@ -66,8 +71,9 @@ public class CryovialResponse
         ApprovedByUserId = e.ApprovedByUserId,
         ApprovedAt = e.ApprovedAt,
         IsDestroyed = e.IsDestroyed,
+        IsExpired = CryovialThaw.EvaluateUsability(e.ApprovalStatus, e.IsDestroyed, e.ExpiryDate, e.VialsRemaining, nowUtc).IsExpired,
         IdentityConfirmations = e.IdentityConfirmations.Select(IdentityConfirmationEntryResponse.From).ToList(),
-        ThawHistory = e.ThawHistory.Select(ThawEventResponse.From).ToList(),
+        ThawHistory = e.ThawHistory.Select(t => ThawEventResponse.From(t, nowUtc)).ToList(),
     };
 }
 
@@ -100,14 +106,16 @@ public class ThawEventResponse
     public DateTime ThawedAt { get; init; }
     public int ThawedByUserId { get; init; }
     public string? Notes { get; init; }
+    public bool IsExpired { get; init; }
 
-    public static ThawEventResponse From(ThawEvent e) => new()
+    public static ThawEventResponse From(ThawEvent e, DateTime nowUtc) => new()
     {
         Id = e.Id,
         CryovialId = e.CryovialId,
         ThawedAt = e.ThawedAt,
         ThawedByUserId = e.ThawedByUserId,
         Notes = e.Notes,
+        IsExpired = CryovialThaw.IsThawedVialExpired(e.ThawedAt, nowUtc),
     };
 }
 
@@ -128,6 +136,7 @@ public class ThawedVialOptionResponse
 public class MediaResponse
 {
     public int Id { get; init; }
+    public uint Version { get; init; }
     public int MaterialId { get; init; }
     public MaterialResponse? Material { get; init; }
     public string LotNumber { get; init; } = null!;
@@ -159,6 +168,7 @@ public class MediaResponse
     public static MediaResponse From(Media e, DateTime nowUtc) => new()
     {
         Id = e.Id,
+        Version = e.Version,
         MaterialId = e.MaterialId,
         Material = e.Material is null ? null : MaterialResponse.From(e.Material, nowUtc),
         LotNumber = e.LotNumber,
@@ -232,6 +242,7 @@ public class MediaEvaluationResponse
 public class MediaEvaluationChallengeResponse
 {
     public int Id { get; init; }
+    public uint Version { get; init; }
     public int MediaEvaluationId { get; init; }
     public int OrganismId { get; init; }
     public OrganismResponse? Organism { get; init; }
@@ -258,18 +269,21 @@ public class MediaEvaluationChallengeResponse
     public EvaluationOutcome? Outcome { get; init; }
     public DateTime? ReadAt { get; init; }
     public int? ReadByUserId { get; init; }
+    public bool IsReadyToRead { get; init; }
+    public DateTime? EarliestReadingAt { get; init; }
 
     // nowUtc: from the caller's injected clock, for the time-dependent fields (CLAUDE.md Rule 5.6).
     public static MediaEvaluationChallengeResponse From(MediaEvaluationChallenge e, DateTime nowUtc) => new()
     {
         Id = e.Id,
+        Version = e.Version,
         MediaEvaluationId = e.MediaEvaluationId,
         OrganismId = e.OrganismId,
         Organism = e.Organism is null ? null : OrganismResponse.From(e.Organism),
         CryovialId = e.CryovialId,
         Cryovial = e.Cryovial is null ? null : CryovialResponse.From(e.Cryovial, nowUtc),
         ThawEventId = e.ThawEventId,
-        ThawEvent = e.ThawEvent is null ? null : ThawEventResponse.From(e.ThawEvent),
+        ThawEvent = e.ThawEvent is null ? null : ThawEventResponse.From(e.ThawEvent, nowUtc),
         LyophilizedDiskId = e.LyophilizedDiskId,
         LyophilizedDisk = e.LyophilizedDisk is null ? null : MaterialResponse.From(e.LyophilizedDisk, nowUtc),
         ChallengeRole = e.ChallengeRole,
@@ -289,6 +303,8 @@ public class MediaEvaluationChallengeResponse
         Outcome = e.Outcome,
         ReadAt = e.ReadAt,
         ReadByUserId = e.ReadByUserId,
+        IsReadyToRead = MediaEvaluationEngine.IsReadyToRead(e.Incubation, nowUtc),
+        EarliestReadingAt = e.Incubation?.ExpectedReadingAt,
     };
 }
 

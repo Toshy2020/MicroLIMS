@@ -310,7 +310,7 @@ describe("MediaPage lots register", () => {
     expect(dialog.textContent).not.toContain("I am releasing media lot");
     await user.type(within(dialog).getByLabelText(/Password/), "secret-pw");
     await user.click(within(dialog).getByRole("button", { name: "Sign and approve" }));
-    await waitFor(() => expect(MediaPreparationService.decideRelease).toHaveBeenCalledWith(2, "secret-pw", true));
+    await waitFor(() => expect(MediaPreparationService.decideRelease).toHaveBeenCalledWith(2, "secret-pw", true, undefined));
     expect(await screen.findByText("Media lot ML-2 released for use.")).toBeTruthy();
     await waitFor(() => expect(MediaPreparationService.getAll).toHaveBeenCalledTimes(2));
   });

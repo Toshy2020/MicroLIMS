@@ -59,6 +59,11 @@ public class MediaEvaluationEngine : IMediaEvaluationEngine
         _photoRequirement = photoRequirement ?? new PhotoRequirementService(db);
     }
 
+    // Single rule shared by RecordResultAsync and MediaEvaluationChallengeResponse.
+    public static bool IsReadyToRead(Incubation? incubation, DateTime nowUtc) =>
+        incubation is not null
+        && (!incubation.ExpectedReadingAt.HasValue || nowUtc >= incubation.ExpectedReadingAt.Value);
+
     // Links the challenge to a vial already thawed out of an approved,
     // unexpired batch of the challenge's organism, within 24 hours of its
     // thaw and not yet destroyed. A thawed vial is not
@@ -119,6 +124,7 @@ public class MediaEvaluationEngine : IMediaEvaluationEngine
                 MessageCodes.MediaChallengeNotFound,
                 $"Challenge {challengeId} not found.",
                 new Dictionary<string, string> { ["challengeId"] = challengeId.ToString(CultureInfo.InvariantCulture) });
+        RecordVersion.EnsureCurrent(_db, challenge);
         if (challenge.Outcome is not null)
             throw new BusinessRuleException(
                 MessageCodes.MediaChallengeResultAlreadyRecorded,
@@ -168,6 +174,8 @@ public class MediaEvaluationEngine : IMediaEvaluationEngine
                 MessageCodes.MediaChallengeNotFound,
                 $"Challenge {challengeId} not found.",
                 new Dictionary<string, string> { ["challengeId"] = challengeId.ToString(CultureInfo.InvariantCulture) });
+
+        RecordVersion.EnsureCurrent(_db, challenge);
 
         if (challenge.LyophilizedDiskId == materialId)
             return; // already selected - no new disc to consume
@@ -249,6 +257,8 @@ public class MediaEvaluationEngine : IMediaEvaluationEngine
                 $"Challenge {challengeId} not found.",
                 new Dictionary<string, string> { ["challengeId"] = challengeId.ToString(CultureInfo.InvariantCulture) });
 
+        RecordVersion.EnsureCurrent(_db, challenge);
+
         var evaluation = challenge.MediaEvaluation!;
         var config = await GetCanonicalConfigAsync(evaluation.Media!);
 
@@ -297,6 +307,8 @@ public class MediaEvaluationEngine : IMediaEvaluationEngine
                 $"Challenge {request.ChallengeId} not found.",
                 new Dictionary<string, string> { ["challengeId"] = request.ChallengeId.ToString(CultureInfo.InvariantCulture) });
 
+        RecordVersion.EnsureCurrent(_db, challenge);
+
         var evaluation = challenge.MediaEvaluation!;
         var config = await GetCanonicalConfigAsync(evaluation.Media!);
 
@@ -307,7 +319,7 @@ public class MediaEvaluationEngine : IMediaEvaluationEngine
             throw new BusinessRuleException(
                 MessageCodes.MediaChallengeIncubationRequired,
                 "Incubation must be recorded before a result can be entered.");
-        if (_time.GetUtcNow().UtcDateTime < challenge.Incubation.ExpectedReadingAt)
+        if (!IsReadyToRead(challenge.Incubation, _time.GetUtcNow().UtcDateTime))
             throw new BusinessRuleException(
                 MessageCodes.MediaChallengeIncubationInProgress,
                 $"Incubation is still in progress - earliest reading time is {challenge.Incubation.ExpectedReadingAt:yyyy-MM-dd HH:mm} UTC.",

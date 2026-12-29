@@ -156,6 +156,13 @@
       "activatedToast": "Program activated",
       "deactivatedToast": "Program deactivated",
       "statusUpdateFailed": "Status update failed.",
+      "activateDialogTitle": "Activate program {{code}}",
+      "deactivateDialogTitle": "Deactivate program {{code}}",
+      "activateConfirm": "Activate",
+      "deactivateConfirm": "Deactivate",
+      "statusReasonLabel": "Reason",
+      "statusReasonPlaceholder": "Explain why this autoclave program is being activated or deactivated",
+      "statusReasonRequired": "A reason is required to change the program status.",
       "historyDialogTitle": "Program History: {{code}}",
       "historyColumns": {
         "dateTime": "Date / Time",

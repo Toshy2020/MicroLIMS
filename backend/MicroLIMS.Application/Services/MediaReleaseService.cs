@@ -104,7 +104,19 @@ public class MediaReleaseService
                 $"Media lot {mediaId} not found.",
                 new Dictionary<string, string> { ["mediaId"] = mediaId.ToString(System.Globalization.CultureInfo.InvariantCulture) });
 
+        RecordVersion.EnsureCurrent(_db, media);
+
         (await CheckDecideAsync(media, sectionHeadUserId, approved)).ThrowIfRefused();
+
+        var trimmedComment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+        if (!approved && trimmedComment is null)
+            throw new BusinessRuleException(
+                MessageCodes.MediaRejectCommentRequired,
+                "A comment is required when rejecting a media lot.");
+        if (trimmedComment is { Length: > 500 })
+            throw new BusinessRuleException(
+                MessageCodes.MediaDecisionCommentTooLong,
+                "Comment cannot exceed 500 characters.");
 
         // Signs first - if password verification fails, nothing below is
         // written (the signature, the event, and the state change below
@@ -112,7 +124,7 @@ public class MediaReleaseService
         await _reviewGate.SignAndLogAsync(
             ReviewEntityTypes.Media, mediaId, sectionHeadUserId, password,
             approved ? SignatureMeaning.Approved : SignatureMeaning.Rejected,
-            ReviewWorkflowEventType.ApprovalDecisionMade, comment, ipAddress,
+            ReviewWorkflowEventType.ApprovalDecisionMade, trimmedComment, ipAddress,
             approved ? ApprovalDecision.Approve : ApprovalDecision.Reject);
 
         media.ApprovalStatus = approved ? ApprovalGateStatus.Approved : ApprovalGateStatus.Rejected;

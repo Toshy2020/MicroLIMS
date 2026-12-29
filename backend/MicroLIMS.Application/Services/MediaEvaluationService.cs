@@ -103,7 +103,7 @@ public class MediaEvaluationService
         _engine.SelectThawedVialAsync(challengeId, thawEventId, userId);
 
     public async Task<ThawEventResponse> ThawAndSelectVialAsync(int challengeId, int cryovialId, int userId, string? notes) =>
-        ThawEventResponse.From(await _engine.ThawAndSelectVialAsync(challengeId, cryovialId, userId, notes));
+        ThawEventResponse.From(await _engine.ThawAndSelectVialAsync(challengeId, cryovialId, userId, notes), _time.GetUtcNow().UtcDateTime);
 
     public Task SelectLyophilizedDiskAsync(int challengeId, int materialId, int userId) =>
         _engine.SelectLyophilizedDiskAsync(challengeId, materialId, userId);

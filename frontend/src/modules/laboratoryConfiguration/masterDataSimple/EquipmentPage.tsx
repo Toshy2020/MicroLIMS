@@ -57,6 +57,7 @@ import { useLaboratorySections } from "../../../hooks/useLaboratorySections";
 import { getMySections, LaboratorySection } from "../../../services/laboratorySectionService";
 import { clickable } from "../../../utils/clickable";
 import { EquipmentPasteSection } from "./EquipmentPasteSection";
+import { ReasonDialog } from "./solutionMaster/ReasonDialog";
 import {
   EquipmentFormModel,
   normalizeEquipmentTypeValue
@@ -163,6 +164,9 @@ export function EquipmentPage() {
   const [programHistoryDialogOpen, setProgramHistoryDialogOpen] = useState(false);
   const [programHistory, setProgramHistory] = useState<AutoclaveProgramHistory[]>([]);
   const [selectedProgramCode, setSelectedProgramCode] = useState("");
+  const [statusProgram, setStatusProgram] = useState<AutoclaveProgram | null>(null);
+  const [statusReason, setStatusReason] = useState("");
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   // Select from Inventory Dialog
   const [inventoryDialogOpen, setInventoryDialogOpen] = useState(false);
@@ -391,18 +395,34 @@ export function EquipmentPage() {
     }
   };
 
-  const handleToggleProgramStatus = async (prog: AutoclaveProgram) => {
-    const newStatus = !prog.isActive;
-    const enT = i18n.getFixedT("en", "masterData");
-    const comment = newStatus
-      ? enT("equipmentPage.autoclave.activatedComment")
-      : enT("equipmentPage.autoclave.deactivatedComment");
+  const handleToggleProgramStatus = (prog: AutoclaveProgram) => {
+    setStatusProgram(prog);
+    setStatusReason("");
+    setStatusError(null);
+  };
+
+  const handleConfirmProgramStatus = async () => {
+    if (!statusProgram) return;
+    const trimmed = statusReason.trim();
+    if (!trimmed) {
+      setStatusError(t("equipmentPage.autoclave.statusReasonRequired"));
+      return;
+    }
+    const newStatus = !statusProgram.isActive;
+    setSaving(true);
+    setStatusError(null);
     try {
-      await EquipmentConfigurationService.setAutoclaveProgramStatus(prog.id, newStatus, comment);
+      await EquipmentConfigurationService.setAutoclaveProgramStatus(statusProgram.id, newStatus, trimmed, statusProgram.version);
+      setStatusProgram(null);
+      setStatusReason("");
       await loadData();
       toast.success(newStatus ? t("equipmentPage.autoclave.activatedToast") : t("equipmentPage.autoclave.deactivatedToast"));
     } catch (err: unknown) {
-      toast.error(asApiError(err).response?.data?.message ?? asApiError(err).message ?? t("equipmentPage.autoclave.statusUpdateFailed"));
+      const msg = asApiError(err).response?.data?.message ?? asApiError(err).message ?? t("equipmentPage.autoclave.statusUpdateFailed");
+      setStatusError(msg);
+      toast.error(msg);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -1310,6 +1330,32 @@ export function EquipmentPage() {
           />
         </Stack>
       </FloatingDialog>
+
+      <ReasonDialog
+        open={Boolean(statusProgram)}
+        title={statusProgram
+          ? (statusProgram.isActive
+            ? t("equipmentPage.autoclave.deactivateDialogTitle", { code: statusProgram.programCode })
+            : t("equipmentPage.autoclave.activateDialogTitle", { code: statusProgram.programCode }))
+          : ""}
+        onClose={() => {
+          if (!saving) {
+            setStatusProgram(null);
+            setStatusReason("");
+            setStatusError(null);
+          }
+        }}
+        onConfirm={handleConfirmProgramStatus}
+        confirmText={statusProgram?.isActive ? t("equipmentPage.autoclave.deactivateConfirm") : t("equipmentPage.autoclave.activateConfirm")}
+        confirmColor={statusProgram?.isActive ? "warning" : "success"}
+        loading={saving}
+        error={statusError}
+        reason={statusReason}
+        onReasonChange={setStatusReason}
+        label={t("equipmentPage.autoclave.statusReasonLabel")}
+        placeholder={t("equipmentPage.autoclave.statusReasonPlaceholder")}
+        maxLength={500}
+      />
 
       {/* DIALOG 3: AUTOCLAVE PROGRAM HISTORY */}
       <FloatingDialog

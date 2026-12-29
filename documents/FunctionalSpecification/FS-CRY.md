@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-CRY |
 | Title | Cryovial batches and reference organisms functional specification |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,13 +16,14 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-29 | AI coding agent, draft from code | Added `IVersionedEntity` (`Version` mapped to `xmin`) and `RecordVersion.EnsureCurrent` on cryovial approve, destroy, thaw, and move-storage; exposed `isExpired` on `CryovialResponse` and `ThawEventResponse` from the injected clock (no expiring-soon rule exists): FS-CRY-004, FS-CRY-005, FS-CRY-006, FS-CRY-007. |
 
 ## Scope and reading notes
 
 - This document covers cryovial batches (preparation, approval, thaw, withdrawal, storage move) and the reference organism master. The use of a thawed vial in a media evaluation is in FS-MED. The biological waste destruction record that the code comments refer to is not in the files read and is not described. The batch summary PDF and Word endpoints (`CryovialSummaryService`) were not read and are not described.
 - Organism names are master data (organisms and reference organisms) and are not listed in this document.
 - Every statement was written from the code files named in each entry. Nothing was run.
-- `Cryovial` has no version column and no method for cryovial batches calls `RecordVersion.EnsureCurrent` (no stale-form version check). `ReferenceOrganism` has a version column; where a method calls `EnsureCurrent` this is stated. Audit rows for inserts and updates come from the automatic capture in `MicroLimsDbContext`; neither entity is on the exclusion list.
+- `Cryovial` and `ReferenceOrganism` implement `IVersionedEntity` (`Version` mapped to PostgreSQL `xmin`, returned on `CryovialResponse`). `ApproveAsync`, `ThawVialAsync`, `DestroyAsync`, and `MoveStorageAsync` call `RecordVersion.EnsureCurrent` (comparing only when `If-Match` is sent). `CryovialResponse` and `ThawEventResponse` expose `isExpired` computed from the injected clock (`CryovialThaw.EvaluateUsability` and `CryovialThaw.IsThawedVialExpired`); no expiring-soon rule exists for cryovials or thawed vials. Audit rows for inserts and updates come from the automatic capture in `MicroLimsDbContext`; neither entity is on the exclusion list.
 
 ## Functions
 
@@ -47,28 +48,28 @@
 
 ### FS-CRY-004
 **Satisfies:** URS-CRY-004, URS-CRY-003
-**Function:** Approve or reject a batch. Needs `Cryovials.Approve` and write section access. Inputs: approved yes or no, password, optional comment. One transaction. Preconditions: approval status is PendingReview. Segregation of duties: the user must not be the preparing user (`SegregationOfDutiesGuard.DidUserPrepareCryovialAsync`). The password is verified and an electronic signature with meaning Approved or Rejected and a review workflow event are written first (`ReviewGateService.SignAndLogAsync`; signature rules are in FS-SIG). Then the approval status becomes Approved or Rejected, with approved-by user and time. A rejection also sets the batch to destroyed. After saving, an archived PDF record of the batch is written. A rejection needs no comment. The identity-confirmation rows are not re-checked at approval; no check is made on what the observation text says. No stale-form version check.
+**Function:** Approve or reject a batch. Needs `Cryovials.Approve` and write section access. Calls `RecordVersion.EnsureCurrent` on the batch. Inputs: approved yes or no, password, optional comment. One transaction. Preconditions: approval status is PendingReview. Segregation of duties: the user must not be the preparing user (`SegregationOfDutiesGuard.DidUserPrepareCryovialAsync`). The password is verified and an electronic signature with meaning Approved or Rejected and a review workflow event are written first (`ReviewGateService.SignAndLogAsync`; signature rules are in FS-SIG). Then the approval status becomes Approved or Rejected, with approved-by user and time. A rejection also sets the batch to destroyed. After saving, an archived PDF record of the batch is written. A rejection needs no comment. The identity-confirmation rows are not re-checked at approval; no check is made on what the observation text says.
 **Code:** `backend/MicroLIMS.Application/Services/CryovialService.cs` — `ApproveAsync`, `ApproveCoreAsync`; `backend/MicroLIMS.Application/Services/SegregationOfDutiesGuard.cs` — `DidUserPrepareCryovialAsync`
-**Verified by:** reading (not run)
+**Verified by:** `LabConfigControlsPostgresTests` (run on PostgreSQL 2026-12-29); the rest by reading (not run)
 
 ### FS-CRY-005
 **Satisfies:** URS-CRY-005
-**Function:** Thaw a vial. Needs `Cryovials.Manage` and write section access. Inputs: batch ID and optional notes. The batch must be approved, not destroyed, and not expired by date, and must have vials remaining above zero (`CryovialThaw.Record`). One vial is taken off the remaining count and a thaw event is added with the injected-clock time, the user and trimmed notes. The same method is used for the thaw inside a media evaluation (FS-MED-005). The thawed vial may be used for 24 hours after thawing; this is a fixed value in the code and a destruction reminder is set at 48 hours, also fixed (CONF-124). This method does not use a transaction wrapper and has no stale-form check. Whether two simultaneous thaws of the last vial are both refused was not checked, because `Cryovial` has no version column.
-**Code:** `backend/MicroLIMS.Application/Services/CryovialService.cs` — `ThawVialAsync`; `backend/MicroLIMS.Application/Services/CryovialThaw.cs` — `Record`, `EnsureUsable`
-**Verified by:** reading (not run)
+**Function:** Thaw a vial. Needs `Cryovials.Manage` and write section access. Calls `RecordVersion.EnsureCurrent` on the batch. Inputs: batch ID and optional notes. The batch must be approved, not destroyed, and not expired by date, and must have vials remaining above zero (`CryovialThaw.Record`). One vial is taken off the remaining count and a thaw event is added with the injected-clock time, the user and trimmed notes. The same method is used for the thaw inside a media evaluation (FS-MED-005). The thawed vial may be used for 24 hours after thawing; this is a fixed value in the code and a destruction reminder is set at 48 hours, also fixed (CONF-124). `ThawEventResponse` exposes `isExpired` using `CryovialThaw.IsThawedVialExpired`. This method does not use a transaction wrapper. Concurrent saves of the same batch row are guarded by the PostgreSQL `xmin` concurrency token.
+**Code:** `backend/MicroLIMS.Application/Services/CryovialService.cs` — `ThawVialAsync`; `backend/MicroLIMS.Application/Services/CryovialThaw.cs` — `Record`, `EnsureUsable`, `IsThawedVialExpired`
+**Verified by:** `LabConfigControlsPostgresTests` (run on PostgreSQL 2026-12-29); the rest by reading (not run)
 **Conflicts:** CONF-124
 
 ### FS-CRY-006
 **Satisfies:** URS-CRY-006
-**Function:** Withdraw a batch. Needs `Cryovials.Manage` and write section access. The method sets the batch to destroyed and saves. It asks for no reason, no password and no signature. It does not check the approval status or whether the batch is already destroyed, and the user ID is not passed to the method. The only audit row is the one from the automatic capture; this method does not set the context's `CurrentUserId`, and whether the audit row names the acting user was not checked. The code comment says physical destruction is recorded and signed elsewhere (`BiologicalWasteDestructionService`, not read for this document). Once destroyed, `CryovialThaw.EnsureUsable` refuses further thaws, and `SelectThawedVialAsync` in the media evaluation refuses a vial of that batch because it calls `EnsureUsable` too. The code comment says all vials of the batch then become eligible for destruction.
+**Function:** Withdraw a batch. Needs `Cryovials.Manage` and write section access. Calls `RecordVersion.EnsureCurrent` on the batch. The method sets the batch to destroyed and saves. It asks for no reason, no password and no signature. It does not check the approval status or whether the batch is already destroyed, and the user ID is not passed to the method. The only audit row is the one from the automatic capture; this method does not set the context's `CurrentUserId`, and whether the audit row names the acting user was not checked. The code comment says physical destruction is recorded and signed elsewhere (`BiologicalWasteDestructionService`, not read for this document). Once destroyed, `CryovialThaw.EnsureUsable` refuses further thaws, and `SelectThawedVialAsync` in the media evaluation refuses a vial of that batch because it calls `EnsureUsable` too. The code comment says all vials of the batch then become eligible for destruction.
 **Code:** `backend/MicroLIMS.Application/Services/CryovialService.cs` — `DestroyAsync`
-**Verified by:** reading (not run)
+**Verified by:** `LabConfigControlsPostgresTests` (run on PostgreSQL 2026-12-29); the rest by reading (not run)
 
 ### FS-CRY-007
 **Satisfies:** URS-CRY-007
-**Function:** Move cryovial storage. Needs `Cryovials.Approve` and write section access. Inputs: reason (required), and exactly one of an equipment ID or a free-text location. Preconditions: batch is approved and not destroyed. A chosen equipment item is read from the equipment inventory and must have status InService. The storage condition text of the batch is replaced by the new location text and the equipment link is set. A review workflow event StorageLocationChanged with old location, new location and reason is logged. One transaction. No password is asked. No check is made that the equipment is in calibration. The move changes the storage condition text, so the original storage condition entered at preparation is replaced in the batch row (the old text is kept only in the log comment and the audit row).
+**Function:** Move cryovial storage. Needs `Cryovials.Approve` and write section access. Calls `RecordVersion.EnsureCurrent` on the batch. Inputs: reason (required), and exactly one of an equipment ID or a free-text location. Preconditions: batch is approved and not destroyed. A chosen equipment item is read from the equipment inventory and must have status InService. The storage condition text of the batch is replaced by the new location text and the equipment link is set. A review workflow event StorageLocationChanged with old location, new location and reason is logged. One transaction. No password is asked. No check is made that the equipment is in calibration. The move changes the storage condition text, so the original storage condition entered at preparation is replaced in the batch row (the old text is kept only in the log comment and the audit row).
 **Code:** `backend/MicroLIMS.Application/Services/CryovialService.cs` — `MoveStorageAsync`, `MoveStorageCoreAsync`
-**Verified by:** reading (not run)
+**Verified by:** `LabConfigControlsPostgresTests` (run on PostgreSQL 2026-12-29); the rest by reading (not run)
 
 ### FS-CRY-008
 **Satisfies:** URS-CRY-008

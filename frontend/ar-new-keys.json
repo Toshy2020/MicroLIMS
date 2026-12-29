@@ -32,7 +32,14 @@
     "EquipmentPlan.ScheduleReasonRequired": "A reason for changing the calibration and maintenance plan is required.",
     "EquipmentPlan.ServiceBlockedByCalibration": "The instrument cannot go back in service while its calibration is overdue. Record a calibration first.",
     "EquipmentPlan.StatusUnchanged": "The instrument already has this service status.",
-    "EquipmentPlan.StatusUnknown": "Choose a valid service status."
+    "EquipmentPlan.StatusUnknown": "Choose a valid service status.",
+    "EquipmentConfig.InventorySectionRequired": "This instrument has no laboratory assigned. Assign a laboratory in the equipment register before linking it.",
+    "EquipmentConfig.ProgramCannotMoveAutoclave": "An autoclave program cannot be moved to another autoclave.",
+    "EquipmentConfig.ProgramReasonRequired": "A reason explaining the change to the autoclave program is required.",
+    "EquipmentConfig.ProgramReasonTooLong": "Reason cannot exceed 500 characters.",
+    "EquipmentConfig.SetPointReasonTooLong": "Reason cannot exceed 500 characters.",
+    "Media.RejectCommentRequired": "A comment is required when rejecting a media lot.",
+    "Media.DecisionCommentTooLong": "Comment cannot exceed 500 characters."
   },
   "stability": {
     "replacedByPull": "Sample voided, replaced by pull {{pull}}",
@@ -46,7 +53,8 @@
     "statuses.Outdated": "Outdated",
     "components.auditHistoryDialog.title": "Audit history · {{entity}} (record {{id}})",
     "components.auditHistoryDialog.titleNamed": "Audit history · {{entity}} {{name}} (record {{id}})",
-    "components.auditHistoryDialog.reason": "Reason:"
+    "components.auditHistoryDialog.reason": "Reason:",
+    "signature.commentRequired": "Comment (required)"
   },
   "myWork": {
     "allSignatureRequests": "All signature requests",
@@ -384,7 +392,14 @@
     "equipment.personNotRecorded": "Person not recorded"
   },
   "masterData": {
-    "equipmentWizard.documents.calibrationDueFromRegister": "This date comes from the calibration recorded on the instrument's page."
+    "equipmentWizard.documents.calibrationDueFromRegister": "This date comes from the calibration recorded on the instrument's page.",
+    "equipmentPage.autoclave.activateDialogTitle": "Activate program {{code}}",
+    "equipmentPage.autoclave.deactivateDialogTitle": "Deactivate program {{code}}",
+    "equipmentPage.autoclave.activateConfirm": "Activate",
+    "equipmentPage.autoclave.deactivateConfirm": "Deactivate",
+    "equipmentPage.autoclave.statusReasonLabel": "Reason",
+    "equipmentPage.autoclave.statusReasonPlaceholder": "Explain why this autoclave program is being activated or deactivated",
+    "equipmentPage.autoclave.statusReasonRequired": "A reason is required to change the program status."
   },
   "quality": {
     "links.targetTypes.RegisteredInstrument": "Registered instrument",

@@ -19,6 +19,7 @@ public static class AdvisoryLockKeys
     public const long EmSeasons = 7_300_000_014L;
     public const long EmGradeMapping = 7_300_000_012L;
     public const long QualityOverdueWorker = 7_300_000_011L;
+    public const long WorkingHours = 7_300_000_015L;
 
     // Class of the two-integer advisory lock (class, sample id) that separates a void from the writers of a sample
     // (G88). The two-integer space is separate from the single-bigint keys above, so it cannot collide with them.

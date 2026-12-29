@@ -76,6 +76,7 @@
     "title": "Electronic Signature",
     "signing": "Signing...",
     "commentOptional": "Comment (optional)",
+    "commentRequired": "Comment (required)",
     "password": "Password",
     "signingPassword": "Signing password",
     "signingPasswordHelp": "This is your MicroLIMS signing password, not your company password.",

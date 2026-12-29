@@ -10,9 +10,10 @@ namespace MicroLIMS.Domain.Entities;
 // MediaReleaseService). The evaluation qualifies the lot; the signature
 // releases it. MediaReleaseService.DecideAsync is the ONLY place
 // IsReleasedForUse is ever set true.
-public class Media
+public class Media : IVersionedEntity
 {
     public int Id { get; set; }
+    public uint Version { get; set; }
 
     // The dehydrated media Material consumed to prepare this lot -
     // ManufacturerLot/ManufacturerName below are copied from it at

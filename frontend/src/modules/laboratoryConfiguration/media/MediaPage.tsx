@@ -149,6 +149,7 @@ function MediaLotsContent({
   const [activeEvaluationId, setActiveEvaluationId] = useState<number | null>(null);
   const [auditLotId, setAuditLotId] = useState<number | null>(null);
   const [pendingDecision, setPendingDecision] = useState<{ lot: MediaLot; approved: boolean } | null>(null);
+  const [decisionComment, setDecisionComment] = useState("");
   const meaning = useSignatureMeaning(pendingDecision ? (pendingDecision.approved ? "Approved" : "Rejected:Media") : null);
   const [outOfStockLot, setOutOfStockLot] = useState<MediaLot | null>(null);
   const postCreatePrint = usePostCreateLabelPrint();
@@ -248,7 +249,13 @@ function MediaLotsContent({
 
   const confirmDecision = async (password: string) => {
     if (!pendingDecision) return;
-    await MediaPreparationService.decideRelease(pendingDecision.lot.id, password, pendingDecision.approved);
+    const trimmedComment = decisionComment.trim();
+    await MediaPreparationService.decideRelease(
+      pendingDecision.lot.id,
+      password,
+      pendingDecision.approved,
+      trimmedComment ? trimmedComment : undefined
+    );
     onMessage({
       text: pendingDecision.approved
         ? t("media.page.releaseSuccess", { lotNumber: pendingDecision.lot.lotNumber })
@@ -256,6 +263,7 @@ function MediaLotsContent({
       ok: pendingDecision.approved
     });
     setPendingDecision(null);
+    setDecisionComment("");
     await onReload();
   };
 
@@ -381,7 +389,10 @@ function MediaLotsContent({
                 onViewRecord={handleViewRecord}
                 onViewAuditHistory={handleViewAuditHistory}
                 onOpenEvaluation={handleOpenEvaluation}
-                onRequestReleaseDecision={(lot, approved) => setPendingDecision({ lot, approved })}
+                onRequestReleaseDecision={(lot, approved) => {
+                  setDecisionComment("");
+                  setPendingDecision({ lot, approved });
+                }}
                 onMarkOutOfStock={(lot) => setOutOfStockLot(lot)}
                 evaluationsList={evaluations}
               />
@@ -456,7 +467,17 @@ function MediaLotsContent({
             })()
           }}
           meaningStatement={meaning.text ?? ""}
-          onCancel={() => setPendingDecision(null)}
+          showComment={true}
+          comment={decisionComment}
+          onCommentChange={setDecisionComment}
+          commentRequired={!pendingDecision.approved}
+          commentFieldRequired={!pendingDecision.approved}
+          commentLabel={pendingDecision.approved ? undefined : t("signature.commentRequired")}
+          commentMaxLength={500}
+          onCancel={() => {
+            setPendingDecision(null);
+            setDecisionComment("");
+          }}
           onConfirm={confirmDecision}
         />
       )}

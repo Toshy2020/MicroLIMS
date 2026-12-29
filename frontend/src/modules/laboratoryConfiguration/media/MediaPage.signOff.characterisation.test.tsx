@@ -373,10 +373,15 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
       expect(dialog.textContent).not.toContain(c.oldContext);
       expect(modal.getByText("Nadia Head")).toBeTruthy();
       expect(modal.getByText("Section Head")).toBeTruthy();
-      // N1: MediaPage release SignatureDialog has no comment field.
-      expect(modal.queryByRole("textbox", { name: /Comment/i })).toBeNull();
-
       await user.type(modal.getByLabelText(/^Password/), "head-pass");
+      // MediaPage shows the comment field (optional on release, required on reject).
+      const commentBox = modal.getByRole("textbox", { name: /Comment/i });
+      if (!c.approved) {
+        expect(modal.getByRole("button", { name: c.confirmLabel })).toHaveProperty("disabled", true);
+        await user.type(commentBox, "pH out of range");
+        expect(modal.getByRole("button", { name: c.confirmLabel })).toHaveProperty("disabled", false);
+      }
+
       await user.click(modal.getByRole("button", { name: c.confirmLabel }));
 
       await waitFor(() => expect(requests).toHaveLength(1));
@@ -384,7 +389,9 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
         method: "post",
         url: `/media/${c.lotId}/release`,
         headers: STANDARD_HEADERS,
-        body: { password: "head-pass", approved: c.approved }
+        body: c.approved
+          ? { password: "head-pass", approved: true }
+          : { password: "head-pass", approved: false, comment: "pH out of range" }
       });
       // GMP RISK (pinned): POST /media/{id}/release omits If-Match concurrency precondition.
       expect(requests[0].headers["If-Match"]).toBeUndefined();

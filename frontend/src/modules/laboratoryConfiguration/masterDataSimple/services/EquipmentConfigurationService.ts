@@ -226,8 +226,8 @@ export const EquipmentConfigurationService = {
     return res.data?.data;
   },
 
-  setAutoclaveProgramStatus: async (programId: number, isActive: boolean, comment: string): Promise<void> => {
-    await apiClient.put(`/masterdata/equipment/autoclave-programs/${programId}/status`, { isActive, comment });
+  setAutoclaveProgramStatus: async (programId: number, isActive: boolean, comment: string, version?: number): Promise<void> => {
+    await apiClient.put(`/masterdata/equipment/autoclave-programs/${programId}/status`, { isActive, comment }, ifMatch(version));
   },
 
   getAutoclaveProgramHistory: async (programId: number): Promise<AutoclaveProgramHistory[]> => {

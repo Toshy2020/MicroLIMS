@@ -27,7 +27,8 @@ vi.mock("./services/EquipmentConfigurationService", () => ({
     createEquipment: vi.fn(),
     updateEquipment: vi.fn(),
     updateSetPoint: vi.fn(),
-    saveAutoclaveProgram: vi.fn()
+    saveAutoclaveProgram: vi.fn(),
+    setAutoclaveProgramStatus: vi.fn()
   }
 }));
 
@@ -416,6 +417,67 @@ describe("EquipmentPage", () => {
           comment: "Initial program configuration"
         },
         undefined
+      );
+    });
+  });
+
+  it("deactivates an autoclave program only with a typed reason and sends its version", async () => {
+    vi.mocked(EquipmentConfigurationService.getConfiguredSummary).mockResolvedValue([
+      {
+        id: 20,
+        version: 1,
+        name: "Autoclave 1",
+        code: "AC-01",
+        type: "Autoclave",
+        location: "Media prep",
+        setPointTemperature: null,
+        calibrationDueDate: null,
+        equipmentInventoryId: null,
+        configuredProgramCount: 1,
+        sectionId: 1
+      }
+    ]);
+    vi.mocked(EquipmentConfigurationService.getEquipmentList).mockResolvedValue([]);
+    vi.mocked(EquipmentConfigurationService.getAutoclavePrograms).mockResolvedValue([
+      {
+        id: 7,
+        version: 42,
+        equipmentId: 20,
+        autoclaveCode: "AC-01",
+        autoclaveName: "Autoclave 1",
+        programCode: "P01",
+        programName: "Media",
+        loadType: "Media",
+        temperature: 121,
+        cycleTimeMinutes: 15,
+        isActive: true,
+        createdByUserId: 1,
+        createdAt: "2026-11-01T00:00:00Z",
+        lastModifiedByUserId: 1,
+        lastModifiedAt: "2026-11-01T00:00:00Z"
+      }
+    ]);
+    vi.mocked(EquipmentConfigurationService.setAutoclaveProgramStatus).mockResolvedValue();
+
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Deactivate" }));
+    const dialog = await screen.findByRole("dialog");
+    const confirm = within(dialog).getByRole("button", { name: "Deactivate" });
+    expect(confirm).toHaveProperty("disabled", true);
+    expect(EquipmentConfigurationService.setAutoclaveProgramStatus).not.toHaveBeenCalled();
+
+    await user.type(within(dialog).getByLabelText(/Reason/), "Maintenance check");
+    expect(confirm).toHaveProperty("disabled", false);
+    await user.click(confirm);
+
+    await waitFor(() => {
+      expect(EquipmentConfigurationService.setAutoclaveProgramStatus).toHaveBeenCalledWith(
+        7,
+        false,
+        "Maintenance check",
+        42
       );
     });
   });

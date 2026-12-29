@@ -31,6 +31,7 @@ export interface RegisterPhoneViewProps<T> {
   getRowId: (row: T) => string | number;
   rowTone?: (row: T) => StatusTone | undefined;
   rowActions?: (row: T) => RegisterRowAction[];
+  rowActionsLabel?: (row: T) => string;
   onRowClick?: (row: T, event?: SyntheticEvent<HTMLElement>) => void;
   isSelectable?: (row: T) => boolean;
   selectionLabels?: {
@@ -70,6 +71,7 @@ export function RegisterPhoneView<T>({
   getRowId,
   rowTone,
   rowActions,
+  rowActionsLabel,
   onRowClick,
   isSelectable,
   selectionLabels,
@@ -163,6 +165,7 @@ export function RegisterPhoneView<T>({
               detailCols={detailCols}
               rowTone={rowTone}
               rowActions={rowActions}
+              rowActionsLabel={rowActionsLabel}
               onRowClick={onRowClick}
               showSelection={showSelection}
               selection={selection}

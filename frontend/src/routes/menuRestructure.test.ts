@@ -102,13 +102,18 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
     for (const [key, frozen] of Object.entries(legacyFixture.baseRoleCases)) {
       const scenario = LAB_SCENARIOS.find((s) => s.name === frozen.labScenario)!;
       const role = frozen.role as Role;
+      const rolePermissions = BASE_ROLE_PERMISSIONS[role];
       const next = getGroupedMenu({
         role,
-        permissions: [...BASE_ROLE_PERMISSIONS[role]],
+        permissions: [...rolePermissions],
         labCodes: scenario.labCodes,
         physchemAreas: scenario.physchemAreas
       });
-      const oldBase = new Set(frozen.paths.map(stripQuery).filter((p) => !DETACHED_LANDING_PAGES.has(p)));
+      // Columns now requires Equipment.Manage (matching the server write endpoints).
+      const movedFromMasterData = !rolePermissions.includes(PERMISSIONS.EQUIPMENT_MANAGE)
+        ? new Set(["/laboratory-configuration/columns"])
+        : new Set<string>();
+      const oldBase = new Set(frozen.paths.map(stripQuery).filter((p) => !DETACHED_LANDING_PAGES.has(p) && !movedFromMasterData.has(p)));
       const newBase = collectBasePaths(next);
       const missing = [...oldBase].filter((p) => !newBase.has(p));
       expect(missing, `Missing pages for base role case ${key}`).toEqual([]);
@@ -126,8 +131,13 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
       });
       // Stability.Approve without Stability.View is refused by AppRoutes (/stability/dashboard);
       // W5-1.5 fixes that known mismatch (04 §4) so the menu no longer advertises a refused route.
+      // Columns now requires Equipment.Manage instead of MasterData.Manage (matches server write endpoints).
       const refusedByRoute =
-        frozen.permission === PERMISSIONS.STABILITY_APPROVE ? new Set(["/stability/dashboard"]) : new Set<string>();
+        frozen.permission === PERMISSIONS.STABILITY_APPROVE
+          ? new Set(["/stability/dashboard"])
+          : frozen.permission === PERMISSIONS.MASTER_DATA_MANAGE
+            ? new Set(["/laboratory-configuration/columns"])
+            : new Set<string>();
       const oldBase = new Set(
         frozen.paths.map(stripQuery).filter((p) => !DETACHED_LANDING_PAGES.has(p) && !refusedByRoute.has(p))
       );
@@ -490,6 +500,7 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
       for (const oldPath of frozen.paths) {
         if (DETACHED_LANDING_PAGES.has(oldPath)) continue;
         if (frozen.permission === PERMISSIONS.STABILITY_APPROVE && oldPath === "/stability/dashboard") continue;
+        if (frozen.permission === PERMISSIONS.MASTER_DATA_MANAGE && oldPath === "/laboratory-configuration/columns") continue;
         const mapped = consolidated[oldPath] ?? oldPath;
         expect(exactNext.has(mapped), `Case ${key}: old path "${oldPath}" -> "${mapped}" missing`).toBe(true);
       }
@@ -497,13 +508,20 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
     for (const [key, frozen] of Object.entries(legacyFixture.baseRoleCases)) {
       const scenario = LAB_SCENARIOS.find((s) => s.name === frozen.labScenario)!;
       const role = frozen.role as Role;
+      const rolePermissions = BASE_ROLE_PERMISSIONS[role];
       const exactNext = collectExactPaths(getGroupedMenu({
         role,
-        permissions: [...BASE_ROLE_PERMISSIONS[role]],
+        permissions: [...rolePermissions],
         labCodes: scenario.labCodes,
         physchemAreas: scenario.physchemAreas
       }));
-      const missing = frozen.paths.filter((p) => !DETACHED_LANDING_PAGES.has(p)).map((p) => consolidated[p] ?? p).filter((p) => !exactNext.has(p));
+      const movedFromMasterData = !rolePermissions.includes(PERMISSIONS.EQUIPMENT_MANAGE)
+        ? new Set(["/laboratory-configuration/columns"])
+        : new Set<string>();
+      const missing = frozen.paths
+        .filter((p) => !DETACHED_LANDING_PAGES.has(p) && !movedFromMasterData.has(p))
+        .map((p) => consolidated[p] ?? p)
+        .filter((p) => !exactNext.has(p));
       expect(missing, `Base role case ${key}`).toEqual([]);
     }
   });

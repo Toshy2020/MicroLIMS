@@ -189,7 +189,7 @@ function buildLandingSections(role: Role | null, permissions: string[]): MenuIte
         { label: "RM & PM Test Master", path: "/laboratory-configuration/rm-pm-test-master", icon: FactCheckOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Raw material and packaging test definitions." },
         { label: "Equation Types", path: "/laboratory-configuration/equation-types", icon: FunctionsOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Calculation equations used by physicochemical tests." },
         { label: "Physicochemical Instruments", path: "/laboratory-configuration/fp-instruments", icon: MemoryOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Instrument types available to physicochemical tests." },
-        { label: "Chromatography Columns", path: "/laboratory-configuration/columns", icon: ViewColumnOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Chromatography columns and their usage history." },
+        { label: "Chromatography Columns", path: "/laboratory-configuration/columns", icon: ViewColumnOutlinedIcon, permission: PERMISSIONS.EQUIPMENT_MANAGE, description: "Chromatography columns and their usage history." },
         { label: "Solutions", path: "/laboratory-configuration/solution-master", icon: WaterOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Solution recipes and standardization rules." },
         { label: "HPLC Methods", path: "/laboratory-configuration/hplc-methods", icon: BubbleChartOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "HPLC methods: conditions, analytes and suitability criteria." },
         labelFormatsMenuItem
@@ -388,7 +388,7 @@ function buildSidebarItems(role: Role | null, permissions: string[]): MenuItem[]
       children: [
         { label: "Equipment", path: "/laboratory-configuration/equipment", icon: SettingsOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: "MICRO", description: "Equipment types and settings used by microbiology tests." },
         { label: "Physicochemical Instruments", path: "/laboratory-configuration/fp-instruments", icon: MemoryOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: "FP", description: "Instrument types available to physicochemical tests." },
-        { label: "Chromatography Columns", path: "/laboratory-configuration/columns", icon: ViewColumnOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: "FP", description: "Chromatography columns and their usage history." },
+        { label: "Chromatography Columns", path: "/laboratory-configuration/columns", icon: ViewColumnOutlinedIcon, permission: PERMISSIONS.EQUIPMENT_MANAGE, lab: "FP", description: "Chromatography columns and their usage history." },
         labelFormatsMenuItem,
         { label: "Receiving Configuration", description: "Reference lists offered on the sample receiving form.", path: "/laboratory-configuration/receiving-configuration", icon: FactCheckOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE },
         { label: "Water", path: "/laboratory-configuration/water", description: "Water systems, sampling points and each lab's tests and limits.", icon: WaterDropOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE },

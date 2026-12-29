@@ -35,6 +35,7 @@ export interface RegisterRowCellsProps<T> {
   displayedColumns: RegisterColumn<T>[];
   trailingCell?: { label: string; render(row: T): ReactNode; align?: "left" };
   rowActions?: (row: T) => RegisterRowAction[];
+  rowActionsLabel?: (row: T) => string;
   onOpenMenu: OpenRowMenuHandler<T>;
   cellPy: number;
 }
@@ -56,6 +57,7 @@ export function RegisterRowCells<T>({
   displayedColumns,
   trailingCell,
   rowActions,
+  rowActionsLabel,
   onOpenMenu,
   cellPy,
 }: RegisterRowCellsProps<T>) {
@@ -136,7 +138,7 @@ export function RegisterRowCells<T>({
           {rowActions(row).length > 0 && (
             <IconButton
               size="small"
-              aria-label={t("table.rowActions", { id: rowId })}
+              aria-label={t("table.rowActions", { id: rowActionsLabel ? rowActionsLabel(row) : rowId })}
               onClick={(e) => onOpenMenu(e, row)}
             >
               <MoreVertIcon fontSize="small" />

@@ -28,6 +28,7 @@ vi.mock("sonner", () => ({
 
 function makeSchedule(over: Partial<WorkingHoursDto> = {}): WorkingHoursDto {
   return {
+    version: 101,
     timeZoneId: "Africa/Cairo",
     timeZoneDisplayName: "(UTC+02:00) Cairo",
     isConfigured: true,
@@ -82,7 +83,7 @@ afterEach(() => {
 });
 
 describe("WorkingHoursPage", () => {
-  it("renders seven rows with working-day switches, start/end times, time zone, and non-working dates link", async () => {
+  it("renders seven rows with working-day switches, start/end times for open days, time zone, and non-working dates link", async () => {
     vi.mocked(workingHoursService.get).mockResolvedValue(makeSchedule());
 
     renderPage();
@@ -104,14 +105,13 @@ describe("WorkingHoursPage", () => {
 
     const sundayStart = screen.getByLabelText("Sunday start time") as HTMLInputElement;
     const sundayEnd = screen.getByLabelText("Sunday end time") as HTMLInputElement;
-    const fridayStart = screen.getByLabelText("Friday start time") as HTMLInputElement;
     expect(sundayStart.value).toBe("08:00");
     expect(sundayEnd.value).toBe("16:00");
     expect(sundayStart.disabled).toBe(false);
-    expect(fridayStart.disabled).toBe(true);
+    expect(screen.queryByLabelText("Friday start time")).toBeNull();
   });
 
-  it("shows loading state, toggles days, edits times, shows saving state, and saves all seven days", async () => {
+  it("shows loading state, toggles days, edits times, shows saving state, and saves all seven days with version", async () => {
     const user = userEvent.setup();
 
     let resolveGet!: (value: WorkingHoursDto) => void;
@@ -123,6 +123,7 @@ describe("WorkingHoursPage", () => {
     expect(screen.getByRole("status")).toBeTruthy();
 
     resolveGet(makeSchedule({
+      version: 0,
       isConfigured: false,
       days: makeSchedule().days.map((d) => ({ ...d, isWorkingDay: false, startMinute: 8 * 60, endMinute: 16 * 60 }))
     }));
@@ -130,6 +131,8 @@ describe("WorkingHoursPage", () => {
     expect(await screen.findByText(/Working hours are not configured yet/i)).toBeTruthy();
 
     await user.click(screen.getByRole("switch", { name: "Sunday working day" }));
+    expect(screen.getByText("Not saved yet")).toBeTruthy();
+
     const sundayStart = screen.getByLabelText("Sunday start time") as HTMLInputElement;
     const sundayEnd = screen.getByLabelText("Sunday end time") as HTMLInputElement;
     await user.clear(sundayStart);
@@ -148,7 +151,8 @@ describe("WorkingHoursPage", () => {
     expect(savingBtn.disabled).toBe(true);
 
     expect(workingHoursService.update).toHaveBeenCalledTimes(1);
-    const submitted = vi.mocked(workingHoursService.update).mock.calls[0][0];
+    const [submitted, version] = vi.mocked(workingHoursService.update).mock.calls[0];
+    expect(version).toBe(0);
     expect(submitted).toHaveLength(7);
     expect(submitted[0]).toEqual({
       dayOfWeek: "Sunday",
@@ -157,12 +161,172 @@ describe("WorkingHoursPage", () => {
       endMinute: 17 * 60 + 30
     });
 
-    resolveUpdate(makeSchedule({ isConfigured: true }));
+    resolveUpdate(makeSchedule({ version: 202, isConfigured: true }));
 
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith("Working hours saved.");
     });
     expect(screen.queryByText(/Working hours are not configured yet/i)).toBeNull();
+    expect(screen.queryByText("Not saved yet")).toBeNull();
+  });
+
+  it("handles 409 conflict, keeps modified days on Reload latest, and saves with the new version", async () => {
+    const user = userEvent.setup();
+    const initial = makeSchedule({ version: 101 });
+    const latest = makeSchedule({
+      version: 205,
+      days: makeSchedule().days.map((d) =>
+        d.dayOfWeek === "Monday" ? { ...d, endMinute: 17 * 60 } : d
+      )
+    });
+
+    vi.mocked(workingHoursService.get)
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce(latest);
+    vi.mocked(workingHoursService.update)
+      .mockRejectedValueOnce(makeAxiosError({ message: "Conflict" }, 409))
+      .mockResolvedValueOnce(latest);
+
+    renderPage();
+    await screen.findByRole("table", { name: "Laboratory working hours" });
+
+    const sundayEnd = screen.getByLabelText("Sunday end time") as HTMLInputElement;
+    await user.clear(sundayEnd);
+    await user.type(sundayEnd, "18:00");
+    await user.click(screen.getByRole("button", { name: /save working hours/i }));
+
+    expect(await screen.findByText("Someone else changed the working hours while you were editing them.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: /save working hours/i }) as HTMLButtonElement).disabled).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Reload latest" }));
+
+    await waitFor(() => {
+      expect((screen.getByLabelText("Monday end time") as HTMLInputElement).value).toBe("17:00");
+    });
+    expect((screen.getByLabelText("Sunday end time") as HTMLInputElement).value).toBe("18:00");
+
+    await user.click(screen.getByRole("button", { name: /save working hours/i }));
+    await waitFor(() => {
+      expect(workingHoursService.update).toHaveBeenLastCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({ dayOfWeek: "Sunday", endMinute: 18 * 60 }),
+          expect.objectContaining({ dayOfWeek: "Monday", endMinute: 17 * 60 })
+        ]),
+        205
+      );
+    });
+  });
+
+  it("merges one day field by field and names the value saved by someone else", async () => {
+    const user = userEvent.setup();
+    const sunday = (startMinute: number, endMinute: number) =>
+      makeSchedule().days.map((d) => (d.dayOfWeek === "Sunday" ? { ...d, startMinute, endMinute } : d));
+    vi.mocked(workingHoursService.get)
+      .mockResolvedValueOnce(makeSchedule())
+      .mockResolvedValueOnce(makeSchedule({ version: 102, days: sunday(7 * 60, 15 * 60) }));
+    vi.mocked(workingHoursService.update)
+      .mockRejectedValueOnce(makeAxiosError({ message: "Conflict" }, 409))
+      .mockResolvedValueOnce(makeSchedule({ version: 103 }));
+    renderPage();
+
+    const end = await screen.findByLabelText("Sunday end time");
+    await user.clear(end);
+    await user.type(end, "17:00");
+    await user.click(screen.getByRole("button", { name: /save working hours/i }));
+    await user.click(await screen.findByRole("button", { name: "Reload latest" }));
+
+    await waitFor(() => {
+      expect((screen.getByLabelText("Sunday start time") as HTMLInputElement).value).toBe("07:00");
+    });
+    expect((screen.getByLabelText("Sunday end time") as HTMLInputElement).value).toBe("17:00");
+    expect(screen.getAllByText(/Saved by someone else: 15:00/).length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("button", { name: /save working hours/i }));
+    await waitFor(() => {
+      expect(workingHoursService.update).toHaveBeenLastCalledWith(
+        expect.arrayContaining([expect.objectContaining({ dayOfWeek: "Sunday", startMinute: 7 * 60, endMinute: 17 * 60 })]),
+        102
+      );
+    });
+  });
+
+  it.each([
+    {
+      name: "a time changed on the day you closed",
+      theirs: { endMinute: 18 * 60 },
+      mine: async (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(screen.getByRole("switch", { name: "Sunday working day" })),
+      note: /Sunday End.* Saved by someone else: 18:00/
+    },
+    {
+      name: "a day closed while you changed its time",
+      theirs: { isWorkingDay: false },
+      mine: async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.clear(screen.getByLabelText("Sunday end time"));
+        await user.type(screen.getByLabelText("Sunday end time"), "17:00");
+      },
+      note: /Sunday Working day.* Saved by someone else: Closed/
+    }
+  ])("names $name after Reload latest", async ({ theirs, mine, note }) => {
+    const user = userEvent.setup();
+    vi.mocked(workingHoursService.get)
+      .mockResolvedValueOnce(makeSchedule())
+      .mockResolvedValueOnce(
+        makeSchedule({
+          version: 102,
+          days: makeSchedule().days.map((d) => (d.dayOfWeek === "Sunday" ? { ...d, ...theirs } : d))
+        })
+      );
+    vi.mocked(workingHoursService.update).mockRejectedValueOnce(makeAxiosError({ message: "Conflict" }, 409));
+    renderPage();
+    await screen.findByRole("table", { name: "Laboratory working hours" });
+    await mine(user);
+    await user.click(screen.getByRole("button", { name: /save working hours/i }));
+    await user.click(await screen.findByRole("button", { name: "Reload latest" }));
+
+    expect(await screen.findByText(note)).toBeTruthy();
+    expect(screen.queryByLabelText("Sunday end time")).toBeNull();
+  });
+
+  it("keeps a failed reload on the page, and Discard asks before putting the saved hours back", async () => {
+    const user = userEvent.setup();
+    vi.mocked(workingHoursService.get)
+      .mockResolvedValueOnce(makeSchedule())
+      .mockRejectedValueOnce(makeAxiosError({ message: "Hours unavailable" }, 500));
+    vi.mocked(workingHoursService.update).mockRejectedValueOnce(makeAxiosError({ message: "Conflict" }, 409));
+    renderPage();
+    const end = (await screen.findByLabelText("Sunday end time")) as HTMLInputElement;
+    await user.clear(end);
+    await user.type(end, "17:00");
+    await user.click(screen.getByRole("button", { name: /save working hours/i }));
+    await user.click(await screen.findByRole("button", { name: "Reload latest" }));
+    expect(await screen.findByText("Hours unavailable")).toBeTruthy();
+    expect(end.value).toBe("17:00");
+
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    const question = await screen.findByRole("alertdialog");
+    expect(end.value).toBe("17:00");
+    await user.click(within(question).getByRole("button", { name: "Discard" }));
+    await waitFor(() => expect((screen.getByLabelText("Sunday end time") as HTMLInputElement).value).toBe("16:00"));
+  });
+
+  it("allows saving with no working days enabled", async () => {
+    const user = userEvent.setup();
+    const allClosed = makeSchedule({
+      version: 5,
+      isConfigured: false,
+      days: makeSchedule().days.map((d) => ({ ...d, isWorkingDay: false, startMinute: 0, endMinute: 0 }))
+    });
+    vi.mocked(workingHoursService.get).mockResolvedValue(allClosed);
+    vi.mocked(workingHoursService.update).mockResolvedValue(allClosed);
+
+    renderPage();
+    await screen.findByRole("table", { name: "Laboratory working hours" });
+
+    await user.click(screen.getByRole("button", { name: /save working hours/i }));
+    await waitFor(() => {
+      expect(workingHoursService.update).toHaveBeenCalledWith(expect.any(Array), 5);
+    });
   });
 
   it("displays inline server validation messages on the failing row and clears them on edit", async () => {

@@ -14,6 +14,7 @@ export interface RegisterPhoneCardProps<T> {
   detailCols: RegisterColumn<T>[];
   rowTone?: (row: T) => StatusTone | undefined;
   rowActions?: (row: T) => RegisterRowAction[];
+  rowActionsLabel?: (row: T) => string;
   onRowClick?: (row: T, event?: SyntheticEvent<HTMLElement>) => void;
   showSelection: boolean;
   selection?: RowSelection<string | number>;
@@ -35,6 +36,7 @@ export function RegisterPhoneCard<T>({
   detailCols,
   rowTone,
   rowActions,
+  rowActionsLabel,
   onRowClick,
   showSelection,
   selection,
@@ -120,9 +122,9 @@ export function RegisterPhoneCard<T>({
         {actions.length > 0 && (
           <IconButton
             size="small"
-            aria-label={t("table.rowActions", { id: rowId })}
+            aria-label={t("table.rowActions", { id: rowActionsLabel ? rowActionsLabel(row) : rowId })}
             onClick={(e) => onOpenMenu(e, row)}
-            sx={{ mt: -0.5, marginInlineEnd: -0.5 }}
+            sx={{ mt: -0.5, marginInlineEnd: -0.5, minWidth: 44, minHeight: 44 }}
           >
             <MoreVertIcon fontSize="small" />
           </IconButton>

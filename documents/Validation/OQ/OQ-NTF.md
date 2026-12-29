@@ -101,7 +101,7 @@ Record any failed step on the deviation form and retain the original result.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | Open Working Hours and Escalation Rules. Save authorized fixture values and attempt an out-of-scope rule change. | Only authorized settings are retained, with attributed audit history. | | | |
+| 1 | Open Working Hours and Escalation Rules. Save authorized fixture values and attempt an out-of-scope rule change. On Escalation Rules, verify the **All** / **Active** / **Retired** status tabs. On both pages, verify stale-version (`409`) **Reload latest** handling. | Only authorized settings are retained, stale updates are refused without losing typed entries, and attributed audit history is available: from the **History** row action for an escalation rule, and from Audit Search for working hours (both need `Audit.View`). | | | |
 | 2 | Evaluate escalation before and after the configured working-hour threshold and repeat the overdue run. | Closed hours and non-working days add no working time, and one qualifying notification is sent per rule and record. | | | |
 
 **Actual result:**

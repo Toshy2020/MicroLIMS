@@ -294,8 +294,8 @@ export const masterDataOptions = {
   updateOrganism: (id: number, scientificName: string, atccNumber?: string | null, commonName?: string | null, description?: string | null, version?: number, genus?: string | null) =>
     apiClient.put(`/masterdata/organisms/${id}`, { scientificName, atccNumber: atccNumber || null, commonName: commonName || null, description: description || null, genus: genus || null }, ifMatch(version)).then((r) => r.data.data),
   deleteOrganism: (id: number) => apiClient.delete(`/masterdata/organisms/${id}`),
-  getEquationTypes: (): Promise<EquationTypeDto[]> =>
-    apiClient.get("/masterdata/equation-types").then((r) => r.data.data || []),
+  getEquationTypes: (signal?: AbortSignal): Promise<EquationTypeDto[]> =>
+    apiClient.get("/masterdata/equation-types", signal ? { signal } : undefined).then((r) => r.data.data || []),
   getTestDefinitions: () => apiClient.get("/masterdata/test-definitions").then((r) => r.data.data),
   getEditableTestCodes: (): Promise<string[]> =>
     apiClient.get("/masterdata/test-definitions/editable-codes").then((r) => r.data.data || []),

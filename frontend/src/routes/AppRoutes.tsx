@@ -435,7 +435,6 @@ export function AppRoutes() {
               <Route path="/laboratory-configuration/cause-of-testing" element={<LegacyRedirect to="/laboratory-configuration/receiving-configuration" />} />
               <Route path="/laboratory-configuration/equipment" element={<EquipmentPage />} />
               <Route path="/laboratory-configuration/fp-instruments" element={<FpInstrumentsPage />} />
-              <Route path="/laboratory-configuration/columns" element={<ChromatographyColumnsPage />} />
               <Route path="/laboratory-configuration/material-master" element={<Navigate to="/laboratory-configuration/master-testing-materials?tab=reagents" replace />} />
               <Route path="/laboratory-configuration/solution-master" element={<SolutionMasterPage />} />
               <Route path="/laboratory-configuration/hplc-methods" element={<HplcMethodsPage />} />
@@ -467,6 +466,7 @@ export function AppRoutes() {
               <Route path="/inventory/materials/:materialId" element={<MaterialRecordPage />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.EQUIPMENT_MANAGE} />}>
+              <Route path="/laboratory-configuration/columns" element={<ChromatographyColumnsPage />} />
               <Route path="/inventory/equipment" element={<EquipmentInventoryPage />} />
               <Route path="/inventory/equipment/:equipmentId" element={<EquipmentRecordPage />} />
             </Route>

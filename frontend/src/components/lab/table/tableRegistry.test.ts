@@ -84,6 +84,7 @@ const UNKEYED_FILES = [
   "/src/modules/admin/AccessReviewPage.tsx",
   "/src/modules/errorMonitoring/components/IncidentTable.tsx",
   "/src/modules/kpi/components/WorkloadTable.tsx",
+  "/src/modules/laboratoryConfiguration/escalation/EscalationRulesPage.tsx",
   "/src/modules/admin/OrganizationPage.tsx",
   "/src/modules/roles/RolesPage.tsx",
   "/src/modules/users/UsersPage.tsx",

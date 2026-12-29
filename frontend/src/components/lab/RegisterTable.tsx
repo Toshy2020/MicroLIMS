@@ -46,7 +46,7 @@ function ManagedRegisterTable<T>({
 }
 
 function RegisterTableInner<T>(props: RegisterTableProps<T>) {
-  const { columns, rows, getRowId, onRowClick, rowActions, onRowActionsOpen, loading, empty } = props;
+  const { columns, rows, getRowId, onRowClick, rowActions, rowActionsLabel, onRowActionsOpen, loading, empty } = props;
   const { pageSize = 25, dense = true, defaultSort, rowTone, tableKey, tableState, toolbar } = props;
   const { selection, isSelectable, bulkActions, totalMatching, loadAllMatching } = props;
   const { renderExpanded, expandedIds, onToggleExpand, isExpandable, expandLabel } = props;
@@ -156,7 +156,7 @@ function RegisterTableInner<T>(props: RegisterTableProps<T>) {
 
   const sharedProps = {
     showSelection, selection, loading, empty, paged,
-    displayedColumns, getRowId, rowTone, rowActions, onRowClick, selectionLabels, leadingCell, trailingCell,
+    displayedColumns, getRowId, rowTone, rowActions, rowActionsLabel, onRowClick, selectionLabels, leadingCell, trailingCell,
     onOpenMenu: openMenu, showPagination, paginationCount, page, rowsPerPage,
     hasServerPaged: Boolean(serverPaged), serverPageSizeOptions: serverPaged?.pageSizeOptions,
     onPageChange: handlePageChange, onRowsPerPageChange: handleRowsPerPageChange, label,
@@ -214,7 +214,7 @@ function RegisterTableInner<T>(props: RegisterTableProps<T>) {
               isExpandable={isExpandable} expandLabel={expandLabel} onToggleExpand={onToggleExpand}
               showSelection={showSelection} selection={selection} isSelectable={isSelectable}
               selectionLabels={selectionLabels} leadingCell={leadingCell} displayedColumns={displayedColumns}
-              trailingCell={trailingCell} rowActions={rowActions} onOpenMenu={openMenu} cellPy={cellPy}
+              trailingCell={trailingCell} rowActions={rowActions} rowActionsLabel={rowActionsLabel} onOpenMenu={openMenu} cellPy={cellPy}
             />
           )}
           isAllPageSize={isAllPageSize}

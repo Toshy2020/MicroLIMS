@@ -6,7 +6,8 @@ import {
   formatTriggerLabel
 } from "./escalationRulesService";
 
-vi.mock("../../../../services/apiClient", () => ({
+vi.mock("../../../../services/apiClient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../../services/apiClient")>()),
   apiClient: {
     get: vi.fn(),
     post: vi.fn()
@@ -77,15 +78,17 @@ describe("escalationRulesService", () => {
     const resReplace = await escalationRulesService.replace(2, {
       thresholdWorkingHours: 4,
       notifyRoleType: "QcManager"
-    });
+    }, 41);
     expect(apiClient.post).toHaveBeenNthCalledWith(2, "/escalation-rules/2/replace", {
       thresholdWorkingHours: 4,
       notifyRoleType: "QcManager"
-    });
+    }, { headers: { "If-Match": '"41"' } });
     expect(resReplace).toEqual(replaced);
 
-    await escalationRulesService.retire(3);
-    expect(apiClient.post).toHaveBeenNthCalledWith(3, "/escalation-rules/3/retire");
+    await escalationRulesService.retire(3, 42);
+    expect(apiClient.post).toHaveBeenNthCalledWith(3, "/escalation-rules/3/retire", undefined, {
+      headers: { "If-Match": '"42"' }
+    });
   });
 
   it("formats trigger labels in human-readable form", () => {

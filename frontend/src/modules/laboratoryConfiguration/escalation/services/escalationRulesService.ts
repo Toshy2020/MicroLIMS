@@ -1,4 +1,4 @@
-import { apiClient } from "../../../../services/apiClient";
+import { apiClient, ifMatch } from "../../../../services/apiClient";
 
 interface ApiEnvelope<T> {
   data: T;
@@ -22,6 +22,8 @@ export type EscalationNotifyRole =
 
 export interface EscalationRuleDto {
   id: number;
+  // Row version (PostgreSQL xmin), sent back as If-Match on replace and retire.
+  version?: number;
   sectionId: number;
   sectionName: string;
   trigger: EscalationTrigger;
@@ -89,12 +91,12 @@ export const escalationRulesService = {
     return res.data.data;
   },
 
-  async replace(id: number, request: ReplaceEscalationRuleRequest): Promise<EscalationRuleDto> {
-    const res = await apiClient.post<ApiEnvelope<EscalationRuleDto>>(`/escalation-rules/${id}/replace`, request);
+  async replace(id: number, request: ReplaceEscalationRuleRequest, version?: number): Promise<EscalationRuleDto> {
+    const res = await apiClient.post<ApiEnvelope<EscalationRuleDto>>(`/escalation-rules/${id}/replace`, request, ifMatch(version));
     return res.data.data;
   },
 
-  async retire(id: number): Promise<void> {
-    await apiClient.post(`/escalation-rules/${id}/retire`);
+  async retire(id: number, version?: number): Promise<void> {
+    await apiClient.post(`/escalation-rules/${id}/retire`, undefined, ifMatch(version));
   }
 };

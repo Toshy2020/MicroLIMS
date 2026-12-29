@@ -140,7 +140,14 @@ export const ENTITY_DISPLAY_NAMES: Record<string, string> = {
   ItemPreparationConfiguration: "Preparation Configuration",
   WaterSamplingPoint: "Water Sampling Point",
   Department: "EM Department",
-  Room: "EM Room"
+  Room: "EM Room",
+  ChromatographyColumn: "Chromatography Column",
+  LabWorkingHours: "Working Hours",
+  EscalationRule: "Escalation Rule",
+  LabelFormat: "Label Format",
+  Sampler: "Sampler",
+  CauseOfTesting: "Cause of Testing",
+  ProductionStage: "Production Stage"
 };
 
 export const FIELD_DISPLAY_NAMES: Record<string, string> = {

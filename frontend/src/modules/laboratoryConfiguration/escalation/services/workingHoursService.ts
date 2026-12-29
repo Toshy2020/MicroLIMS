@@ -1,4 +1,4 @@
-import { apiClient } from "../../../../services/apiClient";
+import { apiClient, ifMatch } from "../../../../services/apiClient";
 
 interface ApiEnvelope<T> {
   data: T;
@@ -21,6 +21,8 @@ export interface WorkingHoursDayDto {
 }
 
 export interface WorkingHoursDto {
+  // Deterministic content hash returned by the server, sent back as If-Match on save.
+  version?: number;
   timeZoneId: string;
   timeZoneDisplayName: string;
   isConfigured: boolean;
@@ -40,8 +42,8 @@ export const workingHoursService = {
     return res.data.data;
   },
 
-  async update(days: UpdateWorkingHoursDayRequest[]): Promise<WorkingHoursDto> {
-    const res = await apiClient.put<ApiEnvelope<WorkingHoursDto>>("/working-hours", { days });
+  async update(days: UpdateWorkingHoursDayRequest[], version?: number): Promise<WorkingHoursDto> {
+    const res = await apiClient.put<ApiEnvelope<WorkingHoursDto>>("/working-hours", { days }, ifMatch(version));
     return res.data.data;
   }
 };

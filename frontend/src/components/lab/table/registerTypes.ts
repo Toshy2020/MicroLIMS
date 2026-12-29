@@ -59,6 +59,8 @@ export interface RegisterTableProps<T> {
   // A mouse click also reports its event, so a caller can ignore clicks that landed on a control inside the row.
   onRowClick?: (row: T, event?: SyntheticEvent<HTMLElement>) => void;
   rowActions?: (row: T) => RegisterRowAction[];
+  /** Accessible record name used inside the row actions button label (default: row id). */
+  rowActionsLabel?: (row: T) => string;
   // The row whose actions menu is open, or null when it closes - for a caller that asks the server about the
   // row's actions only when someone looks at them.
   onRowActionsOpen?: (row: T | null) => void;

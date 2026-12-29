@@ -1268,4 +1268,77 @@ public class LabConfigControlsPostgresTests
             Assert.Equal(MediaEvaluationStatus.InProgress, eval.Status);
         }
     }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-EQP-001")]
+    public async Task ChromatographyColumn_Deactivate_EnforcesStaleVersionAndAudits()
+    {
+        var w = await CreateWorldAsync();
+        var clock = new MutableClock(BaseUtc);
+        int columnId;
+        uint initialVersion;
+
+        await using (var arrangeDb = _fixture.CreateDbContext(clock))
+        {
+            arrangeDb.CurrentUserId = w.UserAId;
+            var col = new ChromatographyColumn
+            {
+                Code = TestData.Unique("COL", 6),
+                Name = $"Column {w.Tag}",
+                SectionId = w.LabAId,
+                IsActive = true,
+                CreatedByUserId = w.UserAId,
+                CreatedAt = BaseUtc.UtcDateTime,
+                LastModifiedByUserId = w.UserAId,
+                LastModifiedAt = BaseUtc.UtcDateTime
+            };
+            arrangeDb.ChromatographyColumns.Add(col);
+            await arrangeDb.SaveChangesAsync();
+            columnId = col.Id;
+            initialVersion = col.Version;
+        }
+
+        // Stale version is refused with nothing written.
+        await using (var actDb = _fixture.CreateDbContext(clock))
+        {
+            actDb.CurrentUserId = w.UserAId;
+            actDb.ExpectedVersion = initialVersion + 1;
+            var svc = new ChromatographyColumnService(actDb, new UserSectionScopeService(actDb), clock);
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => svc.DeactivateAsync(columnId, w.UserAId));
+        }
+
+        await using (var assertDb = _fixture.CreateDbContext(clock))
+        {
+            var col = await assertDb.ChromatographyColumns.AsNoTracking().SingleAsync(c => c.Id == columnId);
+            Assert.True(col.IsActive);
+            Assert.Equal(initialVersion, col.Version);
+            Assert.DoesNotContain(
+                await assertDb.AuditLogs.AsNoTracking()
+                    .Where(a => a.EntityName == nameof(ChromatographyColumn) && a.EntityId == columnId.ToString())
+                    .ToListAsync(),
+                a => a.Action == "Update");
+        }
+
+        // Current version is accepted and writes an audit entry.
+        await using (var actDb = _fixture.CreateDbContext(clock))
+        {
+            actDb.CurrentUserId = w.UserAId;
+            actDb.ExpectedVersion = initialVersion;
+            var svc = new ChromatographyColumnService(actDb, new UserSectionScopeService(actDb), clock);
+            var res = await svc.DeactivateAsync(columnId, w.UserAId);
+            Assert.False(res.IsActive);
+        }
+
+        await using (var assertDb = _fixture.CreateDbContext(clock))
+        {
+            var col = await assertDb.ChromatographyColumns.AsNoTracking().SingleAsync(c => c.Id == columnId);
+            Assert.False(col.IsActive);
+            Assert.Equal(w.UserAId, col.LastModifiedByUserId);
+            Assert.Contains(
+                await assertDb.AuditLogs.AsNoTracking()
+                    .Where(a => a.EntityName == nameof(ChromatographyColumn) && a.EntityId == columnId.ToString())
+                    .ToListAsync(),
+                a => a.Action == "Update" && a.UserId == w.UserAId);
+        }
+    }
 }

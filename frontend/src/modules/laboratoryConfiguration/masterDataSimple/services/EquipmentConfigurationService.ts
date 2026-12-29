@@ -236,8 +236,8 @@ export const EquipmentConfigurationService = {
     return Array.isArray(data) ? data : [];
   },
 
-  getEquipmentList: async (type?: string): Promise<EquipmentResponse[]> => {
-    const res = await apiClient.get<ApiResponse<EquipmentResponse[]>>("/masterdata/equipment", { params: type ? { type } : {} });
+  getEquipmentList: async (type?: string, signal?: AbortSignal): Promise<EquipmentResponse[]> => {
+    const res = await apiClient.get<ApiResponse<EquipmentResponse[]>>("/masterdata/equipment", { params: type ? { type } : {}, signal });
     const data = res.data?.data;
     return Array.isArray(data) ? data : [];
   },

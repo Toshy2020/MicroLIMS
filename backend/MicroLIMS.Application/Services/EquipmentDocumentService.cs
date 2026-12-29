@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Shared.Exceptions;
 using System.Globalization;
@@ -64,12 +65,14 @@ public class EquipmentDocumentService
     private readonly MaterialDocumentFileValidator _validator;
     private readonly ILogger<EquipmentDocumentService> _logger;
     private readonly TimeProvider _time;
+    private readonly IUserSectionScopeService _scope;
 
     public EquipmentDocumentService(
         IMicroLimsDbContext db,
         IFileStorageService storage,
         MaterialDocumentFileValidator validator,
         ILogger<EquipmentDocumentService> logger,
+        IUserSectionScopeService scope,
         TimeProvider? timeProvider = null)
     {
         _time = timeProvider ?? TimeProvider.System;
@@ -77,12 +80,14 @@ public class EquipmentDocumentService
         _storage = storage;
         _validator = validator;
         _logger = logger;
+        _scope = scope;
     }
 
     // ---- List ----
 
     public async Task<List<EquipmentDocumentDto>> GetDocumentsAsync(int equipmentId, int requestingUserId)
     {
+        await _scope.EnsureEquipmentInventoryAccessAsync(requestingUserId, equipmentId, access: SectionAccess.Read);
         var equipmentExists = await _db.EquipmentInventories.AnyAsync(e => e.Id == equipmentId);
         if (!equipmentExists)
             throw new NotFoundException(MessageCodes.EquipmentPlanEquipmentNotFound, $"Equipment {equipmentId} not found.",
@@ -111,6 +116,7 @@ public class EquipmentDocumentService
 
     private async Task<EquipmentDocumentDto> UploadCoreAsync(int equipmentId, UploadEquipmentDocumentRequest request, int uploadingUserId)
     {
+        await _scope.EnsureEquipmentInventoryAccessAsync(uploadingUserId, equipmentId);
         var equipment = await _db.EquipmentInventories.FindAsync(equipmentId)
             ?? throw new NotFoundException(MessageCodes.EquipmentPlanEquipmentNotFound, $"Equipment {equipmentId} not found.",
                 new Dictionary<string, string> { ["equipmentId"] = equipmentId.ToString(CultureInfo.InvariantCulture) });
@@ -166,6 +172,7 @@ public class EquipmentDocumentService
 
     public async Task<(EquipmentDocumentDto Metadata, byte[] Content)> GetContentAsync(int documentId, int equipmentId, int requestingUserId)
     {
+        await _scope.EnsureEquipmentInventoryAccessAsync(requestingUserId, equipmentId, access: SectionAccess.Read);
         var document = await _db.EquipmentDocuments
             .FirstOrDefaultAsync(d => d.Id == documentId && d.EquipmentInventoryId == equipmentId)
             ?? throw new NotFoundException(MessageCodes.EquipmentPlanDocumentNotFoundForEquipment, $"Document {documentId} not found for equipment {equipmentId}.",
@@ -214,6 +221,7 @@ public class EquipmentDocumentService
 
     private async Task<EquipmentDocumentDto> SupersedeCoreAsync(int documentId, int equipmentId, SupersedeEquipmentDocumentRequest request, int actingUserId)
     {
+        await _scope.EnsureEquipmentInventoryAccessAsync(actingUserId, equipmentId);
         if (string.IsNullOrWhiteSpace(request.Reason))
             throw new BusinessRuleException(MessageCodes.EquipmentPlanSupersessionReasonRequired, "A supersession reason is required.");
 
@@ -292,6 +300,7 @@ public class EquipmentDocumentService
 
     public async Task<EquipmentDocumentDto> VoidAsync(int documentId, int equipmentId, VoidEquipmentDocumentRequest request, int actingUserId)
     {
+        await _scope.EnsureEquipmentInventoryAccessAsync(actingUserId, equipmentId);
         if (string.IsNullOrWhiteSpace(request.Reason))
             throw new BusinessRuleException(MessageCodes.EquipmentPlanDocumentVoidReasonRequired, "A void reason is required.");
 

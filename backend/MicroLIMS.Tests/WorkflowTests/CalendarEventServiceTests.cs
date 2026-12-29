@@ -60,7 +60,7 @@ public class CalendarEventServiceTests
 
         await w.Db.SaveChangesAsync();
 
-        w.Service = new CalendarEventService(w.Db, w.Storage, w.Validator, timeProvider: timeProvider);
+        w.Service = new CalendarEventService(w.Db, w.Storage, new StubSectionScope(_ => null), w.Validator, timeProvider: timeProvider);
         return w;
     }
 

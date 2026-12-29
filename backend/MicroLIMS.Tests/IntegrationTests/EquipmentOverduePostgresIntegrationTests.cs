@@ -80,7 +80,7 @@ public class EquipmentOverduePostgresIntegrationTests
         {
             db.CurrentSystemProcessName = WorkerName;
             var clock = new LabClock(new FixedTimeProvider(new DateTimeOffset(2000, 1, 2, 8, 0, 0, TimeSpan.Zero)), TimeZoneInfo.Utc);
-            var service = new EquipmentWorkService(db, clock, new ElectronicSignatureService(db), _fixture.CreateSequenceHelper(db));
+            var service = new EquipmentWorkService(db, clock, new ElectronicSignatureService(db), _fixture.CreateSequenceHelper(db), new UserSectionScopeService(db));
 
             var changed = await service.ApplyOverdueAsync(today);
 

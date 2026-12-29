@@ -68,17 +68,20 @@ public class EquipmentWorkService
     private readonly ILabClock _clock;
     private readonly IElectronicSignatureService _signatures;
     private readonly IDatabaseSequenceHelper _sequences;
+    private readonly IUserSectionScopeService _scope;
 
     public EquipmentWorkService(
         IMicroLimsDbContext db,
         ILabClock clock,
         IElectronicSignatureService signatures,
-        IDatabaseSequenceHelper sequences)
+        IDatabaseSequenceHelper sequences,
+        IUserSectionScopeService scope)
     {
         _db = db;
         _clock = clock;
         _signatures = signatures;
         _sequences = sequences;
+        _scope = scope;
     }
 
     public async Task<EquipmentTaskResponse> RecordCalibrationAsync(
@@ -87,6 +90,8 @@ public class EquipmentWorkService
         int userId,
         string? ip)
     {
+        await _scope.EnsureEquipmentInventoryAccessAsync(userId, equipmentId);
+
         var equipment = await _db.EquipmentInventories.FirstOrDefaultAsync(e => e.Id == equipmentId)
             ?? throw new NotFoundException(
                 MessageCodes.EquipmentPlanEquipmentNotFound,
@@ -363,6 +368,8 @@ public class EquipmentWorkService
         int userId,
         string? ip)
     {
+        await _scope.EnsureEquipmentInventoryAccessAsync(userId, equipmentId);
+
         var equipment = await _db.EquipmentInventories.FirstOrDefaultAsync(e => e.Id == equipmentId)
             ?? throw new NotFoundException(
                 MessageCodes.EquipmentPlanEquipmentNotFound,
@@ -622,6 +629,8 @@ public class EquipmentWorkService
                 MessageCodes.EquipmentPlanLogEntryNotFound,
                 $"Maintenance log entry {entryId} not found.",
                 new Dictionary<string, string> { ["entryId"] = entryId.ToString(CultureInfo.InvariantCulture) });
+
+        await _scope.EnsureEquipmentInventoryAccessAsync(userId, entry.EquipmentInventoryId);
 
         if (entry.VoidedAt.HasValue)
             throw new BusinessRuleException(MessageCodes.EquipmentPlanLogEntryAlreadyVoided,

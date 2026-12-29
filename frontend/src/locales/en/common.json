@@ -348,7 +348,7 @@
       "titleNamed": "Audit history · {{entity}} {{name}} (record {{id}})",
       "emptyTitle": "No audit entries recorded",
       "emptyDescription": "No changes have been recorded for this record yet.",
-      "userId": "User #{{id}}",
+      "userId": "User ID {{id}}",
       "reason": "Reason:"
     },
     "fileDropZone": {

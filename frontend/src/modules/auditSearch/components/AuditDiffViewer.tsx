@@ -146,7 +146,7 @@ export function AuditDiffViewer({
             <Typography component="dd" variant="body2" sx={{ m: 0, ...mutedSx }}>{t("diff.hiddenValue")}</Typography>
           ) : (
             (oneSided
-              ? [{ label: valueLabel, ...side(c), strong: false }]
+              ? [{ label: valueLabel, ...side(c), strong: true }]
               : [
                   { label: t("diff.before"), text: c.oldDisplay, stored: c.oldVal, strong: false },
                   { label: t("diff.after"), text: c.newDisplay, stored: c.newVal, strong: true }
@@ -194,7 +194,7 @@ export function AuditDiffViewer({
             {c.hidden ? (
               <TableCell colSpan={oneSided ? 1 : 2} sx={mutedSx}>{t("diff.hiddenValue")}</TableCell>
             ) : oneSided ? (
-              <TableCell><Value {...side(c)} /></TableCell>
+              <TableCell><Value {...side(c)} strong /></TableCell>
             ) : (
               <>
                 <TableCell><Value text={c.oldDisplay} stored={c.oldVal} /></TableCell>

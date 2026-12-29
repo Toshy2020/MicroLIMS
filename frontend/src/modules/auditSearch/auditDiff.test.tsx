@@ -216,10 +216,22 @@ describe("Field / Before / After table", () => {
     expect(cells[0].textContent).toBe("Hidden value: a change cannot be shown here");
   });
 
+  it("names an empty side of a change: no value, empty text or not recorded, never a dash", () => {
+    show(
+      "Update",
+      '{"FirmwareVersion":"","SerialNumber":"B-330912","Location":null}',
+      '{"FirmwareVersion":"4.2.1","SerialNumber":null,"Location":"Room 3","Code":"A"}'
+    );
+    expect(row("Firmware version")).toEqual(["empty text", "4.2.1"]);
+    expect(row("Serial number")).toEqual(["B-330912", "no value"]);
+    expect(row("Location")).toEqual(["no value", "Room 3"]);
+    expect(row("Code")).toEqual(["not recorded", "A"]);
+  });
+
   it("names a deleted value as deleted", () => {
     show("Delete", '{"Name":"Incubator 4"}', null);
     expect(headers()).toEqual(["Field", "Deleted value"]);
-    expect(row("Name (Name)")).toEqual(["Incubator 4"]);
+    expect(row("Name")).toEqual(["Incubator 4"]);
   });
 
   it("folds empty fields away, shows and hides them with aria-expanded; 0, No and empty lists are values", async () => {
@@ -228,23 +240,23 @@ describe("Field / Before / After table", () => {
     expect(headers()).toEqual(["Field", "Value"]);
     expect(screen.getAllByRole("rowheader").map((h) => h.textContent)).toEqual([
       "Code",
-      "Count (Count)",
+      "Count",
       "Is active (IsActive)",
-      "Tags (Tags)"
+      "Tags"
     ]);
-    expect(row("Count (Count)")).toEqual(["0"]);
+    expect(row("Count")).toEqual(["0"]);
     expect(row("Is active (IsActive)")).toEqual(["No"]);
 
     const showBtn = screen.getByRole("button", { name: "Show 2 empty fields" });
     expect(showBtn.getAttribute("aria-expanded")).toBe("false");
     await user.click(showBtn);
-    expect(row("Note (Note)")).toEqual(["no value"]);
-    expect(row("Serial (Serial)")).toEqual(["empty text"]);
+    expect(row("Note")).toEqual(["no value"]);
+    expect(row("Serial")).toEqual(["empty text"]);
 
     const hideBtn = screen.getByRole("button", { name: "Hide 2 empty fields" });
     expect(hideBtn.getAttribute("aria-expanded")).toBe("true");
     await user.click(hideBtn);
-    expect(screen.queryByRole("rowheader", { name: "Note (Note)" })).toBeNull();
+    expect(screen.queryByRole("rowheader", { name: "Note" })).toBeNull();
     expect(screen.getByRole("button", { name: "Show 2 empty fields" }).getAttribute("aria-expanded")).toBe("false");
   });
 

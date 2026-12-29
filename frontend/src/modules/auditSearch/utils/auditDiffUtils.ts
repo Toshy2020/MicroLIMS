@@ -215,11 +215,10 @@ function formatPair(
       oldDisplay = storedText(oldVal, t);
       newDisplay = storedText(newVal, t);
     }
-  } else {
-    // An empty field that was stored is named as such; the side that was not recorded stays a dash.
-    if (hasPrev && !recorded(oldVal)) oldDisplay = storedText(oldVal, t);
-    if (hasNext && !recorded(newVal)) newDisplay = storedText(newVal, t);
   }
+  // An empty field is named as such; only a side that was not recorded at all stays a dash.
+  if (hasPrev && !recorded(oldVal)) oldDisplay = storedText(oldVal, t);
+  if (hasNext && !recorded(newVal)) newDisplay = storedText(newVal, t);
   return { oldDisplay, newDisplay };
 }
 
@@ -252,7 +251,8 @@ export function computeAuditDiff(
     kind,
     changes: changes.map((c) => {
       const duplicate = changes.some((o) => o !== c && o.label === c.label);
-      const showKey = c.key !== "" && (!hasAgreedName(c.key) || duplicate);
+      const sameWord = c.label.toLowerCase() === c.key.toLowerCase();
+      const showKey = c.key !== "" && ((!hasAgreedName(c.key) && !sameWord) || duplicate);
       return showKey ? { ...c, showKey: true } : c;
     }),
     empty: changes.length ? null : empty,

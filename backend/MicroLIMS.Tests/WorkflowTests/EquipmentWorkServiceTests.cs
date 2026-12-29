@@ -158,7 +158,7 @@ public class EquipmentWorkServiceTests
         await db.SaveChangesAsync();
 
         var signatures = new ElectronicSignatureService(db);
-        var service = new EquipmentWorkService(db, clock, signatures, new DatabaseSequenceHelper(db));
+        var service = new EquipmentWorkService(db, clock, signatures, new DatabaseSequenceHelper(db), new UserSectionScopeService(db));
 
         return new World
         {

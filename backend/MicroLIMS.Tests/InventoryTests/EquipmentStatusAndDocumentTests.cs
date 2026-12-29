@@ -47,7 +47,7 @@ public class EquipmentStatusAndDocumentTests
     {
         var validator = new MaterialDocumentFileValidator(maxFileSizeBytes: 26_214_400L);
         return new EquipmentDocumentService(db, storage ?? new InMemoryFileStorageService(),
-            validator, NullLogger<EquipmentDocumentService>.Instance);
+            validator, NullLogger<EquipmentDocumentService>.Instance, new UserSectionScopeService(db));
     }
 
     private static async Task<EquipmentInventory> SeedEquipment(

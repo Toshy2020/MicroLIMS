@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.Abstractions.Storage;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.EquipmentPlan;
@@ -7,9 +8,11 @@ using MicroLIMS.Application.Services.MasterData;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Persistence.DbContext;
+using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using MicroLIMS.Tests.Fixtures;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Xunit;
 
@@ -42,7 +45,7 @@ public class EquipmentStatusChangePostgresTests
         Assert.Equal(code, (await Assert.ThrowsAsync<BusinessRuleException>(act)).Code);
 
     private static EquipmentWorkService Work(MicroLimsDbContext db, EquipmentPostgresWorld w, PostgresTestFixture f) =>
-        new(db, EquipmentServices.Clock(w.Time), new ElectronicSignatureService(db, w.Time), f.CreateSequenceHelper(db));
+        new(db, EquipmentServices.Clock(w.Time), new ElectronicSignatureService(db, w.Time), f.CreateSequenceHelper(db), new UserSectionScopeService(db));
 
     private async Task<EquipmentTaskResponse> CalibrateAsync(EquipmentPostgresWorld w, int id, int certificateId, DateOnly on, DateOnly? next,
         string password = EquipmentPostgresWorld.Password)
@@ -422,7 +425,7 @@ public class EquipmentStatusChangePostgresTests
 
         await using (var db = w.Db())
         {
-            var service = new EquipmentBaselineService(db, EquipmentServices.Clock(w.Time));
+            var service = new EquipmentBaselineService(db, EquipmentServices.Clock(w.Time), new UserSectionScopeService(db));
             await RefusedAsync(MessageCodes.EquipmentPlanScheduleReasonRequired, () => service.SaveScheduleAsync(e.Id, Request("  "), 0, w.HeadA.Id));
             await service.SaveScheduleAsync(e.Id, Request("New maker's advice"), 0, w.HeadA.Id);
         }
@@ -432,6 +435,276 @@ public class EquipmentStatusChangePostgresTests
         Assert.NotEmpty(audits);
         Assert.All(audits, a => Assert.Equal(("New maker's advice", (int?)w.HeadA.Id), (a.Reason, a.UserId)));
     }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-EQP-007")]
+    [Trait("Requirement", "FS-EQP-011")]
+    [Trait("Requirement", "FS-EQP-014")]
+    public async Task A_person_from_another_laboratory_can_record_nothing_on_an_instrument()
+    {
+        var w = await EquipmentPostgresWorld.CreateAsync(_fixture);
+        var e = await w.InstrumentAsync("INC", due: Today.AddDays(5), intervalMonths: 12);
+        var noLab = await w.InstrumentAsync("OLD", noSection: true);
+        var cert = await w.CertificateAsync(e.Id, "c.pdf");
+        AddLogEntryRequest Log(string work) => new(MaintenanceEntryType.BreakdownRepair, Today, work, null, null, null, EquipmentPostgresWorld.Password);
+        SaveEquipmentScheduleRequest plan = new(6, IntervalUnit.Months, null, null, null, null, "Shorter");
+        var pdf = "%PDF-1.4 test"u8.ToArray();
+        int entryId;
+        await using (var db = w.Db())
+            entryId = (await Work(db, w, _fixture).AddLogEntryAsync(e.Id, Log("Fan replaced"), w.HeadA.Id, null)).Id;
+
+        async Task RefusedForAsync(User by, Func<MicroLimsDbContext, Task> act)
+        {
+            await using var db = w.Db(by.Id);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => act(db));
+        }
+        // The right password does not help: the laboratory decides.
+        await RefusedForAsync(w.HeadB, db => Work(db, w, _fixture).RecordCalibrationAsync(e.Id, new(cert.Id, Today, null, EquipmentPostgresWorld.Password), w.HeadB.Id, null));
+        await RefusedForAsync(w.HeadB, db => Work(db, w, _fixture).AddLogEntryAsync(e.Id, Log("Door replaced"), w.HeadB.Id, null));
+        await RefusedForAsync(w.HeadB, db => Work(db, w, _fixture).VoidLogEntryAsync(entryId, "Wrong", EquipmentPostgresWorld.Password, w.HeadB.Id, null));
+        await RefusedForAsync(w.HeadB, db => Plan(db, w).SaveScheduleAsync(e.Id, plan, 0, w.HeadB.Id));
+        await RefusedForAsync(w.HeadB, db => Documents(db, w).GetDocumentsAsync(e.Id, w.HeadB.Id));
+        await RefusedForAsync(w.HeadB, db => Documents(db, w).GetContentAsync(cert.Id, e.Id, w.HeadB.Id));
+        await RefusedForAsync(w.HeadB, db => Documents(db, w).UploadAsync(e.Id, new(EquipmentDocumentType.CalibrationCertificate, "x.pdf", "application/pdf", pdf), w.HeadB.Id));
+        await RefusedForAsync(w.HeadB, db => Documents(db, w).SupersedeAsync(cert.Id, e.Id, new("x.pdf", "application/pdf", pdf, "New"), w.HeadB.Id));
+        await RefusedForAsync(w.HeadB, db => Documents(db, w).VoidAsync(cert.Id, e.Id, new("Wrong"), w.HeadB.Id));
+        // An instrument without a laboratory belongs to nobody until it is given one.
+        await RefusedForAsync(w.HeadA, db => Plan(db, w).SaveScheduleAsync(noLab.Id, plan, 0, w.HeadA.Id));
+
+        await using (var check = w.Db())
+        {
+            await UnchangedAsync(w, e);
+            Assert.Null((await check.MaintenanceLogEntries.AsNoTracking().SingleAsync(m => m.EquipmentInventoryId == e.Id)).VoidedAt);
+            Assert.Equal(MaterialDocumentStatus.Current, (await check.EquipmentDocuments.AsNoTracking().SingleAsync(d => d.EquipmentInventoryId == e.Id)).Status);
+            Assert.False(await check.EquipmentTasks.AsNoTracking().AnyAsync(t => t.EquipmentInventoryId == e.Id));
+            Assert.False(await check.ElectronicSignatures.AsNoTracking().AnyAsync(s => s.UserId == w.HeadB.Id));
+            Assert.False(await check.AuditLogs.AsNoTracking().AnyAsync(a => a.UserId == w.HeadB.Id));
+        }
+
+        // The same steps work for the instrument's own laboratory.
+        await using (var db = w.Db())
+            await Plan(db, w).SaveScheduleAsync(e.Id, plan, 0, w.HeadA.Id);
+        await using (var db = w.Db())
+            Assert.Single(await Documents(db, w).GetDocumentsAsync(e.Id, w.HeadA.Id));
+        await CalibrateAsync(w, e.Id, cert.Id, Today, null);
+
+        await using (var check = w.Db())
+        {
+            Assert.Equal(6, (await check.EquipmentInventories.AsNoTracking().SingleAsync(x => x.Id == e.Id)).CalibrationIntervalValue);
+            Assert.Equal(Today, (await check.EquipmentTasks.AsNoTracking().SingleAsync(t => t.EquipmentInventoryId == e.Id && t.CompletedOn != null)).CompletedOn);
+            Assert.True(await check.AuditLogs.AsNoTracking().AnyAsync(a =>
+                a.EntityName == nameof(EquipmentInventory) && a.EntityId == e.Id.ToString() && a.UserId == w.HeadA.Id && a.Reason == "Shorter"));
+        }
+    }
+
+    // QA reads every laboratory (Sections.ViewAll) but belongs to none of them.
+    [PostgresFact]
+    [Trait("Requirement", "FS-EQP-011")]
+    public async Task A_reader_of_every_laboratory_sees_certificates_but_cannot_change_them()
+    {
+        var w = await EquipmentPostgresWorld.CreateAsync(_fixture);
+        var e = await w.InstrumentAsync("INC");
+        var cert = await w.CertificateAsync(e.Id, "c.pdf");
+        int readerId;
+        await using (var db = w.Db())
+        {
+            var role = new Role { Type = RoleType.SectionHead, Name = $"Reader {w.Tag}", IsActive = true };
+            db.Roles.Add(role);
+            await db.SaveChangesAsync();
+            var viewAll = await db.Permissions.SingleAsync(p => p.Code == PermissionConstants.SectionsViewAll);
+            db.RolePermissions.Add(new RolePermission { RoleId = role.Id, PermissionId = viewAll.Id });
+            var reader = new User { Username = $"reader_{w.Tag}", FullName = "Reader", RoleId = role.Id, IsActive = true, PasswordHash = "x" };
+            db.Users.Add(reader);
+            await db.SaveChangesAsync();
+            readerId = reader.Id;
+        }
+
+        await using (var db = w.Db(readerId))
+            Assert.Equal(cert.Id, Assert.Single(await Documents(db, w).GetDocumentsAsync(e.Id, readerId)).Id);
+        // Past the laboratory check; the test keeps no file behind the certificate.
+        await using (var db = w.Db(readerId))
+            await RefusedAsync(MessageCodes.EquipmentPlanDocumentReadFailed, () => Documents(db, w).GetContentAsync(cert.Id, e.Id, readerId));
+        await using (var db = w.Db(readerId))
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Documents(db, w).VoidAsync(cert.Id, e.Id, new("Wrong"), readerId));
+
+        await using var check = w.Db();
+        Assert.Equal(MaterialDocumentStatus.Current, (await check.EquipmentDocuments.AsNoTracking().SingleAsync(d => d.Id == cert.Id)).Status);
+    }
+
+    private static async Task<int> CreateViewAllReaderAsync(EquipmentPostgresWorld w)
+    {
+        await using var db = w.Db();
+        var role = new Role { Type = RoleType.SectionHead, Name = $"Reader {w.Tag}", IsActive = true };
+        db.Roles.Add(role);
+        await db.SaveChangesAsync();
+        var viewAll = await db.Permissions.SingleAsync(p => p.Code == PermissionConstants.SectionsViewAll);
+        db.RolePermissions.Add(new RolePermission { RoleId = role.Id, PermissionId = viewAll.Id });
+        var reader = new User { Username = $"reader_{w.Tag}", FullName = "Reader", RoleId = role.Id, IsActive = true, PasswordHash = "x" };
+        db.Users.Add(reader);
+        await db.SaveChangesAsync();
+        return reader.Id;
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-EQP-014")]
+    public async Task Calendar_events_of_an_instrument_are_changed_only_by_its_laboratory()
+    {
+        var w = await EquipmentPostgresWorld.CreateAsync(_fixture);
+        var a = await w.InstrumentAsync("INC");
+        var b = await w.InstrumentAsync("OVN", sectionId: w.LabB);
+        var storage = new InMemoryFileStorageService();
+        CreateCalendarEventRequest New(string title, int? equipmentId) => new(CalendarEventType.VendorVisit, $"{title} {w.Tag}", Today, null, null, equipmentId);
+        UpdateCalendarEventRequest Change(string title, int? equipmentId) => new(CalendarEventType.VendorVisit, $"{title} {w.Tag}", Today, null, null, equipmentId);
+        UploadCalendarEventDocumentRequest file = new("r.pdf", "application/pdf", "%PDF-1.4 test content"u8.ToArray());
+
+        async Task<int> CreateAsync(User by, string title, int? equipmentId)
+        {
+            await using var db = w.Db(by.Id);
+            return (await Events(db, w, storage).CreateAsync(New(title, equipmentId), by.Id)).Id;
+        }
+        async Task RefusedForBAsync(Func<CalendarEventService, Task> act)
+        {
+            await using var db = w.Db(w.HeadB.Id);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => act(Events(db, w, storage)));
+        }
+        var ofA = await CreateAsync(w.HeadA, "Visit", a.Id);
+        var ofB = await CreateAsync(w.HeadB, "Own visit", b.Id);
+        var general = await CreateAsync(w.HeadA, "General", null);
+
+        await RefusedForBAsync(s => s.CreateAsync(New("New", a.Id), w.HeadB.Id));
+        await RefusedForBAsync(s => s.UpdateAsync(ofA, Change("Renamed", a.Id), w.HeadB.Id));
+        await RefusedForBAsync(s => s.UpdateAsync(ofA, Change("Taken off", null), w.HeadB.Id));
+        await RefusedForBAsync(s => s.UpdateAsync(ofB, Change("Moved over", a.Id), w.HeadB.Id));
+        await RefusedForBAsync(s => s.UpdateAsync(general, Change("Attached to A", a.Id), w.HeadB.Id));
+        await RefusedForBAsync(s => s.CancelAsync(ofA, "Not needed", w.HeadB.Id));
+        await RefusedForBAsync(s => s.UploadDocumentAsync(ofA, file, w.HeadB.Id));
+
+        Assert.Empty(storage.Files);
+        await using (var check = w.Db())
+        {
+            var saved = await check.CalendarEvents.AsNoTracking().Include(x => x.Documents).Where(x => x.Title.EndsWith(w.Tag)).ToDictionaryAsync(x => x.Id);
+            Assert.Equal(3, saved.Count);
+            Assert.Equal(($"Visit {w.Tag}", (int?)a.Id, CalendarEventStatus.Active, 0), (saved[ofA].Title, saved[ofA].EquipmentInventoryId, saved[ofA].Status, saved[ofA].Documents.Count));
+            Assert.Equal(($"Own visit {w.Tag}", (int?)b.Id), (saved[ofB].Title, saved[ofB].EquipmentInventoryId));
+            Assert.Equal(($"General {w.Tag}", (int?)null, CalendarEventStatus.Active), (saved[general].Title, saved[general].EquipmentInventoryId, saved[general].Status));
+            Assert.False(await check.AuditLogs.AsNoTracking().AnyAsync(x =>
+                x.UserId == w.HeadB.Id &&
+                ((x.EntityName == nameof(CalendarEvent) && x.EntityId != ofB.ToString()) || x.EntityName == nameof(CalendarEventDocument))));
+        }
+
+        // The instrument's own laboratory, and a general event for everyone who manages events, work as before.
+        await using (var db = w.Db(w.HeadA.Id))
+            await Events(db, w, storage).UploadDocumentAsync(ofA, file, w.HeadA.Id);
+        Assert.Single(storage.Files);
+        await using (var db = w.Db(w.HeadA.Id))
+            await Events(db, w, storage).CancelAsync(ofA, "Not needed", w.HeadA.Id);
+        await using (var db = w.Db(w.HeadB.Id))
+            await Events(db, w, storage).UpdateAsync(general, Change("General, new text", null), w.HeadB.Id);
+
+        await using (var check = w.Db())
+        {
+            var cancelled = await check.CalendarEvents.AsNoTracking().Include(x => x.Documents).SingleAsync(x => x.Id == ofA);
+            Assert.Equal((CalendarEventStatus.Cancelled, w.HeadA.Id, 1), (cancelled.Status, cancelled.LastModifiedByUserId, cancelled.Documents.Count));
+            Assert.Equal($"General, new text {w.Tag}", (await check.CalendarEvents.AsNoTracking().SingleAsync(x => x.Id == general)).Title);
+            Assert.True(await check.AuditLogs.AsNoTracking().AnyAsync(x =>
+                x.EntityName == nameof(CalendarEvent) && x.EntityId == ofA.ToString() && x.UserId == w.HeadA.Id && x.Action == "Update"));
+        }
+    }
+
+    // QA reads every laboratory (Sections.ViewAll) but belongs to none of them.
+    [PostgresFact]
+    [Trait("Requirement", "FS-EQP-014")]
+    public async Task A_reader_of_every_laboratory_cannot_change_calendar_events_of_an_instrument()
+    {
+        var w = await EquipmentPostgresWorld.CreateAsync(_fixture);
+        var a = await w.InstrumentAsync("INC");
+        var readerId = await CreateViewAllReaderAsync(w);
+        var storage = new InMemoryFileStorageService();
+        CreateCalendarEventRequest New(string title, int? equipmentId) => new(CalendarEventType.VendorVisit, $"{title} {w.Tag}", Today, null, null, equipmentId);
+        UpdateCalendarEventRequest Change(string title, int? equipmentId) => new(CalendarEventType.VendorVisit, $"{title} {w.Tag}", Today, null, null, equipmentId);
+        UploadCalendarEventDocumentRequest file = new("r.pdf", "application/pdf", "%PDF-1.4 test content"u8.ToArray());
+
+        int ofA;
+        await using (var db = w.Db(w.HeadA.Id))
+            ofA = (await Events(db, w, storage).CreateAsync(New("Visit", a.Id), w.HeadA.Id)).Id;
+
+        async Task RefusedForReaderAsync(Func<CalendarEventService, Task> act)
+        {
+            await using var db = w.Db(readerId);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => act(Events(db, w, storage)));
+        }
+        await RefusedForReaderAsync(s => s.CreateAsync(New("New", a.Id), readerId));
+        await RefusedForReaderAsync(s => s.UpdateAsync(ofA, Change("Renamed", a.Id), readerId));
+        await RefusedForReaderAsync(s => s.CancelAsync(ofA, "Not needed", readerId));
+        await RefusedForReaderAsync(s => s.UploadDocumentAsync(ofA, file, readerId));
+
+        Assert.Empty(storage.Files);
+        await using var check = w.Db();
+        var saved = await check.CalendarEvents.AsNoTracking().Include(x => x.Documents).Where(x => x.Title.EndsWith(w.Tag)).ToListAsync();
+        var only = Assert.Single(saved);
+        Assert.Equal((ofA, $"Visit {w.Tag}", (int?)a.Id, CalendarEventStatus.Active, 0), (only.Id, only.Title, only.EquipmentInventoryId, only.Status, only.Documents.Count));
+        Assert.False(await check.AuditLogs.AsNoTracking().AnyAsync(x =>
+            x.UserId == readerId && (x.EntityName == nameof(CalendarEvent) || x.EntityName == nameof(CalendarEventDocument))));
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-EQP-014")]
+    public async Task Calendar_events_of_an_instrument_without_a_laboratory_are_refused()
+    {
+        var w = await EquipmentPostgresWorld.CreateAsync(_fixture);
+        var noLab = await w.InstrumentAsync("OLD", noSection: true);
+        var readerId = await CreateViewAllReaderAsync(w);
+        var storage = new InMemoryFileStorageService();
+        CreateCalendarEventRequest New(string title, int? equipmentId) => new(CalendarEventType.VendorVisit, $"{title} {w.Tag}", Today, null, null, equipmentId);
+        UpdateCalendarEventRequest Change(string title, int? equipmentId) => new(CalendarEventType.VendorVisit, $"{title} {w.Tag}", Today, null, null, equipmentId);
+        UploadCalendarEventDocumentRequest file = new("r.pdf", "application/pdf", "%PDF-1.4 test content"u8.ToArray());
+
+        int ofNoLab;
+        await using (var arrange = w.Db(_fixture.SeededUserId))
+        {
+            var ev = new CalendarEvent
+            {
+                EventType = CalendarEventType.VendorVisit, Title = $"Legacy visit {w.Tag}", Date = Today,
+                EquipmentInventoryId = noLab.Id, Status = CalendarEventStatus.Active,
+                CreatedByUserId = _fixture.SeededUserId, CreatedAt = EquipmentPostgresWorld.Now.UtcDateTime,
+                LastModifiedByUserId = _fixture.SeededUserId, LastModifiedAt = EquipmentPostgresWorld.Now.UtcDateTime
+            };
+            arrange.CalendarEvents.Add(ev);
+            await arrange.SaveChangesAsync();
+            ofNoLab = ev.Id;
+        }
+
+        async Task RefusedForAsync(int userId, Func<CalendarEventService, Task> act)
+        {
+            await using var db = w.Db(userId);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => act(Events(db, w, storage)));
+        }
+        foreach (var userId in new[] { w.HeadA.Id, readerId })
+        {
+            await RefusedForAsync(userId, s => s.CreateAsync(New("New", noLab.Id), userId));
+            await RefusedForAsync(userId, s => s.UpdateAsync(ofNoLab, Change("Renamed", noLab.Id), userId));
+            await RefusedForAsync(userId, s => s.CancelAsync(ofNoLab, "Not needed", userId));
+            await RefusedForAsync(userId, s => s.UploadDocumentAsync(ofNoLab, file, userId));
+        }
+
+        Assert.Empty(storage.Files);
+        await using var check = w.Db();
+        var saved = await check.CalendarEvents.AsNoTracking().Include(x => x.Documents).Where(x => x.Title.EndsWith(w.Tag)).ToListAsync();
+        var only = Assert.Single(saved);
+        Assert.Equal((ofNoLab, $"Legacy visit {w.Tag}", (int?)noLab.Id, CalendarEventStatus.Active, 0), (only.Id, only.Title, only.EquipmentInventoryId, only.Status, only.Documents.Count));
+        Assert.False(await check.AuditLogs.AsNoTracking().AnyAsync(x =>
+            (x.UserId == w.HeadA.Id || x.UserId == readerId) && (x.EntityName == nameof(CalendarEvent) || x.EntityName == nameof(CalendarEventDocument))));
+    }
+
+    private static CalendarEventService Events(MicroLimsDbContext db, EquipmentPostgresWorld w, IFileStorageService? storage = null) =>
+        new(db, storage ?? new InMemoryFileStorageService(), new UserSectionScopeService(db), timeProvider: w.Time);
+
+    private static EquipmentBaselineService Plan(MicroLimsDbContext db, EquipmentPostgresWorld w) =>
+        new(db, EquipmentServices.Clock(w.Time), new UserSectionScopeService(db));
+
+    private static EquipmentDocumentService Documents(MicroLimsDbContext db, EquipmentPostgresWorld w) =>
+        new(db, new InMemoryFileStorageService(), new MaterialDocumentFileValidator(1_000_000), NullLogger<EquipmentDocumentService>.Instance,
+            new UserSectionScopeService(db), w.Time);
 
     [PostgresFact]
     [Trait("Requirement", "FS-INV-010")]

@@ -30,7 +30,13 @@ public class EquipmentBaselineServiceTests
             .Options;
         var db = new MicroLimsDbContext(options);
         var clock = new LabClock(new FixedTimeProvider(Now), TimeZoneInfo.FindSystemTimeZoneById("Africa/Cairo"));
-        var service = new EquipmentBaselineService(db, clock);
+        var service = new EquipmentBaselineService(db, clock, new UserSectionScopeService(db));
+
+        var section = TestServiceFactory.EnsureMicroSection(db);
+        var role = new Role { Name = "Section Head", Type = RoleType.SectionHead, IsActive = true };
+        db.Users.Add(new User { Id = UserId, Username = "head", FullName = "Section Head", Role = role, IsActive = true });
+        await db.SaveChangesAsync();
+        TestServiceFactory.AssignUserToMicroSection(db, UserId);
 
         var equipment = new EquipmentInventory
         {
@@ -38,7 +44,8 @@ public class EquipmentBaselineServiceTests
             InstrumentType = "Incubator",
             ManufacturerName = "Binder",
             Location = "Microbiology Lab",
-            Status = EquipmentOperationalStatus.InService
+            Status = EquipmentOperationalStatus.InService,
+            SectionId = section.Id
         };
         db.EquipmentInventories.Add(equipment);
         await db.SaveChangesAsync();

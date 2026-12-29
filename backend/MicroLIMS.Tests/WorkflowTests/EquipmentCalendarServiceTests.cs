@@ -85,7 +85,7 @@ public class EquipmentCalendarServiceTests
 
         var storage = new InMemoryFileStorageService();
         var validator = new MaterialDocumentFileValidator(30 * 1024 * 1024L);
-        var calendarEvents = new CalendarEventService(db, storage, validator, timeProvider: timeProvider);
+        var calendarEvents = new CalendarEventService(db, storage, new StubSectionScope(_ => null), validator, timeProvider: timeProvider);
         var service = new EquipmentCalendarService(db, clock, calendarEvents);
 
         return new World

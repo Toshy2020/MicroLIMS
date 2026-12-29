@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.Abstractions.Storage;
 using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Shared.Exceptions;
@@ -70,24 +71,32 @@ public class CalendarEventService
     private readonly MaterialDocumentFileValidator _validator;
     private readonly ILogger<CalendarEventService> _logger;
     private readonly TimeProvider _time;
+    private readonly IUserSectionScopeService _scope;
     private const long MaxDocumentBytes = 30L * 1024 * 1024;
 
     public CalendarEventService(
         IMicroLimsDbContext db,
         IFileStorageService storage,
+        IUserSectionScopeService scope,
         MaterialDocumentFileValidator? validator = null,
         ILogger<CalendarEventService>? logger = null,
         TimeProvider? timeProvider = null)
     {
         _db = db;
         _storage = storage;
+        _scope = scope;
         _validator = validator ?? new MaterialDocumentFileValidator(MaxDocumentBytes);
         _logger = logger ?? NullLogger<CalendarEventService>.Instance;
         _time = timeProvider ?? TimeProvider.System;
     }
 
+    // An event that names an instrument is changed only by the instrument's laboratory; a general event by anyone who manages events.
+    private Task EnsureInstrumentAccessAsync(int? equipmentInventoryId, int userId) =>
+        equipmentInventoryId is int id ? _scope.EnsureEquipmentInventoryAccessAsync(userId, id) : Task.CompletedTask;
+
     public async Task<CalendarEventResponse> CreateAsync(CreateCalendarEventRequest request, int userId)
     {
+        await EnsureInstrumentAccessAsync(request.EquipmentInventoryId, userId);
         ValidateEventFields(request.Title, request.Date, request.Month);
 
         if (!request.ConfirmDuplicate)
@@ -148,6 +157,10 @@ public class CalendarEventService
                 MessageCodes.EquipmentPlanCalendarEventNotFound,
                 $"Calendar event {id} not found.",
                 new Dictionary<string, string> { ["id"] = id.ToString(CultureInfo.InvariantCulture) });
+
+        // Both: an event is neither taken from another laboratory's instrument nor moved to one.
+        await EnsureInstrumentAccessAsync(entity.EquipmentInventoryId, userId);
+        await EnsureInstrumentAccessAsync(request.EquipmentInventoryId, userId);
 
         if (entity.Status == CalendarEventStatus.Cancelled)
             throw new BusinessRuleException(MessageCodes.EquipmentPlanEventCancelledCannotEdit,
@@ -214,6 +227,8 @@ public class CalendarEventService
                 MessageCodes.EquipmentPlanCalendarEventNotFound,
                 $"Calendar event {id} not found.",
                 new Dictionary<string, string> { ["id"] = id.ToString(CultureInfo.InvariantCulture) });
+
+        await EnsureInstrumentAccessAsync(entity.EquipmentInventoryId, userId);
 
         if (entity.Status == CalendarEventStatus.Cancelled)
             throw new BusinessRuleException(MessageCodes.EquipmentPlanEventAlreadyCancelled, "Event is already cancelled.");
@@ -282,6 +297,8 @@ public class CalendarEventService
                 MessageCodes.EquipmentPlanCalendarEventNotFound,
                 $"Calendar event {eventId} not found.",
                 new Dictionary<string, string> { ["id"] = eventId.ToString(CultureInfo.InvariantCulture) });
+
+        await EnsureInstrumentAccessAsync(ev.EquipmentInventoryId, userId);
 
         if (ev.Status == CalendarEventStatus.Cancelled)
             throw new BusinessRuleException(MessageCodes.EquipmentPlanEventCancelledCannotAttachDocuments,

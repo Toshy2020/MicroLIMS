@@ -23,6 +23,7 @@ vi.mock("./services/EquipmentInventoryService", () => ({
   EquipmentInventoryService: {
     getAll: vi.fn(),
     getForPrint: vi.fn(),
+    getInUse: vi.fn(),
     getStatusHistory: vi.fn(),
     getDocuments: vi.fn(),
     create: vi.fn(),
@@ -64,6 +65,10 @@ const eq = (over: Partial<EquipmentItem>): EquipmentItem => ({
   calibrationDueDate: day(200),
   status: "InService",
   isCalibrationOverdue: false,
+  useStatus: "ReadyToUse",
+  daysToCalibrationDue: 200,
+  calibrationDueSoon: false,
+  setPointTemperature: null,
   sectionId: 1,
   ...over
 });
@@ -72,15 +77,15 @@ const ROWS: EquipmentItem[] = [
   eq({ id: 1 }),
   eq({
     id: 2, instrumentType: "Balance", manufacturerName: "Mettler", serialNumber: "SN-200", code: "EQ-BL-02",
-    location: "Weighing room", calibrationDueDate: day(-10), isCalibrationOverdue: true, sectionId: 2
+    location: "Weighing room", calibrationDueDate: day(-10), isCalibrationOverdue: true, useStatus: "CalibrationOverdue", daysToCalibrationDue: -10, sectionId: 2
   }),
   eq({
     id: 3, instrumentType: "Incubator", manufacturerName: "Memmert", serialNumber: "SN-300", code: "EQ-IN-03",
-    location: "Prep room", calibrationDueDate: day(10), sectionId: 1
+    location: "Prep room", calibrationDueDate: day(10), sectionId: 1, daysToCalibrationDue: 10, calibrationDueSoon: true
   }),
   eq({
     id: 4, instrumentType: "pH Meter", manufacturerName: "Hanna", serialNumber: "SN-400", code: "EQ-PH-04",
-    location: "Weighing room", status: "Retired", calibrationDueDate: null, sectionId: null
+    location: "Weighing room", status: "Retired", useStatus: "Retired", daysToCalibrationDue: null, calibrationDueDate: null, sectionId: null
   })
 ];
 
@@ -115,7 +120,7 @@ function renderPage(initialUrl = "/") {
 const registerRoot = () => within(document.querySelector(".no-print") as HTMLElement);
 const registerRows = () => registerRoot().getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
 const hasCode = (code: string) => registerRows().some((r) => r.includes(code));
-const SEARCH = "Search by type, manufacturer, serial no., code, location...";
+const SEARCH = "Search code, type, serial no.";
 
 const hasHeader = (label: string) =>
   registerRoot().getAllByRole("columnheader").some((h) => h.textContent?.trim() === label);
@@ -132,6 +137,7 @@ describe("EquipmentInventoryPage on the shared table state", () => {
     seedPermissions([PERMISSIONS.AUDIT_VIEW]);
     vi.mocked(EquipmentInventoryService.getAll).mockResolvedValue(ROWS);
     vi.mocked(EquipmentInventoryService.getForPrint).mockResolvedValue(ROWS);
+    vi.mocked(EquipmentInventoryService.getInUse).mockResolvedValue([]);
     vi.mocked(EquipmentInventoryService.getStatusHistory).mockResolvedValue([]);
     vi.mocked(EquipmentInventoryService.getDocuments).mockResolvedValue([]);
     vi.mocked(EquipmentPlanService.getMaintenanceLog).mockResolvedValue([] as never);
@@ -156,11 +162,11 @@ describe("EquipmentInventoryPage on the shared table state", () => {
     const first = renderPage("/?lab=MICRO");
     await waitFor(() => expect(registerRoot().getByText("EQ-IN-03")).toBeTruthy());
     await user.type(screen.getByRole("textbox", { name: SEARCH }), "prep");
-    await pick(user, "Status", "In Service");
-    await user.click(screen.getByRole("button", { name: /^Calibration Due Soon/ }));
-    await waitFor(() => expect(address().get("f.kpi")).toBe("calibration_due_soon"));
+    await user.click(screen.getByRole("button", { name: /^Ready to use/ }));
+    await pick(user, "Calibration Due", "Due in 30 Days");
+    await waitFor(() => expect(address().get("f.calibrationRange")).toBe("due_30"));
     expect(address().get("q")).toBe("prep");
-    expect(address().get("f.status")).toBe("InService");
+    expect(address().get("f.kpi")).toBe("ReadyToUse");
     expect(address().get("lab")).toBe("MICRO");
     await waitFor(() => expect(registerRows()).toHaveLength(1), { timeout: 5000 });
     const url = `/${screen.getByLabelText("Address").textContent}`;
@@ -171,7 +177,15 @@ describe("EquipmentInventoryPage on the shared table state", () => {
     await waitFor(() => expect(registerRoot().getByText("EQ-IN-03")).toBeTruthy());
     expect(registerRows()).toEqual(before);
     expect((screen.getByRole("textbox", { name: SEARCH }) as HTMLInputElement).value).toBe("prep");
-    expect(screen.getByRole("button", { name: /^Calibration Due Soon \(filtered\)/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Ready to use/ }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("an older address with the calibration_due_soon tile still shows the instruments due within 30 days", async () => {
+    renderPage("/?f.kpi=calibration_due_soon");
+    await waitFor(() => {
+      expect(registerRows()).toHaveLength(1);
+      expect(hasCode("EQ-IN-03")).toBe(true);
+    }, { timeout: 5000 });
   });
 
   it("Reset clears every filter from the address but keeps ?lab=", async () => {
@@ -199,7 +213,7 @@ describe("EquipmentInventoryPage on the shared table state", () => {
       expect(hasCode("EQ-BL-02")).toBe(true);
     }, { timeout: 5000 });
     expect(registerRoot().getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean)).toEqual([
-      "Type", "Code", "Actions"
+      "Instrument", "Code", "In use now", "Actions"
     ]);
   });
 
@@ -208,14 +222,37 @@ describe("EquipmentInventoryPage on the shared table state", () => {
     renderPage();
     await waitFor(() => expect(registerRows().length).toBeGreaterThan(0));
     expect(screen.getByRole("button", { name: /Views/ })).toBeTruthy();
-    expect(hasHeader("Manufacturer")).toBe(true);
+    expect(hasHeader("Location")).toBe(true);
     await user.click(screen.getByRole("button", { name: "Columns" }));
-    await user.click(await screen.findByRole("checkbox", { name: "Manufacturer" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Location" }));
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(hasHeader("Manufacturer")).toBe(false));
+    await waitFor(() => expect(hasHeader("Location")).toBe(false));
     await user.click(screen.getByRole("button", { name: "Columns" }));
-    await user.click(await screen.findByRole("checkbox", { name: "Manufacturer" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Location" }));
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(hasHeader("Manufacturer")).toBe(true));
+    await waitFor(() => expect(hasHeader("Location")).toBe(true));
+  });
+});
+
+describe("the two tabs share ?q= without sharing its text", () => {
+  const defaultView = () => ({ ...savedView(JSON.stringify({ search: "EQ-BL", filters: {} })), isDefault: true });
+
+  it("leaves the register's default view unapplied on Find, and applies it on the register", async () => {
+    vi.mocked(tableViewService.list).mockResolvedValue([defaultView()]);
+    const user = userEvent.setup();
+    renderPage("/?tab=find");
+    await waitFor(() => expect(tableViewService.list).toHaveBeenCalled());
+    await screen.findByRole("textbox", { name: /Find|Item|code/i });
+    expect(address().get("q")).toBeNull();
+    expect(screen.getByText("All your laboratories")).toBeTruthy();
+
+    await user.click(screen.getByRole("tab", { name: "Register" }));
+    await waitFor(() => expect(address().get("q")).toBe("EQ-BL"));
+    expect(screen.queryByText("All your laboratories")).toBeNull();
+
+    await user.click(screen.getByRole("tab", { name: "Find an item" }));
+    expect(address().get("q")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Register" }));
+    expect(address().get("q")).toBe("EQ-BL");
   });
 });

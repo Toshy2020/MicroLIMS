@@ -227,6 +227,10 @@ public class EquipmentInventoryResponse
     public int? PmIntervalValue { get; init; }
     public IntervalUnit? PmIntervalUnit { get; init; }
     public DateOnly? LastPmOn { get; init; }
+    // The two dates above are what the plan starts from. These are the real last ones: the later of the plan's date
+    // and the last one recorded.
+    public DateOnly? LastCalibrationDate { get; init; }
+    public DateOnly? LastMaintenanceDate { get; init; }
     public bool CodeLocked { get; init; }
     public EquipmentUseStatus UseStatus { get; init; }
     // Negative = overdue. Counted by the laboratory's date.
@@ -237,7 +241,8 @@ public class EquipmentInventoryResponse
     private const int DueSoonDays = 30;
 
     // labToday: from the caller's injected clock, for the time-dependent fields (CLAUDE.md Rule 5.6).
-    public static EquipmentInventoryResponse From(EquipmentInventory e, DateOnly labToday, bool codeLocked = false, decimal? setPointTemperature = null)
+    public static EquipmentInventoryResponse From(EquipmentInventory e, DateOnly labToday, bool codeLocked = false, decimal? setPointTemperature = null,
+        DateOnly? lastRecordedCalibration = null, DateOnly? lastRecordedMaintenance = null)
     {
         int? days = e.CalibrationDueDate is { } due ? DateOnly.FromDateTime(due).DayNumber - labToday.DayNumber : null;
         return new()
@@ -265,6 +270,8 @@ public class EquipmentInventoryResponse
         PmIntervalValue = e.PmIntervalValue,
         PmIntervalUnit = e.PmIntervalUnit,
         LastPmOn = e.LastPmOn,
+        LastCalibrationDate = Later(e.LastCalibratedOn, lastRecordedCalibration),
+        LastMaintenanceDate = Later(e.LastPmOn, lastRecordedMaintenance),
         CodeLocked = codeLocked,
         UseStatus = e.UseStatusOn(labToday),
         DaysToCalibrationDue = days,
@@ -272,4 +279,6 @@ public class EquipmentInventoryResponse
         SetPointTemperature = setPointTemperature,
         };
     }
+
+    private static DateOnly? Later(DateOnly? a, DateOnly? b) => a is null || b > a ? b : a;
 }

@@ -31,6 +31,7 @@ vi.mock("./services/EquipmentInventoryService", () => ({
   EquipmentInventoryService: {
     getAll: vi.fn(),
     getForPrint: vi.fn(),
+    getInUse: vi.fn().mockResolvedValue([]),
     getStatusHistory: vi.fn().mockResolvedValue([]),
     getDocuments: vi.fn().mockResolvedValue([]),
     create: vi.fn(),
@@ -61,6 +62,7 @@ const ROWS: EquipmentItem[] = [
     calibrationDueDate: "2027-06-01T00:00:00Z",
     status: "InService",
     isCalibrationOverdue: false,
+    useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
     sectionId: 1
   },
   {
@@ -74,6 +76,7 @@ const ROWS: EquipmentItem[] = [
     calibrationDueDate: "2027-06-01T00:00:00Z",
     status: "OutOfService",
     isCalibrationOverdue: false,
+    useStatus: "OutOfService", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
     sectionId: 2
   }
 ];
@@ -105,6 +108,8 @@ function renderAt(url = "/") {
   return { ...view, router };
 }
 
+// The page's own chooser comes first; the register dialog has a Laboratory field of its own.
+const labChooser = () => screen.getAllByRole("combobox", { name: "Laboratory", hidden: true })[0];
 const registerTable = () => within(document.querySelector(".no-print") as HTMLElement).getByRole("table");
 
 beforeEach(() => {
@@ -166,19 +171,17 @@ describe("EquipmentInventoryPage visible scope safety", () => {
     expect(laboratorySectionService.getMySections).toHaveBeenCalledTimes(2);
   });
 
-  it("displays the active server section name as visible text and computes KPI tiles from that lab only (item 4)", async () => {
+  it("displays the active server section name as visible text and counts the status strip from that lab only (item 4)", async () => {
     vi.mocked(laboratorySectionService.getMySections).mockResolvedValue([MICRO, FP]);
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([MICRO, FP]);
 
     renderAt("/?lab=MICRO");
 
-    expect(await screen.findByText(/Laboratory:\s*Microbiology Unit A/i)).toBeTruthy();
+    await waitFor(() => expect(labChooser().textContent).toContain("Microbiology Unit A"));
     await waitFor(() => expect(within(registerTable()).getByText("EQ-M-01")).toBeTruthy());
     expect(within(registerTable()).queryByText("EQ-F-01")).toBeNull();
-    const totalTile = screen.getByRole("button", { name: /total equipment/i });
-    expect(totalTile.textContent).toContain("1");
-    const oosTile = screen.getByRole("button", { name: /out of service/i });
-    expect(oosTile.textContent).toContain("0");
+    expect(screen.getByRole("button", { name: /^All 1$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Out of service 0$/ })).toBeTruthy();
   });
 
   it("accepts STAB and labels 'All laboratories' for Sections.ViewAll with no ?lab= (item 6)", async () => {
@@ -187,7 +190,7 @@ describe("EquipmentInventoryPage visible scope safety", () => {
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([MICRO, FP, STAB]);
 
     renderAt("/");
-    expect(await screen.findByText(/Laboratory:\s*All laboratories/i)).toBeTruthy();
+    await waitFor(() => expect(labChooser().textContent).toContain("All laboratories"));
   });
 
   it("handles in-place ?lab= switch and discards late old response (item 5)", async () => {
@@ -222,7 +225,7 @@ describe("EquipmentInventoryPage visible scope safety", () => {
     await waitFor(() => expect(within(registerTable()).getByText("EQ-M-01")).toBeTruthy());
 
     // Clean dialog closes immediately on ?lab= switch
-    await user.click(screen.getByRole("button", { name: /register equipment/i }));
+    await user.click(screen.getByRole("button", { name: /register instrument/i }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
     await act(async () => {
       await router.navigate("/?lab=FP");
@@ -231,7 +234,7 @@ describe("EquipmentInventoryPage visible scope safety", () => {
     await waitFor(() => expect(within(registerTable()).getByText("EQ-F-01")).toBeTruthy());
 
     // Dirty dialog asks on switch to unavailable lab: Cancel keeps form, values, and FP
-    await user.click(screen.getByRole("button", { name: /register equipment/i }));
+    await user.click(screen.getByRole("button", { name: /register instrument/i }));
     const loc = await screen.findByRole("textbox", { name: /location/i });
     await user.type(loc, "Room Dirty");
     await act(async () => {
@@ -242,7 +245,7 @@ describe("EquipmentInventoryPage visible scope safety", () => {
     await user.click(screen.getByRole("button", { name: /^cancel$/i }));
     await waitFor(() => expect(screen.queryByRole("alertdialog", { name: /discard/i })).toBeNull());
     expect((screen.getByRole("textbox", { name: /location/i }) as HTMLInputElement).value).toBe("Room Dirty");
-    expect(screen.getByText(/Laboratory:\s*Physicochemical Unit B/i)).toBeTruthy();
+    expect(labChooser().textContent).toContain("Physicochemical Unit B");
 
     // Confirm closes dialog and shows unavailable notice
     await act(async () => {
@@ -285,64 +288,7 @@ describe("EquipmentInventoryPage visible scope safety", () => {
       expect(alert.textContent).toContain("Assignment revoked.");
     });
     expect(within(registerTable()).queryByText("EQ-M-01")).toBeNull();
-    expect(screen.getAllByRole("button", { name: /register equipment/i }).every((b) => b.hasAttribute("disabled"))).toBe(true);
-  });
-
-  it("handles in-place ?lab= switch with EquipmentDetailsDialog: clean closes, dirty upload asks, cancel keeps (r2 item 3)", async () => {
-    const user = userEvent.setup();
-    vi.mocked(laboratorySectionService.getMySections).mockResolvedValue([MICRO, FP]);
-    vi.mocked(laboratorySectionService.getSections).mockResolvedValue([MICRO, FP]);
-
-    const { router } = renderAt("/?lab=MICRO");
-    await waitFor(() => expect(within(registerTable()).getByText("EQ-M-01")).toBeTruthy());
-
-    // Open Equipment Details cleanly -> switching lab closes it
-    await user.click(within(registerTable()).getByText("EQ-M-01"));
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    await act(async () => {
-      await router.navigate("/?lab=FP");
-    });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await waitFor(() => expect(within(registerTable()).getByText("EQ-F-01")).toBeTruthy());
-
-    // Open details -> open Upload Certificate dialog -> pick a file -> switch lab -> prompts
-    await user.click(within(registerTable()).getByText("EQ-F-01"));
-    const uploadBtn = await screen.findByRole("button", { name: /upload certificate/i });
-    await user.click(uploadBtn);
-    const fileInput = document.getElementById("equip-doc-file-input") as HTMLInputElement;
-    const cert = new File(["pdf"], "cert.pdf", { type: "application/pdf" });
-    await user.upload(fileInput, cert);
-
-    await act(async () => {
-      await router.navigate("/?lab=NOPE");
-    });
-    expect(await screen.findByRole("alertdialog", { name: /discard/i })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /^cancel$/i }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: /discard/i })).toBeNull());
-    expect(screen.getByText("cert.pdf")).toBeTruthy();
-    expect(screen.getByText(/Laboratory:\s*Physicochemical Unit B/i)).toBeTruthy();
-  });
-
-  it("asks before a lab switch discards a half-written deviation in the equipment details", async () => {
-    const user = userEvent.setup();
-    seedAuth([PERMISSIONS.EQUIPMENT_MANAGE, PERMISSIONS.QUALITY_RAISE]);
-    vi.mocked(laboratorySectionService.getMySections).mockResolvedValue([MICRO, FP]);
-    vi.mocked(laboratorySectionService.getSections).mockResolvedValue([MICRO, FP]);
-
-    const { router } = renderAt("/?lab=MICRO");
-    await waitFor(() => expect(within(registerTable()).getByText("EQ-M-01")).toBeTruthy());
-    await user.click(within(registerTable()).getByText("EQ-M-01"));
-    await user.click(await screen.findByRole("button", { name: /raise deviation/i }));
-    await user.type(await screen.findByRole("textbox", { name: /immediate action/i }), "Stopped using it");
-
-    await act(async () => {
-      await router.navigate("/?lab=FP");
-    });
-    expect(await screen.findByRole("alertdialog", { name: /discard/i })).toBeTruthy();
-    const discard = screen.getByRole("alertdialog", { name: /discard/i });
-    await user.click(within(discard).getByRole("button", { name: /^cancel$/i }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog", { name: /discard/i })).toBeNull());
-    expect(screen.getByDisplayValue("Stopped using it")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /register instrument/i }).every((b) => b.hasAttribute("disabled"))).toBe(true);
   });
 
   it("closes a clean edit dialog properly when scope becomes unavailable so it never returns as a new-record form (r2 item 4)", async () => {
@@ -353,9 +299,9 @@ describe("EquipmentInventoryPage visible scope safety", () => {
     const { router } = renderAt("/?lab=MICRO");
     await waitFor(() => expect(within(registerTable()).getByText("EQ-M-01")).toBeTruthy());
 
-    await user.click(within(registerTable()).getByText("EQ-M-01"));
-    await user.click(await screen.findByRole("button", { name: /edit equipment specifications/i }));
-    expect(await screen.findByRole("heading", { name: /edit equipment/i })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Row actions for 1" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit details" }));
+    expect(await screen.findByRole("heading", { name: /edit details/i })).toBeTruthy();
 
     // Switch to unavailable scope via router -> clean edit dialog closes
     await act(async () => {
@@ -406,9 +352,9 @@ describe("EquipmentInventoryPage visible scope safety", () => {
     render(<RouterProvider router={router} />);
     await waitFor(() => expect(within(registerTable()).getByText("EQ-M-01")).toBeTruthy());
 
-    await user.click(within(registerTable()).getByText("EQ-M-01"));
-    await user.click(await screen.findByRole("button", { name: /edit equipment specifications/i }));
-    expect(await screen.findByRole("heading", { name: /edit equipment/i })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Row actions for 1" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit details" }));
+    expect(await screen.findByRole("heading", { name: /edit details/i })).toBeTruthy();
 
     // Simulate another component (e.g. menu/header) re-reading sections and finding MICRO removed
     act(() => triggerSilentReload());
@@ -428,6 +374,6 @@ describe("EquipmentInventoryPage visible scope safety", () => {
 
     renderAt("/?lab=MICRO");
     await waitFor(() => expect(EquipmentInventoryService.getAll).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByRole("button", { name: /register equipment/i }).hasAttribute("disabled")).toBe(false));
+    await waitFor(() => expect(screen.getByRole("button", { name: /register instrument/i }).hasAttribute("disabled")).toBe(false));
   });
 });

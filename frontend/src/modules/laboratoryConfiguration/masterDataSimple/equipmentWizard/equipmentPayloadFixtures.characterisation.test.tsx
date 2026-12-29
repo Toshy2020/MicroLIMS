@@ -133,9 +133,11 @@ describe("equipment wizard payload characterisation", () => {
         firmwareVersion: null,
         code: "AST-INC-42",
         location: "Room 101",
-        calibrationDueDate: null,
+        // The register's own date: a configured item linked to an instrument can carry no other.
+        calibrationDueDate: "2027-03-15",
         status: "InService",
         isCalibrationOverdue: false,
+        useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
         sectionId: 1,
         codeLocked: false
       }

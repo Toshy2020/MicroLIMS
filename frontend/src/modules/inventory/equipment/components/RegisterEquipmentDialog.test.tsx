@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
 import { RegisterEquipmentDialog } from "./RegisterEquipmentDialog";
@@ -21,7 +21,8 @@ vi.mock("../../../../hooks/useLaboratorySections", () => ({
 vi.mock("../services/EquipmentInventoryService", () => ({
   EquipmentInventoryService: {
     create: vi.fn(),
-    update: vi.fn()
+    update: vi.fn(),
+    getById: vi.fn()
   }
 }));
 
@@ -95,6 +96,7 @@ describe("RegisterEquipmentDialog", () => {
       calibrationDueDate: "2026-12-31",
       status: "InService" as const,
       isCalibrationOverdue: false,
+      useStatus: "ReadyToUse" as const, daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
       sectionId: 1
     };
 
@@ -137,6 +139,7 @@ describe("RegisterEquipmentDialog", () => {
       calibrationDueDate: "2026-12-31",
       status: "InService" as const,
       isCalibrationOverdue: false,
+      useStatus: "ReadyToUse" as const, daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
       sectionId: 1,
       codeLocked: true
     };
@@ -158,5 +161,44 @@ describe("RegisterEquipmentDialog", () => {
 
     await user.type(codeInput, "-NEW");
     expect(codeInput.value).toBe("EQ-INC-LOCKED");
+  });
+
+  const registered = {
+    id: 5, version: 2, instrumentType: "Incubator", manufacturerName: "Memmert", serialNumber: "SN-OLD", firmwareVersion: "1.0",
+    code: "EQ-INC-05", location: "Room 101", calibrationDueDate: "2026-12-31", status: "InService" as const,
+    isCalibrationOverdue: false, useStatus: "ReadyToUse" as const, daysToCalibrationDue: 100, calibrationDueSoon: false,
+    setPointTemperature: null, sectionId: 1
+  };
+
+  it("asks before Cancel drops typed details", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<PinnedLightTheme><RegisterEquipmentDialog open onClose={onClose} onSuccess={vi.fn()} editingItem={registered} /></PinnedLightTheme>);
+    await user.type(screen.getByLabelText(/Location/i), " B");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const ask = await screen.findByRole("alertdialog", { name: /discard/i });
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(within(ask).getByRole("button", { name: /discard/i }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("after a conflict reloads on request, keeps what was typed and saves with the new version", async () => {
+    const user = userEvent.setup();
+    vi.mocked(EquipmentInventoryService.update)
+      .mockRejectedValueOnce({ response: { status: 409, data: { message: "Changed by another user." } } })
+      .mockResolvedValue(undefined);
+    vi.mocked(EquipmentInventoryService.getById).mockResolvedValue({ ...registered, version: 3, firmwareVersion: "2.0" });
+    const onReloaded = vi.fn();
+    render(<PinnedLightTheme><RegisterEquipmentDialog open onClose={vi.fn()} onSuccess={vi.fn()} onReloaded={onReloaded} editingItem={registered} /></PinnedLightTheme>);
+    await user.type(screen.getByLabelText(/Location/i), " B");
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+    await user.click(await screen.findByRole("button", { name: /reload/i }));
+    await waitFor(() => expect((screen.getByLabelText(/Firmware/i) as HTMLInputElement).value).toBe("2.0"));
+    expect((screen.getByLabelText(/Location/i) as HTMLInputElement).value).toBe("Room 101 B");
+    expect(onReloaded).toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+    await waitFor(() => expect(EquipmentInventoryService.update).toHaveBeenLastCalledWith(
+      5, expect.objectContaining({ location: "Room 101 B", firmwareVersion: "2.0" }), 3
+    ));
   });
 });

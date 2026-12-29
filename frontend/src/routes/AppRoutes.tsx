@@ -146,6 +146,7 @@ const OosTemplatesPage = lazy(() => import("../modules/oosTracking/OosTemplatesP
 const MaterialsPage = lazy(() => import("../modules/inventory/materials/MaterialsPage").then((m) => ({ default: m.MaterialsPage })));
 const MaterialRecordPage = lazy(() => import("../modules/inventory/materials/MaterialRecordPage").then((m) => ({ default: m.MaterialRecordPage })));
 const EquipmentInventoryPage = lazy(() => import("../modules/inventory/equipment/EquipmentInventoryPage").then((m) => ({ default: m.EquipmentInventoryPage })));
+const EquipmentRecordPage = lazy(() => import("../modules/inventory/equipment/EquipmentRecordPage").then((m) => ({ default: m.EquipmentRecordPage })));
 const DocumentControlDashboardPage = lazy(() => import("../modules/documentControl/pages/DocumentControlDashboardPage").then((m) => ({ default: m.DocumentControlDashboardPage })));
 const DocumentLibraryPage = lazy(() => import("../modules/documentControl/pages/DocumentLibraryPage").then((m) => ({ default: m.DocumentLibraryPage })));
 const MyReadingListPage = lazy(() => import("../modules/documentControl/pages/MyReadingListPage").then((m) => ({ default: m.MyReadingListPage })));
@@ -467,6 +468,7 @@ export function AppRoutes() {
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.EQUIPMENT_MANAGE} />}>
               <Route path="/inventory/equipment" element={<EquipmentInventoryPage />} />
+              <Route path="/inventory/equipment/:equipmentId" element={<EquipmentRecordPage />} />
             </Route>
             {/* Old bookmarks: the approved lists now live as tabs on their host pages. */}
             <Route path="/inventory/approved-media" element={<Navigate to="/laboratory-configuration/media?tab=approved" replace />} />

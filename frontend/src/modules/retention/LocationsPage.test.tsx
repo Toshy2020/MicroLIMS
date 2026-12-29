@@ -104,7 +104,7 @@ it("creates a unit location with equipment link", async () => {
       location: "Room 1",
       status: "InService",
       calibrationDueDate: null,
-      isCalibrationOverdue: false,
+      isCalibrationOverdue: false, useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
       sectionId: 2,
       version: 1
     }

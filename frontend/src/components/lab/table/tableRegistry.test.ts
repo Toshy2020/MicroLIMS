@@ -48,11 +48,6 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/inventory/approvedLists/ApprovedCryovialListPage.tsx": ["inventory.approvedCryovials"],
   "/src/modules/inventory/approvedLists/ApprovedMediaListPage.tsx": ["inventory.approvedMedia"],
   "/src/modules/inventory/equipment/EquipmentInventoryPage.tsx": ["inventory.equipment"],
-  "/src/modules/inventory/equipment/components/ActiveEquipmentView.tsx": [
-    "inventory.equipmentTraceability",
-    "inventory.equipmentActivities",
-    "inventory.equipmentActivityHistory",
-  ],
   "/src/modules/inventory/materials/MaterialsPage.tsx": ["inventory.materials"],
   "/src/modules/laboratoryConfiguration/cryovials/components/CryovialReviewTable.tsx": ["labConfig.cryovials"],
   "/src/modules/laboratoryConfiguration/labelFormats/LabelFormatsPage.tsx": ["labConfig.labelFormats"],

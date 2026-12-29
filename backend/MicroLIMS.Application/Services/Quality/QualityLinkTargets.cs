@@ -224,7 +224,7 @@ internal sealed class QualityLinkTargets(IMicroLimsDbContext db, PermissionServi
             QualityLinkTargetType.Equipment => db.Equipment.AsNoTracking().Where(x => ids.Contains(x.Id))
                 .Select(x => new Target(x.Id, x.Code, x.Name, "/laboratory-configuration/equipment?id=" + FormatId(x.Id), x.SectionId)),
             QualityLinkTargetType.RegisteredInstrument => db.EquipmentInventories.AsNoTracking().Where(x => ids.Contains(x.Id))
-                .Select(x => new Target(x.Id, x.Code, x.InstrumentType, "/inventory/equipment/" + FormatId(x.Id), x.SectionId)),
+                .Select(x => new Target(x.Id, x.Code, x.InstrumentType, RecordNavigationTargets.EquipmentAsset(x.Id), x.SectionId)),
             QualityLinkTargetType.MediaLot => db.Media.AsNoTracking().Where(x => ids.Contains(x.Id))
                 .Select(x => new Target(x.Id, x.LotNumber, x.LotNumber, RecordNavigationTargets.MediaLot(), x.Material == null ? null : x.Material.SectionId)),
             QualityLinkTargetType.StockLot => db.Materials.AsNoTracking().Where(x => ids.Contains(x.Id))

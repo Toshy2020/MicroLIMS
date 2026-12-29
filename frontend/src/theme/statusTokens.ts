@@ -102,6 +102,8 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   "Pending Evaluation": "pending", "Awaiting Approval": "action", Released: "notDetected", "Out of Stock": "pending", OutOfStock: "pending",
   Overdue: "detected", "Due Soon": "inconclusive", CalibrationDueSoon: "inconclusive",
   InService: "notDetected", OutOfService: "action", Retired: "pending",
+  // Instrument use status (server EquipmentUseStatus); ReadyToUse is mapped below.
+  CalibrationOverdue: "detected",
   WithinLimits: "notDetected", AlertLimitExceeded: "inconclusive", ActionLimitExceeded: "action", OutOfSpecification: "detected",
   WithinLimit: "notDetected", AlertLevel: "inconclusive", ActionLevel: "action", NotApplicable: "pending",
   LimitsNotConfigured: "inconclusive", "Limits Not Configured": "inconclusive",
@@ -310,6 +312,7 @@ export const STATUS_SHAPE: Record<string, StatusShape> = {
 
   // waiting (clock) — note Inconclusive intentionally stays "warning"
   Overdue: "waiting",
+  CalibrationOverdue: "alarm",
   DueTomorrow: "waiting",
   DueToday: "waiting",
   DueSoon: "waiting",

@@ -51,6 +51,7 @@ const asset: EquipmentItem = {
   calibrationDueDate: null,
   status: "InService",
   isCalibrationOverdue: false,
+  useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
   sectionId: 1,
   codeLocked: false
 };
@@ -308,6 +309,78 @@ describe("EquipmentWizard", () => {
     expect(call[1]).toMatchObject({ location: "Room 202" });
     expect(call[2]).toBe(3);
     expect(call[3]).toBe("Moved to Room 202");
+  });
+
+  it.each([
+    ["linked to the register instrument", source],
+    ["with the code of a register instrument", { ...source, equipmentInventoryId: null, code: "ast-inc-42" }]
+  ])("takes the calibration due date from the register for an item %s", async (_case, editing) => {
+    const user = userEvent.setup();
+    renderWizard({ editing, inventory: [{ ...asset, calibrationDueDate: "2027-04-01T00:00:00Z" }] });
+    const dialog = await screen.findByRole("dialog");
+    await clickNext(user, dialog);
+    await clickNext(user, dialog);
+
+    const input = within(dialog).getByRole("group", { name: "Calibration Due Date" }).querySelector("input") as HTMLInputElement;
+    expect(input.value).toContain("2027");
+    expect(input.readOnly).toBe(true);
+    expect(within(dialog).getByText("This date comes from the calibration recorded on the instrument's page.")).toBeTruthy();
+
+    await clickNext(user, dialog);
+    await clickSave(user, dialog);
+    await waitFor(() => expect(EquipmentConfigurationService.updateEquipment).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(EquipmentConfigurationService.updateEquipment).mock.calls[0][1]).toMatchObject({ calibrationDueDate: "2027-04-01" });
+  });
+
+  it("keeps the date read-only and sends the current one when the link to the register is removed", async () => {
+    const user = userEvent.setup();
+    renderWizard({ editing: source, inventory: [{ ...asset, calibrationDueDate: "2027-04-01T00:00:00Z" }] });
+    const dialog = await screen.findByRole("dialog");
+    await clickNext(user, dialog);
+    await clickNext(user, dialog);
+    await user.click(within(dialog).getByRole("button", { name: "Clear" }));
+
+    const input = within(dialog).getByRole("group", { name: "Calibration Due Date" }).querySelector("input") as HTMLInputElement;
+    expect(input.readOnly).toBe(true);
+    await clickNext(user, dialog);
+    await clickSave(user, dialog);
+    await waitFor(() => expect(EquipmentConfigurationService.updateEquipment).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(EquipmentConfigurationService.updateEquipment).mock.calls[0][1]).toMatchObject({
+      calibrationDueDate: "2027-05-01",
+      equipmentInventoryId: null
+    });
+  });
+
+  it("does not match by code a register row already linked to another item", async () => {
+    const user = userEvent.setup();
+    renderWizard({
+      editing: { ...source, equipmentInventoryId: null, code: "AST-INC-42" },
+      inventory: [{ ...asset, calibrationDueDate: "2027-04-01T00:00:00Z" }],
+      linkedElsewhere: [42]
+    });
+    const dialog = await screen.findByRole("dialog");
+    await clickNext(user, dialog);
+    await clickNext(user, dialog);
+    const input = within(dialog).getByRole("group", { name: "Calibration Due Date" }).querySelector("input") as HTMLInputElement;
+    expect(input.readOnly).toBe(false);
+  });
+
+  it("does not take the date of an instrument with the same code in another laboratory", async () => {
+    const user = userEvent.setup();
+    renderWizard({
+      editing: { ...source, equipmentInventoryId: null, code: "AST-INC-42" },
+      inventory: [{ ...asset, sectionId: 2, calibrationDueDate: "2027-04-01T00:00:00Z" }]
+    });
+    const dialog = await screen.findByRole("dialog");
+    await clickNext(user, dialog);
+    await clickNext(user, dialog);
+
+    const input = within(dialog).getByRole("group", { name: "Calibration Due Date" }).querySelector("input") as HTMLInputElement;
+    expect(input.readOnly).toBe(false);
+    await clickNext(user, dialog);
+    await clickSave(user, dialog);
+    await waitFor(() => expect(EquipmentConfigurationService.updateEquipment).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(EquipmentConfigurationService.updateEquipment).mock.calls[0][1]).toMatchObject({ calibrationDueDate: "2027-05-01" });
   });
 
   it("renders wizard title and step labels in Arabic when Arabic is active", async () => {

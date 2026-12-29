@@ -73,6 +73,7 @@ vi.mock("../modules/inventory/materials/services/MaterialService", () => ({
 vi.mock("../modules/inventory/equipment/services/EquipmentInventoryService", () => ({
   EquipmentInventoryService: {
     getAll: vi.fn(),
+    getInUse: vi.fn(),
     getForPrint: vi.fn(),
     getStatusHistory: vi.fn().mockResolvedValue([]),
     getDocuments: vi.fn().mockResolvedValue([]),
@@ -129,12 +130,12 @@ const EQ_ROWS: EquipmentItem[] = [
   {
     id: 1, instrumentType: "Autoclave", manufacturerName: "Tuttnauer", serialNumber: "SN-1",
     firmwareVersion: "1.0", code: "EQ-M-01", location: "Room M1",
-    calibrationDueDate: "2027-06-01T00:00:00Z", status: "InService", isCalibrationOverdue: false, sectionId: 10
+    calibrationDueDate: "2027-06-01T00:00:00Z", status: "InService", isCalibrationOverdue: false, useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null, sectionId: 10
   },
   {
     id: 2, instrumentType: "HPLC", manufacturerName: "Agilent", serialNumber: "SN-2",
     firmwareVersion: "2.0", code: "EQ-F-01", location: "Room F1",
-    calibrationDueDate: "2027-06-01T00:00:00Z", status: "OutOfService", isCalibrationOverdue: false, sectionId: 20
+    calibrationDueDate: "2027-06-01T00:00:00Z", status: "OutOfService", isCalibrationOverdue: false, useStatus: "OutOfService", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null, sectionId: 20
   }
 ];
 
@@ -173,6 +174,7 @@ beforeEach(() => {
   vi.mocked(MaterialService.getTypeOptions).mockResolvedValue({ builtIn: ["Chemical"], custom: [] });
   vi.mocked(MaterialService.getDefaultUnit).mockResolvedValue("Gram");
   vi.mocked(EquipmentInventoryService.getAll).mockResolvedValue(EQ_ROWS);
+  vi.mocked(EquipmentInventoryService.getInUse).mockResolvedValue([]);
   vi.mocked(EquipmentInventoryService.getForPrint).mockResolvedValue(EQ_ROWS);
   vi.mocked(MaterialMasterService.getAll).mockResolvedValue([]);
   vi.mocked(MaterialCategoryService.getAll).mockResolvedValue([]);

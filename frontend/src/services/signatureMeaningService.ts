@@ -24,6 +24,7 @@ export type SignatureMeaningCode =
   | "MonitoringOccurrenceWindowChanged"
   | "MonitoringDeviationClosed"
   | "EquipmentPlanApproved"
+  | "EquipmentStatusChanged"
   | "CalibrationRecorded"
   | "MaintenanceEntryRecorded"
   | "MaintenanceEntryVoided"

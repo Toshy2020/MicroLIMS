@@ -144,6 +144,7 @@ const EXPECTED_STATUS_ENTRIES: Record<string, [StatusTone, StatusShape]> = {
   "InService": ["notDetected", "done"],
   "OutOfService": ["action", "attention"],
   "Retired": ["pending", "ended"],
+  "CalibrationOverdue": ["detected", "alarm"],
   "WithinLimits": ["notDetected", "done"],
   "AlertLimitExceeded": ["inconclusive", "warning"],
   "ActionLimitExceeded": ["action", "attention"],

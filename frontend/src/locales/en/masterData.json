@@ -1107,7 +1107,8 @@
       "intro": "Calibration and the asset register entry that holds this equipment's serial number and documents.",
       "calibrationDueLabel": "Calibration Due Date",
       "assetLabel": "Asset register entry",
-      "assetPlaceholder": "Select an asset register entry"
+      "assetPlaceholder": "Select an asset register entry",
+      "calibrationDueFromRegister": "This date comes from the calibration recorded on the instrument's page."
     }
   },
   "solutionMaster": {

@@ -1,9 +1,9 @@
 {
-  "total": 731,
+  "total": 717,
   "modules": {
     "components": 17,
     "modules/admin": 10,
-    "modules/auditReview": 2,
+    "modules/auditReview": 1,
     "modules/auditSearch": 10,
     "modules/authentication": 3,
     "modules/dashboard": 13,
@@ -14,7 +14,7 @@
     "modules/inventory": 73,
     "modules/laboratoryConfiguration": 197,
     "modules/navigation": 12,
-    "modules/reports": 40,
+    "modules/reports": 27,
     "modules/roles": 1,
     "modules/testingWorkspace": 300,
     "modules/users": 3,

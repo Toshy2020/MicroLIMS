@@ -157,3 +157,10 @@ describe("workspace query parameter allow-list", () => {
     }
   });
 });
+
+describe("routeForTarget for an equipment task", () => {
+  it("opens the instrument's page when the task names one, else the register", () => {
+    expect(routeForTarget({ type: "equipment-task", taskId: 3, equipmentId: 60 })).toBe("/inventory/equipment/60");
+    expect(routeForTarget({ type: "equipment-task", taskId: 3 })).toBe("/inventory/equipment");
+  });
+});

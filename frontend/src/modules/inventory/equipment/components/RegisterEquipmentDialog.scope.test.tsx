@@ -52,6 +52,7 @@ const EDITING_ITEM: EquipmentItem = {
   calibrationDueDate: "2027-01-01T00:00:00Z",
   status: "InService",
   isCalibrationOverdue: false,
+  useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
   sectionId: 1,
   version: 3
 };
@@ -71,7 +72,7 @@ beforeEach(() => {
   localStorage.setItem("microlims_token", `${b64({ alg: "none" })}.${b64({ role: "Analyst", permission: [] })}.x`);
   localStorage.setItem("microlims_username", "eq.user");
   localStorage.setItem("microlims_user_id", "11");
-  vi.mocked(EquipmentInventoryService.update).mockResolvedValue(EDITING_ITEM);
+  vi.mocked(EquipmentInventoryService.update).mockResolvedValue(undefined);
 });
 
 afterEach(() => {

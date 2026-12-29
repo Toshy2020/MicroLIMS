@@ -3,7 +3,7 @@ import { Autocomplete, Stack, TextField, Typography } from "@mui/material";
 import type { WizardStep } from "../../../../components/config/useWizard";
 import { DateField } from "../../../../components/DateField";
 import { i18n, useTranslation } from "../../../../i18n";
-import { assetLabel, type EquipmentWizardLookup } from "./equipmentLookup";
+import { assetLabel, equipmentDueDate, type EquipmentWizardLookup } from "./equipmentLookup";
 import type { EquipmentFormModel } from "./equipmentFormModel";
 
 interface DocumentsViewProps {
@@ -14,6 +14,7 @@ interface DocumentsViewProps {
 
 function DocumentsStepView({ model, set, lookup }: DocumentsViewProps) {
   const { t } = useTranslation("masterData");
+  const due = equipmentDueDate(model, lookup);
   return (
     <Stack spacing={2}>
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
@@ -21,8 +22,10 @@ function DocumentsStepView({ model, set, lookup }: DocumentsViewProps) {
       </Typography>
       <DateField
         label={t("equipmentWizard.documents.calibrationDueLabel")}
-        value={model.calibrationDueDate}
+        value={due.value}
         onChange={(v) => set({ calibrationDueDate: v })}
+        readOnly={due.fromRegister}
+        helperText={due.fromRegister ? t("equipmentWizard.documents.calibrationDueFromRegister") : undefined}
         size="small"
       />
       <Autocomplete
@@ -62,8 +65,9 @@ export function createDocumentsStep(
     summary: (model) => {
       const t = getT();
       const asset = getLookup().inventory.find((item) => item.id === model.equipmentInventoryId);
+      const due = equipmentDueDate(model, getLookup()).value;
       return [
-        { label: t("equipmentWizard.documents.calibrationDueLabel"), value: model.calibrationDueDate || t("common.dash"), field: "calibrationDueDate" },
+        { label: t("equipmentWizard.documents.calibrationDueLabel"), value: due || t("common.dash"), field: "calibrationDueDate" },
         {
           label: t("equipmentWizard.documents.assetLabel"),
           value: asset ? assetLabel(asset) : model.equipmentInventoryId != null ? `#${model.equipmentInventoryId}` : t("common.dash"),

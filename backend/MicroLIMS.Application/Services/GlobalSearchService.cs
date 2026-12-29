@@ -143,10 +143,13 @@ public class GlobalSearchService : IGlobalSearchService
 
         foreach (var type in new[] { QualityLinkTargetType.WaterSamplingConfiguration, QualityLinkTargetType.RoomTestConfiguration,
                      QualityLinkTargetType.MachinePartConfiguration, QualityLinkTargetType.HplcMethod,
-                     QualityLinkTargetType.WaterSamplingPoint, QualityLinkTargetType.Room })
+                     QualityLinkTargetType.WaterSamplingPoint, QualityLinkTargetType.Room, QualityLinkTargetType.Equipment })
         {
-            var name = type.ToString();
-            if (!searchAll && !name.Equals(targetCategory, StringComparison.OrdinalIgnoreCase))
+            // "Equipment" above is the instrument register; a change control names an item of the configuration list.
+            // It is found only when asked for, so the general search does not show an instrument twice.
+            var configured = type == QualityLinkTargetType.Equipment;
+            var name = configured ? "ConfiguredEquipment" : type.ToString();
+            if (!(searchAll && !configured) && !name.Equals(targetCategory, StringComparison.OrdinalIgnoreCase))
                 continue;
 
             var query = ChangeControlTargetSearch.Readable(_db, type, scope);
@@ -357,7 +360,7 @@ public class GlobalSearchService : IGlobalSearchService
                 e.Code.Contains(rawQuery, StringComparison.OrdinalIgnoreCase) ? "Code" : "InstrumentType",
                 e.Code,
                 GetBadgeColor(e.Status.ToString()),
-                RecordNavigationTargets.EquipmentAsset(),
+                RecordNavigationTargets.EquipmentAsset(e.Id),
                 new Dictionary<string, string>
                 {
                     ["Code"] = e.Code,

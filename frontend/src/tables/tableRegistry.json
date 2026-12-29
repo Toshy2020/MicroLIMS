@@ -136,52 +136,7 @@
       { "key": "sectionId", "label": "Laboratory", "defaultVisible": true },
       { "key": "status", "label": "Status", "defaultVisible": true }
     ],
-    "filters": ["search", "instrumentType", "status", "location", "calibrationRange", "kpi"]
-  },
-  {
-    "key": "inventory.equipmentTraceability",
-    "title": "Equipment Traceability Search",
-    "idColumn": "equipmentCode",
-    "columns": [
-      { "key": "equipmentCode", "label": "Equipment", "defaultVisible": true },
-      { "key": "activityType", "label": "Activity", "defaultVisible": true },
-      { "key": "startedOn", "label": "Started On", "defaultVisible": true },
-      { "key": "performedBy", "label": "Started By", "defaultVisible": true },
-      { "key": "completedOn", "label": "Ended On", "defaultVisible": true },
-      { "key": "completedBy", "label": "Ended By", "defaultVisible": true }
-    ],
-    "filters": ["search"]
-  },
-  {
-    "key": "inventory.equipmentActivities",
-    "title": "Active Equipment Activities",
-    "idColumn": "itemCode",
-    "columns": [
-      { "key": "itemName", "label": "Item / Activity", "defaultVisible": true },
-      { "key": "itemCode", "label": "Item Code", "defaultVisible": true },
-      { "key": "activityType", "label": "Activity Type", "defaultVisible": true },
-      { "key": "mediaDescription", "label": "Media / Description", "defaultVisible": true },
-      { "key": "startedOn", "label": "Started On", "defaultVisible": true },
-      { "key": "startedBy", "label": "Started By", "defaultVisible": true },
-      { "key": "expectedCompletion", "label": "Expected Completion", "defaultVisible": true }
-    ],
-    "filters": []
-  },
-  {
-    "key": "inventory.equipmentActivityHistory",
-    "title": "Equipment Activity History",
-    "idColumn": "itemCode",
-    "columns": [
-      { "key": "itemName", "label": "Item / Activity", "defaultVisible": true },
-      { "key": "itemCode", "label": "Item Code", "defaultVisible": true },
-      { "key": "activityType", "label": "Activity Type", "defaultVisible": true },
-      { "key": "mediaDescription", "label": "Media / Description", "defaultVisible": true },
-      { "key": "startedOn", "label": "Started On", "defaultVisible": true },
-      { "key": "startedBy", "label": "Started By", "defaultVisible": true },
-      { "key": "completedOn", "label": "Ended On", "defaultVisible": true },
-      { "key": "completedBy", "label": "Ended By", "defaultVisible": true }
-    ],
-    "filters": ["dateFrom", "dateTo"]
+    "filters": ["search", "instrumentType", "status", "location", "calibrationRange", "kpi", "inUse"]
   },
   {
     "key": "inventory.materials",

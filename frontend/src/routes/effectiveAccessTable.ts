@@ -1904,6 +1904,21 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     notes: "Menu requires MICRO or FP lab membership + Equipment.Manage; route only checks Equipment.Manage."
   },
   {
+    path: "/inventory/equipment/:equipmentId",
+    samplePath: "/inventory/equipment/12",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [[P.EQUIPMENT_MANAGE]],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Equipment.Manage)",
+    expectedOutcome: { kind: "heading", name: /^Instrument$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
+    finding: null,
+    notes: "One instrument of the register; the server answers 403 for another laboratory."
+  },
+  {
     path: "/inventory/approved-media",
     samplePath: "/inventory/approved-media",
     kind: "redirect",

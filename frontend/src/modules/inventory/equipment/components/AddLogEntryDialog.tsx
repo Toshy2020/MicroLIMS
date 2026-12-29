@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Button,
   FormControl,
@@ -21,6 +21,7 @@ import type {
 } from "../types/equipmentTypes";
 import { DateField } from "../../../../components/DateField";
 import { formatLabCalendarDate } from "../../../../utils/formatDate";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import { useTranslation } from "../../../../i18n";
 
 interface Props {
@@ -49,14 +50,11 @@ export function AddLogEntryDialog({
   const [signing, setSigning] = useState(false);
   const meaning = useSignatureMeaning(open && signing ? "MaintenanceEntryRecorded" : null);
   const [error, setError] = useState<string | null>(null);
-  const initialDateRef = useRef("");
 
   useEffect(() => {
     if (open) {
-      const today = new Date().toISOString().slice(0, 10);
-      initialDateRef.current = today;
       setEntryType("PreventiveMaintenance");
-      setPerformedOn(today);
+      setPerformedOn("");
       setWorkDone("");
       setPartsReplaced("");
       setFindings("");
@@ -67,8 +65,7 @@ export function AddLogEntryDialog({
 
   const isDirty = open && (
     entryType !== "PreventiveMaintenance" ||
-    performedOn !== initialDateRef.current ||
-    Boolean(workDone || partsReplaced || findings || signing)
+    Boolean(performedOn || workDone || partsReplaced || findings || signing)
   );
   useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -89,14 +86,10 @@ export function AddLogEntryDialog({
       return;
     }
 
-    const today = new Date().toISOString().slice(0, 10);
-    if (performedOn > today) {
-      setError(t("equipment.addLogDialog.errors.dateFuture"));
-      return;
-    }
-
     setSigning(true);
   };
+
+  const guard = useDiscardGuard(isDirty, onClose);
 
   const handleSignConfirm = async (password: string) => {
     const payload: AddLogEntryRequest = {
@@ -119,11 +112,11 @@ export function AddLogEntryDialog({
       <FloatingDialog
         open={open && !signing}
         title={t("equipment.addLogDialog.title")}
-        onClose={onClose}
+        onClose={guard.requestClose}
         maxWidth="sm"
         actions={
           <>
-            <Button onClick={onClose} color="inherit">
+            <Button onClick={guard.requestClose} color="inherit">
               {t("common.cancel")}
             </Button>
             <Button
@@ -229,6 +222,7 @@ export function AddLogEntryDialog({
         onCancel={() => setSigning(false)}
         onConfirm={handleSignConfirm}
       />
+      {guard.confirmation}
     </>
   );
 }

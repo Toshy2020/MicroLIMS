@@ -22,10 +22,16 @@ import { ok, serveLookups } from "../steps/stepTestUtils";
 
 const SEARCH = {
   query: "Incub",
-  totalMatches: 3,
+  totalMatches: 4,
   executionTimeMs: 1,
   categories: [
     {
+      categoryName: "ConfiguredEquipment",
+      count: 1,
+      items: [{ id: 31, entityType: "ConfiguredEquipment", title: "Incubator 3 / INC-3", subtitle: "INC-3", status: "", matchedField: "", matchedValue: "", badgeColor: "", navigationTarget: "" }]
+    },
+    {
+      // The instrument register: other instruments may have the same ids, so it is never offered here.
       categoryName: "Equipment",
       count: 1,
       items: [{ id: 4, entityType: "Equipment", title: "Incubator 3", subtitle: "Room 2", status: "", matchedField: "", matchedValue: "", badgeColor: "", navigationTarget: "" }]
@@ -89,8 +95,12 @@ describe("ProposeChangeControlDialog", () => {
     await user.click(within(dialog).getByRole("combobox", { name: /^Kind of record/ }));
     await user.click(await screen.findByRole("option", { name: "Equipment" }));
     await user.type(within(dialog).getByLabelText("Search for the record"), "Incub");
-    await user.click(await within(dialog).findByRole("button", { name: "Choose Incubator 3" }));
-    expect(within(dialog).getByText("Equipment: Incubator 3")).toBeTruthy();
+    await user.click(await within(dialog).findByRole("button", { name: "Choose Incubator 3 / INC-3" }));
+    expect(within(dialog).queryByRole("button", { name: "Choose Incubator 3" })).toBeNull();
+    expect(within(dialog).getByText("Equipment: Incubator 3 / INC-3")).toBeTruthy();
+    expect(http.get).toHaveBeenCalledWith("/search/global", expect.objectContaining({
+      params: expect.objectContaining({ category: "ConfiguredEquipment" })
+    }));
 
     await user.click(within(dialog).getByRole("button", { name: "Propose" }));
 
@@ -100,7 +110,7 @@ describe("ProposeChangeControlDialog", () => {
         description: "Two incubators move to room 4",
         reason: "Room 2 is being renovated",
         sectionId: 1,
-        affected: [{ targetType: "Equipment", targetId: 4, newRecordCode: null }],
+        affected: [{ targetType: "Equipment", targetId: 31, newRecordCode: null }],
         ownerUserId: 8
       });
     });

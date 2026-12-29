@@ -16,7 +16,8 @@ import { PanelFrame } from "./PanelFrame";
 const TARGET_BY_ENTITY_TYPE: Record<string, QualityLinkTargetType> = {
   Sample: "Sample",
   TestOrder: "TestOrder",
-  Equipment: "Equipment",
+  // The search finds instruments of the register, never the configuration list ("Equipment").
+  Equipment: "RegisteredInstrument",
   Media: "MediaLot",
   DocumentMaster: "DocumentMaster",
   Item: "Item"

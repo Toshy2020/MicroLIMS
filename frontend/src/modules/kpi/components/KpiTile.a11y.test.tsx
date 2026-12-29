@@ -72,15 +72,15 @@ describe("KpiTile accessibility and HTML validity", () => {
 });
 
 describe("Stable id focus retention on inventory KPI cards", () => {
-  it("keeps focus on clicked EquipmentKpiCards tile when label gains '(filtered)'", async () => {
+  it("keeps focus on the clicked equipment status count when it becomes the active filter", async () => {
     const user = userEvent.setup();
     const { useState } = await import("react");
-    const { EquipmentKpiCards } = await import("../../inventory/equipment/components/EquipmentKpiCards");
+    const { EquipmentStatusStrip } = await import("../../inventory/equipment/components/EquipmentStatusStrip");
     type Filter = import("../../inventory/equipment/types/equipmentTypes").EquipmentKpiFilter;
 
     function Harness() {
       const [filter, setFilter] = useState<Filter>("all");
-      return <EquipmentKpiCards items={[]} activeFilter={filter} onFilterSelect={setFilter} />;
+      return <EquipmentStatusStrip items={[]} activeFilter={filter} onFilterSelect={setFilter} />;
     }
 
     render(
@@ -89,10 +89,10 @@ describe("Stable id focus retention on inventory KPI cards", () => {
       </ThemeProvider>
     );
 
-    const btn = screen.getByRole("button", { name: /In Service/ });
+    const btn = screen.getByRole("button", { name: /Ready to use/ });
     await user.click(btn);
     expect(document.activeElement).toBe(btn);
-    expect(btn.textContent).toContain("In Service");
+    expect(btn.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("keeps focus on the clicked MaterialKpiCards count when it becomes the active filter", async () => {

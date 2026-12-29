@@ -20,6 +20,9 @@ export interface PrintLabelsDialogProps {
   open: boolean;
   targets: LabelTarget[];
   onClose: () => void;
+  // Why the signed-in user may not print, once it is known whether this is a first print or a reprint.
+  // Shown instead of the form, so nothing is filled in first. The server still decides.
+  refusal?: (isReprint: boolean) => string | null;
 }
 
 const MIN_COPIES = 1;
@@ -53,7 +56,7 @@ function extractPrintErrorMessage(err: unknown, fallback: string): string {
   return getErrorMessage(err, fallback);
 }
 
-export function PrintLabelsDialog({ open, targets, onClose }: PrintLabelsDialogProps) {
+export function PrintLabelsDialog({ open, targets, onClose, refusal }: PrintLabelsDialogProps) {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -150,7 +153,8 @@ export function PrintLabelsDialog({ open, targets, onClose }: PrintLabelsDialogP
   const hasReprint = statuses.some((s) => s.printCount > 0);
   const title = hasReprint ? t("components.printLabelsDialog.reprintTitle") : t("components.printLabelsDialog.printTitle");
   const submitLabel = hasReprint ? t("components.printLabelsDialog.reprint") : t("components.printLabelsDialog.print");
-  const submitDisabled = loading || Boolean(loadError) || printableTargets.length === 0 || Boolean(blockedPdfUrl);
+  const refused = statuses.length > 0 ? refusal?.(hasReprint) ?? null : null;
+  const submitDisabled = loading || Boolean(loadError) || Boolean(refused) || printableTargets.length === 0 || Boolean(blockedPdfUrl);
 
   const handleSetAllChange = (value: string) => {
     setSetAllValue(value);
@@ -260,7 +264,9 @@ export function PrintLabelsDialog({ open, targets, onClose }: PrintLabelsDialogP
         <LoadErrorAlert message={loadError} onRetry={() => setRetryNonce((n) => n + 1)} />
       )}
 
-      {!loading && !loadError && (
+      {!loading && !loadError && refused && <Alert severity="warning">{refused}</Alert>}
+
+      {!loading && !loadError && !refused && (
         <Stack spacing={2}>
           {blockedPdfUrl && (
             <Alert severity="info">

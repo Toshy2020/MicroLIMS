@@ -2761,5 +2761,12 @@
   "SignatureRequest.HandlerMissing": "This signature request type cannot be processed right now.",
   "SignatureRequest.OriginalApproverRefused": "Segregation of duties: the QA approver cannot be an original approver of this sample.",
   "SignatureRequest.TransactionRequired": "This operation must run inside a database transaction.",
-  "SignatureRequest.MeaningChanged": "The sample changed while this window was open. Review the updated signature statement and sign again."
+  "SignatureRequest.MeaningChanged": "The sample changed while this window was open. Review the updated signature statement and sign again.",
+  "EquipmentPlan.CalibrationDueDateFromCalibration": "The calibration due date comes from the calibration recorded on the instrument's page and cannot be changed here.",
+  "EquipmentPlan.CalibrationNextDueRequired": "Enter the next due date from the certificate: this instrument has no calibration interval to work it out.",
+  "EquipmentPlan.ChangeReasonTooLong": "The reason can be at most {{max}} characters.",
+  "EquipmentPlan.ScheduleReasonRequired": "A reason for changing the calibration and maintenance plan is required.",
+  "EquipmentPlan.ServiceBlockedByCalibration": "The instrument cannot go back in service while its calibration is overdue. Record a calibration first.",
+  "EquipmentPlan.StatusUnchanged": "The instrument already has this service status.",
+  "EquipmentPlan.StatusUnknown": "Choose a valid service status."
 }

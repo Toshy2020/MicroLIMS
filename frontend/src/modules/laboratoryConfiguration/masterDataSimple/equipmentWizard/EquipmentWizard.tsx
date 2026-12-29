@@ -15,7 +15,7 @@ import {
 import { createDocumentsStep } from "./DocumentsStep";
 import { createIdentityStep } from "./IdentityStep";
 import { createTypeSettingsStep } from "./TypeSettingsStep";
-import type { EquipmentWizardLookup } from "./equipmentLookup";
+import { equipmentDueDate, type EquipmentWizardLookup } from "./equipmentLookup";
 import {
   createEmptyEquipmentFormModel,
   fromEquipment,
@@ -34,6 +34,8 @@ export interface EquipmentWizardProps {
   prefill?: Partial<EquipmentFormModel> | null;
   mySections: LaboratorySection[];
   inventory: EquipmentItem[];
+  // Register rows already linked to another configured item.
+  linkedElsewhere?: number[];
   onSaved: (createdId: number | null) => void | Promise<void>;
   onClose: () => void;
 }
@@ -85,6 +87,7 @@ function OpenEquipmentWizard({
   prefill = null,
   mySections,
   inventory,
+  linkedElsewhere,
   onSaved,
   onClose
 }: EquipmentWizardProps) {
@@ -94,7 +97,17 @@ function OpenEquipmentWizard({
     () => ({ isEditing, sectionCount: mySections.length }),
     [isEditing, mySections.length]
   );
-  const lookup = useMemo<EquipmentWizardLookup>(() => ({ mySections, inventory }), [mySections, inventory]);
+  const lookup = useMemo<EquipmentWizardLookup>(
+    () => ({
+      mySections,
+      inventory,
+      linkedElsewhere,
+      linkedBefore: editing?.equipmentInventoryId != null
+        ? { calibrationDueDate: editing.calibrationDueDate?.slice(0, 10) ?? "" }
+        : undefined
+    }),
+    [mySections, inventory, linkedElsewhere, editing]
+  );
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
   const ctxRef = useRef(ctx);
@@ -145,6 +158,9 @@ function OpenEquipmentWizard({
   const handleSave = useCallback(
     async (model: EquipmentFormModel, reason: string | null, saveCtx: WizardSaveContext<EquipmentFormModel>) => {
       const payload = toEquipmentPayload(model, ctxRef.current);
+      // The server refuses another due date for an instrument of the register.
+      const due = equipmentDueDate(model, lookupRef.current);
+      if (due.fromRegister) payload.calibrationDueDate = due.value || null;
       if (editing) {
         const version = saveCtx.recordVersion ?? editing.version;
         if (reason) {

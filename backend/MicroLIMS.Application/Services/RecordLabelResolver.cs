@@ -146,7 +146,7 @@ public sealed class RecordLabelResolver : IRecordLabelResolver
             .Select(e => new { e.Id, e.SectionId, e.Code, e.InstrumentType })
             .ToListAsync(ct);
         foreach (var e in rows.Where(e => e.SectionId.HasValue ? inScope(e.SectionId.Value) : viewAll))
-            result[(RecentRecordTypes.Equipment, e.Id)] = (e.Code, e.InstrumentType, $"{RecordNavigationTargets.EquipmentAsset()}?equipmentId={e.Id}");
+            result[(RecentRecordTypes.Equipment, e.Id)] = (e.Code, e.InstrumentType, RecordNavigationTargets.EquipmentAsset(e.Id));
     }
 
     // Same rule as EnsureMaterialAccessAsync: the material's section.

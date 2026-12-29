@@ -28,9 +28,9 @@ export const EquipmentPlanService = {
       .post(`/equipment-plan/instruments/${equipmentId}/calibrations`, payload)
       .then((r) => r.data.data),
 
-  getMaintenanceLog: (equipmentId: number): Promise<MaintenanceLogEntryResponse[]> =>
+  getMaintenanceLog: (equipmentId: number, signal?: AbortSignal): Promise<MaintenanceLogEntryResponse[]> =>
     apiClient
-      .get(`/equipment/${equipmentId}/maintenance-log`)
+      .get(`/equipment/${equipmentId}/maintenance-log`, { signal })
       .then((r) => r.data.data),
 
   addLogEntry: (

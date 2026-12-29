@@ -174,6 +174,7 @@
       "OosInvestigation": "OOS investigation",
       "MonitoringDeviation": "Monitoring deviation",
       "Equipment": "Equipment",
+      "RegisteredInstrument": "Registered instrument",
       "MediaLot": "Media lot",
       "StockLot": "Stock lot",
       "Item": "Item",
@@ -481,6 +482,7 @@
         "kinds": {
           "Item": "Item",
           "Equipment": "Equipment",
+          "RegisteredInstrument": "Registered instrument",
           "DocumentMaster": "Controlled document",
           "TestDefinition": "Test definition",
           "Specification": "Specification"

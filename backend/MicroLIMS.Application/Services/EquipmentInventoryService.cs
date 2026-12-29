@@ -93,11 +93,18 @@ public class EquipmentInventoryService
                             && (e.SectionId == null || m.SectionId == e.SectionId)))
                     .OrderByDescending(m => m.EquipmentInventoryId != null).ThenBy(m => m.Id)
                     .Select(m => m.SetPointTemperature)
-                    .FirstOrDefault()
+                    .FirstOrDefault(),
+                LastCalibration = _db.EquipmentTasks.LiveTasks()
+                    .Where(t => t.EquipmentInventoryId == e.Id && t.TaskType == EquipmentTaskType.Calibration)
+                    .Max(t => t.CompletedOn),
+                LastMaintenance = _db.EquipmentTasks.LiveTasks()
+                    .Where(t => t.EquipmentInventoryId == e.Id && t.TaskType == EquipmentTaskType.PreventiveMaintenance)
+                    .Max(t => t.CompletedOn)
             })
             .ToListAsync(ct);
 
-        return rows.Select(x => EquipmentInventoryResponse.From(x.Entity, today, x.CodeLocked, x.SetPoint)).ToList();
+        return rows.Select(x => EquipmentInventoryResponse.From(
+            x.Entity, today, x.CodeLocked, x.SetPoint, x.LastCalibration, x.LastMaintenance)).ToList();
     }
 
     public static bool IsInService(EquipmentOperationalStatus status) =>

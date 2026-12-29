@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.DTOs;
+using MicroLIMS.Application.DTOs.Search;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Services.Quality;
 using MicroLIMS.Domain.Entities;
@@ -247,6 +248,49 @@ public sealed class QualityRegisteredInstrumentLinkPostgresTests(PostgresTestFix
             var forCfg = await linkSvc.ForTargetAsync(QualityLinkTargetType.Equipment, sharedId, headA);
             Assert.Equal([cfgDev.Id], forCfg.Select(r => r.Id));
         }
+    }
+
+    [PostgresFact]
+    public async Task Change_control_search_finds_the_configuration_item_and_never_the_register_or_another_laboratory()
+    {
+        var clock = new MutableClock(Utc(2096, 2, 1, 9));
+        int secA, headA, headB, configId;
+        var name = TestData.Unique("Shared Incubator ");
+        var configCode = TestData.Unique("CC-CFG-");
+
+        await using (var arrange = Context(clock))
+        {
+            (secA, var secB) = await ActiveSectionsAsync(arrange);
+            headA = await CreateUserAsync(arrange, RoleType.SectionHead, secA);
+            headB = await CreateUserAsync(arrange, RoleType.SectionHead, secB);
+            arrange.CurrentUserId = headA;
+            var config = NewConfigRow(secA, configCode, name);
+            arrange.Equipment.Add(config);
+            arrange.EquipmentInventories.Add(NewRegisterRow(headA, secA, TestData.Unique("CC-REG-"), name));
+            await arrange.SaveChangesAsync();
+            configId = config.Id;
+        }
+
+        int hitId;
+        await using (var act = Context(clock, headA))
+        {
+            var search = new GlobalSearchService(act, new UserSectionScopeService(act));
+            var found = await search.SearchAsync(new GlobalSearchRequest(name, "ConfiguredEquipment"), headA);
+            var category = Assert.Single(found.Categories);
+            Assert.Equal("ConfiguredEquipment", category.CategoryName);
+            var hit = Assert.Single(category.Items);
+            Assert.Equal(configCode, hit.Subtitle);
+            hitId = hit.Id;
+
+            var general = await search.SearchAsync(new GlobalSearchRequest(name), headA);
+            Assert.DoesNotContain(general.Categories, c => c.CategoryName == "ConfiguredEquipment");
+            var instrument = Assert.Single(general.Categories.Single(c => c.CategoryName == "Equipment").Items);
+            Assert.Equal($"/inventory/equipment/{instrument.Id}", instrument.NavigationTarget);
+
+            var other = await search.SearchAsync(new GlobalSearchRequest(name, "ConfiguredEquipment"), headB);
+            Assert.Empty(other.Categories);
+        }
+        Assert.Equal(configId, hitId);
     }
 
     [PostgresFact]

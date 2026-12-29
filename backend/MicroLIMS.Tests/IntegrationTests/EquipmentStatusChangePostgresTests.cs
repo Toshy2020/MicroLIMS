@@ -238,6 +238,47 @@ public class EquipmentStatusChangePostgresTests
             (await EquipmentServices.Inventory(check, w.Time).GetCalibrationsAsync(e.Id, w.HeadA.Id)).Select(c => c.Status));
     }
 
+    [PostgresFact]
+    [Trait("Requirement", "FS-EQP-011")]
+    public async Task The_last_dates_are_the_later_of_the_plans_own_and_the_recorded_ones()
+    {
+        var w = await EquipmentPostgresWorld.CreateAsync(_fixture);
+        var e = await w.InstrumentAsync("BAL", due: Today.AddDays(5));
+        var cert = await w.CertificateAsync(e.Id, "c.pdf");
+        async Task<(DateOnly?, DateOnly?, DateOnly?)> ReadAsync()
+        {
+            await using var db = w.Db();
+            var r = (await EquipmentServices.Inventory(db, w.Time).GetByIdAsync(e.Id, w.HeadA.Id))!;
+            return (r.LastCalibratedOn, r.LastCalibrationDate, r.LastMaintenanceDate);
+        }
+        async Task PlanAsync(DateOnly calibrated, DateOnly maintained)
+        {
+            await using var db = w.Db(w.HeadA.Id);
+            var row = await db.EquipmentInventories.SingleAsync(x => x.Id == e.Id);
+            (row.LastCalibratedOn, row.LastPmOn) = (calibrated, maintained);
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal((null, null, null), await ReadAsync());
+        await CalibrateAsync(w, e.Id, cert.Id, Today.AddDays(-3), Today.AddDays(300));
+        Assert.Equal((null, Today.AddDays(-3), null), await ReadAsync());
+        await PlanAsync(Today.AddDays(-30), Today.AddDays(-20));
+        Assert.Equal((Today.AddDays(-30), Today.AddDays(-3), Today.AddDays(-20)), await ReadAsync());
+        await PlanAsync(Today.AddDays(-1), Today.AddDays(-20));
+        Assert.Equal((Today.AddDays(-1), Today.AddDays(-1), Today.AddDays(-20)), await ReadAsync());
+
+        await using (var db = w.Db(w.HeadA.Id))
+        {
+            db.EquipmentTasks.Add(new EquipmentTask
+            {
+                EquipmentInventoryId = e.Id, TaskType = EquipmentTaskType.PreventiveMaintenance, Year = Today.Year, Sequence = 1,
+                IsUnplanned = true, OriginalDueDate = Today, DueDate = Today, CompletedOn = Today.AddDays(-2), IntervalSnapshot = ""
+            });
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal((Today.AddDays(-1), Today.AddDays(-1), Today.AddDays(-2)), await ReadAsync());
+    }
+
     // Due on a Saturday that has passed: the plan moves weekend dates to Sunday, but the calibration has expired.
     [PostgresFact]
     [Trait("Requirement", "FS-EQP-011")]

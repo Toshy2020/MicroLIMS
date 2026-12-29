@@ -21,6 +21,7 @@ import { SupersedeEquipmentDocumentDialog } from "./SupersedeEquipmentDocumentDi
 import { VoidEquipmentDocumentDialog } from "./VoidEquipmentDocumentDialog";
 import { useTranslation } from "../../../../i18n";
 import { toast } from "sonner";
+import { LoadErrorAlert } from "../../../../components/LoadErrorAlert";
 
 interface Props {
   equipmentId: number;
@@ -53,6 +54,7 @@ export function EquipmentDocumentList({ equipmentId, refreshKey, onDocumentChang
   const [voidTarget, setVoidTarget] = useState<EquipmentDocument | null>(null);
   const [supersedeDirty, setSupersedeDirty] = useState(false);
   const [voidDirty, setVoidDirty] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     onDirtyChange?.(supersedeDirty || voidDirty);
@@ -60,13 +62,21 @@ export function EquipmentDocumentList({ equipmentId, refreshKey, onDocumentChang
   useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
   useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
     setError(null);
-    EquipmentInventoryService.getDocuments(equipmentId)
-      .then(setDocuments)
-      .catch(() => setError(t("equipment.documents.loadError")))
-      .finally(() => setLoading(false));
-  }, [equipmentId, refreshKey, t]);
+    EquipmentInventoryService.getDocuments(equipmentId, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setDocuments(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(t("equipment.documents.loadError"));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [equipmentId, refreshKey, attempt, t]);
 
   const handleView = async (doc: EquipmentDocument) => {
     try {
@@ -87,7 +97,7 @@ export function EquipmentDocumentList({ equipmentId, refreshKey, onDocumentChang
   }
 
   if (error) {
-    return <Typography sx={{ fontSize: 12, color: "error.main" }}>{error}</Typography>;
+    return <LoadErrorAlert message={error} onRetry={() => setAttempt((n) => n + 1)} />;
   }
 
   if (documents.length === 0) {
@@ -145,7 +155,7 @@ export function EquipmentDocumentList({ equipmentId, refreshKey, onDocumentChang
                 )}
 
                 {doc.status === "Superseded" && doc.supersessionReason && (
-                  <Typography sx={{ fontSize: 12, color: "warning.dark", mt: 0.25 }}>
+                  <Typography sx={(theme) => ({ fontSize: 12, color: theme.custom.status.inconclusive.text, mt: 0.25 })}>
                     {t("equipment.documents.supersededReason", { reason: doc.supersessionReason })}
                   </Typography>
                 )}
@@ -157,6 +167,7 @@ export function EquipmentDocumentList({ equipmentId, refreshKey, onDocumentChang
                   <IconButton
                     id={`view-equip-doc-${doc.id}`}
                     size="small"
+                    aria-label={`${t("equipment.documents.viewTooltip")}: ${doc.originalFileName}`}
                     onClick={() => handleView(doc)}
                     sx={{ color: "primary.main" }}
                   >
@@ -169,6 +180,7 @@ export function EquipmentDocumentList({ equipmentId, refreshKey, onDocumentChang
                     <IconButton
                       id={`supersede-equip-doc-${doc.id}`}
                       size="small"
+                      aria-label={`${t("equipment.documents.supersedeTooltip")}: ${doc.originalFileName}`}
                       onClick={() => setSupersedeTarget(doc)}
                       sx={{ color: "warning.main" }}
                     >
@@ -182,6 +194,7 @@ export function EquipmentDocumentList({ equipmentId, refreshKey, onDocumentChang
                     <IconButton
                       id={`void-equip-doc-${doc.id}`}
                       size="small"
+                      aria-label={`${t("equipment.documents.voidTooltip")}: ${doc.originalFileName}`}
                       onClick={() => setVoidTarget(doc)}
                       sx={{ color: "error.main" }}
                     >

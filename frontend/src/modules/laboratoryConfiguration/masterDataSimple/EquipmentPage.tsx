@@ -269,6 +269,11 @@ export function EquipmentPage() {
 
   const safeSummaryList = Array.isArray(summaryList) ? summaryList : [];
   const selectedEquipment = safeSummaryList.find((e) => e.id === selectedEqId);
+  const editedId = wizard?.kind === "edit" ? selectedEqId : null;
+  const linkedElsewhere = useMemo(
+    () => summaryList.flatMap((e) => (e.id !== editedId && e.equipmentInventoryId != null ? [e.equipmentInventoryId] : [])),
+    [summaryList, editedId]
+  );
 
   // Load history when selected equipment changes
   useEffect(() => {
@@ -1131,6 +1136,7 @@ export function EquipmentPage() {
         prefill={wizard?.kind === "create" ? wizard.prefill ?? null : null}
         mySections={mySections}
         inventory={inventoryList}
+        linkedElsewhere={linkedElsewhere}
         onSaved={async (createdId) => {
           if (createdId) setSelectedEqId(createdId);
           await loadData();

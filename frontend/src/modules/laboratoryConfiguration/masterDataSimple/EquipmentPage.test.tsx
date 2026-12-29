@@ -146,6 +146,7 @@ describe("EquipmentPage", () => {
         calibrationDueDate: null,
         status: "InService",
         isCalibrationOverdue: false,
+        useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
         sectionId: 1,
         codeLocked: false
       }

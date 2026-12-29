@@ -18,6 +18,7 @@ import type { EquipmentDocumentType } from "../types/equipmentTypes";
 import { EQUIPMENT_DOCUMENT_TYPE_LABELS } from "../types/equipmentTypes";
 import { clickable } from "../../../../utils/clickable";
 import { useTranslation } from "../../../../i18n";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 
 const ALLOWED_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png", ".webp", ".tiff"];
 const MAX_SIZE_BYTES = 25 * 1024 * 1024; // 25 MB
@@ -76,6 +77,7 @@ export function UploadEquipmentDocumentDialog({ open, equipmentId, onClose, onSu
     setError(null);
     try {
       await EquipmentInventoryService.uploadDocument(equipmentId, docType, file);
+      reset();
       onSuccess();
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { message?: string } } };
@@ -85,16 +87,24 @@ export function UploadEquipmentDocumentDialog({ open, equipmentId, onClose, onSu
     }
   };
 
-  const handleClose = () => {
-    if (submitting) return;
+  const reset = () => {
     setFile(null);
     setFileError(null);
     setError(null);
     setDocType("CalibrationCertificate");
+    // The same file can be chosen again: an unchanged input raises no change event.
+    if (fileRef.current) fileRef.current.value = "";
+  };
+  const guard = useDiscardGuard(isDirty, () => {
+    reset();
     onClose();
+  });
+  const handleClose = () => {
+    if (!submitting) guard.requestClose();
   };
 
   return (
+    <>
     <FloatingDialog
       open={open}
       title={t("equipment.docDialogs.upload.title")}
@@ -181,5 +191,7 @@ export function UploadEquipmentDocumentDialog({ open, equipmentId, onClose, onSu
       </Box>
       {fileError && <FormHelperText error sx={{ mt: 0.5 }}>{fileError}</FormHelperText>}
     </FloatingDialog>
+    {guard.confirmation}
+    </>
   );
 }

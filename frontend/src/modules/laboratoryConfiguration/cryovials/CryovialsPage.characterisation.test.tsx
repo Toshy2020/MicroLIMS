@@ -192,6 +192,7 @@ describe("CryovialsPage register", () => {
         calibrationDueDate: null,
         status: "InService",
         isCalibrationOverdue: false,
+        useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
         sectionId: 1
       }
     ]);

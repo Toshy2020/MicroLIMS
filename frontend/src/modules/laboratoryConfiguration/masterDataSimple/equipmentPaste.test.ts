@@ -45,6 +45,7 @@ const INVENTORY: EquipmentItem[] = [
     calibrationDueDate: null,
     status: "InService",
     isCalibrationOverdue: false,
+    useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
     sectionId: 1
   },
   {
@@ -59,6 +60,7 @@ const INVENTORY: EquipmentItem[] = [
     calibrationDueDate: null,
     status: "InService",
     isCalibrationOverdue: false,
+    useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
     sectionId: 1
   },
   {
@@ -73,6 +75,7 @@ const INVENTORY: EquipmentItem[] = [
     calibrationDueDate: null,
     status: "InService",
     isCalibrationOverdue: false,
+    useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
     sectionId: 1
   }
 ];

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
@@ -249,5 +249,31 @@ describe("RaiseDeviationButton", () => {
     );
     expect(qualityEntryService.raiseDeviation).not.toHaveBeenCalled();
     expect(onRaised).toHaveBeenCalledWith(createdDeviation);
+  });
+
+  it("asks before closing a form something was typed in, and closes an untouched one at once", async () => {
+    seedAuth([PERMISSIONS.QUALITY_RAISE]);
+    const user = userEvent.setup();
+    render(
+      <PinnedLightTheme>
+        <AuthProvider>
+          <MemoryRouter>
+            <RaiseDeviationButton targetType="Sample" targetId={42} />
+          </MemoryRouter>
+        </AuthProvider>
+      </PinnedLightTheme>
+    );
+    const openForm = () => user.click(screen.getByRole("button", { name: /raise deviation/i }));
+    await openForm();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await openForm();
+    await user.type(await screen.findByRole("textbox", { name: /immediate action/i }), "Stopped");
+    await user.keyboard("{Escape}");
+    const ask = await screen.findByRole("alertdialog", { name: /discard/i });
+    expect(screen.getByDisplayValue("Stopped")).toBeTruthy();
+    await user.click(within(ask).getByRole("button", { name: /discard/i }));
+    await waitFor(() => expect(screen.queryByDisplayValue("Stopped")).toBeNull());
   });
 });

@@ -15,11 +15,12 @@ export interface AffectedItem {
 
 const EXTENDED_TYPES = [14, 15, 16, 17, 18, 19] as const satisfies readonly ChangeControlSearchTargetId[];
 
-const SEARCHABLE: { targetType: QualityLinkTargetType; typeId?: ChangeControlSearchTargetId }[] = [
+// searchType is the global search's entity type where it differs from the link type.
+const SEARCHABLE: { targetType: QualityLinkTargetType; searchType?: string; typeId?: ChangeControlSearchTargetId }[] = [
   { targetType: "Item" },
   { targetType: "Specification" },
   { targetType: "TestDefinition" },
-  { targetType: "Equipment" },
+  { targetType: "Equipment", searchType: "ConfiguredEquipment", typeId: 4 },
   { targetType: "DocumentMaster" },
   ...EXTENDED_TYPES.map((typeId) => ({ targetType: CHANGE_CONTROL_SEARCH_TARGETS[typeId], typeId }))
 ];
@@ -92,7 +93,7 @@ export function AffectedPicker({ onAdd, disabled = false }: AffectedPickerProps)
           <RecordPicker
             label={t("steps.changeControl.affected.search")}
             key={target.targetType}
-            entityTypes={[target.targetType]}
+            entityTypes={[target.searchType ?? target.targetType]}
             search={search}
             disabled={disabled}
             onPick={(hit) => onAdd({ targetType: target.targetType, targetId: hit.id, newRecordCode: null, label: hit.title })}

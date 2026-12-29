@@ -95,7 +95,7 @@ const saved: EquipmentResponse = {
 function renderWizard(props: Partial<EquipmentWizardProps> = {}, connection?: FakeLiveConnection) {
   const onSaved = vi.fn();
   const onClose = vi.fn();
-  const wizard = <EquipmentWizard open mySections={[micro]} inventory={[asset]} onSaved={onSaved} onClose={onClose} {...props} />;
+  const wizard = <EquipmentWizard open mySections={[micro]} inventory={[asset]} dataSystemRequiredTypes={["Hplc", "IcpOes"]} onSaved={onSaved} onClose={onClose} {...props} />;
   render(
     <PinnedLightTheme>
       <AuthProvider>

@@ -60,7 +60,7 @@ export const APP_ROUTES = {
   MATERIAL_MASTER: "/laboratory-configuration/master-testing-materials?tab=reagents",
   SOLUTION_MASTER: "/laboratory-configuration/solution-master",
   HPLC_METHODS: "/laboratory-configuration/hplc-methods",
-  FP_INSTRUMENTS: "/laboratory-configuration/fp-instruments",
+  FP_INSTRUMENTS: "/laboratory-configuration/equipment?lab=FP",
   LABEL_FORMATS: "/laboratory-configuration/label-formats",
   WORKING_HOURS: "/laboratory-configuration/working-hours",
   ESCALATION_RULES: "/laboratory-configuration/escalation-rules",

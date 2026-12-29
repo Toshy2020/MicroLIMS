@@ -51,6 +51,10 @@ public class EquipmentMasterDataController : ControllerBase
     public async Task<IActionResult> GetConfiguredSummary() =>
         Ok(ApiResponse<object>.Ok(await _configService.GetConfiguredEquipmentSummaryAsync(CurrentUserId, Ct)));
 
+    [HttpGet("equipment/rules")]
+    public IActionResult GetEquipmentRules() =>
+        Ok(ApiResponse<object>.Ok(new { dataSystemRequiredTypes = EquipmentRules.DataSystemRequiredTypes }));
+
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpPost("equipment/link-inventory/{inventoryId:int}")]
     public async Task<IActionResult> LinkInventory(int inventoryId)

@@ -10,7 +10,6 @@ import type { ConfiguredEquipmentSummary, CreateEquipmentRequest, EquipmentType 
 export const MAX_EQUIPMENT_BATCH_ROWS = 200;
 
 const defaultT = (): TFunction => i18n.getFixedT("en", "masterData");
-const TYPES_REQUIRING_CDS = new Set(["Hplc", "IcpOes"]);
 
 const fold = (value: string) => value.trim().toLowerCase();
 
@@ -42,7 +41,8 @@ export interface PendingEquipment {
  */
 export function resolveEquipmentType(
   raw: string,
-  t: TFunction = defaultT()
+  t: TFunction = defaultT(),
+  dataSystemRequiredTypes: readonly string[] = []
 ): { option: EquipmentTypeOption | null; error: string | null } {
   const trimmed = raw.trim();
   if (!trimmed) {
@@ -63,7 +63,7 @@ export function resolveEquipmentType(
   );
   if (fpMatch) {
     const label = t(`equipmentTypes.${fpMatch.value}`, { defaultValue: fpMatch.label });
-    if (TYPES_REQUIRING_CDS.has(fpMatch.value)) {
+    if (dataSystemRequiredTypes.includes(fpMatch.value)) {
       return {
         option: null,
         error: t("equipmentPaste.errors.typeNotSupportedCds", { label })
@@ -217,11 +217,13 @@ export function buildEquipmentPastePlan({
   existingEquipment,
   mySections,
   inventoryList,
+  dataSystemRequiredTypes = [],
   t = defaultT()
 }: {
   existingEquipment: Pick<ConfiguredEquipmentSummary, "code">[];
   mySections: LaboratorySection[];
   inventoryList: EquipmentItem[];
+  dataSystemRequiredTypes?: readonly string[];
   t?: TFunction;
 }): PastePlan {
   const existingCodes = new Set(existingEquipment.map((e) => e.code.trim()).filter(Boolean));
@@ -247,8 +249,8 @@ export function buildEquipmentPastePlan({
     {
       key: "type",
       label: t("equipmentPaste.columns.type"),
-      check: (v) => resolveEquipmentType(v, t).error,
-      normalize: (v) => resolveEquipmentType(v, t).option?.label ?? v.trim()
+      check: (v) => resolveEquipmentType(v, t, dataSystemRequiredTypes).error,
+      normalize: (v) => resolveEquipmentType(v, t, dataSystemRequiredTypes).option?.label ?? v.trim()
     },
     {
       key: "vendor",
@@ -333,10 +335,11 @@ export function toPendingEquipmentRows(
   accepted: PasteAcceptedRow[],
   mySections: LaboratorySection[],
   inventoryList: EquipmentItem[],
-  t: TFunction = defaultT()
+  t: TFunction = defaultT(),
+  dataSystemRequiredTypes: readonly string[] = []
 ): PendingEquipment[] {
   return accepted.map((row) => {
-    const typeRes = resolveEquipmentType(row.values.type ?? "", t);
+    const typeRes = resolveEquipmentType(row.values.type ?? "", t, dataSystemRequiredTypes);
     const sectionRes = resolveLaboratorySection(row.values.section ?? "", mySections, t);
     const assetRes = resolveInventoryAsset(row.values.equipmentInventory ?? "", inventoryList, t);
     const tempRes = parseOptionalTemperature(row.values.setPointTemperature ?? "", t);

@@ -22,7 +22,7 @@ public class WaterConfigCrudTests
         var scope = new StubSectionScope(_ => null);
         return new MasterDataControllers(
             db,
-            new MicroLIMS.Application.Services.EquipmentConfigurationService(db),
+            new MicroLIMS.Application.Services.EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock()),
             TestServiceFactory.MediaProduct(db),
             TestServiceFactory.MediaIncubationCondition(db),
             scope,

@@ -69,7 +69,8 @@ How to run each row: paste the address (host and port of the test system, then t
 | 27 | `/laboratory-configuration/receiving-configuration` | `MasterData.Manage` | Redirect to `/dashboard` | | |
 | 28 | `/laboratory-configuration/cause-of-testing` | `MasterData.Manage` (redirects, then guarded) | Ends on `/dashboard` | | |
 | 29 | `/laboratory-configuration/equipment` | `MasterData.Manage` | Redirect to `/dashboard` | | |
-| 30 | `/laboratory-configuration/fp-instruments` | `MasterData.Manage` | Redirect to `/dashboard` | | |
+| 29a | `/laboratory-configuration/equipment/1` | `MasterData.Manage` | Redirect to `/dashboard` | | |
+| 30 | `/laboratory-configuration/fp-instruments` | `MasterData.Manage` (redirects to `/laboratory-configuration/equipment?lab=FP`, then guarded) | Ends on `/dashboard` | | |
 | 31 | `/laboratory-configuration/columns` | `Equipment.Manage` | Redirect to `/dashboard` | | |
 | 32 | `/laboratory-configuration/solution-master` | `MasterData.Manage` | Redirect to `/dashboard` | | |
 | 33 | `/laboratory-configuration/hplc-methods` | `MasterData.Manage` | Redirect to `/dashboard` | | |

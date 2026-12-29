@@ -145,16 +145,13 @@ public class EquipmentMasterDataService
                 MessageCodes.EquipmentConfigVendorTooLong,
                 "Vendor cannot exceed 100 characters.");
 
-        if (request.Type == EquipmentType.Hplc)
+        if (EquipmentRules.RequiresDataSystem(request.Type))
         {
-            if (!request.CdsSoftware.HasValue)
+            if (!request.CdsSoftware.HasValue && request.Type == EquipmentType.Hplc)
                 throw new BusinessRuleException(
                     MessageCodes.EquipmentConfigCdsSoftwareHplcRequired,
                     "CDS Software is required for HPLC equipment.");
-        }
-        else if (request.Type == EquipmentType.IcpOes)
-        {
-            if (!request.CdsSoftware.HasValue)
+            if (!request.CdsSoftware.HasValue && request.Type == EquipmentType.IcpOes)
                 throw new BusinessRuleException(
                     MessageCodes.EquipmentConfigCdsSoftwareIcpOesRequired,
                     "CDS Software is required for ICP-OES equipment.");
@@ -300,16 +297,13 @@ public class EquipmentMasterDataService
                 MessageCodes.EquipmentConfigVendorTooLong,
                 "Vendor cannot exceed 100 characters.");
 
-        if (request.Type == EquipmentType.Hplc)
+        if (EquipmentRules.RequiresDataSystem(request.Type))
         {
-            if (!request.CdsSoftware.HasValue)
+            if (!request.CdsSoftware.HasValue && request.Type == EquipmentType.Hplc)
                 throw new BusinessRuleException(
                     MessageCodes.EquipmentConfigCdsSoftwareHplcRequired,
                     "CDS Software is required for HPLC equipment.");
-        }
-        else if (request.Type == EquipmentType.IcpOes)
-        {
-            if (!request.CdsSoftware.HasValue)
+            if (!request.CdsSoftware.HasValue && request.Type == EquipmentType.IcpOes)
                 throw new BusinessRuleException(
                     MessageCodes.EquipmentConfigCdsSoftwareIcpOesRequired,
                     "CDS Software is required for ICP-OES equipment.");

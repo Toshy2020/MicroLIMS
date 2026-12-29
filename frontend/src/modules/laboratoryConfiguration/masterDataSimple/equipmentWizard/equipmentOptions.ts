@@ -28,7 +28,6 @@ export const SET_POINT_TYPES: readonly string[] = ["Incubator", "WaterBath"];
 // Connection settings are a general, optional field that the old dialog offered for every type and
 // nothing on the server interprets per type, so every type keeps it (no configuration option is removed).
 export const CONNECTION_TYPES: readonly string[] = EQUIPMENT_TYPES.map((t) => t.value);
-export const CDS_TYPES: readonly string[] = ["Hplc"];
 
 export const equipmentTypeLabel = (type: string): string =>
   EQUIPMENT_TYPES.find((t) => t.value === type)?.label ?? type;

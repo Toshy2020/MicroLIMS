@@ -40,7 +40,7 @@ public class TestMasterStepMediaConditionTests
 
         var controllers = new MasterDataControllers(
             db,
-            new EquipmentConfigurationService(db),
+            new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock()),
             TestServiceFactory.MediaProduct(db),
             TestServiceFactory.MediaIncubationCondition(db),
             new UserSectionScopeService(db),

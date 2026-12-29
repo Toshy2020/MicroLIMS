@@ -36,6 +36,10 @@ export interface EquipmentWizardProps {
   inventory: EquipmentItem[];
   // Register rows already linked to another configured item.
   linkedElsewhere?: number[];
+  // Server-supplied types requiring a data system.
+  dataSystemRequiredTypes?: readonly string[];
+  onDirtyChange?: (dirty: boolean) => void;
+  onExited?: () => void;
   onSaved: (createdId: number | null) => void | Promise<void>;
   onClose: () => void;
 }
@@ -76,7 +80,15 @@ export function copyFromEquipment(
  * adding, copying ("New from existing") and editing equipment.
  */
 export function EquipmentWizard(props: EquipmentWizardProps) {
-  if (!props.open) return null;
+  const { open, onExited } = props;
+  // The wizard is removed as soon as it closes, so its window never reports the end of its closing.
+  // This runs after the window has given the focus back.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) onExited?.();
+    wasOpen.current = open;
+  }, [open, onExited]);
+  if (!open) return null;
   return <OpenEquipmentWizard {...props} />;
 }
 
@@ -88,14 +100,16 @@ function OpenEquipmentWizard({
   mySections,
   inventory,
   linkedElsewhere,
+  dataSystemRequiredTypes,
+  onDirtyChange,
   onSaved,
   onClose
 }: EquipmentWizardProps) {
   const { t } = useTranslation("masterData");
   const isEditing = editing !== null;
   const ctx = useMemo<EquipmentModelContext>(
-    () => ({ isEditing, sectionCount: mySections.length }),
-    [isEditing, mySections.length]
+    () => ({ isEditing, sectionCount: mySections.length, dataSystemRequiredTypes }),
+    [isEditing, mySections.length, dataSystemRequiredTypes]
   );
   const lookup = useMemo<EquipmentWizardLookup>(
     () => ({
@@ -213,6 +227,7 @@ function OpenEquipmentWizard({
       draftFields={[...EQUIPMENT_DRAFT_FIELDS]}
       usage={usageFn}
       reasonRequired={(u) => (u?.openWorkCount ?? 0) > 0}
+      onDirtyChange={onDirtyChange}
       onSave={handleSave}
       onClose={onClose}
     />

@@ -23,6 +23,8 @@ interface FormDialogProps {
   initialFocusRef?: RefObject<HTMLElement | null>;
   // Destructive/irreversible forms auto-focus Cancel and suppress implicit Enter submit.
   destructive?: boolean;
+  // Runs after the dialog exit transition completes.
+  onExited?: () => void;
 }
 
 function findFirstEmptyRequired(form: HTMLElement): HTMLElement | null {
@@ -72,7 +74,8 @@ export function FormDialog({
   submitDisabled,
   initialFocus = "firstEmptyRequired",
   initialFocusRef,
-  destructive = false
+  destructive = false,
+  onExited
 }: FormDialogProps) {
   const { t } = useTranslation();
   const formId = useId();
@@ -138,6 +141,7 @@ export function FormDialog({
       maxWidth={maxWidth}
       busy={submitting}
       initialFocusRef={initialFocusRef}
+      onExited={onExited}
       onEntered={
         destructive
           ? () => {

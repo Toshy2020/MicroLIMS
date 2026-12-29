@@ -24,6 +24,9 @@ export interface ReasonDialogProps {
   placeholder?: string;
   disabled?: boolean;
   maxLength?: number;
+  hideConfirm?: boolean;
+  closeLabel?: string;
+  onExited?: () => void;
   children?: React.ReactNode;
 }
 
@@ -43,6 +46,9 @@ export function ReasonDialog({
   placeholder,
   disabled,
   maxLength = 500,
+  hideConfirm = false,
+  closeLabel,
+  onExited,
   children
 }: ReasonDialogProps) {
   const { t } = useTranslation("masterData");
@@ -60,21 +66,24 @@ export function ReasonDialog({
       onClose={() => {
         if (!loading) onClose();
       }}
+      onExited={onExited}
       maxWidth="sm"
       actions={
         <>
-          <Button onClick={onClose} disabled={loading}>
-            {t("common.cancel")}
+          <Button onClick={onClose} disabled={loading} sx={{ textTransform: "none", minHeight: { xs: 44, sm: undefined } }}>
+            {closeLabel ?? t("common.cancel")}
           </Button>
-          <Button
-            variant="contained"
-            color={confirmColor}
-            onClick={onConfirm}
-            disabled={isConfirmDisabled}
-            sx={{ textTransform: "none", fontWeight: 600 }}
-          >
-            {loading ? resolvedLoadingText : resolvedConfirmText}
-          </Button>
+          {!hideConfirm && (
+            <Button
+              variant="contained"
+              color={confirmColor}
+              onClick={onConfirm}
+              disabled={isConfirmDisabled}
+              sx={{ textTransform: "none", fontWeight: 600, minHeight: { xs: 44, sm: undefined } }}
+            >
+              {loading ? resolvedLoadingText : resolvedConfirmText}
+            </Button>
+          )}
         </>
       }
     >

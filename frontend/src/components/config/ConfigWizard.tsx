@@ -91,6 +91,9 @@ export function ConfigWizard<M extends object>(props: ConfigWizardProps<M>) {
     onDirtyChange?.(open && wizard.isDirty);
   }, [open, wizard.isDirty, onDirtyChange]);
 
+  // A caller that removes the wizard when it closes must not stay marked as having unsaved changes.
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
   useEffect(() => {
     if (wizard.focusRequest.seq === 0) return;
     focusFieldInContainer(bodyRef.current, wizard.focusRequest.field);

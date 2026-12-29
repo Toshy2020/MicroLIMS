@@ -62,7 +62,7 @@ const BiologicalWasteDestructionPage = lazy(() => import("../modules/laboratoryC
 const CryovialsPage = lazy(() => import("../modules/laboratoryConfiguration/cryovials/CryovialsPage").then((m) => ({ default: m.CryovialsPage })));
 const ReceivingConfigurationPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/ReceivingConfigurationPage").then((m) => ({ default: m.ReceivingConfigurationPage })));
 const EquipmentPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/EquipmentPage").then((m) => ({ default: m.EquipmentPage })));
-const FpInstrumentsPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/FpInstrumentsPage").then((m) => ({ default: m.FpInstrumentsPage })));
+const EquipmentSettingsRecordPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/equipment/EquipmentRecordPage").then((m) => ({ default: m.EquipmentRecordPage })));
 const ChromatographyColumnsPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/ChromatographyColumnsPage").then((m) => ({ default: m.ChromatographyColumnsPage })));
 const SolutionMasterPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/SolutionMasterPage").then((m) => ({ default: m.SolutionMasterPage })));
 const HplcMethodsPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/HplcMethodsPage").then((m) => ({ default: m.HplcMethodsPage })));
@@ -175,6 +175,13 @@ const HelpPage = lazy(() => import("../modules/help/HelpPage").then((m) => ({ de
 function LegacyRedirect({ to }: { to: string }) {
   const location = useLocation();
   return <Navigate to={`${to}${location.search}`} replace />;
+}
+
+export function LegacyFpInstrumentsRedirect() {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  if (!params.has("lab")) params.set("lab", "FP");
+  return <Navigate to={`/laboratory-configuration/equipment?${params.toString()}`} replace />;
 }
 
 export function AppRoutes() {
@@ -434,7 +441,8 @@ export function AppRoutes() {
               <Route path="/laboratory-configuration/receiving-configuration" element={<ReceivingConfigurationPage />} />
               <Route path="/laboratory-configuration/cause-of-testing" element={<LegacyRedirect to="/laboratory-configuration/receiving-configuration" />} />
               <Route path="/laboratory-configuration/equipment" element={<EquipmentPage />} />
-              <Route path="/laboratory-configuration/fp-instruments" element={<FpInstrumentsPage />} />
+              <Route path="/laboratory-configuration/equipment/:id" element={<EquipmentSettingsRecordPage />} />
+              <Route path="/laboratory-configuration/fp-instruments" element={<LegacyFpInstrumentsRedirect />} />
               <Route path="/laboratory-configuration/material-master" element={<Navigate to="/laboratory-configuration/master-testing-materials?tab=reagents" replace />} />
               <Route path="/laboratory-configuration/solution-master" element={<SolutionMasterPage />} />
               <Route path="/laboratory-configuration/hplc-methods" element={<HplcMethodsPage />} />

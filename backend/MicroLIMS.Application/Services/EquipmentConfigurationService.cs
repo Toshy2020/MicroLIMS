@@ -74,6 +74,29 @@ public record AutoclaveProgramHistoryDto(
     string ChangedByName,
     DateTime ChangedAt);
 
+public enum EquipmentSetupState
+{
+    Ready,
+    NeedsSetup
+}
+
+public enum EquipmentSetupMissing
+{
+    SetPoint,
+    ActiveProgram,
+    DataSystem
+}
+
+public enum EquipmentReadiness
+{
+    OutOfService,
+    CalibrationOverdue,
+    NeedsSetup,
+    Ready,
+    NotLinked,
+    Retired
+}
+
 public record EquipmentConfigurationSummaryDto(
     int Id,
     string Name,
@@ -88,7 +111,23 @@ public record EquipmentConfigurationSummaryDto(
     int ConfiguredProgramCount,
     string? SerialNumber = null,
     string? ManufacturerName = null,
-    int? SectionId = null)
+    int? SectionId = null,
+    string? Vendor = null,
+    CdsSoftware? CdsSoftware = null,
+    string? ConnectionSettings = null,
+    string? SectionCode = null,
+    string? SectionName = null,
+    string? FirmwareVersion = null,
+    int ActiveProgramCount = 0,
+    EquipmentSetupState SetupState = EquipmentSetupState.Ready,
+    EquipmentSetupMissing? SetupMissing = null,
+    EquipmentReadiness Readiness = EquipmentReadiness.Ready,
+    EquipmentUseStatus? RegisterUseStatus = null,
+    bool IsLinkedToRegister = false,
+    bool RegisterLaboratoryMissing = false,
+    int? CalibrationOverdueDays = null,
+    bool RequiresDataSystem = false,
+    bool IsAutoOutOfService = false)
 {
     // The equipment's row version, sent back as If-Match with an edit.
     public uint Version { get; init; }
@@ -101,15 +140,19 @@ public class EquipmentConfigurationService
     private readonly IMicroLimsDbContext _db;
     private readonly IUserSectionScopeService _scope;
     private readonly TimeProvider _time;
+    private readonly ILabClock _labClock;
 
     public EquipmentConfigurationService(
         IMicroLimsDbContext db,
+        ILabClock labClock,
         TimeProvider? timeProvider = null,
         IUserSectionScopeService? scope = null)
     {
+        ArgumentNullException.ThrowIfNull(labClock);
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
         _scope = scope ?? new UserSectionScopeService(db);
+        _labClock = labClock;
     }
 
     private static string RequireReason(string? value, bool forSetPoint, string requiredMessage)
@@ -130,12 +173,35 @@ public class EquipmentConfigurationService
 
     public async Task<List<EquipmentConfigurationSummaryDto>> GetConfiguredEquipmentSummaryAsync(int userId, CancellationToken ct = default)
     {
+        var labToday = _labClock.LabToday;
         var readable = await _scope.GetReadableSectionIdsAsync(userId, ct);
         var masterQuery = _db.Equipment.AsNoTracking();
         if (readable is not null)
             masterQuery = masterQuery.Where(e => readable.Contains(e.SectionId));
 
-        var masterEquipment = await masterQuery.OrderBy(e => e.Type).ThenBy(e => e.Code).ToListAsync(ct);
+        var masterEquipment = await masterQuery
+            .OrderBy(e => e.Type)
+            .ThenBy(e => e.Code)
+            .Select(e => new
+            {
+                e.Id,
+                e.Version,
+                e.Name,
+                e.Code,
+                e.Type,
+                e.Location,
+                e.SetPointTemperature,
+                e.CalibrationDueDate,
+                e.EquipmentInventoryId,
+                e.Vendor,
+                e.CdsSoftware,
+                e.ConnectionSettings,
+                e.SectionId,
+                SectionCode = e.Section != null ? e.Section.Code : null,
+                SectionName = e.Section != null ? e.Section.Name : null
+            })
+            .ToListAsync(ct);
+
         var masterIds = masterEquipment.Select(e => e.Id).ToList();
         var linkedInventoryIds = masterEquipment
             .Where(e => e.EquipmentInventoryId.HasValue)
@@ -149,29 +215,100 @@ public class EquipmentConfigurationService
 
         // Load inventory facts for the already-scoped master items only, without dropping
         // a matching register row just because its SectionId is null or differs.
-        var inventoryEquipment = masterEquipment.Count == 0
-            ? new List<EquipmentInventory>()
+        var inventoryRows = masterEquipment.Count == 0
+            ? []
             : await _db.EquipmentInventories.AsNoTracking()
                 .Where(i => linkedInventoryIds.Contains(i.Id) || masterCodes.Contains(i.Code.ToLower()))
+                .Select(i => new
+                {
+                    i.Id,
+                    i.Code,
+                    i.Status,
+                    i.Location,
+                    i.CalibrationDueDate,
+                    i.SerialNumber,
+                    i.ManufacturerName,
+                    i.FirmwareVersion,
+                    i.SectionId,
+                    i.AutoOutOfServiceSince
+                })
                 .ToListAsync(ct);
 
         var programCounts = masterIds.Count == 0
-            ? new Dictionary<int, int>()
+            ? []
             : await _db.AutoclavePrograms.AsNoTracking()
                 .Where(p => masterIds.Contains(p.EquipmentId))
                 .GroupBy(p => p.EquipmentId)
-                .Select(g => new { EquipmentId = g.Key, Count = g.Count() })
-                .ToDictionaryAsync(x => x.EquipmentId, x => x.Count, ct);
+                .Select(g => new
+                {
+                    EquipmentId = g.Key,
+                    TotalCount = g.Count(),
+                    ActiveCount = g.Count(p => p.IsActive)
+                })
+                .ToDictionaryAsync(x => x.EquipmentId, x => (x.TotalCount, x.ActiveCount), ct);
 
-        var result = new List<EquipmentConfigurationSummaryDto>();
+        var result = new List<EquipmentConfigurationSummaryDto>(masterEquipment.Count);
 
         foreach (var eq in masterEquipment)
         {
             var inv = (eq.EquipmentInventoryId.HasValue
-                ? inventoryEquipment.FirstOrDefault(i => i.Id == eq.EquipmentInventoryId.Value)
+                ? inventoryRows.FirstOrDefault(i => i.Id == eq.EquipmentInventoryId.Value)
                 : null)
-                ?? inventoryEquipment.FirstOrDefault(i => string.Equals(i.Code, eq.Code, StringComparison.OrdinalIgnoreCase));
-            int pCount = programCounts.GetValueOrDefault(eq.Id, 0);
+                ?? inventoryRows.FirstOrDefault(i => string.Equals(i.Code, eq.Code, StringComparison.OrdinalIgnoreCase));
+
+            var (pCount, activePCount) = programCounts.GetValueOrDefault(eq.Id, (0, 0));
+            var requiresDataSystem = EquipmentRules.RequiresDataSystem(eq.Type);
+
+            EquipmentSetupMissing? setupMissing =
+                eq.Type == EquipmentType.Incubator && !eq.SetPointTemperature.HasValue
+                    ? EquipmentSetupMissing.SetPoint
+                    : eq.Type == EquipmentType.Autoclave && activePCount == 0
+                        ? EquipmentSetupMissing.ActiveProgram
+                        : requiresDataSystem && !eq.CdsSoftware.HasValue
+                            ? EquipmentSetupMissing.DataSystem
+                            : null;
+            var setupState = setupMissing.HasValue
+                ? EquipmentSetupState.NeedsSetup
+                : EquipmentSetupState.Ready;
+
+            var isLinked = inv is not null;
+            var registerLabMissing = inv is not null && !inv.SectionId.HasValue;
+            var isAutoOutOfService = inv is not null
+                && inv.Status == EquipmentOperationalStatus.OutOfService
+                && inv.AutoOutOfServiceSince.HasValue;
+
+            EquipmentUseStatus? registerUseStatus = null;
+            int? calibrationOverdueDays = null;
+            if (inv is not null)
+            {
+                // Reuse the register entity's single status & overdue rules.
+                var registerSnapshot = new EquipmentInventory
+                {
+                    Id = inv.Id,
+                    Status = inv.Status,
+                    CalibrationDueDate = inv.CalibrationDueDate,
+                    AutoOutOfServiceSince = inv.AutoOutOfServiceSince
+                };
+                registerUseStatus = registerSnapshot.UseStatusOn(labToday);
+                if (registerSnapshot.IsCalibrationOverdueOn(labToday) && inv.CalibrationDueDate.HasValue)
+                {
+                    calibrationOverdueDays = labToday.DayNumber - DateOnly.FromDateTime(inv.CalibrationDueDate.Value).DayNumber;
+                }
+            }
+
+            // Order: OutOfService (by hand), Retired, CalibrationOverdue (incl. automatic out of service),
+            // NeedsSetup, NotLinked / missing register laboratory, Ready.
+            EquipmentReadiness readiness = registerUseStatus switch
+            {
+                EquipmentUseStatus.OutOfService => EquipmentReadiness.OutOfService,
+                EquipmentUseStatus.Retired => EquipmentReadiness.Retired,
+                EquipmentUseStatus.CalibrationOverdue => EquipmentReadiness.CalibrationOverdue,
+                _ => setupState == EquipmentSetupState.NeedsSetup
+                    ? EquipmentReadiness.NeedsSetup
+                    : !isLinked || registerLabMissing
+                        ? EquipmentReadiness.NotLinked
+                        : EquipmentReadiness.Ready
+            };
 
             result.Add(new EquipmentConfigurationSummaryDto(
                 eq.Id,
@@ -180,14 +317,30 @@ public class EquipmentConfigurationService
                 eq.Type,
                 eq.Location ?? inv?.Location,
                 eq.SetPointTemperature,
-                eq.CalibrationDueDate ?? inv?.CalibrationDueDate,
+                inv is not null ? inv.CalibrationDueDate : eq.CalibrationDueDate,
                 inv?.Id,
                 inv?.Status.ToString() ?? "InService",
                 inv?.Location ?? eq.Location,
                 pCount,
                 inv?.SerialNumber,
                 inv?.ManufacturerName,
-                eq.SectionId
+                eq.SectionId,
+                eq.Vendor,
+                eq.CdsSoftware,
+                eq.ConnectionSettings,
+                eq.SectionCode,
+                eq.SectionName,
+                inv?.FirmwareVersion,
+                activePCount,
+                setupState,
+                setupMissing,
+                readiness,
+                registerUseStatus,
+                isLinked,
+                registerLabMissing,
+                calibrationOverdueDays,
+                requiresDataSystem,
+                isAutoOutOfService
             ) { Version = eq.Version });
         }
 

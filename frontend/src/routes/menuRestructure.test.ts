@@ -110,10 +110,19 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
         physchemAreas: scenario.physchemAreas
       });
       // Columns now requires Equipment.Manage (matching the server write endpoints).
+      // Physicochemical Instruments (/laboratory-configuration/fp-instruments) merged into Equipment settings.
       const movedFromMasterData = !rolePermissions.includes(PERMISSIONS.EQUIPMENT_MANAGE)
         ? new Set(["/laboratory-configuration/columns"])
         : new Set<string>();
-      const oldBase = new Set(frozen.paths.map(stripQuery).filter((p) => !DETACHED_LANDING_PAGES.has(p) && !movedFromMasterData.has(p)));
+      const mergedPaths: Record<string, string> = {
+        "/laboratory-configuration/fp-instruments": "/laboratory-configuration/equipment"
+      };
+      const oldBase = new Set(
+        frozen.paths
+          .map(stripQuery)
+          .filter((p) => !DETACHED_LANDING_PAGES.has(p) && !movedFromMasterData.has(p))
+          .map((p) => mergedPaths[p] ?? p)
+      );
       const newBase = collectBasePaths(next);
       const missing = [...oldBase].filter((p) => !newBase.has(p));
       expect(missing, `Missing pages for base role case ${key}`).toEqual([]);
@@ -138,8 +147,14 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
           : frozen.permission === PERMISSIONS.MASTER_DATA_MANAGE
             ? new Set(["/laboratory-configuration/columns"])
             : new Set<string>();
+      const mergedPaths: Record<string, string> = {
+        "/laboratory-configuration/fp-instruments": "/laboratory-configuration/equipment"
+      };
       const oldBase = new Set(
-        frozen.paths.map(stripQuery).filter((p) => !DETACHED_LANDING_PAGES.has(p) && !refusedByRoute.has(p))
+        frozen.paths
+          .map(stripQuery)
+          .filter((p) => !DETACHED_LANDING_PAGES.has(p) && !refusedByRoute.has(p))
+          .map((p) => mergedPaths[p] ?? p)
       );
       const newBase = collectBasePaths(next);
       const missing = [...oldBase].filter((p) => !newBase.has(p));
@@ -179,7 +194,12 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
       const added = [...newLabConfig].filter((p) => !oldAll.has(p));
       // Organisms (/laboratory-configuration/organisms) is explicitly requested in the brief under
       // Master Data with route guard MasterData.Manage (which SystemAdministrator holds).
-      expect(added.filter((p) => p !== "/laboratory-configuration/organisms"), `Unexpected new LAB CONFIG entries for SA (${scenario.name})`).toEqual([]);
+      // Physicochemical Instruments merged into Equipment settings (/laboratory-configuration/equipment).
+      const expectedMerged =
+        oldAll.has("/laboratory-configuration/fp-instruments")
+          ? new Set(["/laboratory-configuration/organisms", "/laboratory-configuration/equipment"])
+          : new Set(["/laboratory-configuration/organisms"]);
+      expect(added.filter((p) => !expectedMerged.has(p)), `Unexpected new LAB CONFIG entries for SA (${scenario.name})`).toEqual([]);
     }
   });
 
@@ -379,7 +399,8 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
       Workspace: "Microbiology Workspace",
       Dashboard: "Document Control Dashboard",
       "Audit Trail": "Document Audit Trail",
-      Configuration: "Document Control Configuration"
+      Configuration: "Document Control Configuration",
+      Equipment: "Equipment settings"
     };
     const frozenSections: FrozenItem[] = [];
     for (const g of legacyFixture.fullSectionHead) {
@@ -396,10 +417,11 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
     expect(currentSections.map((s) => s.path).sort()).toEqual(frozenSections.map((s) => s.path).sort());
     for (const frozen of frozenSections) {
       const curr = currentSections.find((s) => s.path === frozen.path)!;
-      const expectedChildren = (frozen.children ?? []).map((c) => ({
-        path: c.path,
-        label: approvedRenames[c.label] ?? c.label
-      }));
+      const expectedChildren = (frozen.children ?? []).map((c) =>
+        c.path === "/laboratory-configuration/fp-instruments"
+          ? { path: "/laboratory-configuration/equipment", label: "Equipment settings" }
+          : { path: c.path, label: approvedRenames[c.label] ?? c.label }
+      );
       const actualChildren = (curr.children ?? []).map((c) => ({
         path: c.path,
         label: c.label
@@ -484,7 +506,8 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
       "/inventory/equipment?lab=MICRO": "/inventory/equipment",
       "/inventory/equipment?lab=FP": "/inventory/equipment",
       "/preparation?lab=MICRO": "/preparation",
-      "/laboratory-configuration/solution-master?lab=MICRO": "/laboratory-configuration/solution-master"
+      "/laboratory-configuration/solution-master?lab=MICRO": "/laboratory-configuration/solution-master",
+      "/laboratory-configuration/fp-instruments": "/laboratory-configuration/equipment"
     };
     const collectExactPaths = (groups: MenuGroup[]) => new Set(collectItems(groups).map((i) => i.path).filter((p): p is string => Boolean(p)));
 

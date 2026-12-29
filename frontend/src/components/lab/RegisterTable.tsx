@@ -50,7 +50,7 @@ function RegisterTableInner<T>(props: RegisterTableProps<T>) {
   const { pageSize = 25, dense = true, defaultSort, rowTone, tableKey, tableState, toolbar } = props;
   const { selection, isSelectable, bulkActions, totalMatching, loadAllMatching } = props;
   const { renderExpanded, expandedIds, onToggleExpand, isExpandable, expandLabel } = props;
-  const { renderPhoneDetails, scrollableRegionLabel, rowSx, selectionLabels, pageSelectionIds } = props;
+  const { renderPhoneDetails, renderPhoneCard, scrollableRegionLabel, rowSx, selectionLabels, pageSelectionIds } = props;
   const { exportLabel, serverPaged, leadingCell, trailingCell, alwaysSelectable, label } = props;
 
   const theme = useTheme();
@@ -183,6 +183,7 @@ function RegisterTableInner<T>(props: RegisterTableProps<T>) {
           onSetSort={setSort}
           isSelectable={isSelectable}
           renderPhoneDetails={renderPhoneDetails}
+          renderPhoneCard={renderPhoneCard}
           phoneSortContainer={props.phoneSortContainer}
         />
       ) : (

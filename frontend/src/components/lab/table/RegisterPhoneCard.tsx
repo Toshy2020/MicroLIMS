@@ -26,6 +26,7 @@ export interface RegisterPhoneCardProps<T> {
   leadingCell?: { label: string; render(row: T): ReactNode };
   trailingCell?: { label: string; render(row: T): ReactNode };
   renderPhoneDetails?: (row: T) => ReactNode;
+  renderPhoneCard?: (row: T, menuButton: ReactNode) => ReactNode;
   onOpenMenu: OpenRowMenuHandler<T>;
 }
 
@@ -45,6 +46,7 @@ export function RegisterPhoneCard<T>({
   leadingCell,
   trailingCell,
   renderPhoneDetails,
+  renderPhoneCard,
   onOpenMenu,
 }: RegisterPhoneCardProps<T>) {
   const theme = useTheme();
@@ -52,6 +54,55 @@ export function RegisterPhoneCard<T>({
   const tone = rowTone?.(row);
   const toneTokens = tone ? theme.custom.status[tone] : undefined;
   const actions = rowActions ? rowActions(row) : [];
+  const menuButton =
+    actions.length > 0 ? (
+      <IconButton
+        size="small"
+        aria-label={t("table.rowActions", { id: rowActionsLabel ? rowActionsLabel(row) : rowId })}
+        onClick={(e) => onOpenMenu(e, row)}
+        sx={{ mt: -0.5, marginInlineEnd: -0.5, minWidth: 44, minHeight: 44 }}
+      >
+        <MoreVertIcon fontSize="small" />
+      </IconButton>
+    ) : null;
+
+  const listItemSx = {
+    p: 1.5,
+    borderBottom: "1px solid",
+    borderColor: "divider",
+    "&:last-of-type": { borderBottom: 0 },
+    cursor: onRowClick ? "pointer" : undefined,
+    bgcolor: toneTokens?.bg,
+    borderInlineStart: toneTokens ? `3px solid ${toneTokens.border}` : undefined,
+    "&:focus-visible": {
+      outline: "2px solid",
+      outlineColor: "primary.main",
+      outlineOffset: -2,
+    },
+  };
+
+  if (renderPhoneCard) {
+    return (
+      <Box
+        component="li"
+        onClick={onRowClick ? (e) => onRowClick(row, e) : undefined}
+        onKeyDown={
+          onRowClick
+            ? (e: KeyboardEvent<HTMLLIElement>) => {
+                if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  onRowClick(row);
+                }
+              }
+            : undefined
+        }
+        tabIndex={onRowClick ? 0 : undefined}
+        sx={listItemSx}
+      >
+        {renderPhoneCard(row, menuButton)}
+      </Box>
+    );
+  }
 
   return (
     <Box
@@ -68,20 +119,7 @@ export function RegisterPhoneCard<T>({
           : undefined
       }
       tabIndex={onRowClick ? 0 : undefined}
-      sx={{
-        p: 1.5,
-        borderBottom: "1px solid",
-        borderColor: "divider",
-        "&:last-of-type": { borderBottom: 0 },
-        cursor: onRowClick ? "pointer" : undefined,
-        bgcolor: toneTokens?.bg,
-        borderInlineStart: toneTokens ? `3px solid ${toneTokens.border}` : undefined,
-        "&:focus-visible": {
-          outline: "2px solid",
-          outlineColor: "primary.main",
-          outlineOffset: -2,
-        },
-      }}
+      sx={listItemSx}
     >
       <Box
         sx={{
@@ -119,16 +157,7 @@ export function RegisterPhoneCard<T>({
           {titleCol ? renderCellText(row, titleCol) : null}
         </Box>
         {trailingCell && trailingCell.render(row)}
-        {actions.length > 0 && (
-          <IconButton
-            size="small"
-            aria-label={t("table.rowActions", { id: rowActionsLabel ? rowActionsLabel(row) : rowId })}
-            onClick={(e) => onOpenMenu(e, row)}
-            sx={{ mt: -0.5, marginInlineEnd: -0.5, minWidth: 44, minHeight: 44 }}
-          >
-            <MoreVertIcon fontSize="small" />
-          </IconButton>
-        )}
+        {menuButton}
       </Box>
       <Box
         component="dl"

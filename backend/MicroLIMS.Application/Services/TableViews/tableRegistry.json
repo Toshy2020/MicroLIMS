@@ -216,20 +216,18 @@
     "filters": ["search"]
   },
   {
-    "key": "labConfig.fpInstruments",
-    "title": "Physicochemical Instruments",
+    "key": "labConfig.equipmentSettings",
+    "title": "Equipment settings",
     "idColumn": "code",
     "columns": [
+      { "key": "readiness", "label": "Status", "defaultVisible": true },
       { "key": "code", "label": "Code", "defaultVisible": true },
       { "key": "name", "label": "Instrument", "defaultVisible": true },
       { "key": "type", "label": "Type", "defaultVisible": true },
-      { "key": "manufacturer", "label": "Manufacturer", "defaultVisible": true },
-      { "key": "serial", "label": "Serial No.", "defaultVisible": true },
-      { "key": "cdsSoftware", "label": "CDS Software", "defaultVisible": true },
-      { "key": "location", "label": "Location", "defaultVisible": true },
-      { "key": "calibrationDueDate", "label": "Calibration Due", "defaultVisible": true }
+      { "key": "settings", "label": "Settings", "defaultVisible": true },
+      { "key": "calibrationDueDate", "label": "Calibration due", "defaultVisible": true }
     ],
-    "filters": ["search"]
+    "filters": ["search", "status", "type"]
   },
   {
     "key": "labConfig.materialCategories",

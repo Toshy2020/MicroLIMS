@@ -87,7 +87,7 @@ public class LabConfigControlsPostgresTests
     }
 
     private static EquipmentConfigurationService NewEquipConfig(MicroLimsDbContext db, TimeProvider time) =>
-        new(db, time, new UserSectionScopeService(db));
+        new(db, EquipmentServices.Clock(time), time, new UserSectionScopeService(db));
 
     private static MediaReleaseService NewMediaRelease(MicroLimsDbContext db, TimeProvider time) =>
         new(db, new SegregationOfDutiesGuard(db), TestServiceFactory.ReviewGate(db), TestServiceFactory.MediaSummary(db), TestServiceFactory.Archive(db), time);

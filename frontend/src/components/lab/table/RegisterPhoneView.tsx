@@ -41,6 +41,7 @@ export interface RegisterPhoneViewProps<T> {
   leadingCell?: { label: string; render(row: T): ReactNode };
   trailingCell?: { label: string; render(row: T): ReactNode };
   renderPhoneDetails?: (row: T) => ReactNode;
+  renderPhoneCard?: (row: T, menuButton: ReactNode) => ReactNode;
   onOpenMenu: OpenRowMenuHandler<T>;
   showPagination: boolean;
   paginationCount: number;
@@ -78,6 +79,7 @@ export function RegisterPhoneView<T>({
   leadingCell,
   trailingCell,
   renderPhoneDetails,
+  renderPhoneCard,
   onOpenMenu,
   showPagination,
   paginationCount,
@@ -174,6 +176,7 @@ export function RegisterPhoneView<T>({
               leadingCell={leadingCell}
               trailingCell={trailingCell}
               renderPhoneDetails={renderPhoneDetails}
+              renderPhoneCard={renderPhoneCard}
               onOpenMenu={onOpenMenu}
             />
           ))}

@@ -3,7 +3,9 @@ import {
   MAX_FAVOURITES,
   MAX_FAVOURITES_BYTES,
   byteLength,
+  canonicalFavouritePath,
   parseFavourites,
+  resolveFavourite,
   serialiseFavourites,
   viewFavouriteTarget,
   type Favourite
@@ -32,6 +34,24 @@ describe("favourites storage format", () => {
 
   it("opens a view on its table's page", () => {
     expect(viewFavouriteTarget("inventory.equipment", 7)).toBe("/inventory/equipment?view=7");
+    expect(viewFavouriteTarget("labConfig.equipmentSettings", 4)).toBe("/laboratory-configuration/equipment?view=4");
     expect(viewFavouriteTarget("unknown.table", 7)).toBeNull();
+  });
+
+  it("keeps ?lab= on Equipment settings favourites and resolves retired fp-instruments to ?lab=FP", () => {
+    const pages = new Map([["/laboratory-configuration/equipment", { label: "Equipment settings", path: "/laboratory-configuration/equipment" }]]);
+    expect(canonicalFavouritePath("/laboratory-configuration/equipment", "?lab=FP&tab=ready&q=hplc", { labCodes: ["FP"] }))
+      .toBe("/laboratory-configuration/equipment?lab=FP");
+    expect(canonicalFavouritePath("/laboratory-configuration/equipment", "?lab=MICRO", { labCodes: ["FP"] }))
+      .toBeNull();
+
+    const resolvedFp = resolveFavourite({ t: "p", path: "/laboratory-configuration/fp-instruments" }, pages, [], { labCodes: ["FP"] });
+    expect(resolvedFp.available).toBe(true);
+    expect(resolvedFp.to).toBe("/laboratory-configuration/equipment?lab=FP");
+    expect(resolvedFp.label).toBe("Equipment settings (FP)");
+
+    const blockedFp = resolveFavourite({ t: "p", path: "/laboratory-configuration/fp-instruments" }, pages, [], { labCodes: ["MICRO"] });
+    expect(blockedFp.available).toBe(false);
+    expect(blockedFp.to).toBeNull();
   });
 });

@@ -47,9 +47,9 @@ Record any failed step on the deviation form and retain the original result.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | In Equipment change the incubator set point using the dedicated action. Try a blank reason, then save with a reason and review history. | The blank reason is refused and the saved event shows previous and new values, actor, time and reason. | | | |
-| 2 | Use Add Autoclave Program / Load. Repeat its exact code on the same autoclave, then edit and deactivate the original. | The duplicate is refused. Create, update and status events show the actor and time, and the active list excludes the deactivated program. | | | |
-| 3 | In Laboratory Configuration: Equipment use Select Equipment from Master Inventory and Configure for Lab on the unlinked asset. Review the prefilled identity, enter the approved settings and save. Reopen the selector. | The saved configuration links the chosen asset and uses the reviewed values. The selector shows it as configured and prevents a second link. Hold acceptance of defaults on the separate legacy link endpoint. | | | |
+| 1 | Open the incubator record (`/laboratory-configuration/equipment/{id}`) and click Change set point. Try a blank reason, then advance to step 2 (Check your changes), confirm Before / After, save with a reason and review History. | The blank reason is refused, step 2 displays Before and After with the reason, and the saved event shows previous and new values, actor, time and reason. | | | |
+| 2 | Open the autoclave record (`/laboratory-configuration/equipment/{id}`) and use Add program. Repeat its exact code on the same autoclave, then edit and deactivate the original with a typed reason. | The duplicate is refused. Create, update and status events show the actor and time, and the Active tab excludes the deactivated program. | | | |
+| 3 | In Equipment settings (`/laboratory-configuration/equipment`) click Configure instrument, select the unlinked asset and choose the matching settings form. Review the prefilled identity, enter the approved settings and save. Reopen the selector. | The saved configuration links the chosen asset and uses the reviewed values. The selector shows it as configured and prevents a second link. Hold acceptance of defaults on the separate legacy link endpoint. | | | |
 
 **Actual result:**
 

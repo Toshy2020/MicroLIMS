@@ -14,18 +14,18 @@ import {
 import { DIALOG_EQUIPMENT_FIXTURES, MODEL_ONLY_EQUIPMENT_FIXTURES } from "./__fixtures__/equipmentPayloads";
 
 const ALL_FIXTURES = { ...DIALOG_EQUIPMENT_FIXTURES, ...MODEL_ONLY_EQUIPMENT_FIXTURES };
-const single = { isEditing: false, sectionCount: 1 };
+const single = { isEditing: false, sectionCount: 1, dataSystemRequiredTypes: ["Hplc", "IcpOes"] };
 
 describe("toEquipmentPayload", () => {
   it.each(Object.entries(ALL_FIXTURES))("equals the captured payload for %s", (_name, fixture) => {
     expect(toEquipmentPayload(fixture.model, fixture.ctx)).toStrictEqual(fixture.payload);
   });
 
-  it("sends the CDS software only for HPLC, so switching type and back leaves no stale value", () => {
+  it("sends the CDS software only for server-required types, so switching type and back leaves no stale value", () => {
     let model = createEmptyEquipmentFormModel({ name: "X", code: "X-1", type: "Hplc", cdsSoftware: "AgilentOpenLab" });
-    model = withEquipmentType(model, "Autoclave");
+    model = withEquipmentType(model, "Autoclave", single.dataSystemRequiredTypes);
     expect(model.cdsSoftware).toBe("");
-    model = withEquipmentType(model, "Hplc");
+    model = withEquipmentType(model, "Hplc", single.dataSystemRequiredTypes);
     expect(model.cdsSoftware).toBe("");
     expect(toEquipmentPayload(model, single).cdsSoftware).toBeNull();
 
@@ -36,7 +36,7 @@ describe("toEquipmentPayload", () => {
 
   it("keeps the CDS software when the type is chosen again as HPLC", () => {
     const model = createEmptyEquipmentFormModel({ type: "Hplc", cdsSoftware: "WatersEmpower3" });
-    expect(withEquipmentType(model, "Hplc").cdsSoftware).toBe("WatersEmpower3");
+    expect(withEquipmentType(model, "Hplc", single.dataSystemRequiredTypes).cdsSoftware).toBe("WatersEmpower3");
   });
 
   it("sends the section only when creating with several sections to choose from", () => {
@@ -79,7 +79,7 @@ describe("validateStep", () => {
   });
 
   it("reports the old first message: required fields, then CDS software, then section", () => {
-    const ctx = { isEditing: false, sectionCount: 2 };
+    const ctx = { isEditing: false, sectionCount: 2, dataSystemRequiredTypes: ["Hplc", "IcpOes"] };
     const all = { ...ok, name: "", type: "Hplc" };
     expect(firstEquipmentError(all, ctx)).toBe(EQUIPMENT_REQUIRED_MESSAGE);
     expect(firstEquipmentError({ ...all, name: "A" }, ctx)).toBe(EQUIPMENT_CDS_MESSAGE);

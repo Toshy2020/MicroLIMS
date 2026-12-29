@@ -15,9 +15,9 @@ export interface EquipmentPayloadFixture {
   payload: CreateEquipmentRequest | UpdateEquipmentRequest;
 }
 
-const single: EquipmentModelContext = { isEditing: false, sectionCount: 1 };
-const several: EquipmentModelContext = { isEditing: false, sectionCount: 2 };
-const editing: EquipmentModelContext = { isEditing: true, sectionCount: 1 };
+const single: EquipmentModelContext = { isEditing: false, sectionCount: 1, dataSystemRequiredTypes: ["Hplc", "IcpOes"] };
+const several: EquipmentModelContext = { isEditing: false, sectionCount: 2, dataSystemRequiredTypes: ["Hplc", "IcpOes"] };
+const editing: EquipmentModelContext = { isEditing: true, sectionCount: 1, dataSystemRequiredTypes: ["Hplc", "IcpOes"] };
 
 const base: EquipmentFormModel = {
   name: "",

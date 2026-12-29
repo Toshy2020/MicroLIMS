@@ -53,7 +53,7 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/laboratoryConfiguration/labelFormats/LabelFormatsPage.tsx": ["labConfig.labelFormats"],
   "/src/modules/laboratoryConfiguration/masterDataSimple/ChromatographyColumnsPage.tsx": ["labConfig.chromatographyColumns"],
   "/src/modules/laboratoryConfiguration/masterDataSimple/EquationTypesPage.tsx": ["labConfig.equationTypes"],
-  "/src/modules/laboratoryConfiguration/masterDataSimple/FpInstrumentsPage.tsx": ["labConfig.fpInstruments"],
+  "/src/modules/laboratoryConfiguration/masterDataSimple/equipment/EquipmentSettingsPage.tsx": ["labConfig.equipmentSettings"],
   "/src/modules/laboratoryConfiguration/masterDataSimple/MaterialCategoriesDialog.tsx": ["labConfig.materialCategories"],
   "/src/modules/laboratoryConfiguration/masterDataSimple/MaterialMasterPage.tsx": ["labConfig.materialMaster"],
   "/src/modules/laboratoryConfiguration/masterDataSimple/OrganismsPage.tsx": ["labConfig.organisms"],

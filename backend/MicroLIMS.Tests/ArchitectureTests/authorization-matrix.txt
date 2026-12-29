@@ -342,6 +342,7 @@ EquipmentMasterDataController.GetColumns(Nullable`1): SystemAdministrator,Sectio
 EquipmentMasterDataController.GetConfiguredSummary(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EquipmentMasterDataController.GetEquipment(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EquipmentMasterDataController.GetEquipmentById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+EquipmentMasterDataController.GetEquipmentRules(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EquipmentMasterDataController.GetSetPointHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 EquipmentMasterDataController.LinkInventory(Int32): SystemAdministrator,SectionHead
 EquipmentMasterDataController.SaveAutoclaveProgram(Int32, SaveAutoclaveProgramRequest): SystemAdministrator,SectionHead

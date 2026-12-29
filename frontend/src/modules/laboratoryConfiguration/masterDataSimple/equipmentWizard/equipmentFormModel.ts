@@ -41,6 +41,15 @@ export interface EquipmentModelContext {
   isEditing: boolean;
   // How many laboratory sections the signed-in user may add equipment to.
   sectionCount: number;
+  // Server-supplied types requiring a data system (from GET /masterdata/equipment/rules).
+  dataSystemRequiredTypes?: readonly string[];
+}
+
+export function requiresDataSystemForType(
+  type: string,
+  ctx?: Pick<EquipmentModelContext, "dataSystemRequiredTypes">
+): boolean {
+  return Boolean(ctx?.dataSystemRequiredTypes?.includes(type));
 }
 
 export function createEmptyEquipmentFormModel(overrides: Partial<EquipmentFormModel> = {}): EquipmentFormModel {
@@ -95,13 +104,16 @@ export function fromEquipment(eq: ConfiguredEquipmentSummary | EquipmentResponse
   };
 }
 
-// Changing the type clears the CDS software unless the new type is HPLC, so a
-// value chosen for HPLC is never carried to another type.
-export function withEquipmentType(model: EquipmentFormModel, nextType: string): EquipmentFormModel {
+// Changing the type clears the CDS software unless the new type requires a data system.
+export function withEquipmentType(
+  model: EquipmentFormModel,
+  nextType: string,
+  dataSystemRequiredTypes: readonly string[] = []
+): EquipmentFormModel {
   return {
     ...model,
     type: nextType,
-    cdsSoftware: nextType === "Hplc" ? model.cdsSoftware : ""
+    cdsSoftware: dataSystemRequiredTypes.includes(nextType) ? model.cdsSoftware : ""
   };
 }
 
@@ -124,7 +136,7 @@ export function validateStep(
       errors.section = t("equipmentWizard.errors.sectionRequired");
     }
   } else if (step === "typeSettings") {
-    if (model.type === "Hplc" && !model.cdsSoftware) {
+    if (requiresDataSystemForType(model.type, ctx) && !model.cdsSoftware) {
       errors.cdsSoftware = t("equipmentWizard.errors.cdsRequired");
     }
   }
@@ -153,7 +165,10 @@ export function toEquipmentPayload(
     type: model.type as EquipmentType,
     location: model.location.trim() || null,
     vendor: model.vendor.trim() || null,
-    cdsSoftware: model.type === "Hplc" && model.cdsSoftware ? (model.cdsSoftware as CdsSoftware) : null,
+    cdsSoftware:
+      requiresDataSystemForType(model.type, ctx) && model.cdsSoftware
+        ? (model.cdsSoftware as CdsSoftware)
+        : null,
     connectionSettings: model.connectionSettings.trim() || null,
     setPointTemperature: model.setPointTemperature !== "" ? Number(model.setPointTemperature) : null,
     calibrationDueDate: model.calibrationDueDate || null,

@@ -316,6 +316,7 @@ export function ReceivingPage() {
         open={Boolean(auditSampleId)}
         entityName="Sample"
         entityId={auditSampleId}
+        recordName={samples?.find((s) => s.sampleId === auditSampleId)?.referenceNumber}
         onClose={() => setAuditSampleId(null)}
       />
 

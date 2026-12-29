@@ -427,6 +427,7 @@ function MediaLotsContent({
         open={Boolean(auditLotId)}
         entityName="Media"
         entityId={auditLotId}
+        recordName={lots.find((lot) => lot.id === auditLotId)?.lotNumber}
         onClose={() => setAuditLotId(null)}
       />
 

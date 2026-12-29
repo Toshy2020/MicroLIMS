@@ -734,6 +734,7 @@ function EquipmentRegister() {
         onClose={() => setHistoryFor(null)}
         entityName="EquipmentInventory"
         entityId={historyFor}
+        recordName={items?.find((e) => e.id === historyFor)?.code}
       />
     </>
   );

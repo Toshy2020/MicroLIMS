@@ -21,7 +21,7 @@ interface Props {
   auditLogId?: number;
   entityName?: string;
   entityId?: string;
-  onOpenEntityHistory?: (name: string, id: number | string) => void;
+  onOpenEntityHistory?: (name: string, id: number | string, recordName?: string | null) => void;
 }
 
 export function AuditTraceabilityChain({
@@ -144,7 +144,7 @@ export function AuditTraceabilityChain({
                   <Button
                     size="small"
                     variant="text"
-                    onClick={() => onOpenEntityHistory(node.nodeType, node.entityId!)}
+                    onClick={() => onOpenEntityHistory(node.nodeType, node.entityId!, node.identifier?.trim() || undefined)}
                     sx={{ fontSize: 12, textTransform: "none", py: 0.2 }}
                   >
                     {t("trace.viewHistory")}

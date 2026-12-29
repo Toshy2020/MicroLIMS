@@ -3,7 +3,6 @@ import {
   Box,
   Typography,
   IconButton,
-  Chip,
   Button,
   useTheme
 } from "@mui/material";
@@ -13,10 +12,10 @@ import PersonIcon from "@mui/icons-material/Person";
 import HistoryIcon from "@mui/icons-material/History";
 import EventNoteIcon from "@mui/icons-material/EventNote";
 import TimelineIcon from "@mui/icons-material/Timeline";
-import CodeIcon from "@mui/icons-material/Code";
 import { formatUtcDateTime } from "../../../utils/formatDate";
 import type { AuditLogItem } from "../types/auditTypes";
 import { ENTITY_DISPLAY_NAMES } from "../types/auditTypes";
+import { AuditActionBadge } from "./AuditActionBadge";
 import { AuditDiffViewer } from "./AuditDiffViewer";
 import { AuditTraceabilityChain } from "./AuditTraceabilityChain";
 import { AuditRawJsonViewer } from "./AuditRawJsonViewer";
@@ -26,18 +25,26 @@ interface Props {
   open: boolean;
   event: AuditLogItem | null;
   onClose: () => void;
-  onViewRecordHistory: (entityName: string, entityId: string | number) => void;
+  onViewRecordHistory: (entityName: string, entityId: string | number, recordName?: string | null) => void;
   // Names the panel as a modal dialog for screen readers.
   labelled?: boolean;
   // Actions on this entry, shown under the header.
   actions?: ReactNode;
 }
 
-const ACTION_COLORS: Record<string, "success" | "warning" | "error" | "default"> = {
-  Create: "success",
-  Update: "warning",
-  Delete: "error"
-};
+// Only use a reference when it belongs to this same record, never a related one.
+function ownRecordName(event: AuditLogItem): string | undefined {
+  const raw =
+    event.entityName === "Sample"
+      ? event.sampleReferenceNumber
+      : event.entityName === "Media"
+        ? event.mediaLotNumber
+        : event.entityName === "Cryovial"
+          ? event.cryovialCode
+          : null;
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed : undefined;
+}
 
 export function AuditEventDrawer({
   open,
@@ -87,18 +94,13 @@ export function AuditEventDrawer({
             <Typography id={labelled ? titleId : undefined} variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
               {t("drawer.title", { id: event.id })}
             </Typography>
-            <Chip
-              label={event.action.toUpperCase()}
-              size="small"
-              color={ACTION_COLORS[event.action] ?? "default"}
-              sx={{ fontWeight: 700, fontSize: 12 }}
-            />
+            <AuditActionBadge action={event.action} />
           </Box>
           <Typography sx={{ fontSize: 13, fontWeight: 600, color: "text.primary" }}>
             {friendlyEntity} · ID: <span style={{ fontFamily: "monospace" }}>{event.entityId}</span>
           </Typography>
           <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.25 }}>
-            {t("drawer.timestamp", { time: formatUtcDateTime(event.timestamp) })}
+            {t("drawer.timestamp", { time: formatUtcDateTime(event.timestamp, { seconds: true }) })}
           </Typography>
         </Box>
 
@@ -150,12 +152,23 @@ export function AuditEventDrawer({
               {t("drawer.changedInline")}
             </Typography>
           </Box>
+          {event.reason && (
+            <Typography variant="body2" sx={{ mb: 1, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>
+              <Box component="span" sx={{ fontWeight: 600 }}>{t("drawer.reason")}</Box> {event.reason}
+            </Typography>
+          )}
           <AuditDiffViewer
+            key={`diff-${event.id}`}
             action={event.action}
             previousValue={event.previousValue}
             newValue={event.newValue}
             entityName={event.entityName}
             compact={false}
+          />
+          <AuditRawJsonViewer
+            key={`raw-${event.id}`}
+            previousValue={event.previousValue}
+            newValue={event.newValue}
           />
         </Box>
 
@@ -175,27 +188,13 @@ export function AuditEventDrawer({
           />
         </Box>
 
-        {/* SECTION 4 — Raw Stored Audit Values */}
-        <Box>
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
-            <CodeIcon sx={{ fontSize: 18, color: "primary.main" }} />
-            <Typography sx={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "text.secondary" }}>
-              {t("drawer.rawStorage")}
-            </Typography>
-          </Box>
-          <AuditRawJsonViewer
-            previousValue={event.previousValue}
-            newValue={event.newValue}
-          />
-        </Box>
-
         {/* Action button */}
         <Box sx={{ pt: 1, pb: 2 }}>
           <Button
             fullWidth
             variant="outlined"
             startIcon={<HistoryIcon />}
-            onClick={() => onViewRecordHistory(event.entityName, event.entityId)}
+            onClick={() => onViewRecordHistory(event.entityName, event.entityId, ownRecordName(event))}
             sx={{ textTransform: "none", fontWeight: 600 }}
           >
             {t("drawer.viewHistory", { entity: event.entityName, id: event.entityId })}

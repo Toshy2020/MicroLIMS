@@ -344,7 +344,8 @@
     },
     "auditHistoryDialog": {
       "loadFailed": "The audit history could not be loaded.",
-      "title": "Audit History · {{entity}} #{{id}}",
+      "title": "Audit history · {{entity}} (record {{id}})",
+      "titleNamed": "Audit history · {{entity}} {{name}} (record {{id}})",
       "emptyTitle": "No audit entries recorded",
       "emptyDescription": "No changes have been recorded for this record yet.",
       "userId": "User #{{id}}",

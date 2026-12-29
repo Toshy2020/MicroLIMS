@@ -586,6 +586,7 @@ export function ItemWorkspace({ item, onClose, onItemUpdated, activeTab: control
         onClose={() => setAuditDialogOpen(false)}
         entityName="Item"
         entityId={item.id.toString()}
+        recordName={item.code}
       />
     </Paper>
   );

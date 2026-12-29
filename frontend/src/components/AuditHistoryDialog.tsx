@@ -4,7 +4,6 @@ import {
   Button,
   Box,
   Typography,
-  Chip,
   Stack,
   useTheme
 } from "@mui/material";
@@ -18,6 +17,7 @@ import { getErrorMessage } from "../utils/errorMessage";
 import { AuditSearchService } from "../modules/auditSearch/services/AuditSearchService";
 import type { AuditLogItem } from "../modules/auditSearch/types/auditTypes";
 import { ENTITY_DISPLAY_NAMES } from "../modules/auditSearch/types/auditTypes";
+import { AuditActionBadge } from "../modules/auditSearch/components/AuditActionBadge";
 import { AuditDiffViewer } from "../modules/auditSearch/components/AuditDiffViewer";
 import { AuditRawJsonViewer } from "../modules/auditSearch/components/AuditRawJsonViewer";
 
@@ -26,15 +26,11 @@ interface AuditHistoryDialogProps {
   onClose: () => void;
   entityName: string;
   entityId: number | string | null;
+  // What people call the record (its code or number); without it the title gives the record number only.
+  recordName?: string | null;
   // Says what this history covers, where a record's related entries are kept elsewhere.
   note?: string;
 }
-
-const ACTION_COLORS: Record<string, "success" | "warning" | "error" | "default"> = {
-  Create: "success",
-  Update: "warning",
-  Delete: "error"
-};
 
 interface AuditHistoryListProps {
   entityName: string;
@@ -113,13 +109,7 @@ export function AuditHistoryList({ entityName, entityId, note, active = true }: 
                 }}
               >
                 <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-                  <Chip
-                    label={entry.action}
-                    size="small"
-                    color={ACTION_COLORS[entry.action] ?? "default"}
-                    variant="outlined"
-                    sx={{ height: 22 }}
-                  />
+                  <AuditActionBadge action={entry.action} />
                   <Typography sx={{ fontSize: 13, fontWeight: 600, color: "text.primary" }}>
                     {entry.userName}
                   </Typography>
@@ -129,7 +119,7 @@ export function AuditHistoryList({ entityName, entityId, note, active = true }: 
                 </Box>
 
                 <Typography component="time" dateTime={entry.timestamp} sx={{ fontSize: 12.5, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
-                  {formatUtcDateTime(entry.timestamp)}
+                  {formatUtcDateTime(entry.timestamp, { seconds: true })}
                 </Typography>
               </Box>
 
@@ -141,7 +131,7 @@ export function AuditHistoryList({ entityName, entityId, note, active = true }: 
               )}
 
               {/* Field-level diff */}
-              <Box sx={{ mb: 1.5 }}>
+              <Box sx={{ mb: 0.5 }}>
                 <AuditDiffViewer
                   action={entry.action}
                   previousValue={entry.previousValue}
@@ -152,7 +142,7 @@ export function AuditHistoryList({ entityName, entityId, note, active = true }: 
               </Box>
 
               {/* Collapsible raw data */}
-              <Box sx={{ mt: 1 }}>
+              <Box>
                 <AuditRawJsonViewer
                   previousValue={entry.previousValue}
                   newValue={entry.newValue}
@@ -171,11 +161,13 @@ export function AuditHistoryDialog({
   onClose,
   entityName,
   entityId,
+  recordName,
   note
 }: AuditHistoryDialogProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const friendlyEntity = ENTITY_DISPLAY_NAMES[entityName] ?? entityName;
+  const trimmedName = recordName?.trim() || null;
 
   return (
     <FloatingDialog
@@ -187,7 +179,9 @@ export function AuditHistoryDialog({
         <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <HistoryIcon sx={{ color: theme.palette.primary.main }} />
           <Typography component="span" variant="h6" sx={{ fontWeight: 700, color: theme.palette.primary.main }}>
-            {t("components.auditHistoryDialog.title", { entity: friendlyEntity, id: entityId })}
+            {trimmedName
+              ? t("components.auditHistoryDialog.titleNamed", { entity: friendlyEntity, name: trimmedName, id: entityId })
+              : t("components.auditHistoryDialog.title", { entity: friendlyEntity, id: entityId })}
           </Typography>
         </Box>
       }

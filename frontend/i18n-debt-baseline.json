@@ -1,10 +1,10 @@
 {
-  "total": 717,
+  "total": 714,
   "modules": {
     "components": 17,
     "modules/admin": 10,
     "modules/auditReview": 1,
-    "modules/auditSearch": 10,
+    "modules/auditSearch": 7,
     "modules/authentication": 3,
     "modules/dashboard": 13,
     "modules/discussions": 1,

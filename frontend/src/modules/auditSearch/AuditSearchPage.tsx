@@ -43,7 +43,7 @@ export function AuditSearchPage() {
   const [hasMore, setHasMore] = useState(false);
 
   const [selectedEvent, setSelectedEvent] = useState<AuditLogItem | null>(null);
-  const [historyTarget, setHistoryTarget] = useState<{ entityName: string; entityId: string | number } | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<{ entityName: string; entityId: string | number; recordName?: string | null } | null>(null);
 
   const fetchPage = useCallback(async (applied: AuditSearchFilterState, size: number, before: number | null) => {
     setLoading(true);
@@ -177,7 +177,7 @@ export function AuditSearchPage() {
             open={selectedEvent != null}
             event={selectedEvent}
             onClose={() => setSelectedEvent(null)}
-            onViewRecordHistory={(name, id) => setHistoryTarget({ entityName: name, entityId: id })}
+            onViewRecordHistory={(name, id, recordName) => setHistoryTarget({ entityName: name, entityId: id, recordName })}
           />
 
           {historyTarget && (
@@ -185,6 +185,7 @@ export function AuditSearchPage() {
               open={historyTarget != null}
               entityName={historyTarget.entityName}
               entityId={historyTarget.entityId}
+              recordName={historyTarget.recordName}
               onClose={() => setHistoryTarget(null)}
             />
           )}

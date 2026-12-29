@@ -468,6 +468,6 @@ describe("Row 57 — AuditHistoryDialog", () => {
 
     pendingReads[1](200, { data: [SAMPLE_AUDIT_ITEM] });
     expect(await within(screen.getByRole("dialog")).findByText("Rana Reviewer")).toBeTruthy();
-    expect(within(screen.getByRole("dialog")).getByText("Update")).toBeTruthy();
+    expect(within(screen.getByRole("dialog")).getByText("Changed")).toBeTruthy();
   });
 });

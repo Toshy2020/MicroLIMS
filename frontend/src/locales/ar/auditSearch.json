@@ -71,7 +71,6 @@
     "userId": "معرّف المستخدم: #{{id}}",
     "changedInline": "الحقول المتغيرة (الفرق المضمّن)",
     "traceability": "تتبع السجل",
-    "rawStorage": "التخزين الخام",
     "viewHistory": "عرض السجل الكامل لـ {{entity}} #{{id}}"
   },
   "security": {
@@ -94,27 +93,10 @@
     "loading": "جارٍ التحميل..."
   },
   "diff": {
-    "created": "أُنشئ",
-    "initialCreated": "أُنشئ السجل الأولي",
-    "newRecordCreated": "أُنشئ سجل جديد",
-    "deleted": "حُذف",
-    "deletedNote": "عُلِّم السجل كمحذوف بشكل دائم",
-    "noChanges": "لم تُكتشف تغييرات في قيم الحقول",
-    "clickRow": "انقر على الصف لفحص جميع الحقول المتغيرة",
-    "moreFields_one": "+حقل متغير إضافي واحد",
-    "moreFields_other": "+{{count}} حقلًا متغيرًا إضافيًا",
-    "moreFields_zero": "+{{count}} حقل متغير إضافي",
-    "moreFields_two": "+حقلان متغيران إضافيان",
-    "moreFields_few": "+{{count}} حقول متغيرة إضافية",
-    "moreFields_many": "+{{count}} حقلًا متغيرًا إضافيًا",
-    "previousValue": "القيمة السابقة",
-    "newValue": "القيمة الجديدة"
+    "noChanges": "لم تُكتشف تغييرات في قيم الحقول"
   },
   "raw": {
-    "title": "قيم التدقيق الخام المخزَّنة",
     "copy": "نسخ JSON الخام",
-    "previous": "القيمة السابقة",
-    "current": "القيمة الحالية",
     "copied": "تم نسخ JSON الخام إلى الحافظة"
   },
   "trace": {

@@ -1655,6 +1655,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
         open={Boolean(auditSampleId)}
         entityName="Sample"
         entityId={auditSampleId}
+        recordName={(records?.find((r) => r.sampleId === auditSampleId) ?? (selectedSample?.sampleId === auditSampleId ? selectedSample : undefined))?.referenceNumber}
         onClose={() => setAuditSampleId(null)}
       />
 

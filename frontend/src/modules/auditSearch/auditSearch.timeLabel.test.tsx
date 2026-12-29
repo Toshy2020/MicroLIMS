@@ -84,7 +84,7 @@ afterEach(() => {
 });
 
 describe("AuditSearchPage UTC timestamp labels under non-UTC time zone", () => {
-  it("renders 17 Nov 2026, 20:30 UTC in both the table row and the detail drawer under Asia/Tokyo", async () => {
+  it("renders 17 Nov 2026, 20:30:00 UTC in both the table row and the detail drawer under Asia/Tokyo", async () => {
     expect(formatDateTimeWithTimeZone("2026-11-17T20:30:00Z")).toBe("18 Nov 2026, 05:30 GMT+9");
 
     const user = userEvent.setup();
@@ -92,12 +92,12 @@ describe("AuditSearchPage UTC timestamp labels under non-UTC time zone", () => {
 
     const inspect = await screen.findByRole("button", { name: "Inspect Event & Traceability Chain" });
     const row = screen.getByRole("row", { name: /17 Nov 2026/ });
-    expect(within(row).getByRole("cell", { name: "17 Nov 2026, 20:30 UTC" })).toBeTruthy();
+    expect(within(row).getByRole("cell", { name: "17 Nov 2026, 20:30:00 UTC" })).toBeTruthy();
     expect(within(row).queryByText(/^UTC$/)).toBeNull();
 
     await user.click(inspect);
 
-    expect(await screen.findByText("Timestamp: 17 Nov 2026, 20:30 UTC")).toBeTruthy();
+    expect(await screen.findByText("Timestamp: 17 Nov 2026, 20:30:00 UTC")).toBeTruthy();
     expect(screen.queryByText(/05:30/)).toBeNull();
   });
 });

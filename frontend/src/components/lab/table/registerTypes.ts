@@ -26,7 +26,7 @@ export interface RegisterColumn<T> {
 
 export interface RegisterRowAction {
   label: string;
-  onClick: () => void;
+  onClick: (anchor?: HTMLElement) => void;
   disabled?: boolean;
   // Destructive actions render in the error color.
   danger?: boolean;

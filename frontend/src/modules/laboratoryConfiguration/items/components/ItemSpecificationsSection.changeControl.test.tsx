@@ -132,7 +132,8 @@ describe("ItemSpecificationsSection change-control gate", () => {
 
   async function openReinstate(user: ReturnType<typeof userEvent.setup>) {
     mountSection();
-    await user.click(await screen.findByRole("button", { name: "Reinstate" }));
+    await user.click(await screen.findByRole("button", { name: /^Retired 1/i }));
+    await user.click(await screen.findByRole("button", { name: /^Reinstate:/i }));
     await user.type(screen.getByLabelText(/Reason for change/i), "Reinstated per QAR-2026-14 review");
   }
 
@@ -179,7 +180,7 @@ describe("ItemSpecificationsSection change-control gate", () => {
     vi.mocked(SpecificationService.remove).mockResolvedValue({ outcome: "deleted", id: 100 });
     const user = userEvent.setup();
     mountSection();
-    await user.click(await screen.findByTitle("Delete Specification"));
+    await user.click(await screen.findByRole("button", { name: /^Retire:/i }));
     await user.type(screen.getByLabelText(/Reason for change/i), "Duplicate spec replaced by USP");
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 

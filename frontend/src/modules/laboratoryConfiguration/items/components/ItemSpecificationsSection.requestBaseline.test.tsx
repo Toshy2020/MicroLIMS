@@ -91,7 +91,7 @@ it.each(["up-front", "retry succeeds", "retry refused", "cancel", "unrelated ref
     // Testing Library detects fake timers through Jest's timer API.
     vi.stubGlobal("jest", { advanceTimersByTime: vi.advanceTimersByTime });
     const { writes, replies, user } = mount(outcome === "up-front");
-    await user.click(await screen.findByRole("button", { name: /Delete.*PH/ }));
+    await user.click(await screen.findByRole("button", { name: /Retire.*PH/ }));
     const reasonLabel = /Reason for change/i;
     const initialAction = "Confirm";
     const reason = await screen.findByRole("textbox", { name: reasonLabel });

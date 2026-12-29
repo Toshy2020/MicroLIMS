@@ -175,6 +175,21 @@
     "filters": ["search", "organism", "status", "expiryRange"]
   },
   {
+    "key": "labConfig.items",
+    "title": "Items",
+    "idColumn": "code",
+    "columns": [
+      { "key": "isActive", "label": "Status", "defaultVisible": true },
+      { "key": "code", "label": "Code", "defaultVisible": true },
+      { "key": "name", "label": "Item name", "defaultVisible": true },
+      { "key": "category", "label": "Category", "defaultVisible": true },
+      { "key": "sopNumber", "label": "SOP", "defaultVisible": true },
+      { "key": "tests", "label": "Tests", "defaultVisible": true },
+      { "key": "specs", "label": "Specs", "defaultVisible": true }
+    ],
+    "filters": ["search", "category"]
+  },
+  {
     "key": "labConfig.labelFormats",
     "title": "Label Formats",
     "idColumn": "entityType",

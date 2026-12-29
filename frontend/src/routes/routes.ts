@@ -285,6 +285,7 @@ export const PERMISSIONS = {
   EQUIPMENT_MANAGE: "Equipment.Manage",
   EQUIPMENT_DOCUMENT_CONTROL: "Equipment.DocumentControl",
   ITEMS_MANAGE: "Items.Manage",
+  ITEMS_DOCUMENT_UPLOAD: "Items.DocumentUpload",
   MASTER_DATA_MANAGE: "MasterData.Manage",
   DISCUSSIONS_EDIT_ANY: "Discussions.EditAny",
   SYSTEM_VIEW_ERROR_LOG: "System.ViewErrorLog",

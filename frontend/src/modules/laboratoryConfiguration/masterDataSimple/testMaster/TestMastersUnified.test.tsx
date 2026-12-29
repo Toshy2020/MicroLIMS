@@ -483,7 +483,7 @@ describe("Test masters unified register and record page (batch 3a)", () => {
     await user.click(screen.getByRole("tab", { name: /Linked items/i }));
     expect(await screen.findByRole("table")).toBeTruthy();
     expect(screen.getByRole("link", { name: "ITM-091" }).getAttribute("href")).toBe(
-      "/laboratory-configuration/items?item=91"
+      "/laboratory-configuration/items/91"
     );
 
     await user.click(screen.getByRole("tab", { name: "History" }));

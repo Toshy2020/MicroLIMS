@@ -52,7 +52,7 @@ How to run each row: paste the address (host and port of the test system, then t
 | 10 | `/preparation/{solution preparation id}/edit` | `Solutions.Prepare` | Redirect to `/dashboard` | | |
 | 11 | `/preparation/{solution preparation id}` | `Solutions.Prepare` | Redirect to `/dashboard` | | |
 | 12 | `/oos-tracking` | `Oos.Manage` | Redirect to `/dashboard` | | |
-| 13 | `/laboratory-configuration/items` | `Items.Manage` or `tests.not-applicable.final-approve` | Redirect to `/dashboard` | | |
+| 13 | `/laboratory-configuration/items` (and `/laboratory-configuration/items/{id}`) | `Items.Manage` or `tests.not-applicable.final-approve` | Redirect to `/dashboard` | | |
 | 14 | `/laboratory-configuration/test-master` (and `/laboratory-configuration/test-master/{id}`) | `MasterData.Manage` | Redirect to `/dashboard` | | |
 | 15 | `/laboratory-configuration/fp-test-master` | `MasterData.Manage` (checked first by `PermissionRoute`, then redirects to `/laboratory-configuration/test-master?lab=FP&area=fp`) | Redirect to `/dashboard` | | |
 | 16 | `/laboratory-configuration/rm-pm-test-master` | `MasterData.Manage` (checked first by `PermissionRoute`, then redirects to `/laboratory-configuration/test-master?lab=FP&area=rmpm`) | Redirect to `/dashboard` | | |

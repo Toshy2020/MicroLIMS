@@ -47,6 +47,7 @@ const SampleCoaPage = lazy(() => import("../modules/testingWorkspace/SampleCoaPa
 const MediaReportPage = lazy(() => import("../modules/laboratoryConfiguration/media/MediaReportPage").then((m) => ({ default: m.MediaReportPage })));
 const CryovialReportPage = lazy(() => import("../modules/laboratoryConfiguration/cryovials/CryovialReportPage").then((m) => ({ default: m.CryovialReportPage })));
 const ItemsPage = lazy(() => import("../modules/laboratoryConfiguration/items/ItemsPage").then((m) => ({ default: m.ItemsPage })));
+const ItemRecordPage = lazy(() => import("../modules/laboratoryConfiguration/items/record/ItemRecordPage").then((m) => ({ default: m.ItemRecordPage })));
 const TestMasterPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/TestMasterPage").then((m) => ({ default: m.TestMasterPage })));
 const TestMasterRecordPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/testMaster/TestMasterRecordPage").then((m) => ({ default: m.TestMasterRecordPage })));
 const EquationTypesPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/EquationTypesPage").then((m) => ({ default: m.EquationTypesPage })));
@@ -438,6 +439,7 @@ export function AppRoutes() {
             </Route>
             <Route element={<PermissionRoute code={[PERMISSIONS.ITEMS_MANAGE, PERMISSIONS.NOT_APPLICABLE_TESTS_FINAL_APPROVE]} />}>
               <Route path="/laboratory-configuration/items" element={<ItemsPage />} />
+              <Route path="/laboratory-configuration/items/:id" element={<ItemRecordPage />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.MASTER_DATA_MANAGE} />}>
               <Route path="/laboratory-configuration/test-master" element={<TestMasterPage />} />

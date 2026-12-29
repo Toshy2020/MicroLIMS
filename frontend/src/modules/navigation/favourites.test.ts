@@ -35,6 +35,7 @@ describe("favourites storage format", () => {
   it("opens a view on its table's page", () => {
     expect(viewFavouriteTarget("inventory.equipment", 7)).toBe("/inventory/equipment?view=7");
     expect(viewFavouriteTarget("labConfig.equipmentSettings", 4)).toBe("/laboratory-configuration/equipment?view=4");
+    expect(viewFavouriteTarget("labConfig.items", 4)).toBe("/laboratory-configuration/items?view=4");
     expect(viewFavouriteTarget("labConfig.testMaster", 4)).toBe("/laboratory-configuration/test-master?view=4");
     expect(viewFavouriteTarget("unknown.table", 7)).toBeNull();
   });

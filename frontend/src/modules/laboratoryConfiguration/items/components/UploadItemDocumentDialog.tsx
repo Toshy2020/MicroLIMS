@@ -15,6 +15,7 @@ import { useTranslation } from "../../../../i18n";
 import { ItemDocumentType, ItemDocumentService } from "../services/ItemDocumentService";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
 import { DateField } from "../../../../components/DateField";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 
 interface UploadItemDocumentDialogProps {
   open: boolean;
@@ -23,6 +24,7 @@ interface UploadItemDocumentDialogProps {
   defaultDocType?: ItemDocumentType;
   onClose: () => void;
   onSuccess: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 export function UploadItemDocumentDialog({
@@ -31,6 +33,7 @@ export function UploadItemDocumentDialog({
   itemName,
   onClose,
   onSuccess,
+  onDirtyChange,
 }: UploadItemDocumentDialogProps) {
   const { t } = useTranslation("labConfig");
   const [version, setVersion] = useState("Rev 01");
@@ -47,6 +50,14 @@ export function UploadItemDocumentDialog({
       setError(null);
     }
   }, [open]);
+
+  const isDirty = open && (file !== null || version !== "Rev 01");
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  const guard = useDiscardGuard(isDirty && !uploading, onClose);
 
   const handleUpload = async () => {
     if (!file) {
@@ -81,16 +92,17 @@ export function UploadItemDocumentDialog({
   };
 
   return (
+    <>
     <FloatingDialog
       open={open}
       busy={uploading}
-      onClose={onClose}
+      onClose={guard.requestClose}
       maxWidth="xs"
       titleSx={{ fontWeight: 700, fontSize: 15 }}
       title={t("items.uploadDoc.title")}
       actions={
         <>
-          <Button onClick={onClose} disabled={uploading} color="inherit">
+          <Button onClick={guard.requestClose} disabled={uploading} color="inherit">
             {t("items.uploadDoc.cancel")}
           </Button>
           <Button variant="contained" onClick={handleUpload} disabled={uploading || !file}>
@@ -177,5 +189,7 @@ export function UploadItemDocumentDialog({
         </Box>
       </Stack>
     </FloatingDialog>
+    {guard.confirmation}
+    </>
   );
 }

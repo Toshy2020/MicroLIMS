@@ -162,7 +162,6 @@
         "frozenStatus": "مجمّد (استلام العينة معطّل)",
         "minSampleQty": "الحد الأدنى لكمية العينة",
         "minRetestQty": "الحد الأدنى لكمية عينة إعادة الاختبار",
-        "minSampleQtyUnit": "وحدة الحد الأدنى لكمية العينة",
         "summaryTitle": "ملخص التهيئة",
         "assignedTestsLabel": "الاختبارات المُسندة:",
         "assignedTestsCount_zero": "لا توجد اختبارات مهيّأة ←",

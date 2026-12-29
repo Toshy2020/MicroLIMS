@@ -84,7 +84,7 @@ async function openAndSave(user: ReturnType<typeof userEvent.setup>) {
       </AuthProvider>
     </PinnedLightTheme>
   );
-  await user.click(await screen.findByRole("button", { name: "Copy from another item" }));
+  await user.click(await screen.findByRole("button", { name: "Copy from item" }));
   const copyDialog = screen.getByRole("dialog", { name: /Copy/ });
   await user.click(await within(copyDialog).findByRole("combobox", { name: "Copy from item" }));
   await user.click(await screen.findByRole("option", { name: "Oral Tablet B (FP-B)" }));

@@ -30,6 +30,7 @@ const TABLE_ROUTES: Record<string, string> = {
   "inventory.materials": "/inventory/materials",
   "inventory.equipment": "/inventory/equipment",
   "labConfig.equipmentSettings": "/laboratory-configuration/equipment",
+  "labConfig.items": "/laboratory-configuration/items",
   "labConfig.testMaster": "/laboratory-configuration/test-master",
   "labConfig.cryovials": "/laboratory-configuration/cryovials",
   "labConfig.mediaLots": "/laboratory-configuration/media"

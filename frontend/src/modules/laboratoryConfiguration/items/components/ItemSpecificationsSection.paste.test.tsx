@@ -130,7 +130,7 @@ function mountSection(options: { readOnly?: boolean; onSpecsChanged?: () => void
 }
 
 async function pasteSpecs(user: ReturnType<typeof userEvent.setup>, tsv: string) {
-  await user.click(await screen.findByRole("button", { name: "Paste specifications" }));
+  await user.click(await screen.findByRole("button", { name: "Paste rows" }));
   const pasteBox = screen.getByLabelText("Paste specification rows");
   await user.click(pasteBox);
   await user.paste(tsv);
@@ -383,11 +383,11 @@ describe("ItemSpecificationsSection paste", () => {
     const user = userEvent.setup();
     const { unmount } = mountSection({ readOnly: true });
     await screen.findByText(/Limits set for/);
-    expect(screen.queryByRole("button", { name: "Paste specifications" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Paste rows" })).toBeNull();
     unmount();
 
     mountSection();
-    await user.click(await screen.findByRole("button", { name: "Paste specifications" }));
+    await user.click(await screen.findByRole("button", { name: "Paste rows" }));
     expect(
       screen.getByText(/A pasted range includes both limits; use Add Specification Parameter for an exclusive limit\./i)
     ).toBeTruthy();

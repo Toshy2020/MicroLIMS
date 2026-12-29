@@ -59,6 +59,7 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/laboratoryConfiguration/masterDataSimple/OrganismsPage.tsx": ["labConfig.organisms"],
   "/src/modules/laboratoryConfiguration/masterDataSimple/ReferenceOrganismsSection.tsx": ["labConfig.referenceOrganisms"],
   "/src/modules/laboratoryConfiguration/masterDataSimple/SolutionMasterPage.tsx": ["labConfig.solutionMaster"],
+  "/src/modules/laboratoryConfiguration/items/ItemsPage.tsx": ["labConfig.items"],
   "/src/modules/laboratoryConfiguration/masterDataSimple/TestMasterPage.tsx": ["labConfig.testMaster"],
   "/src/modules/laboratoryConfiguration/masterDataSimple/WorkingStandardCatalogSection.tsx": ["labConfig.workingStandardCatalog"],
   "/src/modules/laboratoryConfiguration/masterDataSimple/hplcMethod/HplcMethodTable.tsx": ["labConfig.hplcMethods"],

@@ -1348,6 +1348,21 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     notes: "Any-of permission guard."
   },
   {
+    path: "/laboratory-configuration/items/:id",
+    samplePath: "/laboratory-configuration/items/1",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [[P.ITEMS_MANAGE, P.NOT_APPLICABLE_TESTS_FINAL_APPROVE]],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Items.Manage | tests.not-applicable.final-approve)",
+    expectedOutcome: { kind: "heading", name: /^(Items|Access not available)$|·/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
+    finding: null,
+    notes: "Record page for an item opened from the Items register; item writes need Items.Manage, specification writes need MasterData.Manage, document uploads need Items.DocumentUpload, N/A final approval needs tests.not-applicable.final-approve."
+  },
+  {
     path: "/laboratory-configuration/test-master",
     samplePath: "/laboratory-configuration/test-master",
     kind: "page",

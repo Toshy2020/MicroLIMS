@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Alert, Box, Button, CircularProgress, TextField, Typography } from "@mui/material";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useTranslation } from "../../i18n";
 import { FloatingDialog } from "../FloatingDialog";
 
@@ -74,7 +75,12 @@ export function ChangeReasonDialog({
     void onConfirm(trimmed);
   };
 
+  const guard = useDiscardGuard(open && reason.trim().length > 0 && !loading, () => {
+    if (!loading) onCancel();
+  });
+
   return (
+    <>
     <FloatingDialog
       open={open}
       title={
@@ -82,14 +88,12 @@ export function ChangeReasonDialog({
           {title}
         </Typography>
       }
-      onClose={() => {
-        if (!loading) onCancel();
-      }}
+      onClose={guard.requestClose}
       busy={loading}
       maxWidth="sm"
       actions={
         <>
-          <Button type="button" onClick={onCancel} disabled={loading}>
+          <Button type="button" onClick={guard.requestClose} disabled={loading}>
             {t("components.changeReasonDialog.cancel")}
           </Button>
           <Button
@@ -142,5 +146,7 @@ export function ChangeReasonDialog({
         />
       </Box>
     </FloatingDialog>
+    {guard.confirmation}
+    </>
   );
 }

@@ -121,7 +121,10 @@
         "requiredFields": "Item Name, Item Code, and at least one assigned test are required.",
         "saveFailed": "Failed to save item.",
         "reloadFailed": "Could not reload the latest record."
-      }
+      },
+      "reloadedNote": "Reloaded with the latest saved version. Changes you made were kept.",
+      "reloadedConflictNote": "Reloaded with the latest saved version. Check the highlighted fields where someone else also changed the value.",
+      "savedByOther": "Saved value: {{value}}"
     },
     "workspace": {
       "sopChip": "SOP: {{sopNumber}}",
@@ -133,9 +136,9 @@
         "tests": "Assigned Tests ({{count}})",
         "specifications": "Specifications ({{count}})",
         "records": "Supporting Records",
-        "documents": "Documents & Attachments ({{count}})",
-        "preparation": "Preparation Configuration",
-        "audit": "Audit History"
+        "documents": "Documents ({{count}})",
+        "preparation": "Preparation",
+        "audit": "History"
       },
       "overview": {
         "itemCode": "Item Code",
@@ -146,7 +149,6 @@
         "frozenStatus": "Frozen (Sample receipt disabled)",
         "minSampleQty": "Min Sample Quantity",
         "minRetestQty": "Min Retest Sample Quantity",
-        "minSampleQtyUnit": "Min Sample Quantity Unit",
         "summaryTitle": "Configuration Summary",
         "assignedTestsLabel": "Assigned Tests:",
         "assignedTestsCount_one": "{{count}} test configured →",
@@ -323,7 +325,9 @@
       },
       "actions": {
         "edit": "Edit",
-        "delete": "Delete"
+        "delete": "Delete",
+        "editFor": "Edit {{name}}",
+        "deleteFor": "Delete {{name}}"
       },
       "dialog": {
         "editTitle": "Edit Supplier Attribute",
@@ -2423,5 +2427,87 @@
     "signAndRecord": "Sign and record",
     "signAndApprove": "Sign and approve",
     "signAndReject": "Sign and reject"
+  },
+  "itemsRegister": {
+    "statusTabsAria": "Filter items by status",
+    "statusTabAll": "All",
+    "statusTabActive": "Active",
+    "statusTabFrozen": "Frozen",
+    "searchPlaceholder": "Search by code, name, or SOP...",
+    "searchAria": "Search items",
+    "categoryFilterLabel": "Category",
+    "categoryFilterAll": "All categories",
+    "filtersButton": "Filters",
+    "refreshError": "Could not refresh items. Showing the last loaded list.",
+    "outageItems": "Items",
+    "columns": {
+      "status": "Status",
+      "code": "Code",
+      "name": "Item name",
+      "category": "Category",
+      "sop": "SOP",
+      "tests": "Tests",
+      "specs": "Specs"
+    },
+    "rowActions": {
+      "edit": "Edit",
+      "freeze": "Freeze",
+      "unfreeze": "Unfreeze",
+      "delete": "Delete"
+    },
+    "emptyTitle": "No items found",
+    "emptyDesc": "Add your first item to configure assigned tests and specifications.",
+    "emptyFilteredDesc": "No items match your current filters.",
+    "clearFilters": "Clear filters"
+  },
+  "itemsRecord": {
+    "breadcrumbBack": "Items",
+    "editItem": "Edit item",
+    "moreActions": "More",
+    "copyItem": "Copy item",
+    "freezeItem": "Freeze item",
+    "unfreezeItem": "Unfreeze item",
+    "deleteItem": "Delete item",
+    "assignedTestsMeta_one": "{{count}} assigned test",
+    "assignedTestsMeta_other": "{{count}} assigned tests",
+    "tabsAria": "Item record sections",
+    "loadError": "Could not load item.",
+    "outageDocuments": "Documents",
+    "outagePreparation": "Preparation configuration",
+    "outageNotApplicable": "Not-applicable tests",
+    "documentsLoadError": "Could not load verification reports.",
+    "prepLoadError": "Could not load preparation configuration.",
+    "historySpecNote": "Specification changes are recorded as separate Specification entries in the audit trail.",
+    "historyNoPermission": "You do not have permission to view audit history.",
+    "summaryLoadFailed": "Could not load",
+    "notApplicableApprovedTag": "N/A approved",
+    "specsFooterNote": "Editing or retiring asks for a reason and may ask for a change control number. Tests owned by another laboratory are read-only here."
+  },
+  "itemsSpecs": {
+    "tabsAria": "Filter specifications by status",
+    "tabAll": "All",
+    "tabActive": "Active",
+    "tabRetired": "Retired",
+    "coverage": "Limits set for {{set}} of {{total}} assigned tests",
+    "coverageWithNa_one": "Limits set for {{set}} of {{total}} assigned tests ({{na}} approved as not applicable)",
+    "coverageWithNa_other": "Limits set for {{set}} of {{total}} assigned tests ({{na}} approved as not applicable)",
+    "coveragePartialGrades": "No limit for: {{items}}. The server does not order a test for a grade when its limits are only for other grades.",
+    "addParameter": "Add parameter",
+    "copyFromItem": "Copy from item",
+    "pasteRows": "Paste rows",
+    "moreActions": "More",
+    "colParameter": "Assigned test / parameter",
+    "colLimitType": "Limit type",
+    "colLimit": "Limit",
+    "colUnit": "Unit",
+    "colReference": "Reference standard",
+    "colActions": "Actions",
+    "edit": "Edit",
+    "retire": "Retire",
+    "reinstate": "Reinstate",
+    "readOnly": "Read-only",
+    "emptyFilter": "No specifications match the selected status.",
+    "emptyOnlyRetired": "All specifications are retired. Choose the Retired filter to see them.",
+    "loadError": "Could not load specifications."
   }
 }

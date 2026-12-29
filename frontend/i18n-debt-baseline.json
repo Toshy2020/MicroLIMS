@@ -1,5 +1,5 @@
 {
-  "total": 701,
+  "total": 699,
   "modules": {
     "components": 17,
     "modules/admin": 10,
@@ -12,7 +12,7 @@
     "modules/hplcWorkspace": 31,
     "modules/icpWorkspace": 10,
     "modules/inventory": 73,
-    "modules/laboratoryConfiguration": 184,
+    "modules/laboratoryConfiguration": 182,
     "modules/navigation": 12,
     "modules/reports": 27,
     "modules/roles": 1,

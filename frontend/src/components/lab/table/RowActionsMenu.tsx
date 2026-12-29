@@ -27,8 +27,9 @@ export function RowActionsMenu<T>({ menu, menuId, actions, onClose }: RowActions
           {...gatedItemProps(a.reason, menuId, i)}
           onClick={() => {
             if (a.reason) return;
+            const anchor = menu?.anchor;
             onClose();
-            a.onClick();
+            a.onClick(anchor);
           }}
           sx={[
             a.danger ? { color: "error.main" } : {},

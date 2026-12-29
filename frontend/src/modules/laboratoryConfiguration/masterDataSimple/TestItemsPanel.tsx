@@ -166,7 +166,7 @@ export function TestItemsPanel({
                     <TableCell sx={{ whiteSpace: "nowrap" }}>
                       <MuiLink
                         component={RouterLink}
-                        to={`/laboratory-configuration/items?item=${r.itemId}`}
+                        to={`/laboratory-configuration/items/${r.itemId}`}
                         underline="hover"
                         sx={{ fontFamily: monospaceFontFamily, fontWeight: 700 }}
                       >
@@ -199,7 +199,7 @@ export function TestItemsPanel({
                       <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
                         <MuiLink
                           component={RouterLink}
-                          to={`/laboratory-configuration/items?item=${r.itemId}&tab=documents`}
+                          to={`/laboratory-configuration/items/${r.itemId}?tab=documents`}
                           variant="body2"
                           aria-label={t("testItemsPanel.itemDocumentsAria", { code: r.itemCode })}
                         >
@@ -235,7 +235,7 @@ export function TestItemsPanel({
                   {variant === "table" ? (
                     <MuiLink
                       component={RouterLink}
-                      to={`/laboratory-configuration/items?item=${r.itemId}`}
+                      to={`/laboratory-configuration/items/${r.itemId}`}
                       underline="hover"
                       variant="body2"
                       sx={{ fontFamily: monospaceFontFamily, fontWeight: 700, display: "inline-flex", alignItems: "center", minHeight: { xs: 44, sm: undefined } }}
@@ -265,7 +265,7 @@ export function TestItemsPanel({
                 <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap", mt: 0.5 }}>
                   <MuiLink
                     component={RouterLink}
-                    to={`/laboratory-configuration/items?item=${r.itemId}&tab=documents`}
+                    to={`/laboratory-configuration/items/${r.itemId}?tab=documents`}
                     variant="body2"
                     aria-label={t("testItemsPanel.itemDocumentsAria", { code: r.itemCode })}
                     sx={{ display: "inline-flex", alignItems: "center", minHeight: { xs: 44, sm: undefined } }}

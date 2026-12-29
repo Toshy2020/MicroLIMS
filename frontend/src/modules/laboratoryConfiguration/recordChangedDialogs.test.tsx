@@ -227,10 +227,11 @@ describe("Item dialog", () => {
     await user.click(screen.getByRole("button", { name: "Reload" }));
 
     expect(onItemReloaded).toHaveBeenCalledWith(fresh);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toMatch(/Reloaded with the latest saved version/i);
+    expect((screen.getByLabelText(/Item Name/) as HTMLInputElement).value).toBe("Paracetamol 500");
   });
 
-  it("shows the form values of the reloaded item once the page passes it back", async () => {
+  it("does not reset the open form when the page refreshes itemToEdit for the same id", async () => {
     const connection = createFakeLiveConnection();
     localStorage.setItem("microlims_token", "h.e30=.s");
     localStorage.setItem("microlims_user_id", String(ME));
@@ -253,6 +254,6 @@ describe("Item dialog", () => {
     );
     await settle();
 
-    expect((screen.getByLabelText(/Item Name/) as HTMLInputElement).value).toBe("Paracetamol 500");
+    expect((screen.getByLabelText(/Item Name/) as HTMLInputElement).value).toBe("Paracetamol");
   });
 });

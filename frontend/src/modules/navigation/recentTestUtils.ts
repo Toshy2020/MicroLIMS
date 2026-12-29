@@ -8,7 +8,7 @@ function serverRoute(recordType: string, recordId: number): string {
     case "testOrder":
       return `/receiving-testing?sampleId=900&testOrderId=${recordId}`;
     case "item":
-      return `/laboratory-configuration/items?item=${recordId}`;
+      return `/laboratory-configuration/items/${recordId}`;
     case "document":
       return `/document-control/documents/${recordId}`;
     case "equipment":

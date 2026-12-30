@@ -1021,7 +1021,14 @@
         "statusError": "Could not change the status of this media product.",
         "renamed": "Media product renamed successfully.",
         "codeChanged": "Media product code changed successfully."
-      }
+      },
+      "tabs": {
+        "aria": "Status",
+        "all": "All",
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "emptyStatus": "No media products in this status."
     },
     "evaluationPhotoSettings": {
       "title": "Media Evaluation Photo Requirements",
@@ -1092,14 +1099,16 @@
       "batchCount_one": "{{count}} Batch",
       "batchCount_other": "{{count}} Batches",
       "inactive": "Inactive",
-      "editAriaLabel": "Edit media product",
       "editTitle": "Rename Product",
-      "activateAriaLabel": "Activate media product",
-      "deactivateAriaLabel": "Deactivate media product",
       "activateTitle": "Activate Product",
       "deactivateTitle": "Deactivate Product",
-      "deleteAriaLabel": "Delete media product",
-      "deleteTitle": "Delete Product"
+      "deleteTitle": "Delete Product",
+      "editNamed": "Edit media product {{name}}",
+      "activateNamed": "Activate media product {{name}}",
+      "deactivateNamed": "Deactivate media product {{name}}",
+      "deleteNamed": "Delete media product {{name}}",
+      "deactivateConfirmTitle": "Deactivate media product?",
+      "deactivateConfirm": "Deactivate media product \"{{name}}\" ({{code}})? You can activate it again later."
     },
     "additives": {
       "heading": "4. ADDITIVES (OPTIONAL, E.G. NEUTRALIZER)",
@@ -1696,11 +1705,9 @@
     "page": {
       "loadError": "Could not load destruction records.",
       "title": "Biological Waste Destruction",
-      "subtitle": "Autoclave destruction of thawed cryovial vials, withdrawn cryovial batches and other waste in the same cycle.",
       "recordCycle": "Record destruction cycle",
       "awaiting_one": "{{count}} cryovial vial is awaiting destruction.",
       "awaiting_other": "{{count}} cryovial vials are awaiting destruction.",
-      "recordsTitle": "Destruction records",
       "columns": {
         "reference": "Reference",
         "cycleStarted": "Cycle started",
@@ -1730,7 +1737,10 @@
         "UnthawedCryovials": "Unthawed vials (withdrawn batch)",
         "Other": "Other waste"
       },
-      "recorded": "Destruction cycle {{reference}} recorded and signed."
+      "recorded": "Destruction cycle {{reference}} recorded and signed.",
+      "search": "Search reference, autoclave, program, cycle, signer",
+      "emptySearch": "No destruction records match your search.",
+      "eligibleFailed": "Could not check whether any vials are waiting for destruction."
     },
     "dialog": {
       "loadError": "Could not load the vials awaiting destruction.",
@@ -1774,7 +1784,13 @@
       "unitPlaceholder": "plates",
       "removeItem": "Remove item",
       "addOther": "Add other waste",
-      "notes": "Notes (optional)"
+      "notes": "Notes (optional)",
+      "loadingVials": "Loading the vials awaiting destruction...",
+      "lists": {
+        "autoclaves": "autoclaves",
+        "programs": "autoclave programs"
+      },
+      "vialGone": "A vial you chose is no longer available for destruction. It was removed from your selection."
     }
   },
   "masterDataWorkbook": {
@@ -2002,12 +2018,6 @@
     "copiesLabel": "Default number of labels"
   },
   "cryovials": {
-    "kpis": {
-      "totalBatches": "Total Batches",
-      "vialsAvailable": "Vials Available",
-      "expiringSoon": "Expiring Soon (30 d)",
-      "lowStock": "Low Stock (≤ 2 vials)"
-    },
     "move": {
       "moved": "Storage location of cryovial batch {{code}} changed.",
       "error": "Failed to change storage location.",
@@ -2027,13 +2037,6 @@
       "allOrganisms": "All Organisms",
       "status": "Status",
       "allStatuses": "All Statuses",
-      "statuses": {
-        "Approved": "Approved",
-        "PendingReview": "Pending Review",
-        "Rejected": "Rejected",
-        "Destroyed": "Destroyed",
-        "Depleted": "Depleted (0 Vials)"
-      },
       "expiry": "Expiry",
       "allExpiry": "All Expiry",
       "expiryOptions": {
@@ -2041,7 +2044,8 @@
         "expired": "Expired",
         "valid": "Valid / Unexpired"
       },
-      "reset": "Reset"
+      "reset": "Reset",
+      "searchCodeOrganismBatch": "Search code, organism, batch"
     },
     "destroy": {
       "error": "Failed to destroy cryovial batch.",
@@ -2075,18 +2079,16 @@
     "table": {
       "columns": {
         "code": "Code",
-        "organismSource": "Organism & Source",
         "status": "Status",
-        "vialsStock": "Vials Stock",
         "prepared": "Prepared",
-        "expiry": "Expiry"
+        "expiry": "Expiry",
+        "organismAndSource": "Organism and source",
+        "vialsLeft": "Vials left"
       },
       "atcc": " (ATCC {{number}})",
       "strain": "Strain {{code}} · {{collection}}{{number}}",
       "materialBatch": "{{name}} · Batch {{batch}}",
-      "destroyed": "Destroyed",
       "depleted": "Depleted",
-      "vialsOf": "{{remaining}} of {{prepared}} vials",
       "expired": "Expired",
       "expiringSoon": "Expiring soon",
       "actions": {
@@ -2100,20 +2102,24 @@
       "emptyFilteredTitle": "No cryovials matching the filter criteria",
       "emptyFilteredDesc": "Reset the filters to see all batches.",
       "emptyTitle": "No cryovial batches yet",
-      "emptyDesc": "Prepare the first working cryovial batch."
+      "emptyDesc": "Prepare the first working cryovial batch.",
+      "vialsLeft": "{{remaining}} of {{prepared}}",
+      "needsApprovalPermission": "Approving and rejecting needs the permission to approve cryovials.",
+      "ownBatch": "You prepared this batch, so another person must approve or reject it."
     },
     "page": {
       "loadError": "Failed to load cryovials register.",
-      "tabRegister": "Cryovials",
-      "tabApproved": "Approved Cryovials",
       "approved": "Cryovial batch {{code}} has been Approved.",
       "rejected": "Cryovial batch {{code}} has been Rejected.",
       "thawed": "Vial from {{code}} successfully thawed and logged.",
       "destroyed": "Batch {{code}} has been decommissioned and destroyed.",
       "title": "Cryovials",
-      "subtitle": "Prepare working cryovial batches from an approved lyophilized microorganism material.",
       "prepare": "Prepare Cryovial Batch",
-      "prepared": "Cryovial batch prepared successfully. Awaiting Section Head approval."
+      "prepared": "Cryovial batch prepared successfully. Awaiting Section Head approval.",
+      "tabBatches": "Batches",
+      "tabStock": "Approved stock",
+      "prepareBatch": "Prepare vial batch",
+      "serverTimeFailed": "The server's time could not be read, so batches that are expiring soon are not marked or filtered."
     },
     "prepare": {
       "errors": {
@@ -2136,7 +2142,6 @@
       "saving": "Saving Batch...",
       "save": "Save Batch",
       "section1": "Section 1: Source & Batch Information",
-      "sourceLabel": "Lyophilized Microorganism Stock (Inventory) *",
       "selectSource": "Select source material",
       "sourceOption": "{{name}}, batch {{batch}} ({{remaining}} {{unit}} left)",
       "organismLabel": "Organism:",
@@ -2145,12 +2150,8 @@
       "manufacturer": "Manufacturer: {{name}}",
       "referenceHeading": "Reference Description (Organism Master Data)",
       "noReference": "No reference description configured for this organism. Add one under Laboratory Configuration → Organisms before confirming the physical check.",
-      "vialsLabel": "Vials Prepared *",
       "vialsPlaceholder": "e.g. 15",
-      "discsLabel": "Discs Used *",
       "discsPlaceholder": "e.g. 1",
-      "expiryLabel": "Expiry Date *",
-      "storageLabel": "Storage Equipment *",
       "loadingEquipment": "Loading equipment...",
       "selectFreezer": "Select freezer / deep freezer...",
       "physicalConfirm": "I confirm the physical characteristics match the reference description above. *",
@@ -2184,7 +2185,34 @@
       "observationPlaceholder": "Observation notes",
       "observationAria": "Row {{row}} observation notes",
       "removeRow": "Remove row {{row}}",
-      "addRow": "Add Media Row"
+      "addRow": "Add Media Row",
+      "sourceStock": "Lyophilized Microorganism Stock (Inventory)",
+      "vials": "Vials Prepared",
+      "discs": "Discs Used",
+      "expiry": "Expiry Date",
+      "storageEquipment": "Storage Equipment",
+      "lists": {
+        "stock": "lyophilized microorganism stock",
+        "media": "released media",
+        "incubators": "incubators",
+        "storage": "storage equipment"
+      }
+    },
+    "statuses": {
+      "ariaLabel": "Batch status",
+      "all": "All",
+      "PendingReview": "Waiting for approval",
+      "Approved": "Approved",
+      "Depleted": "Depleted",
+      "Rejected": "Rejected",
+      "Destroyed": "Destroyed"
+    },
+    "conflict": {
+      "checking": "Someone else changed this batch. Reading it again.",
+      "reloaded": "Someone else changed this batch. It has been read again; check it before you continue.",
+      "reloadFailed": "Someone else changed this batch and it could not be read again. Nothing can be done with it until it is read.",
+      "decided": "Someone else changed this batch and this action is no longer available for it.",
+      "nothingSaved": "Someone else changed this batch. Nothing was saved."
     }
   },
   "water": {
@@ -2862,5 +2890,15 @@
     "limitConflictNmt": "Not more than {{high}}{{unit}}",
     "limitConflictNlt": "Not less than {{low}}{{unit}}",
     "limitConflictQualitative": "Qualitative: {{text}}{{unit}}"
+  },
+  "register": {
+    "filterValue": "{{name}}: {{value}}",
+    "all": "All",
+    "filters": "Filters",
+    "reset": "Reset",
+    "refresh": "Refresh",
+    "resultCount_one": "{{count}} result",
+    "resultCount_other": "{{count}} results",
+    "statusValue": "Status: {{value}}"
   }
 }

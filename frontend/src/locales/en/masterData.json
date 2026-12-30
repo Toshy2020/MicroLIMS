@@ -416,7 +416,8 @@
     "emptyMatchingDesc": "Clear the search to see all organisms.",
     "emptyTitle": "No organisms yet",
     "emptyDesc": "Add the first organism using the form above.",
-    "deleteConfirm": "Delete organism \"{{name}}\"? This cannot be undone."
+    "deleteConfirm": "Delete organism \"{{name}}\"? This cannot be undone.",
+    "loadError": "The organisms could not be loaded."
   },
   "referenceOrganisms": {
     "loadError": "Could not load reference organisms.",
@@ -623,7 +624,9 @@
       "media": "Culture Media",
       "organisms": "Reference Organisms",
       "other": "Other Materials"
-    }
+    },
+    "organismsNote": "Species and reference strains are kept on the Organisms page.",
+    "strainsButton": "Open reference strains"
   },
   "changeMaterialCode": {
     "title": "Change Code: {{name}}",
@@ -716,7 +719,6 @@
   },
   "materialMaster": {
     "title": "Reagents & Reference Standards",
-    "subtitle": "Master definitions for reagents, indicators, and reference standards. Every lab can see and use every entry; only the owner lab can edit it.",
     "loadError": "Could not load material master entries.",
     "reloadError": "Could not reload the latest record.",
     "categories": {
@@ -822,8 +824,20 @@
       "colourChangeLabel": "Colour Change",
       "colourChangePlaceholder": "e.g. Colourless to Pink",
       "indicatorUseLabel": "Indicator Use",
-      "indicatorUsePlaceholder": "e.g. Acid-Base Titration",
-      "isActiveLabel": "Entry is Active"
+      "indicatorUsePlaceholder": "e.g. Acid-Base Titration"
+    },
+    "tabs": {
+      "aria": "Status",
+      "all": "All"
+    },
+    "savedByOther": "Saved by another user: {{value}}",
+    "emptyValue": "(empty)",
+    "conflict": "This entry was changed by someone else. Nothing was saved. Reload the latest record before saving again.",
+    "reloadLatest": "Reload latest",
+    "lists": {
+      "mySections": "your laboratories",
+      "sections": "laboratories",
+      "categories": "material categories"
     }
   },
   "materialMasterPaste": {

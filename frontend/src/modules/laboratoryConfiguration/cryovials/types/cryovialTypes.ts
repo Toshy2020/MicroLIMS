@@ -53,13 +53,6 @@ export interface CryovialItem {
 
 export type CryovialKpiFilter = "all" | "approved" | "pending" | "rejected";
 
-export interface CryovialFilterState {
-  search: string;
-  status: string; // "" | "Approved" | "PendingReview" | "Rejected" | "Destroyed" | "Depleted"
-  organism: string;
-  expiryRange: string; // "" | "expiring_30" | "expired" | "valid"
-}
-
 export interface PanelRow {
   mediaId: string;
   incubatorEquipmentId: string;

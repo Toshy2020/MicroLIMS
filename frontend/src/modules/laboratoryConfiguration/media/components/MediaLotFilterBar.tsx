@@ -5,6 +5,7 @@ import RefreshIcon from "@mui/icons-material/Refresh";
 import FilterAltOffOutlinedIcon from "@mui/icons-material/FilterAltOffOutlined";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import { useTranslation } from "../../../../i18n";
+import { useRegisterTableTools, type RegisterTableRef } from "../../shared/useRegisterTableTools";
 import type { MaterialItem } from "../../../inventory/materials/types/materialTypes";
 
 interface Props {
@@ -18,7 +19,8 @@ interface Props {
   resultCount: number;
   onRefresh: () => void;
   refreshing?: boolean;
-  toolbarEnd?: React.ReactNode;
+  // Saved views and columns of the register below.
+  table?: RegisterTableRef;
 }
 
 export function MediaLotFilterBar({
@@ -32,12 +34,13 @@ export function MediaLotFilterBar({
   resultCount,
   onRefresh,
   refreshing,
-  toolbarEnd
+  table
 }: Props) {
   const { t } = useTranslation("labConfig");
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const tools = useRegisterTableTools(table, isPhone);
   const materialSelectValue = materials.some((m) => String(m.id) === selectedMaterialId) ? selectedMaterialId : "";
 
   const materialSelect = (
@@ -90,6 +93,7 @@ export function MediaLotFilterBar({
           <Button
             variant={filtersOpen || selectedMaterialId ? "contained" : "outlined"}
             onClick={() => setFiltersOpen((o) => !o)}
+            aria-expanded={filtersOpen}
             startIcon={<FilterListIcon fontSize="small" />}
             sx={{ minHeight: 44, whiteSpace: "nowrap", flexShrink: 0 }}
           >
@@ -109,8 +113,10 @@ export function MediaLotFilterBar({
                 {t("media.lotFilterBar.resetFilters")}
               </Button>
             )}
+            {tools.panel}
           </Stack>
         </Collapse>
+        {tools.notices}
       </Stack>
     );
   }
@@ -175,7 +181,7 @@ export function MediaLotFilterBar({
           </Button>
         )}
       </Stack>
-      {toolbarEnd}
+      {tools.end}
     </Box>
   );
 }

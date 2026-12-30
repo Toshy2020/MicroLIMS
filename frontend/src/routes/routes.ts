@@ -179,7 +179,7 @@ export function resolveTraceabilityRoute(
     return APP_ROUTES.ORGANISMS;
   }
   if (target === "reference-organisms" || target === "referenceorganisms") {
-    return "/laboratory-configuration/master-testing-materials?tab=organisms";
+    return "/laboratory-configuration/organisms?tab=strains";
   }
   if (target === "water") {
     return APP_ROUTES.WATER;
@@ -220,7 +220,7 @@ export function resolveTraceabilityRoute(
     return APP_ROUTES.ORGANISMS;
   }
   if (type === "referenceorganism") {
-    return "/laboratory-configuration/master-testing-materials?tab=organisms";
+    return "/laboratory-configuration/organisms?tab=strains";
   }
   if (type === "equipment" || type === "equipmentdocument" || type === "equipmentstatushistory") {
     return APP_ROUTES.INVENTORY_EQUIPMENT;

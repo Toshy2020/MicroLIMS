@@ -1,4 +1,9 @@
 import { useState, useEffect } from "react";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
+import { serverMessage } from "../../../../utils/errorMessage";
+import { monospaceFontFamily } from "../../../../theme/palette";
+import { isBlocked, isConflictError, type CryovialConflict } from "../useCryovialWindows";
+import { CryovialConflictAlert } from "./CryovialConflictAlert";
 import { useTranslation } from "../../../../i18n";
 import {
   Button,
@@ -19,13 +24,22 @@ interface ThawVialReasonDialogProps {
   cryovial: CryovialItem | null;
   onCancel: () => void;
   onConfirm: (reason: string) => Promise<void>;
+  conflict?: CryovialConflict;
+  onRetry?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
+
+const noRetry = () => undefined;
+const noDirty = () => undefined;
 
 export function ThawVialReasonDialog({
   open,
   cryovial,
   onCancel,
-  onConfirm
+  onConfirm,
+  conflict = "none",
+  onRetry = noRetry,
+  onDirtyChange = noDirty
 }: ThawVialReasonDialogProps) {
   const { t } = useTranslation("labConfig");
   const theme = useTheme();
@@ -39,7 +53,14 @@ export function ThawVialReasonDialog({
       setError(null);
       setSubmitting(false);
     }
-  }, [open, cryovial]);
+  }, [open, cryovial?.id]);
+
+  const dirty = open && reason.trim().length > 0;
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
+  const guard = useDiscardGuard(dirty, onCancel);
 
   if (!cryovial) return null;
 
@@ -47,23 +68,25 @@ export function ThawVialReasonDialog({
   const isReasonValid = reason.trim().length >= 5 && reason.length <= 500;
 
   const handleConfirm = async () => {
-    if (!isReasonValid || submitting) return;
+    if (!isReasonValid || submitting || isBlocked(conflict)) return;
     setSubmitting(true);
     setError(null);
     try {
       await onConfirm(reason.trim());
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? t("cryovials.thaw.error"));
+    } catch (e: unknown) {
+      setError(isConflictError(e) ? t("cryovials.conflict.nothingSaved") : serverMessage(e) ?? t("cryovials.thaw.error"));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
+    <>
+    {guard.confirmation}
     <FloatingDialog
       open={open}
       busy={submitting}
-      onClose={() => { if (!submitting) onCancel(); }}
+      onClose={() => { if (!submitting) guard.requestClose(); }}
       maxWidth="sm"
       paperSx={{ borderRadius: 2, p: 0.5 }}
       titleSx={{ pb: 1, display: "flex", alignItems: "center", gap: 1 }}
@@ -92,13 +115,13 @@ export function ThawVialReasonDialog({
       }
       actions={
         <>
-          <Button onClick={onCancel} disabled={submitting} sx={{ color: "text.secondary" }}>
+          <Button onClick={guard.requestClose} disabled={submitting} sx={{ color: "text.secondary" }}>
             {t("cryovials.thaw.cancel")}
           </Button>
           <Button
             variant="contained"
             onClick={handleConfirm}
-            disabled={!isReasonValid || submitting}
+            disabled={!isReasonValid || submitting || isBlocked(conflict)}
             startIcon={<AcUnitIcon />}
             color="primary"
           >
@@ -109,6 +132,7 @@ export function ThawVialReasonDialog({
     >
         <Stack spacing={2.5}>
           {error && <Alert severity="error">{error}</Alert>}
+          <CryovialConflictAlert conflict={conflict} onRetry={onRetry} />
 
           {/* Cryovial Identity Box */}
           <Paper
@@ -131,7 +155,7 @@ export function ThawVialReasonDialog({
                 <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary", textTransform: "uppercase" }}>
                   {t("cryovials.thaw.code")}
                 </Typography>
-                <Typography sx={{ fontSize: 14, fontWeight: 700, fontFamily: "monospace", color: theme.palette.primary.main }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 700, fontFamily: monospaceFontFamily, color: theme.palette.primary.main }}>
                   {cryovial.code}
                 </Typography>
               </Box>
@@ -195,5 +219,6 @@ export function ThawVialReasonDialog({
           </Box>
         </Stack>
     </FloatingDialog>
+    </>
   );
 }

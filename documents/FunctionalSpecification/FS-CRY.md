@@ -25,6 +25,8 @@
 - Every statement was written from the code files named in each entry. Nothing was run.
 - `Cryovial` and `ReferenceOrganism` implement `IVersionedEntity` (`Version` mapped to PostgreSQL `xmin`, returned on `CryovialResponse`). `ApproveAsync`, `ThawVialAsync`, `DestroyAsync`, and `MoveStorageAsync` call `RecordVersion.EnsureCurrent` (comparing only when `If-Match` is sent). `CryovialResponse` and `ThawEventResponse` expose `isExpired` computed from the injected clock (`CryovialThaw.EvaluateUsability` and `CryovialThaw.IsThawedVialExpired`); no expiring-soon rule exists for cryovials or thawed vials. Audit rows for inserts and updates come from the automatic capture in `MicroLimsDbContext`; neither entity is on the exclusion list.
 
+- Screen behaviour (Cryovials page, `/laboratory-configuration/cryovials`): the screen sends the row version it showed as `If-Match` on approve, reject, thaw, destroy and storage move. When the server refuses because the batch changed, nothing is shown as done, the list is read again, the typed reason or comment is kept, the password is emptied, and the action stays blocked if the batch no longer allows it. "Expired" comes only from `isExpired`. The server has no expiring-soon rule; the screen marks a batch as "Expiring soon" only when it can still be used (waiting for approval or approved, with vials left, not expired) and its expiry date is at most 30 days after the date of the server's own clock (`GET /health`). The list is shown without waiting for that time; when it cannot be read, no batch is marked, the expiring choices are disabled and filter nothing on either tab, and the page says so.
+
 ## Functions
 
 ### FS-CRY-001

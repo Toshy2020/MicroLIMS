@@ -40,11 +40,11 @@ export interface SaveMaterialCategoryRequest {
 }
 
 export const MaterialCategoryService = {
-  getAll: async (activeOnly?: boolean, sectionId?: number): Promise<MaterialCategory[]> => {
+  getAll: async (activeOnly?: boolean, sectionId?: number, signal?: AbortSignal): Promise<MaterialCategory[]> => {
     const params: Record<string, boolean | number> = {};
     if (activeOnly !== undefined) params.activeOnly = activeOnly;
     if (sectionId !== undefined) params.sectionId = sectionId;
-    const res = await apiClient.get<ApiResponse<MaterialCategory[]>>("/masterdata/material-categories", { params });
+    const res = await apiClient.get<ApiResponse<MaterialCategory[]>>("/masterdata/material-categories", { params, signal });
     const data = res.data?.data;
     return Array.isArray(data) ? data : [];
   },

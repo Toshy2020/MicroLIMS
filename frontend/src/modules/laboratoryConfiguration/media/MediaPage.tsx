@@ -5,7 +5,6 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AuditHistoryDialog } from "../../../components/AuditHistoryDialog";
 import { DraftGuard } from "../../../components/DraftGuard";
 import { LabPage, PartialOutageBanner } from "../../../components/lab";
-import { TableToolbar } from "../../../components/lab/table/TableToolbar";
 import { useTableState } from "../../../components/lab/table/useTableState";
 import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { useTranslation } from "../../../i18n";
@@ -427,7 +426,7 @@ function MediaLotsContent({
                 resultCount={visibleLots.length}
                 onRefresh={() => void onReload()}
                 refreshing={loading}
-                toolbarEnd={!isPhone ? <TableToolbar tableKey={TABLE_KEY} tableState={tableState} showSearch={false} /> : undefined}
+                table={{ tableKey: TABLE_KEY, tableState }}
               />
 
               {(hasLoadedLots || !lotsError) && <MediaLotRegisterTable

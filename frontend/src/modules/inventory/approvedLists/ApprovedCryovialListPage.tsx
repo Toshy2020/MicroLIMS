@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useCryovialList } from "../../laboratoryConfiguration/cryovials/useCryovialList";
+import { useCryovialWindows } from "../../laboratoryConfiguration/cryovials/useCryovialWindows";
+import { isExpiringSoon } from "../../laboratoryConfiguration/cryovials/cryovialStatus";
 import {
   Paper,
   Box,
@@ -22,7 +25,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "../../../i18n";
 import { PageHeader } from "../../../components/PageHeader";
 import { SectionTitle } from "../../../components/SectionTitle";
-import { StatusBadge } from "../../../components/StatusBadge";
+import { StatusBadge, ToneBadge } from "../../../components/StatusBadge";
 import { PrintButton } from "../../../components/PrintButton";
 import { PrintableTable } from "../../../components/PrintableTable";
 import { RegisterTable } from "../../../components/lab";
@@ -30,6 +33,8 @@ import type { RegisterColumn } from "../../../components/lab";
 import { TableToolbar } from "../../../components/lab/table/TableToolbar";
 import { useTableState } from "../../../components/lab/table/useTableState";
 import { formatLabCalendarDate } from "../../../utils/formatDate";
+import { monospaceFontFamily } from "../../../theme/palette";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { CryovialService } from "../../laboratoryConfiguration/cryovials/services/CryovialService";
 import { CryovialItem } from "../../laboratoryConfiguration/cryovials/types/cryovialTypes";
 import { ThawVialReasonDialog } from "../../laboratoryConfiguration/cryovials/components/ThawVialReasonDialog";
@@ -50,28 +55,43 @@ function textFilter(filters: Record<string, string | string[]>, name: string): s
   return typeof value === "string" ? value : "";
 }
 
-function isExpiringSoon(expiryDateStr: string | null, daysThreshold: number = 30): boolean {
-  if (!expiryDateStr) return false;
-  const expiry = new Date(expiryDateStr);
-  const now = new Date();
-  const diffTime = expiry.getTime() - now.getTime();
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  return diffDays <= daysThreshold;
+const TABLE_OPTIONS = { ignoreParams: ["tab"] };
+const ignoreDirty = () => undefined;
+
+interface ApprovedCryovialListProps {
+  embedded?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function ApprovedCryovialListPage({ embedded = false }: { embedded?: boolean }) {
+type CryovialList = ReturnType<typeof useCryovialList>;
+
+// Inside the Cryovials page the list is the page's own; alone, it loads one.
+export function ApprovedCryovialListPage({ list, ...props }: ApprovedCryovialListProps & { list?: CryovialList }) {
+  return list ? <ApprovedStock list={list} {...props} /> : <StandaloneApprovedStock {...props} />;
+}
+
+function StandaloneApprovedStock(props: ApprovedCryovialListProps) {
+  const list = useCryovialList();
+  return <ApprovedStock list={list} {...props} />;
+}
+
+function ApprovedStock({ list, embedded = false, onDirtyChange }: ApprovedCryovialListProps & { list: CryovialList }) {
   const { t } = useTranslation("inventory");
   const theme = useTheme();
   const { action, detected, purple } = theme.custom.status;
 
-  // Data states
-  const [cryovials, setCryovials] = useState<CryovialItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const { rows, serverNow, timeFailed, loading, error: loadFailed, reload } = list;
+  const windows = useCryovialWindows(reload);
+  const error = loadFailed ? t("cryovials.loadError") : null;
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  // Approved, non-destroyed cryovials available for use; expired is the server's word.
+  const cryovials = useMemo(
+    () => (rows ?? []).filter((c) => c.approvalStatus === "Approved" && !c.isDestroyed && !c.isExpired),
+    [rows]
+  );
 
   // The search, dropdowns and page live in the address and in saved views; the columns in the column chooser.
-  const tableState = useTableState(TABLE_KEY);
+  const tableState = useTableState(TABLE_KEY, undefined, TABLE_OPTIONS);
   const { setFilter, setSearch, applyState } = tableState;
   const stateFilters = tableState.state.filters;
   const stateSearch = tableState.state.search;
@@ -83,31 +103,6 @@ export function ApprovedCryovialListPage({ embedded = false }: { embedded?: bool
     status: textFilter(stateFilters, "status"),
     expiryRange: textFilter(stateFilters, "expiryRange")
   }), [stateFilters, stateSearch]);
-
-  // Thaw action dialog state
-  const [thawItem, setThawItem] = useState<CryovialItem | null>(null);
-
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const all: CryovialItem[] = await CryovialService.getAll();
-      const now = new Date();
-      // Approved, non-destroyed cryovials available for use (unexpired)
-      const approvedList = (all || []).filter(
-        (c) => c.approvalStatus === "Approved" && !c.isDestroyed && new Date(c.expiryDate) > now
-      );
-      setCryovials(approvedList);
-    } catch {
-      setError(t("cryovials.loadError"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, []);
 
   // Extract distinct dynamic filter options from loaded approved cryovials
   const uniqueOrganisms = useMemo(() => {
@@ -206,23 +201,13 @@ export function ApprovedCryovialListPage({ embedded = false }: { embedded?: bool
       }
 
       // 6. Expiry filter
-      if (filters.expiryRange) {
-        const now = new Date();
-        const expiry = new Date(c.expiryDate);
-        if (filters.expiryRange === "expiring_30") {
-          const diffDays = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-          if (diffDays <= 0 || diffDays > 30) return false;
-        } else if (filters.expiryRange === "expiring_60") {
-          const diffDays = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-          if (diffDays <= 0 || diffDays > 60) return false;
-        } else if (filters.expiryRange === "valid") {
-          if (expiry <= now) return false;
-        }
-      }
+      // Without the server's time nobody knows what is expiring: nothing is filtered.
+      if (serverNow && filters.expiryRange === "expiring_30" && !isExpiringSoon(c, serverNow, 30)) return false;
+      if (serverNow && filters.expiryRange === "expiring_60" && !isExpiringSoon(c, serverNow, 60)) return false;
 
       return true;
     });
-  }, [cryovials, filters]);
+  }, [cryovials, filters, serverNow]);
 
   const hasActiveFilters = Boolean(
     filters.search.trim() ||
@@ -233,16 +218,7 @@ export function ApprovedCryovialListPage({ embedded = false }: { embedded?: bool
       filters.expiryRange
   );
 
-  const handleThawConfirm = async (reason: string) => {
-    if (!thawItem) return;
-    await CryovialService.thawVial(thawItem.id, reason);
-    setMessage({
-      text: t("cryovials.thawed", { code: thawItem.code }),
-      ok: true
-    });
-    setThawItem(null);
-    loadData();
-  };
+  const thawItem = windows.open?.batch ?? null;
 
   const columns: RegisterColumn<CryovialItem>[] = [
     {
@@ -251,7 +227,7 @@ export function ApprovedCryovialListPage({ embedded = false }: { embedded?: bool
       render: (c) => (
         <>
           <Typography
-            sx={{ fontSize: 13, fontWeight: 700, fontFamily: "monospace", color: theme.palette.primary.main }}
+            sx={{ fontSize: 13, fontWeight: 700, fontFamily: monospaceFontFamily, color: theme.palette.primary.main }}
           >
             {c.code}
           </Typography>
@@ -283,7 +259,7 @@ export function ApprovedCryovialListPage({ embedded = false }: { embedded?: bool
       key: "atcc",
       label: t("cryovials.columns.atcc"),
       render: (c) => (
-        <Typography sx={{ fontSize: 12, color: "text.primary", fontFamily: "monospace" }}>
+        <Typography sx={{ fontSize: 12, color: "text.primary", fontFamily: monospaceFontFamily }}>
           {c.organism?.atccNumber ?? "—"}
         </Typography>
       )
@@ -317,7 +293,7 @@ export function ApprovedCryovialListPage({ embedded = false }: { embedded?: bool
       key: "expiry",
       label: t("cryovials.columns.expiry"),
       render: (c) => {
-        const expiring = isExpiringSoon(c.expiryDate, 30);
+        const expiring = isExpiringSoon(c, serverNow);
         return (
           <>
             <Typography
@@ -337,7 +313,7 @@ export function ApprovedCryovialListPage({ embedded = false }: { embedded?: bool
       label: t("cryovials.columns.status"),
       render: (c) =>
         c.vialsRemaining <= 0 ? (
-          <StatusBadge status="Depleted" label={t("cryovials.status.depleted")} />
+          <ToneBadge tone="detected" shape="attention" label={t("cryovials.status.depleted")} />
         ) : (
           <StatusBadge status="Approved" label={t("cryovials.status.approved")} />
         )
@@ -382,9 +358,10 @@ export function ApprovedCryovialListPage({ embedded = false }: { embedded?: bool
           </Alert>
         )}
 
-        {error && (
-          <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>
-            {error}
+        {error && <LoadErrorAlert message={error} onRetry={() => void reload()} sx={{ mb: 2 }} />}
+        {!error && timeFailed && (
+          <Alert severity="warning" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => void reload()}>{t("common:actions.retry")}</Button>}>
+            {t("labConfig:cryovials.page.serverTimeFailed")}
           </Alert>
         )}
 
@@ -527,8 +504,8 @@ export function ApprovedCryovialListPage({ embedded = false }: { embedded?: bool
                   <MenuItem value="">
                     <em>{t("cryovials.filters.allExpiry")}</em>
                   </MenuItem>
-                  <MenuItem value="expiring_30">{t("cryovials.filters.expiring30")}</MenuItem>
-                  <MenuItem value="expiring_60">{t("cryovials.filters.expiring60")}</MenuItem>
+                  <MenuItem value="expiring_30" disabled={serverNow === null}>{t("cryovials.filters.expiring30")}</MenuItem>
+                  <MenuItem value="expiring_60" disabled={serverNow === null}>{t("cryovials.filters.expiring60")}</MenuItem>
                   <MenuItem value="valid">{t("cryovials.filters.valid")}</MenuItem>
                 </Select>
               </FormControl>
@@ -580,91 +557,98 @@ export function ApprovedCryovialListPage({ embedded = false }: { embedded?: bool
           </Box>
         </Box>
 
-        <RegisterTable
-          columns={columns}
-          rows={filteredCryovials}
-          getRowId={(c) => c.id}
-          tableKey={TABLE_KEY}
-          tableState={tableState}
-          toolbar={<TableToolbar tableKey={TABLE_KEY} tableState={tableState} showSearch={false} />}
-          loading={loading}
-          trailingCell={{
-            label: t("cryovials.columns.actions"),
-            render: (c) => (
-              <Box
-                sx={{
-                  display: "flex",
-                  justifyContent: "flex-end",
-                  alignItems: "center",
-                  gap: 0.75
-                }}
-              >
-                {c.vialsRemaining > 0 && (
-                  <Tooltip title={t("cryovials.thawTooltip")}>
+        {!(error && rows === null) && (
+          // Narrow cells: the whole row, actions included, fits a 1366 px laptop.
+          <Box sx={{ "& .MuiTableCell-root": { px: { sm: 1 } } }}>
+          <RegisterTable
+            columns={columns}
+            rows={filteredCryovials}
+            getRowId={(c) => c.id}
+            tableKey={TABLE_KEY}
+            tableState={tableState}
+            toolbar={<TableToolbar tableKey={TABLE_KEY} tableState={tableState} showSearch={false} />}
+            loading={loading && rows === null}
+            trailingCell={{
+              label: t("cryovials.columns.actions"),
+              render: (c) => (
+                // One button under the other, so the column stays narrow.
+                <Box
+                  sx={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "flex-end",
+                    gap: 0.5,
+                    "& a, & button": { whiteSpace: "nowrap" }
+                  }}
+                >
+                  {c.vialsRemaining > 0 && (
+                    <Tooltip title={t("cryovials.thawTooltip")}>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => windows.openWindow("thaw", c)}
+                        startIcon={<AcUnitIcon fontSize="small" />}
+                        sx={{
+                          px: 1,
+                          py: 0.25,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          borderColor: theme.palette.primary.main,
+                          color: theme.palette.primary.main,
+                          "&:hover": {
+                            borderColor: theme.palette.primary.dark,
+                            bgcolor: purple.bg
+                          }
+                        }}
+                      >
+                        {t("cryovials.thawVial")}
+                      </Button>
+                    </Tooltip>
+                  )}
+
+                  <Tooltip title={t("cryovials.reportTooltip")}>
                     <Button
+                      component={Link}
+                      to={`/cryovials/${c.id}/report`}
+                      target="_blank"
+                      rel="noopener"
                       size="small"
                       variant="outlined"
-                      onClick={() => setThawItem(c)}
-                      startIcon={<AcUnitIcon fontSize="small" />}
+                      startIcon={<DescriptionOutlinedIcon fontSize="small" />}
                       sx={{
                         px: 1,
                         py: 0.25,
                         fontSize: 12,
-                        fontWeight: 700,
-                        borderColor: theme.palette.primary.main,
-                        color: theme.palette.primary.main,
-                        "&:hover": {
-                          borderColor: theme.palette.primary.dark,
-                          bgcolor: purple.bg
-                        }
+                        borderColor: "divider",
+                        color: "text.secondary",
+                        "&:hover": { bgcolor: "background.default" }
                       }}
                     >
-                      {t("cryovials.thawVial")}
+                      {t("cryovials.report")}
                     </Button>
                   </Tooltip>
-                )}
-
-                <Tooltip title={t("cryovials.reportTooltip")}>
-                  <Button
-                    component={Link}
-                    to={`/cryovials/${c.id}/report`}
-                    target="_blank"
-                    rel="noopener"
-                    size="small"
-                    variant="outlined"
-                    startIcon={<DescriptionOutlinedIcon fontSize="small" />}
-                    sx={{
-                      px: 1,
-                      py: 0.25,
-                      fontSize: 12,
-                      borderColor: "divider",
-                      color: "text.secondary",
-                      "&:hover": { bgcolor: "background.default" }
-                    }}
-                  >
-                    {t("cryovials.report")}
-                  </Button>
-                </Tooltip>
-              </Box>
-            )
-          }}
-          empty={{
-            title: hasActiveFilters
-              ? t("cryovials.emptyFiltered")
-              : t("cryovials.empty"),
-            action: hasActiveFilters ? (
-              <Button
-                size="small"
-                variant="outlined"
-                onClick={handleReset}
-                startIcon={<RotateLeftIcon fontSize="small" />}
-                sx={{ borderColor: "divider", color: "text.secondary", mt: 0.5 }}
-              >
-                {t("cryovials.filters.resetFilters")}
-              </Button>
-            ) : undefined
-          }}
-        />
+                </Box>
+              )
+            }}
+            empty={{
+              title: hasActiveFilters
+                ? t("cryovials.emptyFiltered")
+                : t("cryovials.empty"),
+              action: hasActiveFilters ? (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={handleReset}
+                  startIcon={<RotateLeftIcon fontSize="small" />}
+                  sx={{ borderColor: "divider", color: "text.secondary", mt: 0.5 }}
+                >
+                  {t("cryovials.filters.resetFilters")}
+                </Button>
+              ) : undefined
+            }}
+          />
+          </Box>
+        )}
       </Box>
 
       {/* Printable version rendered only in print dialog */}
@@ -677,12 +661,26 @@ export function ApprovedCryovialListPage({ embedded = false }: { embedded?: bool
       />
 
       {/* Thaw Vial Confirmation Dialog */}
-      <ThawVialReasonDialog
-        open={thawItem != null}
-        cryovial={thawItem}
-        onCancel={() => setThawItem(null)}
-        onConfirm={handleThawConfirm}
-      />
+      {windows.open && (
+        <ThawVialReasonDialog
+          key={windows.open.opening}
+          open
+          cryovial={thawItem}
+          conflict={windows.open.conflict}
+          onRetry={windows.retry}
+          onDirtyChange={onDirtyChange ?? ignoreDirty}
+          onCancel={windows.close}
+          onConfirm={(reason) =>
+            windows.submit(
+              (c) => CryovialService.thawVial(c.id, reason, c.version),
+              (c) => {
+                setMessage({ text: t("cryovials.thawed", { code: c.code }), ok: true });
+                void reload();
+              }
+            )
+          }
+        />
+      )}
     </>
   );
 }

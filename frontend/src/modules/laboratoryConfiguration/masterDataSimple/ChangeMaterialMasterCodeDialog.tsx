@@ -3,6 +3,7 @@ import { Button, TextField, Stack } from "@mui/material";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { useTranslation } from "../../../i18n";
 import { MaterialMasterService, MaterialMasterEntry, MATERIAL_MASTER_CODE_PREFIX } from "./services/MaterialMasterService";
 
@@ -13,9 +14,10 @@ interface ChangeMaterialMasterCodeDialogProps {
   categoryPrefix?: string;
   onClose: () => void;
   onSuccess: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function ChangeMaterialMasterCodeDialog({ open, entry, categoryPrefix, onClose, onSuccess }: ChangeMaterialMasterCodeDialogProps) {
+export function ChangeMaterialMasterCodeDialog({ open, entry, categoryPrefix, onClose, onSuccess, onDirtyChange }: ChangeMaterialMasterCodeDialogProps) {
   const { t } = useTranslation("masterData");
   const [newCode, setNewCode] = useState("");
   const [reason, setReason] = useState("");
@@ -29,6 +31,13 @@ export function ChangeMaterialMasterCodeDialog({ open, entry, categoryPrefix, on
       setSignatureOpen(false);
     }
   }, [open, entry]);
+
+  const dirty = open && Boolean(newCode || reason);
+  const guard = useDiscardGuard(dirty, onClose);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   if (!entry) return null;
 
@@ -48,11 +57,11 @@ export function ChangeMaterialMasterCodeDialog({ open, entry, categoryPrefix, on
       <FloatingDialog
         open={open && !signatureOpen}
         title={t("changeMaterialCode.title", { name: entry.name })}
-        onClose={onClose}
+        onClose={guard.requestClose}
         maxWidth="xs"
         actions={
           <>
-            <Button onClick={onClose}>{t("common.cancel")}</Button>
+            <Button onClick={guard.requestClose}>{t("common.cancel")}</Button>
             <Button
               variant="contained"
               disabled={!trimmedNewCode || !trimmedReason}
@@ -104,6 +113,7 @@ export function ChangeMaterialMasterCodeDialog({ open, entry, categoryPrefix, on
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />
+      {guard.confirmation}
     </>
   );
 }

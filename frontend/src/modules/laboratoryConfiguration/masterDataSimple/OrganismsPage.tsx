@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Paper, TextField, Button, Stack, Alert, Tabs, Tab } from "@mui/material";
 import { SectionTitle } from "../../../components/SectionTitle";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { LabPage, FilterBar, RegisterTable } from "../../../components/lab";
 import type { RegisterColumn } from "../../../components/lab";
@@ -19,7 +21,7 @@ import { ReferenceOrganismsSection } from "./ReferenceOrganismsSection";
 export function OrganismsPage() {
   const { t } = useTranslation("masterData");
   const canManage = useHasPermission(PERMISSIONS.MASTER_DATA_MANAGE);
-  const { options, addNew, update, remove } = useOrganisms();
+  const { options, loading, failed, retry, addNew, update, remove } = useOrganisms();
   const [scientificName, setScientificName] = useState("");
   const [atccNumber, setAtccNumber] = useState("");
   const [genus, setGenus] = useState("");
@@ -29,7 +31,9 @@ export function OrganismsPage() {
   const [pendingDelete, setPendingDelete] = useState<OrganismOption | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [search, setSearch] = useState("");
-  const [tab, setTab] = useState<"species" | "strains">("species");
+  // In the address, so the strains can be linked to directly.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: "species" | "strains" = searchParams.get("tab") === "strains" ? "strains" : "species";
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -101,10 +105,12 @@ export function OrganismsPage() {
         title={t("organisms.title")}
         subtitle={t("organisms.subtitle")}
       >
-        <Tabs value={tab} onChange={(_, v) => setTab(v)}>
+        <Tabs value={tab} onChange={(_, v: "species" | "strains") => setSearchParams(v === "strains" ? { tab: v } : {}, { replace: true })}>
           <Tab value="species" label={t("organisms.tabs.species")} />
           <Tab value="strains" label={t("organisms.tabs.strains")} />
         </Tabs>
+
+        {failed && <LoadErrorAlert message={t("organisms.loadError")} onRetry={retry} />}
 
         {tab === "strains" && <ReferenceOrganismsSection species={options} />}
 
@@ -139,7 +145,8 @@ export function OrganismsPage() {
           resultCount={visible.length}
         />
 
-        <RegisterTable
+        {!(failed && options.length === 0) && <RegisterTable
+          loading={loading && options.length === 0}
           columns={columns}
           rows={visible}
           getRowId={(o) => o.id}
@@ -152,7 +159,7 @@ export function OrganismsPage() {
               ? { title: t("organisms.emptyMatchingTitle"), description: t("organisms.emptyMatchingDesc") }
               : { title: t("organisms.emptyTitle"), description: canManage ? t("organisms.emptyDesc") : t("organisms.noOptionsAsk") }
           }
-        />
+        />}
         </>}
       </LabPage>
 

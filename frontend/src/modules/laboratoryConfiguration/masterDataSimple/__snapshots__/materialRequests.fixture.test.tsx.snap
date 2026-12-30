@@ -1,0 +1,60 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`testing material request fixtures > adding an entry sends one POST 1`] = `
+{
+  "baseUnit": "Gram",
+  "category": "Reagent",
+  "code": "RG-010",
+  "colourChange": null,
+  "grade": null,
+  "indicatorUse": null,
+  "materialCategoryId": null,
+  "name": "Methanol",
+  "sectionId": 1,
+  "solvent": null,
+  "source": null,
+  "transitionRangeFrom": null,
+  "transitionRangeTo": null,
+  "workingConcentration": null,
+}
+`;
+
+exports[`testing material request fixtures > pasted rows are saved in one batch 1`] = `
+[
+  {
+    "baseUnit": "Milliliter",
+    "category": "Reagent",
+    "code": "RG-101",
+    "colourChange": null,
+    "grade": "AR",
+    "indicatorUse": null,
+    "materialCategoryId": null,
+    "name": "Acetic Acid",
+    "sectionId": 1,
+    "solvent": null,
+    "source": "Merck",
+    "transitionRangeFrom": null,
+    "transitionRangeTo": null,
+    "workingConcentration": null,
+  },
+]
+`;
+
+exports[`testing material request fixtures > saving an edit sends one PUT with the version 1`] = `
+[
+  "baseUnit",
+  "category",
+  "code",
+  "colourChange",
+  "grade",
+  "indicatorUse",
+  "materialCategoryId",
+  "name",
+  "sectionId",
+  "solvent",
+  "source",
+  "transitionRangeFrom",
+  "transitionRangeTo",
+  "workingConcentration",
+]
+`;

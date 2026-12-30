@@ -14,13 +14,9 @@ vi.mock("./MaterialMasterPage", () => ({
 vi.mock("../media/MediaConfigurationPage", () => ({
   MediaConfigurationPage: () => <div data-testid="media-configuration" />
 }));
-vi.mock("./ReferenceOrganismsSection", () => ({
-  ReferenceOrganismsSection: () => <div data-testid="reference-organisms" />
-}));
 vi.mock("./WorkingStandardCatalogSection", () => ({
   WorkingStandardCatalogSection: () => <div data-testid="working-standards" />
 }));
-vi.mock("../../../hooks/useOrganisms", () => ({ useOrganisms: () => ({ options: [] }) }));
 
 afterEach(cleanup);
 
@@ -67,7 +63,6 @@ describe("MasterTestingMaterialsPage", () => {
 
   it.each([
     ["media", "media-configuration"],
-    ["organisms", "reference-organisms"],
     ["other", "material-master"]
   ])("?tab=%s mounts %s", (tab, testId) => {
     renderAt(`/x?tab=${tab}`);
@@ -83,7 +78,9 @@ describe("MasterTestingMaterialsPage", () => {
     renderAt("/x");
     await userEvent.click(screen.getByRole("tab", { name: "Reference Organisms" }));
     expect(screen.getByTestId("search").textContent).toBe("?tab=organisms");
-    expect(screen.getByTestId("reference-organisms")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open reference strains" }).getAttribute("href")).toBe(
+      "/laboratory-configuration/organisms?tab=strains"
+    );
     expect(screen.getByRole("link", { name: "Species list" }).getAttribute("href")).toBe("/laboratory-configuration/organisms");
   });
 

@@ -11,12 +11,18 @@ import {
   storageLocationPayload
 } from "../../../../components/StorageLocationPicker";
 import { CryovialItem } from "../types/cryovialTypes";
-import { CryovialService } from "../services/CryovialService";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
+import { serverMessage } from "../../../../utils/errorMessage";
+import { isBlocked, isConflictError, type CryovialConflict } from "../useCryovialWindows";
+import { CryovialConflictAlert } from "./CryovialConflictAlert";
 
-export function MoveCryovialStorageDialog({ cryovial, onClose, onMoved }: {
+export function MoveCryovialStorageDialog({ cryovial, onClose, onMove, conflict, onRetry, onDirtyChange }: {
   cryovial: CryovialItem | null;
   onClose: () => void;
-  onMoved: (message: string) => void;
+  onMove: (payload: { equipmentId: number | null; locationText: string | null; reason: string }) => Promise<void>;
+  conflict: CryovialConflict;
+  onRetry: () => void;
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const { t } = useTranslation("labConfig");
   const [location, setLocation] = useState<StorageLocationValue>(EMPTY_STORAGE_LOCATION);
@@ -28,7 +34,14 @@ export function MoveCryovialStorageDialog({ cryovial, onClose, onMoved }: {
     setLocation(EMPTY_STORAGE_LOCATION);
     setReason("");
     setError(null);
-  }, [cryovial]);
+  }, [cryovial?.id]);
+
+  const dirty = cryovial !== null && (reason.trim().length > 0 || location.equipmentId !== "" || location.locationText.trim().length > 0);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
+  const guard = useDiscardGuard(dirty, onClose);
 
   if (!cryovial) return null;
   const valid = isStorageLocationValid(location) && reason.trim().length >= 5;
@@ -37,26 +50,27 @@ export function MoveCryovialStorageDialog({ cryovial, onClose, onMoved }: {
     setSubmitting(true);
     setError(null);
     try {
-      await CryovialService.moveStorage(cryovial.id, { ...storageLocationPayload(location), reason: reason.trim() });
-      onMoved(t("cryovials.move.moved", { code: cryovial.code }));
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? t("cryovials.move.error"));
+      await onMove({ ...storageLocationPayload(location), reason: reason.trim() });
+    } catch (e: unknown) {
+      setError(isConflictError(e) ? t("cryovials.conflict.nothingSaved") : serverMessage(e) ?? t("cryovials.move.error"));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
+    <>
+    {guard.confirmation}
     <FloatingDialog
       open
       busy={submitting}
       maxWidth="sm"
-      onClose={() => { if (!submitting) onClose(); }}
+      onClose={() => { if (!submitting) guard.requestClose(); }}
       title={t("cryovials.move.title")}
       actions={
         <>
-          <Button onClick={onClose} disabled={submitting}>{t("cryovials.move.cancel")}</Button>
-          <Button variant="contained" onClick={save} disabled={!valid || submitting}>
+          <Button onClick={guard.requestClose} disabled={submitting}>{t("cryovials.move.cancel")}</Button>
+          <Button variant="contained" onClick={save} disabled={!valid || submitting || isBlocked(conflict)}>
             {submitting ? t("cryovials.move.saving") : t("cryovials.move.move")}
           </Button>
         </>
@@ -64,6 +78,7 @@ export function MoveCryovialStorageDialog({ cryovial, onClose, onMoved }: {
     >
       <Stack spacing={2}>
         {error && <Alert severity="error">{error}</Alert>}
+        <CryovialConflictAlert conflict={conflict} onRetry={onRetry} />
         <Typography sx={{ fontSize: 13 }}>
           <Trans
             i18nKey="cryovials.move.batchLine"
@@ -86,5 +101,6 @@ export function MoveCryovialStorageDialog({ cryovial, onClose, onMoved }: {
         />
       </Stack>
     </FloatingDialog>
+    </>
   );
 }

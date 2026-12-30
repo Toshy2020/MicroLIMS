@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { monospaceFontFamily } from "../../../../theme/palette";
+import { serverMessage } from "../../../../utils/errorMessage";
+import { isBlocked, isConflictError, type CryovialConflict } from "../useCryovialWindows";
+import { CryovialConflictAlert } from "./CryovialConflictAlert";
 import { useTranslation } from "../../../../i18n";
 import {
   Button,
@@ -19,13 +23,19 @@ interface DestroyCryovialDialogProps {
   cryovial: CryovialItem | null;
   onCancel: () => void;
   onConfirm: () => Promise<void>;
+  conflict?: CryovialConflict;
+  onRetry?: () => void;
 }
+
+const noRetry = () => undefined;
 
 export function DestroyCryovialDialog({
   open,
   cryovial,
   onCancel,
-  onConfirm
+  onConfirm,
+  conflict = "none",
+  onRetry = noRetry
 }: DestroyCryovialDialogProps) {
   const { t } = useTranslation("labConfig");
   const theme = useTheme();
@@ -41,8 +51,8 @@ export function DestroyCryovialDialog({
     setError(null);
     try {
       await onConfirm();
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? t("cryovials.destroy.error"));
+    } catch (e: unknown) {
+      setError(isConflictError(e) ? t("cryovials.conflict.nothingSaved") : serverMessage(e) ?? t("cryovials.destroy.error"));
     } finally {
       setSubmitting(false);
     }
@@ -88,7 +98,7 @@ export function DestroyCryovialDialog({
             variant="contained"
             color="error"
             onClick={handleConfirm}
-            disabled={submitting}
+            disabled={submitting || isBlocked(conflict)}
             startIcon={<DeleteOutlineIcon />}
           >
             {submitting ? t("cryovials.destroy.destroying") : t("cryovials.destroy.confirm")}
@@ -98,6 +108,7 @@ export function DestroyCryovialDialog({
     >
         <Stack spacing={2}>
           {error && <Alert severity="error">{error}</Alert>}
+          <CryovialConflictAlert conflict={conflict} onRetry={onRetry} />
 
           <Alert severity="warning" icon={<WarningAmberIcon />}>
             {t("cryovials.destroy.warning")}
@@ -123,7 +134,7 @@ export function DestroyCryovialDialog({
                 <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary", textTransform: "uppercase" }}>
                   {t("cryovials.destroy.code")}
                 </Typography>
-                <Typography sx={{ fontSize: 14, fontWeight: 700, fontFamily: "monospace", color: theme.palette.primary.main }}>
+                <Typography sx={{ fontSize: 14, fontWeight: 700, fontFamily: monospaceFontFamily, color: theme.palette.primary.main }}>
                   {cryovial.code}
                 </Typography>
               </Box>

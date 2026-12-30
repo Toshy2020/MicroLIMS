@@ -121,6 +121,10 @@ const preparedCryovial: CryovialItem = {
   isDestroyed: false
 };
 
+vi.mock("../../../services/healthService", () => ({
+  healthService: { check: vi.fn(), serverTime: vi.fn(async () => new Date()) }
+}));
+
 function renderPage(url = "/") {
   return render(
     <ThemeProvider theme={lightTheme}>
@@ -134,7 +138,7 @@ function renderPage(url = "/") {
 }
 
 async function prepareCryovialBatch(user: ReturnType<typeof userEvent.setup>) {
-  const openBtn = await screen.findByRole("button", { name: "Prepare Cryovial Batch" });
+  const openBtn = await screen.findByRole("button", { name: "Prepare vial batch" });
   await user.click(openBtn);
 
   const dialog = await screen.findByRole("dialog");
@@ -314,32 +318,32 @@ describe("CryovialsPage tabs", () => {
     const user = userEvent.setup();
     renderPage();
 
-    expect(selectedTab()).toBe("Cryovials");
-    await user.click(screen.getByRole("tab", { name: "Approved Cryovials" }));
-    expect(selectedTab()).toBe("Approved Cryovials");
+    expect(selectedTab()).toBe("Batches");
+    await user.click(screen.getByRole("tab", { name: "Approved stock" }));
+    expect(selectedTab()).toBe("Approved stock");
     await waitFor(() => expect(uiStateService.set).toHaveBeenCalledWith("nav.tab.cryovials", "approved"), { timeout: 2000 });
   });
 
   it("a deep link with ?tab=approved still opens the approved tab", () => {
     renderPage("/?tab=approved");
 
-    expect(selectedTab()).toBe("Approved Cryovials");
+    expect(selectedTab()).toBe("Approved stock");
   });
 
   it("opens the last tab used when the address names none", async () => {
     vi.mocked(uiStateService.getAll).mockResolvedValue({ "nav.tab.cryovials": "approved" });
     renderPage();
 
-    await waitFor(() => expect(selectedTab()).toBe("Approved Cryovials"));
+    await waitFor(() => expect(selectedTab()).toBe("Approved stock"));
   });
 
-  it("shows the tab names in Arabic when Arabic is active", async () => {
+  it("still renders in Arabic; names without an approved translation fall back to English", async () => {
     await i18n.changeLanguage("ar");
     await i18n.loadNamespaces(["labConfig"]);
     try {
       renderPage();
-      expect(await screen.findByRole("tab", { name: "القوارير المجمّدة المعتمدة" })).toBeTruthy();
-      expect(await screen.findByRole("button", { name: "تحضير دفعة قوارير مجمّدة" })).toBeTruthy();
+      expect(await screen.findByRole("tab", { name: "Approved stock" })).toBeTruthy();
+      expect(await screen.findByRole("button", { name: "Prepare vial batch" })).toBeTruthy();
     } finally {
       await i18n.changeLanguage("en");
     }

@@ -320,7 +320,7 @@ export function MediaEvaluationPage() {
                 </Tooltip>
                 {!isPhone && (
                   <Box sx={{ ml: "auto" }}>
-                    <TableToolbar tableKey={TABLE_KEY} tableState={tableState} showSearch={false} />
+                    <TableToolbar tableKey={TABLE_KEY} tableState={tableState} showSearch={false} bare />
                   </Box>
                 )}
               </Box>

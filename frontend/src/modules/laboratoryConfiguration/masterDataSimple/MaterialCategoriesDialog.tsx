@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Chip, Stack, Typography } from "@mui/material";
+import { Button, Chip, Stack, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { toast } from "sonner";
 import { useTranslation } from "../../../i18n";
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { RegisterTable, RegisterColumn } from "../../../components/lab";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { monospaceFontFamily } from "../../../theme/palette";
 import { useHasPermission } from "../../../contexts/AuthContext";
@@ -19,14 +20,16 @@ interface MaterialCategoriesDialogProps {
   onClose: () => void;
   // Called after a category was created or changed, so the page can refresh its pickers.
   onChanged: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 // The categories of the Other Materials group. Everyone can read them; only users with
 // MaterialCategories.Manage see the write actions (the server enforces the same).
-export function MaterialCategoriesDialog({ open, sections, onClose, onChanged }: MaterialCategoriesDialogProps) {
+export function MaterialCategoriesDialog({ open, sections, onClose, onChanged, onDirtyChange }: MaterialCategoriesDialogProps) {
   const { t } = useTranslation("masterData");
   const canManage = useHasPermission(PERMISSIONS.MATERIAL_CATEGORIES_MANAGE);
-  const [categories, setCategories] = useState<MaterialCategory[]>([]);
+  // null until a load succeeded: a failed load is never "no categories".
+  const [categories, setCategories] = useState<MaterialCategory[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [toggling, setToggling] = useState(false);
   const togglingRef = useRef(false);
@@ -146,10 +149,10 @@ export function MaterialCategoriesDialog({ open, sections, onClose, onChanged }:
           <Typography variant="body2" color="text.secondary">
             {t("materialCategories.subtitle")}
           </Typography>
-          {error && <Alert severity="error">{error}</Alert>}
-          <RegisterTable
+          {error && <LoadErrorAlert message={error} onRetry={() => void load()} />}
+          {!(error && categories === null) && <RegisterTable
             columns={columns}
-            rows={categories}
+            rows={categories ?? []}
             getRowId={(c) => c.id}
             loading={loading}
             onRowClick={canManage ? (c) => openForm(c) : undefined}
@@ -167,7 +170,7 @@ export function MaterialCategoriesDialog({ open, sections, onClose, onChanged }:
               title: t("materialCategories.emptyTitle"),
               description: canManage ? t("materialCategories.emptyDescCanManage") : t("materialCategories.emptyDescReadOnly")
             }}
-          />
+          />}
         </Stack>
       </FloatingDialog>
 
@@ -176,6 +179,7 @@ export function MaterialCategoriesDialog({ open, sections, onClose, onChanged }:
         category={editing}
         sections={sections}
         onClose={() => setFormOpen(false)}
+        onDirtyChange={onDirtyChange}
         onSuccess={(saved) => {
           toast.success(t("materialCategories.savedToast", { name: saved.name }));
           void load();

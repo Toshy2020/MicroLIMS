@@ -51,6 +51,11 @@ function seedPermissions(permissions: string[]) {
   localStorage.setItem("microlims_token", token);
 }
 
+// Expiry "today" comes from the server's time.
+vi.mock("../../../services/healthService", () => ({
+  healthService: { check: vi.fn(), serverTime: vi.fn(async () => new Date()) }
+}));
+
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString();
 
 const cryovial = (over: Partial<CryovialItem> & { id: number }): CryovialItem => ({
@@ -75,6 +80,7 @@ const cryovial = (over: Partial<CryovialItem> & { id: number }): CryovialItem =>
   preparedByName: "Jane Doe",
   approvalStatus: "Approved",
   isDestroyed: false,
+  isExpired: Date.parse(over.expiryDate ?? day(200)) <= Date.now(),
   ...over
 });
 
@@ -155,10 +161,10 @@ function renderPage(initialUrl = "/") {
 const registerRows = () => screen.getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
 const hasCode = (code: string) => registerRows().some((r) => r.includes(code));
 const ready = () => waitFor(() => expect(screen.getByText("CV-001")).toBeTruthy());
-const SEARCH = "Search by code, organism, material...";
+const SEARCH = "Search code, organism, batch";
 
 async function pickSelect(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
-  await user.click(screen.getByLabelText(label));
+  await user.click(screen.getByRole("combobox", { name: label }));
   await user.click(await screen.findByRole("option", { name: option }));
 }
 
@@ -204,30 +210,30 @@ describe("CryovialsPage register", () => {
     vi.restoreAllMocks();
   });
 
-  it("loads cryovials once with no args, shows KPIs and all columns", async () => {
+  it("loads cryovials once, counts the batches in the status tabs and shows all columns", async () => {
     renderPage();
     await ready();
 
     expect(CryovialService.getAll).toHaveBeenCalledTimes(1);
-    expect(CryovialService.getAll).toHaveBeenCalledWith();
+    expect(CryovialService.getAll).toHaveBeenCalledWith(expect.any(AbortSignal));
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim())).toEqual([
-      "Code", "Organism & Source", "Status", "Vials Stock", "Prepared", "Expiry", "Actions"
+      "Status", "Code", "Organism and source", "Vials left", "Prepared", "Expiry", "Actions"
     ]);
     expect(registerRows()).toHaveLength(7);
 
-    expect(registerRows()[0]).toContain("CV-001");
-    expect(registerRows()[0]).toContain("Escherichia coli");
-    expect(registerRows()[0]).toContain("(ATCC 8739)");
-    expect(registerRows()[0]).toContain("6 of 10 vials");
-    expect(registerRows()[0]).toContain("Jane Doe");
+    expect(registerRows().map((r) => r.match(/CV-\d{3}/)?.[0])).toEqual([
+      "CV-002", "CV-001", "CV-003", "CV-004", "CV-005", "CV-006", "CV-007"
+    ]);
+    const first = registerRows()[1];
+    expect(first).toContain("Escherichia coli");
+    expect(first).toContain("(ATCC 8739)");
+    expect(first).toContain("6 of 10");
+    expect(first).toContain("Jane Doe");
     expect(registerRows()[4]).toContain("Depleted");
     expect(registerRows()[6]).toContain("Destroyed");
-
-    // KPI tiles reflect total batches (7), usable vials (6 + 2 = 8), expiring soon (1), low stock (<=2 vials: id 3 and id 5 = 2)
-    expect(screen.getByText("Total Batches").parentElement?.parentElement?.textContent).toContain("7");
-    expect(screen.getByText("Vials Available").parentElement?.parentElement?.textContent).toContain("8");
-    expect(screen.getByText("Expiring Soon (30 d)").parentElement?.parentElement?.textContent).toContain("1");
-    expect(screen.getByText("Low Stock (≤ 2 vials)").parentElement?.parentElement?.textContent).toContain("2");
+    expect(screen.getByRole("group", { name: "Batch status" }).textContent).toBe(
+      "All7Waiting for approval1Approved3Depleted1Rejected1Destroyed1"
+    );
   });
 
   it("search narrows by code, organism, material, batch and manufacturer, and Reset restores the list", async () => {
@@ -281,35 +287,20 @@ describe("CryovialsPage register", () => {
     await user.click(screen.getByRole("button", { name: "Reset" }));
     await waitFor(() => expect(registerRows()).toHaveLength(7), { timeout: 5000 });
 
-    await pickSelect(user, "Status", "Approved");
-    await waitFor(() => {
-      expect(registerRows()).toHaveLength(4);
-      expect(hasCode("CV-007")).toBe(false);
-    }, { timeout: 5000 });
-
-    await pickSelect(user, "Status", "Pending Review");
-    await waitFor(() => {
-      expect(registerRows()).toHaveLength(1);
-      expect(hasCode("CV-002")).toBe(true);
-    }, { timeout: 5000 });
-
-    await pickSelect(user, "Status", "Rejected");
-    await waitFor(() => {
-      expect(registerRows()).toHaveLength(1);
-      expect(hasCode("CV-006")).toBe(true);
-    }, { timeout: 5000 });
-
-    await pickSelect(user, "Status", "Destroyed");
-    await waitFor(() => {
-      expect(registerRows()).toHaveLength(1);
-      expect(hasCode("CV-007")).toBe(true);
-    }, { timeout: 5000 });
-
-    await pickSelect(user, "Status", "Depleted (0 Vials)");
-    await waitFor(() => {
-      expect(registerRows()).toHaveLength(1);
-      expect(hasCode("CV-005")).toBe(true);
-    }, { timeout: 5000 });
+    const tab = (name: RegExp) => screen.getByRole("button", { name });
+    for (const [name, codes] of [
+      [/^Approved/, ["CV-001", "CV-003", "CV-004"]],
+      [/^Waiting for approval/, ["CV-002"]],
+      [/^Rejected/, ["CV-006"]],
+      [/^Destroyed/, ["CV-007"]],
+      [/^Depleted/, ["CV-005"]]
+    ] as const) {
+      await user.click(tab(name));
+      await waitFor(() => {
+        expect(registerRows()).toHaveLength(codes.length);
+        expect(codes.every(hasCode)).toBe(true);
+      }, { timeout: 5000 });
+    }
     await user.click(screen.getByRole("button", { name: "Reset" }));
     await waitFor(() => expect(registerRows()).toHaveLength(7), { timeout: 5000 });
 
@@ -349,7 +340,7 @@ describe("CryovialsPage register", () => {
     await ready();
 
     // Pending batch (id 2): Approve batch, Reject batch, View laboratory report record
-    await user.click(screen.getByRole("button", { name: "Row actions for 2" }));
+    await user.click(screen.getByRole("button", { name: "Row actions for CV-002" }));
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
       "Approve batch", "Reject batch", "View laboratory report record"
     ]);
@@ -361,11 +352,11 @@ describe("CryovialsPage register", () => {
     await user.type(within(approveDialog).getByLabelText(/Comment/i), "Looks good");
     await user.type(within(approveDialog).getByLabelText(/Password/), "pw-123");
     await user.click(within(approveDialog).getByRole("button", { name: "Sign and approve" }));
-    await waitFor(() => expect(CryovialService.approve).toHaveBeenCalledWith(2, true, "pw-123", "Looks good"));
+    await waitFor(() => expect(CryovialService.approve).toHaveBeenCalledWith(2, true, "pw-123", "Looks good", undefined));
     expect(await screen.findByText("Cryovial batch CV-002 has been Approved.")).toBeTruthy();
 
     // Approved unexpired batch with vials (id 1): Thaw, Change storage, Destroy, View report
-    await user.click(screen.getByRole("button", { name: "Row actions for 1" }));
+    await user.click(screen.getByRole("button", { name: "Row actions for CV-001" }));
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
       "Thaw vial", "Change storage location", "Destroy (decommission batch)", "View laboratory report record"
     ]);
@@ -373,24 +364,24 @@ describe("CryovialsPage register", () => {
     expect(open).toHaveBeenCalledWith("/cryovials/1/report", "_blank", "noopener");
 
     // Thaw vial
-    await user.click(screen.getByRole("button", { name: "Row actions for 1" }));
+    await user.click(screen.getByRole("button", { name: "Row actions for CV-001" }));
     await user.click(screen.getByRole("menuitem", { name: "Thaw vial" }));
     const thawDialog = await screen.findByRole("dialog");
     await user.type(within(thawDialog).getByLabelText("Enter reason for thawing this cryovial"), "GPT media check");
     await user.click(within(thawDialog).getByRole("button", { name: "Confirm Thaw" }));
-    await waitFor(() => expect(CryovialService.thawVial).toHaveBeenCalledWith(1, "GPT media check"));
+    await waitFor(() => expect(CryovialService.thawVial).toHaveBeenCalledWith(1, "GPT media check", undefined));
     expect(await screen.findByText("Vial from CV-001 successfully thawed and logged.")).toBeTruthy();
 
     // Destroy batch
-    await user.click(screen.getByRole("button", { name: "Row actions for 1" }));
+    await user.click(screen.getByRole("button", { name: "Row actions for CV-001" }));
     await user.click(screen.getByRole("menuitem", { name: "Destroy (decommission batch)" }));
     const destroyDialog = await screen.findByRole("dialog");
     await user.click(within(destroyDialog).getByRole("button", { name: "Confirm Destruction" }));
-    await waitFor(() => expect(CryovialService.destroy).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(CryovialService.destroy).toHaveBeenCalledWith(1, undefined));
     expect(await screen.findByText("Batch CV-001 has been decommissioned and destroyed.")).toBeTruthy();
 
     // Change storage location
-    await user.click(screen.getByRole("button", { name: "Row actions for 3" }));
+    await user.click(screen.getByRole("button", { name: "Row actions for CV-003" }));
     await user.click(screen.getByRole("menuitem", { name: "Change storage location" }));
     const moveDialog = await screen.findByRole("dialog");
     await waitFor(() => expect(EquipmentInventoryService.getAll).toHaveBeenCalled());
@@ -403,24 +394,24 @@ describe("CryovialsPage register", () => {
         equipmentId: null,
         locationText: "Cryo Room B",
         reason: "Freezer maintenance"
-      })
+      }, undefined)
     );
     expect(await screen.findByText("Storage location of cryovial batch CV-003 changed.")).toBeTruthy();
 
     // Depleted (id 5), expired (id 4), destroyed (id 7) availability rules
-    await user.click(screen.getByRole("button", { name: "Row actions for 5" }));
+    await user.click(screen.getByRole("button", { name: "Row actions for CV-005" }));
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
       "Change storage location", "Destroy (decommission batch)", "View laboratory report record"
     ]);
     await user.keyboard("{Escape}");
 
-    await user.click(screen.getByRole("button", { name: "Row actions for 4" }));
+    await user.click(screen.getByRole("button", { name: "Row actions for CV-004" }));
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
       "Change storage location", "Destroy (decommission batch)", "View laboratory report record"
     ]);
     await user.keyboard("{Escape}");
 
-    await user.click(screen.getByRole("button", { name: "Row actions for 7" }));
+    await user.click(screen.getByRole("button", { name: "Row actions for CV-007" }));
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
       "View laboratory report record"
     ]);
@@ -432,7 +423,7 @@ describe("CryovialsPage register", () => {
     renderPage();
     await ready();
 
-    await user.click(screen.getByRole("button", { name: "Row actions for 1" }));
+    await user.click(screen.getByRole("button", { name: "Row actions for CV-001" }));
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
       "Thaw vial", "Destroy (decommission batch)", "View laboratory report record"
     ]);
@@ -440,8 +431,9 @@ describe("CryovialsPage register", () => {
 
   it("?tab=approved shows the Approved Cryovials list instead", async () => {
     renderPage("/?tab=approved");
-    await waitFor(() => expect(CryovialService.getAll).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole("tab", { name: "Approved Cryovials" }).getAttribute("aria-selected")).toBe("true");
+    // One list for both tabs: it is loaded once.
+    await waitFor(() => expect(CryovialService.getAll).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("tab", { name: "Approved stock" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("a failed load shows the error alert", async () => {

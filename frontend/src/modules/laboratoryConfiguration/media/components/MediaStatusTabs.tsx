@@ -1,3 +1,4 @@
+import { useTranslation } from "../../../../i18n";
 import { Box, MenuItem, Select, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery, useTheme } from "@mui/material";
 
 export interface StatusTabOption<K extends string> {
@@ -27,6 +28,7 @@ export function MediaStatusTabs<K extends string>({
   selectAriaLabel,
   unknownCountText = "—"
 }: MediaStatusTabsProps<K>) {
+  const { t } = useTranslation("labConfig");
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
 
@@ -37,7 +39,13 @@ export function MediaStatusTabs<K extends string>({
       <Select
         size="small"
         fullWidth
+        // "All" may be the empty value: it is still a choice and must be read.
+        displayEmpty
         value={value}
+        renderValue={(key) => {
+          const chosen = options.find((o) => o.key === key);
+          return chosen ? t("register.statusValue", { value: `${chosen.label} (${formatCount(chosen.count)})` }) : "";
+        }}
         onChange={(e) => onChange(e.target.value as K)}
         inputProps={{ "aria-label": selectAriaLabel }}
         sx={{

@@ -14,6 +14,7 @@ import { MediaEvaluationService } from "../mediaEvaluation/services/MediaEvaluat
 import type { MediaLot } from "../mediaEvaluation/types/mediaEvaluationTypes";
 import { MediaPreparationService } from "./services/MediaPreparationService";
 import { MediaPage } from "./MediaPage";
+import { usePhoneWidth } from "../rawKeys.testSupport";
 
 // Media Lots register on the shared table state (smarter-tables Task 10): filters in the address, saved views.
 
@@ -164,6 +165,21 @@ describe("MediaPage on the shared table state", () => {
   afterEach(() => {
     cleanup();
     localStorage.clear();
+  });
+
+  it("R5: on a phone, views and columns are inside Filters", async () => {
+    const restore = usePhoneWidth();
+    try {
+      const user = userEvent.setup();
+      renderPage("/");
+      await ready();
+      expect(screen.queryByRole("button", { name: "Columns" })).toBeNull();
+      await user.click(screen.getByRole("button", { name: /Filters/ }));
+      expect(await screen.findByRole("button", { name: "Columns" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Views/ })).toBeTruthy();
+    } finally {
+      restore();
+    }
   });
 
   it("URL round trip: search, material dropdown and status/KPI filter are in the address and restore on reload", async () => {

@@ -2022,7 +2022,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     redirect: { to: "/laboratory-configuration/cryovials?tab=approved", expectedTarget: "/laboratory-configuration/cryovials?tab=approved" },
-    expectedOutcome: { kind: "tab", name: /^Approved Cryovials$/i, selected: true },
+    expectedOutcome: { kind: "tab", name: /^Approved stock$/i, selected: true },
     menuEntries: [],
     parity: "no menu entry",
     finding: null,

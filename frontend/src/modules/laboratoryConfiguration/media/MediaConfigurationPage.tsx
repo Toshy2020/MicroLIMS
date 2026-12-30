@@ -1,6 +1,9 @@
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo, useRef } from "react";
 import { Box, Button, Alert, Grid, Typography, Stack } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { getErrorMessage } from "../../../utils/errorMessage";
+import { MediaStatusTabs } from "./components/MediaStatusTabs";
 import { PageHeader } from "../../../components/PageHeader";
 import { useAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
@@ -19,6 +22,8 @@ import { AddMediaProductDialog } from "./dialogs/AddMediaProductDialog";
 import { RenameMediaProductDialog } from "./dialogs/RenameMediaProductDialog";
 import { ChangeMediaProductCodeDialog } from "./dialogs/ChangeMediaProductCodeDialog";
 import { useTranslation } from "../../../i18n";
+
+type StatusTab = "ALL" | "ACTIVE" | "INACTIVE";
 
 export function MediaConfigurationPage({ embedded }: { embedded?: boolean } = {}) {
   const { t } = useTranslation("labConfig");
@@ -43,36 +48,43 @@ export function MediaConfigurationPage({ embedded }: { embedded?: boolean } = {}
   const [changeCodeProduct, setChangeCodeProduct] = useState<MediaProductOption | null>(null);
 
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [statusTab, setStatusTab] = useState<StatusTab>("ACTIVE");
+  const abortRef = useRef<AbortController | null>(null);
 
-  const loadData = async () => {
+  // A failed load is never an empty list, and what was loaded before stays on screen.
+  const loadData = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const { signal } = controller;
+    setLoadError(null);
     try {
       const [configs, prods, conditionList, orgList] = await Promise.all([
-        masterDataOptions.getMediaConfigurations(),
-        masterDataOptions.getMediaProducts(),
-        masterDataOptions.getMediaIncubationConditions(),
-        masterDataOptions.getOrganisms(),
+        masterDataOptions.getMediaConfigurations(signal),
+        masterDataOptions.getMediaProducts(signal),
+        masterDataOptions.getMediaIncubationConditions(undefined, signal),
+        masterDataOptions.getOrganisms(signal),
       ]);
+      if (signal.aborted) return;
       setConfigurations(configs);
       setProducts(prods);
       setConditions(conditionList);
       setOrganisms(orgList);
-    } catch (err: unknown) {
-      const text =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
-        t("media.configPage.loadError");
-      setMessage({ text, ok: false });
-    } finally {
       setLoaded(true);
+    } catch (err: unknown) {
+      if (!signal.aborted) setLoadError(getErrorMessage(err, t("media.configPage.loadError")));
     }
-  };
+  }, [t]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void loadData();
+    return () => abortRef.current?.abort();
+  }, [loadData]);
 
   const handleWorkspaceUpdated = (successMessage?: string) => {
     if (successMessage) setMessage({ text: successMessage, ok: true });
-    loadData();
+    void loadData();
   };
 
   const emptyListMessage = !loaded
@@ -81,10 +93,12 @@ export function MediaConfigurationPage({ embedded }: { embedded?: boolean } = {}
       ? isManager
         ? t("media.configPage.emptyManager")
         : t("media.configPage.emptyViewer")
-      : t("media.configPage.emptySearch");
+      : searchQuery.trim()
+        ? t("media.configPage.emptySearch")
+        : t("media.configPage.emptyStatus");
 
   // Client-side fast search by media name or code
-  const filteredProducts = useMemo(() => {
+  const searchedProducts = useMemo(() => {
     if (!searchQuery.trim()) return products;
     const q = searchQuery.toLowerCase().trim();
     return products.filter((p) => {
@@ -93,6 +107,10 @@ export function MediaConfigurationPage({ embedded }: { embedded?: boolean } = {}
       return nameMatch || codeMatch;
     });
   }, [products, searchQuery]);
+
+  const activeCount = searchedProducts.filter((p) => p.isActive !== false).length;
+  const filteredProducts = searchedProducts.filter((p) => statusTab === "ALL" || (p.isActive !== false) === (statusTab === "ACTIVE"));
+  const countOf = (n: number) => (loaded ? n : null);
 
   const selectedProduct = useMemo(() => {
     return products.find((p) => p.id === selectedProductId) || null;
@@ -103,7 +121,7 @@ export function MediaConfigurationPage({ embedded }: { embedded?: boolean } = {}
     setSelectedProductId(newProduct.id);
     // A new medium needs an incubation condition before it can be configured.
     setWorkspaceTab(WORKSPACE_TABS.conditions);
-    loadData();
+    void loadData();
   };
 
   const handleDeleteProduct = async (productToDelete: MediaProductOption) => {
@@ -114,7 +132,7 @@ export function MediaConfigurationPage({ embedded }: { embedded?: boolean } = {}
       if (selectedProductId === productToDelete.id) {
         setSelectedProductId(null);
       }
-      loadData();
+      void loadData();
     } catch (err: unknown) {
       const text =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
@@ -133,7 +151,7 @@ export function MediaConfigurationPage({ embedded }: { embedded?: boolean } = {}
           : t("media.configPage.messages.deactivated", { name: product.name }),
         ok: true
       });
-      loadData();
+      void loadData();
     } catch (err: unknown) {
       const text =
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ??
@@ -144,12 +162,12 @@ export function MediaConfigurationPage({ embedded }: { embedded?: boolean } = {}
 
   const handleProductRenamed = () => {
     setMessage({ text: t("media.configPage.messages.renamed"), ok: true });
-    loadData();
+    void loadData();
   };
 
   const handleCodeChanged = () => {
     setMessage({ text: t("media.configPage.messages.codeChanged"), ok: true });
-    loadData();
+    void loadData();
   };
 
   return (
@@ -168,7 +186,7 @@ export function MediaConfigurationPage({ embedded }: { embedded?: boolean } = {}
             color="primary"
             startIcon={<AddIcon />}
             onClick={() => setAddDialogOpen(true)}
-            sx={{ textTransform: "none", fontWeight: 700, px: 2.5, py: 1 }}
+            sx={{ textTransform: "none", fontWeight: 700, px: 2.5, py: 1, minHeight: { xs: 44, sm: undefined } }}
           >
             {t("media.configPage.addButton")}
           </Button>
@@ -181,6 +199,22 @@ export function MediaConfigurationPage({ embedded }: { embedded?: boolean } = {}
         </Alert>
       )}
 
+      {loadError && <LoadErrorAlert message={loadError} onRetry={() => void loadData()} sx={{ mb: 2 }} />}
+
+      <Box sx={{ mb: 2 }}>
+        <MediaStatusTabs<StatusTab>
+          value={statusTab}
+          onChange={setStatusTab}
+          ariaLabel={t("media.configPage.tabs.aria")}
+          selectAriaLabel={t("media.configPage.tabs.aria")}
+          options={[
+            { key: "ALL", label: t("media.configPage.tabs.all"), count: countOf(searchedProducts.length) },
+            { key: "ACTIVE", label: t("media.configPage.tabs.active"), count: countOf(activeCount) },
+            { key: "INACTIVE", label: t("media.configPage.tabs.inactive"), count: countOf(searchedProducts.length - activeCount) }
+          ]}
+        />
+      </Box>
+
       {/* Search and Filters Bar */}
       <MediaProductFilterBar
         searchQuery={searchQuery}
@@ -189,7 +223,7 @@ export function MediaConfigurationPage({ embedded }: { embedded?: boolean } = {}
       />
 
       {/* Main Content Area: Split Workspace Layout */}
-      {selectedProduct ? (
+      {loadError && !loaded ? null : selectedProduct ? (
         <Grid container spacing={2.5}>
           {/* Left Panel: ~35-40% compact register */}
           <Grid

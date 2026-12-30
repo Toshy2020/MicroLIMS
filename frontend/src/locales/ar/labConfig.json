@@ -994,13 +994,9 @@
       "batchCount_many": "{{count}} دفعة",
       "batchCount_other": "{{count}} دفعة",
       "inactive": "غير نشط",
-      "editAriaLabel": "تعديل منتج أوساط زرعية",
       "editTitle": "إعادة تسمية المنتج",
-      "activateAriaLabel": "تفعيل منتج أوساط زرعية",
-      "deactivateAriaLabel": "تعطيل منتج أوساط زرعية",
       "activateTitle": "تفعيل المنتج",
       "deactivateTitle": "تعطيل المنتج",
-      "deleteAriaLabel": "حذف منتج أوساط زرعية",
       "deleteTitle": "حذف المنتج"
     },
     "additives": {
@@ -1498,7 +1494,6 @@
     "page": {
       "loadError": "تعذّر تحميل سجلات الإتلاف.",
       "title": "إتلاف النفايات البيولوجية",
-      "subtitle": "إتلاف بالأوتوكلاف لقوارير مجمّدة مذابة ودفعات قوارير مجمّدة مسحوبة ونفايات أخرى في الدورة نفسها.",
       "recordCycle": "تسجيل دورة إتلاف",
       "awaiting_zero": "لا توجد قوارير مجمّدة بانتظار الإتلاف.",
       "awaiting_one": "قارورة مجمّدة واحدة بانتظار الإتلاف.",
@@ -1506,7 +1501,6 @@
       "awaiting_few": "{{count}} قوارير مجمّدة بانتظار الإتلاف.",
       "awaiting_many": "{{count}} قارورة مجمّدة بانتظار الإتلاف.",
       "awaiting_other": "{{count}} قارورة مجمّدة بانتظار الإتلاف.",
-      "recordsTitle": "سجلات الإتلاف",
       "columns": {
         "reference": "المرجع",
         "cycleStarted": "بدء الدورة",
@@ -1766,12 +1760,6 @@
     "copiesLabel": "العدد الافتراضي للملصقات"
   },
   "cryovials": {
-    "kpis": {
-      "totalBatches": "إجمالي الدفعات",
-      "vialsAvailable": "القوارير المتاحة",
-      "expiringSoon": "تنتهي قريبًا (30 يومًا)",
-      "lowStock": "مخزون منخفض (≤ 2 قارورة)"
-    },
     "move": {
       "moved": "تم تغيير موقع تخزين دفعة القوارير المجمّدة {{code}}.",
       "error": "تعذّر تغيير موقع التخزين.",
@@ -1791,13 +1779,6 @@
       "allOrganisms": "كل الكائنات الدقيقة",
       "status": "الحالة",
       "allStatuses": "كل الحالات",
-      "statuses": {
-        "Approved": "معتمدة",
-        "PendingReview": "بانتظار المراجعة",
-        "Rejected": "مرفوضة",
-        "Destroyed": "مُتلفة",
-        "Depleted": "مستنفدة (0 قارورة)"
-      },
       "expiry": "انتهاء الصلاحية",
       "allExpiry": "كل حالات انتهاء الصلاحية",
       "expiryOptions": {
@@ -1839,18 +1820,14 @@
     "table": {
       "columns": {
         "code": "الرمز",
-        "organismSource": "الكائن الدقيق والمصدر",
         "status": "الحالة",
-        "vialsStock": "مخزون القوارير",
         "prepared": "التحضير",
         "expiry": "انتهاء الصلاحية"
       },
       "atcc": " (ATCC {{number}})",
       "strain": "السلالة {{code}} · {{collection}}{{number}}",
       "materialBatch": "{{name}} · دفعة {{batch}}",
-      "destroyed": "مُتلفة",
       "depleted": "مستنفدة",
-      "vialsOf": "{{remaining}} من {{prepared}} قارورة",
       "expired": "منتهية الصلاحية",
       "expiringSoon": "تنتهي قريبًا",
       "actions": {
@@ -1868,14 +1845,11 @@
     },
     "page": {
       "loadError": "تعذّر تحميل سجل القوارير المجمّدة.",
-      "tabRegister": "القوارير المجمّدة",
-      "tabApproved": "القوارير المجمّدة المعتمدة",
       "approved": "تم اعتماد دفعة القوارير المجمّدة {{code}}.",
       "rejected": "تم رفض دفعة القوارير المجمّدة {{code}}.",
       "thawed": "تمت إذابة قارورة من {{code}} وتسجيلها بنجاح.",
       "destroyed": "تم إيقاف الدفعة {{code}} وإتلافها.",
       "title": "القوارير المجمّدة",
-      "subtitle": "حضّر دفعات عاملة من القوارير المجمّدة من مادة كائن دقيق مجفدة معتمدة.",
       "prepare": "تحضير دفعة قوارير مجمّدة",
       "prepared": "تم تحضير دفعة القوارير المجمّدة بنجاح. بانتظار اعتماد رئيس القسم."
     },
@@ -1900,7 +1874,6 @@
       "saving": "جارٍ حفظ الدفعة...",
       "save": "حفظ الدفعة",
       "section1": "القسم 1: معلومات المصدر والدفعة",
-      "sourceLabel": "مخزون الكائن الدقيق المجفد (المخزون) *",
       "selectSource": "اختر المادة المصدر",
       "sourceOption": "{{name}}، دفعة {{batch}} (المتبقي {{remaining}} {{unit}})",
       "organismLabel": "الكائن الدقيق:",
@@ -1909,12 +1882,8 @@
       "manufacturer": "مُصنِّع: {{name}}",
       "referenceHeading": "الوصف المرجعي (البيانات الرئيسية للكائن الدقيق)",
       "noReference": "لم يُهيَّأ وصف مرجعي لهذا الكائن الدقيق. أضف واحدًا ضمن تهيئة المختبر ← الكائنات الدقيقة قبل تأكيد الفحص الفيزيائي.",
-      "vialsLabel": "القوارير المحضّرة *",
       "vialsPlaceholder": "مثال: 15",
-      "discsLabel": "الأقراص المستخدمة *",
       "discsPlaceholder": "مثال: 1",
-      "expiryLabel": "تاريخ انتهاء الصلاحية *",
-      "storageLabel": "معدات التخزين *",
       "loadingEquipment": "جارٍ تحميل المعدات...",
       "selectFreezer": "اختر فريزر / فريزر عميق...",
       "physicalConfirm": "أؤكد أن الخصائص الفيزيائية تطابق الوصف المرجعي أعلاه. *",

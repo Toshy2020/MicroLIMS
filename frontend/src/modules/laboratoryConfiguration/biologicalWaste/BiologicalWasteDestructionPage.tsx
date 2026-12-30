@@ -1,90 +1,166 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Trans } from "react-i18next";
-import { useTranslation } from "../../../i18n";
 import {
-  Alert, Box, Button, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography
+  Alert, Box, Button, Link, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
+  useMediaQuery, useTheme
 } from "@mui/material";
-import { PageHeader } from "../../../components/PageHeader";
-import { SectionTitle } from "../../../components/SectionTitle";
+import { useTranslation } from "../../../i18n";
+import { LabPage, RegisterTable, type RegisterColumn } from "../../../components/lab";
+import { useTableState } from "../../../components/lab/table/useTableState";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { Ltr } from "../../../components/Ltr";
 import { tableHeadSx } from "../../../theme";
+import { monospaceFontFamily } from "../../../theme/palette";
 import { serverMessage } from "../../../utils/errorMessage";
+import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { RegisterFilterBar } from "../shared/RegisterFilterBar";
 import { BiologicalWasteService } from "./services/BiologicalWasteService";
 import { RecordDestructionDialog } from "./components/RecordDestructionDialog";
 import type { BiologicalWasteDestruction, BiologicalWasteEligible } from "./types/biologicalWasteTypes";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
 
 const dt = (v: string) => formatDateTimeWithTimeZone(v);
+const TABLE_KEY = "labConfig.biologicalWaste";
+
+const matches = (r: BiologicalWasteDestruction, search: string) => {
+  const q = search.toLowerCase().trim();
+  return !q || [r.reference, r.autoclaveName, r.autoclaveCode, r.programCode, r.programName, r.cycleNumber, r.signedByName]
+    .some((value) => value?.toLowerCase().includes(q));
+};
 
 // Biological waste destruction records: one signed record per autoclave
 // cycle, covering cryovial vials due for destruction and any other waste
 // destroyed in the same cycle.
 export function BiologicalWasteDestructionPage() {
   const { t } = useTranslation("labConfig");
-  const [records, setRecords] = useState<BiologicalWasteDestruction[]>([]);
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
+  // null until a load succeeded: a failed load is never "no records".
+  const [records, setRecords] = useState<BiologicalWasteDestruction[] | null>(null);
   const [eligible, setEligible] = useState<BiologicalWasteEligible | null>(null);
+  const [recordsError, setRecordsError] = useState<string | null>(null);
+  const [eligibleFailed, setEligibleFailed] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<BiologicalWasteDestruction | null>(null);
   const [recording, setRecording] = useState(false);
-  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const tableState = useTableState(TABLE_KEY);
+  const search = tableState.state.search;
 
-  const load = () => {
-    BiologicalWasteService.getAll().then(setRecords)
-      .catch((e) => setMessage({ text: serverMessage(e) ?? t("biologicalWaste.page.loadError"), ok: false }));
-    BiologicalWasteService.getEligible().then(setEligible).catch(() => setEligible(null));
-  };
-  useEffect(load, []);
+  const load = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const { signal } = controller;
+    setLoading(true);
+    setRecordsError(null);
+    setEligibleFailed(false);
+    await Promise.all([
+      BiologicalWasteService.getAll(signal)
+        .then((data) => { if (!signal.aborted) setRecords(data); })
+        .catch((e) => { if (!signal.aborted) setRecordsError(serverMessage(e) ?? t("biologicalWaste.page.loadError")); }),
+      BiologicalWasteService.getEligible(signal)
+        .then((data) => { if (!signal.aborted) setEligible(data); })
+        .catch(() => {
+          if (signal.aborted) return;
+          // An old count of waiting vials would read as current.
+          setEligible(null);
+          setEligibleFailed(true);
+        })
+    ]);
+    if (!signal.aborted) setLoading(false);
+  }, [t]);
+
+  useEffect(() => {
+    void load();
+    return () => abortRef.current?.abort();
+  }, [load]);
 
   const pendingVials = (eligible?.thawedVials.length ?? 0) + (eligible?.withdrawnBatches.reduce((n, b) => n + b.vialsRemaining, 0) ?? 0);
+  const rows = (records ?? []).filter((r) => matches(r, search));
+  const firstLoad = records === null;
+
+  const reference = (r: BiologicalWasteDestruction) => (
+    <Link
+      component="button"
+      type="button"
+      underline="hover"
+      onClick={(e) => { e.stopPropagation(); setSelected(r); }}
+      sx={{ fontFamily: monospaceFontFamily, fontWeight: 700, fontSize: "0.875rem", textAlign: "start", minHeight: { xs: 44, sm: 24 } }}
+    >
+      <Ltr>{r.reference}</Ltr>
+    </Link>
+  );
+  const numeric = { fontVariantNumeric: "tabular-nums" } as const;
+  const columns: RegisterColumn<BiologicalWasteDestruction>[] = [
+    { key: "reference", label: t("biologicalWaste.page.columns.reference"), sortable: true, nowrap: true, render: reference },
+    { key: "cycleStartedAt", label: t("biologicalWaste.page.columns.cycleStarted"), sortable: true, render: (r) => <Box component="span" sx={numeric}>{dt(r.cycleStartedAt)}</Box> },
+    { key: "autoclaveName", label: t("biologicalWaste.page.columns.autoclave"), sortable: true },
+    { key: "programCode", label: t("biologicalWaste.page.columns.program"), sortable: true, render: (r) => `${r.programCode}: ${r.programName}` },
+    { key: "cycleNumber", label: t("biologicalWaste.page.columns.cycleNo"), sortable: true, render: (r) => <Box component="span" sx={numeric}>{r.cycleNumber}</Box> },
+    { key: "cryovialItemCount", label: t("biologicalWaste.page.columns.cryovialItems"), sortable: true, render: (r) => <Box component="span" sx={numeric}>{r.cryovialItemCount}</Box> },
+    { key: "otherItemCount", label: t("biologicalWaste.page.columns.otherItems"), sortable: true, render: (r) => <Box component="span" sx={numeric}>{r.otherItemCount}</Box> },
+    { key: "signedByName", label: t("biologicalWaste.page.columns.signedBy"), sortable: true }
+  ];
+
+  const toolbar = (
+    <Box sx={{ p: 1.5, borderBottom: 1, borderColor: "divider", bgcolor: "background.paper" }}>
+      <RegisterFilterBar
+        search={search}
+        onSearch={tableState.setSearch}
+        searchLabel={t("biologicalWaste.page.search")}
+        resultCount={firstLoad ? null : rows.length}
+        onRefresh={() => void load()}
+        refreshing={loading}
+        table={{ tableKey: TABLE_KEY, tableState }}
+      />
+    </Box>
+  );
 
   return (
-    <>
-      <PageHeader
-        title={t("biologicalWaste.page.title")}
-        subtitle={t("biologicalWaste.page.subtitle")}
-      >
-        <Button variant="contained" color="error" onClick={() => { setMessage(null); setRecording(true); }}>
+    <LabPage
+      title={t("biologicalWaste.page.title")}
+      actions={
+        <Button variant="contained" color="error" fullWidth={isPhone} onClick={() => { setMessage(null); setRecording(true); }}
+          sx={{ whiteSpace: "nowrap", minHeight: { xs: 44, sm: undefined } }}>
           {t("biologicalWaste.page.recordCycle")}
         </Button>
-      </PageHeader>
+      }
+    >
+      {message && <Alert severity="success" onClose={() => setMessage(null)}>{message}</Alert>}
+      {pendingVials > 0 && <Alert severity="warning">{t("biologicalWaste.page.awaiting", { count: pendingVials })}</Alert>}
+      {eligibleFailed && <LoadErrorAlert message={t("biologicalWaste.page.eligibleFailed")} onRetry={() => void load()} />}
+      {recordsError && <LoadErrorAlert message={recordsError} onRetry={() => void load()} />}
 
-      {message && <Alert severity={message.ok ? "success" : "error"} sx={{ mb: 2 }}>{message.text}</Alert>}
-      {pendingVials > 0 && (
-        <Alert severity="warning" sx={{ mb: 2 }}>
-          {t("biologicalWaste.page.awaiting", { count: pendingVials })}
-        </Alert>
+      {!(recordsError && firstLoad) && (
+        <RegisterTable
+          tableKey={TABLE_KEY}
+          tableState={tableState}
+          toolbar={toolbar}
+          columns={columns}
+          rows={rows}
+          getRowId={(r) => r.id}
+          loading={loading && firstLoad}
+          onRowClick={setSelected}
+          renderPhoneCard={(r) => (
+            <Stack spacing={0.75}>
+              <Box>{reference(r)}</Box>
+              <Typography variant="body2" sx={numeric}>{dt(r.cycleStartedAt)}</Typography>
+              <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+                {r.autoclaveName} · {r.programCode}: {r.programName} · {t("biologicalWaste.page.columns.cycleNo")} {r.cycleNumber}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {t("biologicalWaste.page.columns.cryovialItems")}: {r.cryovialItemCount} · {t("biologicalWaste.page.columns.otherItems")}: {r.otherItemCount}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {t("biologicalWaste.page.columns.signedBy")}: {r.signedByName}
+              </Typography>
+            </Stack>
+          )}
+          empty={{ title: search.trim() ? t("biologicalWaste.page.emptySearch") : t("biologicalWaste.page.empty") }}
+        />
       )}
-
-      <SectionTitle>{t("biologicalWaste.page.recordsTitle")}</SectionTitle>
-      <Paper sx={{ p: 2.5 }}>
-        <TableContainer>
-          <Table size="small">
-            <TableHead>
-              <TableRow sx={tableHeadSx}>
-                <TableCell>{t("biologicalWaste.page.columns.reference")}</TableCell><TableCell>{t("biologicalWaste.page.columns.cycleStarted")}</TableCell><TableCell>{t("biologicalWaste.page.columns.autoclave")}</TableCell>
-                <TableCell>{t("biologicalWaste.page.columns.program")}</TableCell><TableCell>{t("biologicalWaste.page.columns.cycleNo")}</TableCell><TableCell>{t("biologicalWaste.page.columns.cryovialItems")}</TableCell>
-                <TableCell>{t("biologicalWaste.page.columns.otherItems")}</TableCell><TableCell>{t("biologicalWaste.page.columns.signedBy")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {records.length === 0 && (
-                <TableRow><TableCell colSpan={8} sx={{ color: "text.secondary" }}>{t("biologicalWaste.page.empty")}</TableCell></TableRow>
-              )}
-              {records.map((r) => (
-                <TableRow key={r.id} hover sx={{ cursor: "pointer" }} onClick={() => setSelected(r)}>
-                  <TableCell sx={{ fontFamily: "monospace", fontWeight: 700 }}>{r.reference}</TableCell>
-                  <TableCell>{dt(r.cycleStartedAt)}</TableCell>
-                  <TableCell>{r.autoclaveName}</TableCell>
-                  <TableCell>{r.programCode}: {r.programName}</TableCell>
-                  <TableCell>{r.cycleNumber}</TableCell>
-                  <TableCell>{r.cryovialItemCount}</TableCell>
-                  <TableCell>{r.otherItemCount}</TableCell>
-                  <TableCell>{r.signedByName}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Paper>
 
       <FloatingDialog
         open={!!selected}
@@ -147,7 +223,7 @@ export function BiologicalWasteDestructionPage() {
                 </Typography>
               )}
             </Box>
-            <Table size="small">
+            <TableContainer><Table size="small">
               <TableHead>
                 <TableRow sx={tableHeadSx}>
                   <TableCell>{t("biologicalWaste.page.itemColumns.type")}</TableCell><TableCell>{t("biologicalWaste.page.itemColumns.description")}</TableCell><TableCell>{t("biologicalWaste.page.itemColumns.quantity")}</TableCell>
@@ -162,7 +238,7 @@ export function BiologicalWasteDestructionPage() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+            </Table></TableContainer>
           </>
         )}
       </FloatingDialog>
@@ -170,12 +246,12 @@ export function BiologicalWasteDestructionPage() {
       <RecordDestructionDialog
         open={recording}
         onClose={() => setRecording(false)}
-        onRecorded={(reference) => {
+        onRecorded={(ref) => {
           setRecording(false);
-          setMessage({ text: t("biologicalWaste.page.recorded", { reference }), ok: true });
-          load();
+          setMessage(t("biologicalWaste.page.recorded", { reference: ref }));
+          void load();
         }}
       />
-    </>
+    </LabPage>
   );
 }

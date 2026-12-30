@@ -666,7 +666,6 @@
   },
   "materialMaster": {
     "title": "الكواشف والمعايير المرجعية",
-    "subtitle": "التعريفات الرئيسية للكواشف والمؤشرات والمعايير المرجعية. يمكن لكل مختبر رؤية كل إدخال واستخدامه؛ ويمكن للمختبر المالك فقط تعديله.",
     "loadError": "تعذّر تحميل إدخالات دليل المواد.",
     "reloadError": "تعذّر إعادة تحميل أحدث سجل.",
     "categories": {
@@ -780,8 +779,7 @@
       "colourChangeLabel": "تغير اللون",
       "colourChangePlaceholder": "مثال: عديم اللون إلى وردي",
       "indicatorUseLabel": "استخدام المؤشر",
-      "indicatorUsePlaceholder": "مثال: معايرة حمض-قاعدة",
-      "isActiveLabel": "الإدخال نشط"
+      "indicatorUsePlaceholder": "مثال: معايرة حمض-قاعدة"
     }
   },
   "materialMasterPaste": {

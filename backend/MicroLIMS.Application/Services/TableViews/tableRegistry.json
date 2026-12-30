@@ -161,14 +161,30 @@
     "filters": ["search", "materialType", "manufacturer", "location", "status", "expiryRange", "kpi"]
   },
   {
+    "key": "labConfig.biologicalWaste",
+    "title": "Biological Waste Destruction Records",
+    "idColumn": "reference",
+    "columns": [
+      { "key": "reference", "label": "Reference", "defaultVisible": true },
+      { "key": "cycleStartedAt", "label": "Cycle started", "defaultVisible": true },
+      { "key": "autoclaveName", "label": "Autoclave", "defaultVisible": true },
+      { "key": "programCode", "label": "Program", "defaultVisible": true },
+      { "key": "cycleNumber", "label": "Cycle no.", "defaultVisible": true },
+      { "key": "cryovialItemCount", "label": "Cryovial items", "defaultVisible": true },
+      { "key": "otherItemCount", "label": "Other items", "defaultVisible": true },
+      { "key": "signedByName", "label": "Signed by", "defaultVisible": true }
+    ],
+    "filters": ["search"]
+  },
+  {
     "key": "labConfig.cryovials",
     "title": "Cryovial Lots",
     "idColumn": "code",
     "columns": [
-      { "key": "code", "label": "Code", "defaultVisible": true },
-      { "key": "organism", "label": "Organism & Source", "defaultVisible": true },
       { "key": "approvalStatus", "label": "Status", "defaultVisible": true },
-      { "key": "vialsRemaining", "label": "Vials Stock", "defaultVisible": true },
+      { "key": "code", "label": "Code", "defaultVisible": true },
+      { "key": "organism", "label": "Organism and source", "defaultVisible": true },
+      { "key": "vialsRemaining", "label": "Vials left", "defaultVisible": true },
       { "key": "preparedAt", "label": "Prepared", "defaultVisible": true },
       { "key": "expiryDate", "label": "Expiry", "defaultVisible": true }
     ],
@@ -264,6 +280,7 @@
     "title": "Reagents & Reference Standards",
     "idColumn": "code",
     "columns": [
+      { "key": "isActive", "label": "Status", "defaultVisible": true },
       { "key": "code", "label": "Code", "defaultVisible": true },
       { "key": "name", "label": "Name", "defaultVisible": true },
       { "key": "category", "label": "Category", "defaultVisible": true },
@@ -271,8 +288,7 @@
       { "key": "grade", "label": "Grade", "defaultVisible": true },
       { "key": "source", "label": "Source", "defaultVisible": true },
       { "key": "baseUnit", "label": "Base Unit", "defaultVisible": true },
-      { "key": "section", "label": "Owner lab", "defaultVisible": true },
-      { "key": "isActive", "label": "Status", "defaultVisible": true }
+      { "key": "section", "label": "Owner lab", "defaultVisible": true }
     ],
     "filters": ["search", "category", "status", "section"]
   },

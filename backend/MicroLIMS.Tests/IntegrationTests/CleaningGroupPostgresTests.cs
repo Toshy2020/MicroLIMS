@@ -349,10 +349,49 @@ public class CleaningGroupPostgresTests
         Assert.Equal("ICP", icp.CleaningTechnique);
         Assert.Null(micro2.CleaningTechnique);
         Assert.True(micro2.InAfterCleaningArea);
-        Assert.Equal("Other", rawOnly.CleaningTechnique);
+        // No group is stored for a raw and packaging test, even when one is sent.
         Assert.False(rawOnly.InAfterCleaningArea);
-        foreach (var id in new[] { hplc.Id, icp.Id, micro2.Id })
+        foreach (var id in new[] { hplc.Id, icp.Id, micro2.Id, rawOnly.Id })
             Assert.Null(await StoredGroupAsync(id));
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-MDM-025")]
+    public async Task RawAndPackagingTest_IsAskedForTheGroup_OnlyWhenItsAreaGainsFinishedProduct()
+    {
+        var lab = await ArrangeLabAsync();
+        var code = "RP-" + lab.Tag;
+        var id = await CreateAsync(lab, Qualitative(lab, code, null) with { PhyschemArea = PhyschemArea.RawPackaging });
+        Assert.Null(await StoredGroupAsync(id));
+
+        async Task Change(PhyschemArea area, CleaningGroup? group)
+        {
+            await using var db = _fixture.CreateDbContext();
+            db.CurrentUserId = lab.UserId;
+            await TestServiceFactory.TestDefinitionMaster(db).UpdateTestDefinitionAsync(lab.UserId, id,
+                new UpdateTestDefinitionRequest(code, "Test " + code, PhyschemArea: area) { CleaningGroup = group, ChangeReason = "Area of use changed" });
+        }
+        async Task<(PhyschemArea? Area, CleaningGroup? Group)> Stored()
+        {
+            await using var db = _fixture.CreateDbContext();
+            var test = await db.TestDefinitions.AsNoTracking().SingleAsync(t => t.Id == id);
+            return (test.PhyschemArea, test.CleaningGroup);
+        }
+
+        var missing = await Assert.ThrowsAsync<BusinessRuleException>(() => Change(PhyschemArea.Both, null));
+        Assert.Equal(MessageCodes.TestDefinitionCleaningGroupRequired, missing.Code);
+        Assert.Equal((PhyschemArea.RawPackaging, (CleaningGroup?)null), await Stored());
+
+        await Change(PhyschemArea.Both, CleaningGroup.OtherTest);
+        Assert.Equal((PhyschemArea.Both, CleaningGroup.OtherTest), await Stored());
+
+        await Change(PhyschemArea.RawPackaging, CleaningGroup.UvScan); // narrowed: the stored group stays, the sent one is ignored
+        Assert.Equal((PhyschemArea.RawPackaging, CleaningGroup.OtherTest), await Stored());
+
+        await using var assertDb = _fixture.CreateDbContext();
+        Assert.Contains(await assertDb.AuditLogs.AsNoTracking()
+            .Where(a => a.EntityName == nameof(TestDefinition) && a.EntityId == id.ToString() && a.Action == "Update")
+            .Select(a => a.NewValue).ToListAsync(), v => v!.Contains("\"CleaningGroup\":1"));
     }
 
     // ---- the gates of a change ----------------------------------------------------------

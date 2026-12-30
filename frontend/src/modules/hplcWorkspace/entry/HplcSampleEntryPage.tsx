@@ -218,6 +218,10 @@ export function HplcSampleEntryPage() {
         </Alert>
       )}
 
+      {sampleEntry.limitOfFirstResult && (
+        <Alert severity="info" sx={{ mb: 2.5 }}>{t("entry.samplePage.firstResultLimit")}</Alert>
+      )}
+
       {/* Header and Identity */}
       <Paper
         elevation={0}

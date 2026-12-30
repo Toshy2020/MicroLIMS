@@ -115,6 +115,16 @@ public class CurrentStepViewService
         if (sample.Category == SampleCategory.FinishedProduct)
             sampleContext["stage"] = sample.ProductionStage;
 
+        // Set on a retest whose first result kept its limit: what this result will be judged against.
+        var firstResultLimits = (await FirstResultLimits.ForSampleTestAsync(_db, sample.Id, order.TestCode, ct))?
+            .Select(s => new
+            {
+                parameterName = s.ParameterName,
+                alertLimit = s.AlertLimit,
+                actionLimit = s.ActionLimit,
+                specification = SampleSummaryService.FormatSpecificationText(s) ?? s.SpecLimit
+            }).ToList();
+
         var openIncubation = current.OpenIncubation;
         DateTime? minReadyAtUtc = null;
         long remainingMinSeconds = 0;
@@ -308,7 +318,7 @@ public class CurrentStepViewService
         }
 
         // The limit entry will be judged against: on a retest, the limit of the first result.
-        var limits = await LocationLimits.ForAsync(_db, sampleLocations, ct);
+        var limits = await FirstResultLimits.ForLocationsAsync(_db, sampleLocations, ct);
         var openForEntry = order.Status is not (ApprovalStatus.Voided or ApprovalStatus.Cancelled or ApprovalStatus.Rejected
             or ApprovalStatus.Approved or ApprovalStatus.Reviewed or ApprovalStatus.ResultEntered);
 
@@ -322,7 +332,7 @@ public class CurrentStepViewService
             {
                 var waterConfig = l.SamplingConfiguration;
                 var acConfig = l.MachinePartConfiguration;
-                var (limitType, lowerLimit, upperLimit, lowerInclusive, upperInclusive, expectedResultText, unit, ofFirstResult) = limits[l.Id];
+                var (limitType, lowerLimit, upperLimit, lowerInclusive, upperInclusive, expectedResultText, _, _, _, unit, ofFirstResult) = limits[l.Id];
 
                 // A closed order shows what was recorded; an open one shows what will be used.
                 string? specLimit = !openForEntry && !string.IsNullOrWhiteSpace(l.SpecLimit)
@@ -419,6 +429,7 @@ public class CurrentStepViewService
                 workflowType = current.WorkflowType.ToString(),
                 perContainer,
                 sampleContext,
+                firstResultLimits,
                 incubationLock,
                 returnInfo = returnInfo is null ? null : new
                 {
@@ -488,6 +499,7 @@ public class CurrentStepViewService
             workflowType = current.WorkflowType.ToString(),
             perContainer,
             sampleContext,
+            firstResultLimits,
             incubationLock,
             returnInfo = returnInfo is null ? null : new
             {

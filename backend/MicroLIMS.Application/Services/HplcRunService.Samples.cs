@@ -61,7 +61,7 @@ public record HplcSampleEntryDto(
     HplcResultMode ResultMode = HplcResultMode.Assay, string? InternalStandardName = null,
     List<HplcMethodImpurityResponse>? Impurities = null, HplcPrincipalAnalyteDto? PrincipalAnalyte = null,
     decimal? ReferenceSolutionPercent = null, decimal? DisregardLimitPercent = null,
-    string? SubjectName = null);
+    string? SubjectName = null, bool LimitOfFirstResult = false);
 
 public record HplcPrincipalAnalyteDto(int Id, string Name);
 
@@ -688,7 +688,8 @@ public partial class HplcRunService
             c.Snapshot.Impurities.OrderBy(i => i.DisplayOrder).ToList(),
             c.Snapshot.Analytes.Count == 1 ? new HplcPrincipalAnalyteDto(c.Snapshot.Analytes[0].Id, c.Snapshot.Analytes[0].Name) : null,
             c.Snapshot.ReferenceSolutionPercent, c.Snapshot.DisregardLimitPercent,
-            subjectName);
+            subjectName,
+            await FirstResultLimits.ForSampleTestAsync(_db, c.Order.SampleId, c.Order.TestCode, ct) is not null);
     }
 
     // What HplcMethodAssayRecorder stored; Quantity and replicate number come

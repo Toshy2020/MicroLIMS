@@ -2,6 +2,7 @@ using MicroLIMS.Shared.Exceptions;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.DTOs.Responses;
 using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services;
@@ -429,6 +430,13 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
     // Reads every SampleLocation for this TestOrder (with limits already
     // snapshotted live from its config) so the LocationResultGrid can
     // render one row per location before any result is entered.
+    public async Task<List<TestOrderLocationResponse>> GetLocationViewsAsync(int testOrderId)
+    {
+        var locations = await GetLocationsAsync(testOrderId);
+        var limits = await FirstResultLimits.ForLocationsAsync(_db, locations);
+        return locations.Select(l => TestOrderLocationResponse.From(l, limits[l.Id])).ToList();
+    }
+
     public async Task<List<SampleLocation>> GetLocationsAsync(int testOrderId) =>
         await _db.SampleLocations
             .Include(l => l.RoomTestConfiguration!).ThenInclude(c => c.Room)
@@ -614,6 +622,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
                 $"At least one plate reading is required for: {string.Join(", ", emptyReadings.Select(LocationName))}.",
                 new Dictionary<string, string> { ["locations"] = string.Join(", ", emptyReadings.Select(LocationName)) });
 
+        var limits = await FirstResultLimits.ForLocationsAsync(_db, sampleLocations, cancellationToken);
         var worstStatus = ResultStatus.WithinLimits;
         var conformCount = 0;
         foreach (var location in sampleLocations)
@@ -626,9 +635,8 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
             var calculated = average;
             var reported = calculated < 1 ? "<1" : Math.Round(calculated, MidpointRounding.AwayFromZero).ToString("0");
 
-            var alertLimit = location.RoomTestConfiguration?.AlertLimit ?? location.MachinePartConfiguration?.AlertLimit;
-            var actionLimit = location.RoomTestConfiguration?.ActionLimit ?? location.MachinePartConfiguration?.ActionLimit;
-            var specLimit = location.RoomTestConfiguration?.SpecLimit ?? location.MachinePartConfiguration?.SpecLimit;
+            var limit = limits[location.Id];
+            var (alertLimit, actionLimit, specLimit) = (limit.AlertLimit, limit.ActionLimit, limit.SpecText);
             var (status, _) = Compare(calculated, alertLimit, actionLimit, specLimit);
 
             location.RawReadings = string.Join(",", readings);
@@ -640,7 +648,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
             location.ActionLimit = actionLimit;
             location.SpecLimit = specLimit;
             location.Status = status;
-            var configuredUnit = location.RoomTestConfiguration?.Unit ?? location.MachinePartConfiguration?.Unit;
+            var configuredUnit = limit.Unit;
             location.Unit = !string.IsNullOrWhiteSpace(configuredUnit) ? configuredUnit : DeriveBatchLocationUnit(location);
             location.EnteredAt = _clock.UtcNow.UtcDateTime;
             location.EnteredByUserId = userId;
@@ -746,6 +754,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
                 $"At least one plate reading is required for: {string.Join(", ", emptyReadings.Select(LocationName))}.",
                 new Dictionary<string, string> { ["locations"] = string.Join(", ", emptyReadings.Select(LocationName)) });
 
+        var limits = await FirstResultLimits.ForLocationsAsync(_db, sampleLocations, cancellationToken);
         var worstStatus = ResultStatus.WithinLimits;
         var conformCount = 0;
         foreach (var location in sampleLocations)
@@ -753,9 +762,8 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
             var readings = submitted[location.Id].Readings;
             var average = readings.Average();
 
-            var alertLimit = location.SamplingConfiguration?.AlertLimit;
-            var actionLimit = location.SamplingConfiguration?.ActionLimit;
-            var specLimit = location.SamplingConfiguration?.SpecLimit;
+            var limit = limits[location.Id];
+            var (alertLimit, actionLimit, specLimit) = (limit.AlertLimit, limit.ActionLimit, limit.SpecText);
             var (status, _) = Compare(average, alertLimit, actionLimit, specLimit);
 
             location.RawReadings = string.Join(",", readings);
@@ -769,7 +777,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
             location.ActionLimit = actionLimit;
             location.SpecLimit = specLimit;
             location.Status = status;
-            var configuredUnit = location.SamplingConfiguration?.Unit;
+            var configuredUnit = limit.Unit;
             location.Unit = !string.IsNullOrWhiteSpace(configuredUnit) ? configuredUnit : DeriveBatchLocationUnit(location);
             location.EnteredAt = _clock.UtcNow.UtcDateTime;
             location.EnteredByUserId = userId;
@@ -1034,10 +1042,25 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
         }
         if (sample.WaterSamplingPointId is not null)
         {
+            var kept = (await FirstResultLimits.ForSampleTestAsync(_db, sample.Id, order.TestCode))?.FirstOrDefault();
+            if (kept is not null) return (kept.AlertLimit, kept.ActionLimit, kept.SpecLimit, kept.Unit);
             var config = await _db.SamplingConfigurations.AsNoTracking().FirstOrDefaultAsync(c => c.TestCode == order.TestCode && c.WaterSamplingPointId == sample.WaterSamplingPointId);
             return (config?.AlertLimit, config?.ActionLimit, config?.SpecLimit, config?.Unit);
         }
         return (null, null, null, null);
+    }
+
+    // Kept with every count result, also a TNTC one that is compared with no limit today.
+    private async Task KeepCountLimitsAsync(TestOrder order, Sample sample)
+    {
+        if (sample.ItemId is int itemId)
+            FirstResultLimits.Keep(order, await SpecificationLookup.ForSampleAsync(_db, sample.Id, itemId, order.TestCode));
+        else if (sample.WaterSamplingPointId is not null)
+        {
+            var (alert, action, spec, unit) = await LoadCountLimitsAsync(order, sample);
+            FirstResultLimits.Keep(order,
+                [new Specification { TestCode = order.TestCode, AlertLimit = alert ?? "", ActionLimit = action ?? "", SpecLimit = spec ?? "", Unit = unit ?? "" }]);
+        }
     }
 
     private async Task<(CountContext Context, CountCalculationResult Calculation, (string? Alert, string? Action, string? Spec, string? Unit) Limits)>
@@ -1106,6 +1129,7 @@ public sealed class IncubationStepRecorder : TestWorkflowSupport
         var calculated = calculation.Calculated;
         var status = calculation.Status;
         var hasNonNumeric = calculation.NonNumericValue is not null;
+        await KeepCountLimitsAsync(order, context.Sample);
 
         var reading = new CountTestReading
         {

@@ -304,3 +304,14 @@ describe("WaterLocationResultGridDialog", () => {
     );
   });
 });
+
+describe("WaterLocationResultGridDialog on a retest", () => {
+  it("says which point shows the limit of the first result", async () => {
+    service.getLocations.mockResolvedValue([{ ...LOCATIONS[0], limitOfFirstResult: true }, LOCATIONS[1]]);
+    renderDialog(false);
+
+    const retest = await screen.findByRole("row", { name: /WFI Loop Point 1/ });
+    expect(within(retest).getByText("Limit of the first result")).toBeTruthy();
+    expect(within(screen.getByRole("row", { name: /PW Tank Outlet/ })).queryByText("Limit of the first result")).toBeNull();
+  });
+});

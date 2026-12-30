@@ -71,7 +71,9 @@
   },
   "testingWorkspace": {
     "sampleSummary.replacementWaitingForQa": "A replacement identity is waiting for QA: {{isolates}}",
-    "locationGrid.panel.firstResultLimit": "Limit of the first result"
+    "locationGrid.panel.firstResultLimit": "Limit of the first result",
+    "locationGrid.panel.firstResultAlert": "Alert {{value}}",
+    "locationGrid.panel.firstResultAction": "Action {{value}}"
   },
   "receiving": {
     "register.nextAction.waitingForQa": "Waiting for QA",
@@ -1422,5 +1424,11 @@
   "navigation": [
     "item.equipmentSettings",
     "item.testMasters"
-  ]
+  ],
+  "hplcWorkspace": {
+    "entry.samplePage.firstResultLimit": "This retest is judged against the limit of the first result."
+  },
+  "icpWorkspace": {
+    "entry.samplePage.firstResultLimit": "This retest is judged against the limit of the first result."
+  }
 }

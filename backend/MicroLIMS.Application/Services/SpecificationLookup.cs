@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Application.Helpers;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
@@ -104,14 +105,23 @@ public static class SpecificationLookup
         IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken cancellationToken = default)
     {
         var rows = await ApplicableRowsAsync(db, sampleId, itemId, testCode, cancellationToken);
-        return await rows.Include(s => s.Stages).ToListAsync(cancellationToken);
+        var inForce = await rows.Include(s => s.Stages).ToListAsync(cancellationToken);
+
+        // A retest is judged against the rows kept with the first result, even when they were changed or retired since.
+        var kept = await FirstResultLimits.ForSampleTestAsync(db, sampleId, testCode, cancellationToken);
+        if (kept is null || kept.Any(k => k.ItemId != itemId))
+            return inForce;
+
+        // The dilution factor prepares the test and is not part of the limit: it stays as configured today.
+        foreach (var row in kept)
+            row.DilutionFactor = (inForce.FirstOrDefault(s => s.Id == row.Id) ?? inForce.FirstOrDefault())?.DilutionFactor ?? row.DilutionFactor;
+        return kept;
     }
 
     public static async Task<Specification?> PrimaryAsync(
         IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken cancellationToken = default)
     {
-        var rows = await ApplicableRowsAsync(db, sampleId, itemId, testCode, cancellationToken);
-        return await rows.FirstOrDefaultAsync(cancellationToken);
+        return (await ForSampleAsync(db, sampleId, itemId, testCode, cancellationToken)).FirstOrDefault();
     }
 
     private static async Task<IQueryable<Specification>> ApplicableRowsAsync(

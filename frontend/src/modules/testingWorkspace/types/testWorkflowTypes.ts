@@ -183,6 +183,14 @@ export interface TestOrderLocationResponse {
   rawReadings: string | null;
   status: string | null;
   enteredAt: string | null;
+  limitOfFirstResult?: boolean;
+}
+
+export interface FirstResultLimitRow {
+  parameterName: string | null;
+  alertLimit: string | null;
+  actionLimit: string | null;
+  specification: string | null;
 }
 
 export interface CurrentStepResponse extends TestOrderSop {
@@ -197,6 +205,8 @@ export interface CurrentStepResponse extends TestOrderSop {
   workflowType: WorkflowType;
   perContainer?: boolean;
   sampleContext: SampleContext;
+  /** Set on a retest: the limit kept with the first result, which this result is judged against. */
+  firstResultLimits?: FirstResultLimitRow[] | null;
   incubationLock: IncubationLock | null;
   previousSteps: PreviousStepDetail[];
   sharedTsbSummary?: SharedTsbSummary | null;

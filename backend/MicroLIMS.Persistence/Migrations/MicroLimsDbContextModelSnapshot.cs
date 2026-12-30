@@ -18117,6 +18117,9 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<bool>("IsSuperseded")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("JudgedLimitsJson")
+                        .HasColumnType("text");
+
                     b.Property<DateTime?>("OutsourcedAt")
                         .HasColumnType("timestamp with time zone");
 

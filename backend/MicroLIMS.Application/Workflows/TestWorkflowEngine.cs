@@ -128,8 +128,8 @@ public class TestWorkflowEngine : ITestWorkflowEngine
     public Task<CountCalculationResult> PreviewCountResultAsync(int testOrderId, string stepName, CountTestPayload payload) =>
         _incubationStepRecorder.PreviewCountResultAsync(testOrderId, stepName, payload);
 
-    public async Task<List<TestOrderLocationResponse>> GetLocationsAsync(int testOrderId) =>
-        (await _incubationStepRecorder.GetLocationsAsync(testOrderId)).Select(TestOrderLocationResponse.From).ToList();
+    public Task<List<TestOrderLocationResponse>> GetLocationsAsync(int testOrderId) =>
+        _incubationStepRecorder.GetLocationViewsAsync(testOrderId);
 
     public async Task<IncubationResponse> CloseCurrentIncubationWindowAsync(int testOrderId, int userId, CancellationToken cancellationToken = default) =>
         IncubationResponse.From(await _incubationStepRecorder.CloseCurrentIncubationWindowAsync(testOrderId, userId, cancellationToken), _clock.UtcNow.UtcDateTime);

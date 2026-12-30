@@ -837,7 +837,7 @@ public sealed class EvidencePhotoRequirementPostgresTests(PostgresTestFixture fi
         await action(engine);
     }
 
-    private static ITestWorkflowEngine CreateWorkflow(MicroLimsDbContext db) =>
+    internal static ITestWorkflowEngine CreateWorkflow(MicroLimsDbContext db) =>
         TestServiceFactory.TestWorkflow(
             db,
             clock: FixedClock,

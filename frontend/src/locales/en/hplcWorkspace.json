@@ -739,6 +739,7 @@
       "saveReplicates": "Save Replicates",
       "prerequisitesNotMet": "Prerequisites not met",
       "sendForReview": "Send for Review",
+      "firstResultLimit": "This retest is judged against the limit of the first result.",
       "entryLocked": "Entry Locked:",
       "readOnlyFallback": "This test order is read-only.",
       "loadingMoisture": "Loading moisture result...",

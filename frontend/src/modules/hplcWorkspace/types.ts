@@ -374,6 +374,8 @@ export interface HplcSampleEntryDto {
   submitted: boolean;
   canSubmit: boolean;
   canSubmitReason?: string | null;
+  /** A retest: the specification shown and applied is the one of the first result. */
+  limitOfFirstResult?: boolean;
 }
 
 export interface ReasonRequest {

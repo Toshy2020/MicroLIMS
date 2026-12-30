@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-ENV |
 | Title | Environmental monitoring functional specification |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-30 | AI coding agent | Added FS-ENV-005: a retest is judged against the limit of the first result (user decision). |
 
 ## Scope and reading notes
 
@@ -54,3 +55,9 @@
 **Function:** Advance and validate for an environmental monitoring test order (`EMWorkflowEngine.AdvanceAsync`, `ValidateAsync`). `ValidateAsync` returns the error "Batch results must be entered for every location before this test order can proceed." when the order is at Waiting, Running or Incubating. `AdvanceAsync` loads the order, refuses with the validation errors, then moves Ready to Reviewed and Reviewed to Approved through `WorkflowStateMachine.TransitionAsync`; for any other step it leaves the step unchanged (and still writes a transition row to the same step). The method does not check who reviews or approves, so it makes no segregation-of-duties check; the review and approval rules are in FS-REV. `IsCompleteAsync` is true when the step is Approved. No stale-form version check. The state machine refuses a superseded order or an order whose status is closed.
 **Code:** `backend/MicroLIMS.Application/Workflows/EMWorkflowEngine.cs` — `AdvanceAsync`, `ValidateAsync`
 **Verified by:** reading (not run)
+
+### FS-ENV-005
+**Satisfies:** URS-ENV-006
+**Function:** Each environmental monitoring location keeps the alert, action and specification texts and the unit its count was compared with. A retest location is linked to the location it retests and is judged against the texts of the first result, not against the room configuration as it stands. A retest of a retest goes back to the first result. If no earlier location in the chain has a kept limit (a first test, or a first result recorded before limits were kept), the limit in force at entry counts. The result window shows these limits and the line "Limit of the first result". The medium, incubation and dilution are those configured today.
+**Code:** `backend/MicroLIMS.Application/Helpers/FirstResultLimits.cs` — `ForLocationsAsync`; `backend/MicroLIMS.Application/Workflows/TestWorkflow/IncubationStepRecorder.cs`
+**Verified by:** `RetestLimitKindsPostgresTests`, the screen by the location grid tests (run 2026-12-30)

@@ -17,12 +17,13 @@ import { useTranslation } from "react-i18next";
 import { i18n } from "../../../../i18n";
 import type { WizardStep } from "../../../../components/config/useWizard";
 import { TestAreaField } from "../TestAreaField";
+import { CleaningGroupField } from "./CleaningGroupField";
 import {
   TitrationChangeReasonField,
   hasTitrationSettingsChanged
 } from "../TitrationChangeReasonField";
 import { EQUATION_TYPES, EQUATION_TYPE_LABELS } from "../testMaster/testMasterConstants";
-import { TestFormModel, validateStep, withEquationType } from "./testFormModel";
+import { hasCleaningGroup, TestFormModel, validateStep, withEquationType } from "./testFormModel";
 import { hplcMethodLabel, type TestWizardLookupData } from "./testHelpers";
 import { DisintegrationSettingsBlock } from "./typeSettings/DisintegrationSettingsBlock";
 import { DissolutionSettingsBlock } from "./typeSettings/DissolutionSettingsBlock";
@@ -199,6 +200,10 @@ function TypeSettingsStepView({ model, set, errors, lookup }: TypeSettingsViewPr
           value={model.physchemArea}
           onChange={(nextArea) => set({ physchemArea: nextArea })}
         />
+      )}
+
+      {model.area === "rmpm" && hasCleaningGroup(model) && (
+        <CleaningGroupField model={model} set={set} error={errors.cleaningGroup} />
       )}
 
       {model.editingId &&

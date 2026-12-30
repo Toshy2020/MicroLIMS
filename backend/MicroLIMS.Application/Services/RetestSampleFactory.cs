@@ -129,7 +129,7 @@ public sealed class RetestSampleFactory(IMicroLimsDbContext db, ReferenceNumberG
                 // SpecLimit/Status/Unit/RawReadings/EnteredAt/
                 // EnteredByUserId - this is a fresh, unread location on the
                 // retest order. A chemistry result is judged against the limit
-                // of the first result, found through OriginLocationId (LocationLimits).
+                // of the first result, found through OriginLocationId (FirstResultLimits).
             });
         }
 

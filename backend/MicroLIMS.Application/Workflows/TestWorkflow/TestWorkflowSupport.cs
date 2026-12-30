@@ -868,6 +868,7 @@ public class TestWorkflowSupport
                     "Every specification for this test must be supplied exactly once.");
         }
 
+        FirstResultLimits.Keep(order, specs);
         return (order, definition, specs.ToDictionary(s => s.Id), analysedAtUtc);
     }
 

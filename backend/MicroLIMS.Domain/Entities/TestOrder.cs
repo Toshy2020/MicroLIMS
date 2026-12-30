@@ -44,6 +44,10 @@ public class TestOrder
     public DateTime? OutsourcedAt { get; set; }
     public int? OutsourcedByUserId { get; set; }
 
+    // The specification rows this order's result was judged against (JSON). A retest is judged against
+    // the rows of the first result (FirstResultLimits).
+    public string? JudgedLimitsJson { get; set; }
+
     // SOP revision in force at the first recorded step of this test. Written
     // once and frozen by a database trigger; never re-resolved later.
     public SopCaptureStatus? SopCaptureStatus { get; set; }

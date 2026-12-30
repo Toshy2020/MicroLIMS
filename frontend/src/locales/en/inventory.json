@@ -495,7 +495,7 @@
       "total": "Total Media Lots",
       "totalDesc": "All released lots",
       "inStock": "In Stock",
-      "usableDesc": "Released, not expired, not out of stock",
+      "inStockDesc": "Active released lots",
       "expiring": "Expiring Soon",
       "expiringDesc": "Within 30 days",
       "formulations": "Media Formulations",
@@ -519,7 +519,6 @@
     },
     "status": {
       "outOfStock": "Out of Stock",
-      "expired": "Expired",
       "released": "Released"
     },
     "filters": {
@@ -532,7 +531,6 @@
       "status": "Status",
       "allStatuses": "All Statuses",
       "releasedActive": "Released / Active",
-      "outOfStock": "Out of Stock",
       "expiryDate": "Expiry Date",
       "allExpiry": "All Expiry",
       "expiring30": "Expiring in 30 Days",

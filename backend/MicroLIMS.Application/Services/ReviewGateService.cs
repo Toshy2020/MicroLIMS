@@ -32,11 +32,12 @@ public class ReviewGateService
     public async Task<ElectronicSignature> SignAndLogAsync(
         string entityType, int entityId, int userId, string password,
         SignatureMeaning meaning, ReviewWorkflowEventType eventType,
-        string? comment, string? ipAddress, ApprovalDecision? decision = null, int? sectionId = null)
+        string? comment, string? ipAddress, ApprovalDecision? decision = null, int? sectionId = null,
+        DateTime? timestamp = null)
     {
         var signature = await _signatureService.SignAsync(userId, password, meaning, entityType, entityId, comment, ipAddress);
 
-        _db.ReviewWorkflowEvents.Add(new ReviewWorkflowEvent
+        var entry = new ReviewWorkflowEvent
         {
             EntityType = entityType,
             EntityId = entityId,
@@ -46,7 +47,9 @@ public class ReviewGateService
             Comment = comment,
             Decision = decision,
             SectionId = sectionId
-        });
+        };
+        if (timestamp is not null) entry.Timestamp = timestamp.Value;
+        _db.ReviewWorkflowEvents.Add(entry);
 
         return signature;
     }

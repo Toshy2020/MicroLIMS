@@ -38,7 +38,7 @@ const batch = (over: Partial<CryovialItem> & { id: number; code: string }): Cryo
 const APPROVED = batch({ id: 1, code: "CV-001" });
 const PENDING = batch({ id: 2, code: "CV-002", approvalStatus: "PendingReview", version: 4 });
 const SERVER_NOW = new Date("2026-12-30T10:00:00Z");
-const MEANINGS = { Approved: "I approve this record.", "Rejected:Cryovial": "I reject this batch." };
+const MEANINGS = { Approved: "I approve this record.", "Rejected:Cryovial": "I reject this batch.", CryovialBatchWithdrawn: "I withdraw this cryovial batch from use." };
 const ALL = [PERMISSIONS.CRYOVIALS_MANAGE, PERMISSIONS.CRYOVIALS_APPROVE];
 const NAMESPACES = ["cryovials", "register", "signature"];
 
@@ -119,7 +119,7 @@ describe("refused because somebody else changed the batch", () => {
     expect((within(dialog).getByRole("textbox", { name: /comment/i }) as HTMLInputElement).value).toBe("Checked the log");
   });
 
-  it("destroy: sends the version and cannot be repeated once the batch no longer allows it", async () => {
+  it("destroy: sends the version, empties the password and cannot be repeated once the batch no longer allows it", async () => {
     let rows = [APPROVED];
     const captured = serve(() => rows, () => {
       rows = [{ ...APPROVED, version: 9, isDestroyed: true }];
@@ -130,18 +130,23 @@ describe("refused because somebody else changed the batch", () => {
     const dialog = await screen.findByRole("dialog");
     const reason = within(dialog).getByRole("textbox", { name: /Reason for destruction/ });
     await user.type(reason, "Contaminated batch");
+    await within(dialog).findByText("I withdraw this cryovial batch from use.");
+    await user.type(within(dialog).getByLabelText(/^Password/), "pw-123");
     await user.click(within(dialog).getByRole("button", { name: "Confirm Destruction" }));
 
     await within(dialog).findByText(/nothing was saved/i);
+    expect((within(dialog).getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
     expect((reason as HTMLTextAreaElement).value).toBe("Contaminated batch");
     await waitFor(() =>
       expect((within(dialog).getByRole("button", { name: "Confirm Destruction" }) as HTMLButtonElement).disabled).toBe(true)
     );
     expect(writes(captured)).toHaveLength(1);
-    expect(writes(captured)[0]).toMatchObject({ url: "/cryovials/1/destroy", ifMatch: '"3"' });
+    expect(writes(captured)[0]).toMatchObject({
+      url: "/cryovials/1/destroy", ifMatch: '"3"', body: { reason: "Contaminated batch", password: "pw-123" }
+    });
   });
 
-  it("destroy: nothing is sent without a reason of at least 5 characters, and a typed one asks before closing", async () => {
+  it("destroy: nothing is sent without a password and a reason of at least 5 characters; a typed reason asks before closing", async () => {
     const captured = serve(() => [APPROVED]);
     const user = await open();
     await choose(user, "CV-001", /Destroy/);
@@ -149,7 +154,14 @@ describe("refused because somebody else changed the batch", () => {
     const confirm = within(dialog).getByRole("button", { name: "Confirm Destruction" }) as HTMLButtonElement;
     const reason = within(dialog).getByRole("textbox", { name: /Reason for destruction/ });
     expect(confirm.disabled).toBe(true);
+    await within(dialog).findByText("I withdraw this cryovial batch from use.");
 
+    // A reason without a password, then a password with a short reason: neither can be signed.
+    await user.type(reason, "Contaminated");
+    expect(confirm.disabled).toBe(true);
+    await user.clear(reason);
+    await user.type(within(dialog).getByLabelText(/^Password/), "pw-123");
+    expect(confirm.disabled).toBe(true);
     await user.type(reason, "  four  ");
     expect(confirm.disabled).toBe(true);
     expect(within(dialog).getByText("Reason must be at least 5 characters.")).toBeTruthy();
@@ -159,6 +171,24 @@ describe("refused because somebody else changed the batch", () => {
     const question = await screen.findByRole("alertdialog", { name: "Discard entries?" });
     await user.click(within(question).getByRole("button", { name: "Cancel" }));
     expect((reason as HTMLTextAreaElement).value).toBe("  four  ");
+  });
+
+  it("destroy: after a refused password the reason stays, the password is emptied and nothing is shown as done", async () => {
+    const captured = serve(() => [APPROVED], () => new Refusal(400, "Password verification failed. The signature was not applied."));
+    const user = await open();
+    await choose(user, "CV-001", /Destroy/);
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("I withdraw this cryovial batch from use.");
+    const reason = within(dialog).getByRole("textbox", { name: /Reason for destruction/ });
+    await user.type(reason, "Contaminated batch");
+    await user.type(within(dialog).getByLabelText(/^Password/), "wrong");
+    await user.click(within(dialog).getByRole("button", { name: "Confirm Destruction" }));
+
+    await within(dialog).findByText("Password verification failed. The signature was not applied.");
+    expect(writes(captured)).toHaveLength(1);
+    expect((reason as HTMLTextAreaElement).value).toBe("Contaminated batch");
+    expect((within(dialog).getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
+    expect(screen.queryByText(/CV-001.*destroyed/i)).toBeNull();
   });
 
   it("move storage: sends the version and keeps the reason", async () => {
@@ -228,6 +258,10 @@ describe("nothing is shown as done before the server answers", () => {
     await choose(user, "CV-001", action);
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByRole("textbox", { name: /reason/i }), "GPT of lot 12");
+    if (_kind === "destroy") {
+      await within(dialog).findByText("I withdraw this cryovial batch from use.");
+      await user.type(within(dialog).getByLabelText(/^Password/), "pw-123");
+    }
     await user.click(within(dialog).getByRole("button", { name: /Destroy|Confirm|Thaw/ }));
 
     expect(screen.getByRole("dialog")).toBeTruthy();

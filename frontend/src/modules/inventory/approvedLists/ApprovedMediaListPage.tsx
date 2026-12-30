@@ -14,7 +14,6 @@ import {
   Alert,
   useTheme
 } from "@mui/material";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import RotateLeftIcon from "@mui/icons-material/RotateLeft";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
@@ -111,7 +110,8 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
     search: stateSearch,
     mediaType: textFilter(stateFilters, "mediaType"),
     manufacturer: textFilter(stateFilters, "manufacturer"),
-    status: textFilter(stateFilters, "status"),
+    // A saved view or link may still hold a choice that is no longer offered; it filters nothing.
+    status: textFilter(stateFilters, "status") === "Released" ? "Released" : "",
     expiryRange: textFilter(stateFilters, "expiryRange")
   }), [stateFilters, stateSearch]);
 
@@ -217,10 +217,7 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
       }
 
       // 4. Status filter
-      if (filters.status) {
-        if (filters.status === "Released" && !isUsable(m)) return false;
-        if (filters.status === "OutOfStock" && m.status !== "OutOfStock") return false;
-      }
+      if (filters.status && !isUsable(m)) return false;
 
       // 5. Expiry filter
       if (filters.expiryRange) {
@@ -273,7 +270,7 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
         value: inStockCount,
         icon: <CheckCircleOutlineIcon />,
         tone: "notDetected" as StatusTone,
-        footer: <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("media.kpi.usableDesc")}</Typography>
+        footer: <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("media.kpi.inStockDesc")}</Typography>
       },
       {
         id: "expiring",
@@ -394,20 +391,14 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
       key: "expiry",
       label: t("media.columns.expiry"),
       render: (m) => {
-        const expired = isLotExpired(m);
-        const expiring = !expired && isExpiringSoon(m.expiryDate, 30);
-        const color = expired ? theme.custom.status.detected.text : expiring ? action.text : "text.primary";
+        const expiring = !isLotExpired(m) && isExpiringSoon(m.expiryDate, 30);
         return (
           <>
-            <Typography sx={{ fontSize: 12, fontWeight: expired || expiring ? 700 : 500, color }}>
+            <Typography
+              sx={{ fontSize: 12, fontWeight: expiring ? 700 : 500, color: expiring ? action.text : "text.primary" }}
+            >
               {formatLabCalendarDate(m.expiryDate)}
             </Typography>
-            {expired && (
-              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, fontSize: 12, fontWeight: 600, color }}>
-                <ErrorOutlineIcon sx={{ fontSize: 14 }} aria-hidden="true" />
-                {t("media.status.expired")}
-              </Box>
-            )}
             {expiring && (
               <Typography sx={{ fontSize: 12, color: action.text, fontWeight: 600 }}>{t("media.columns.expiringSoon")}</Typography>
             )}
@@ -420,11 +411,8 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
       label: t("media.columns.status"),
       render: (m) => {
         const status = statusOf(m);
-        const labels = {
-          OutOfStock: t("media.status.outOfStock"),
-          Expired: t("media.status.expired"),
-          Released: t("media.status.released")
-        };
+        // "Expired" takes the shared status label.
+        const labels = { OutOfStock: t("media.status.outOfStock"), Expired: undefined, Released: t("media.status.released") };
         return <StatusBadge status={status} label={labels[status]} />;
       }
     }
@@ -582,7 +570,6 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
                     <em>{t("media.filters.allStatuses")}</em>
                   </MenuItem>
                   <MenuItem value="Released">{t("media.filters.releasedActive")}</MenuItem>
-                  <MenuItem value="OutOfStock">{t("media.filters.outOfStock")}</MenuItem>
                 </Select>
               </FormControl>
 

@@ -98,8 +98,6 @@ export interface TimelineEventLike {
   timestamp: string;
   comment: string | null;
   decision: string | null;
-  // Read on screen, left off the printed record.
-  screenOnly?: boolean;
 }
 
 // Media lots and cryovial batches pass through a single approval gate, so
@@ -117,7 +115,7 @@ export function EventTimelineSection({ events }: { events: TimelineEventLike[] }
           <span style={{ fontSize: 13, color: printTokens.mutedInk }}>No lifecycle events recorded.</span>
         ) : (
           events.map((e, i) => (
-            <div className={e.screenOnly ? "observation-item no-print" : "observation-item"} key={i}>
+            <div className="observation-item" key={i}>
               <span className="obs-step">
                 {humanize(e.eventType)}{e.decision ? `: ${humanize(e.decision)}` : ""}
               </span>

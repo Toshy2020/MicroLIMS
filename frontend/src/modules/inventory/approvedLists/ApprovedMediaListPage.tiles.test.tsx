@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { ThemeProvider } from "@mui/material/styles";
@@ -62,11 +62,11 @@ describe("ApprovedMediaListPage KPI tiles characterization", () => {
     localStorage.clear();
   });
 
-  const renderPage = async (found: string) => {
+  const renderPage = async (found: string, url = "/") => {
     render(
       <ThemeProvider theme={getTheme("light")}>
         <AuthProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[url]}>
             <ApprovedMediaListPage />
           </MemoryRouter>
         </AuthProvider>
@@ -98,8 +98,7 @@ describe("ApprovedMediaListPage KPI tiles characterization", () => {
 
     for (const expired of ["ML-EXPIRED-FLAG", "ML-EXPIRED-STATUS"]) {
       const row = rowOf(root, expired);
-      // The badge and the line under the expiry date.
-      expect(within(row).getAllByText("Expired")).toHaveLength(2);
+      expect(within(row).getByText("Expired")).toBeTruthy();
       expect(within(row).queryByText("Released")).toBeNull();
       expect(within(row).queryByText("Expiring soon")).toBeNull();
     }
@@ -126,6 +125,29 @@ describe("ApprovedMediaListPage KPI tiles characterization", () => {
     expect(root.queryByText("ML-EXPIRED-FLAG")).toBeNull();
   });
 
+  it("does not offer Out of Stock, and a saved view that still holds it hides no rows", async () => {
+    vi.mocked(masterDataOptions.getReleasedMedia).mockResolvedValue([lot({ id: 1, lotNumber: "ML-USABLE" }), lot({ id: 2, lotNumber: "ML-OTHER", status: "Expired" })]);
+    vi.mocked(tableViewService.list).mockResolvedValue([{
+      id: 7, tableKey: "inventory.approvedMedia", name: "Old view", scope: "Personal", sectionId: null, sectionName: null,
+      isMine: true, canEdit: true, isDefault: false, ownerName: "Analyst",
+      stateJson: JSON.stringify({
+        v: 1, filters: { status: "OutOfStock" }, search: "ML-", sort: null, pageSize: 25,
+        columns: ["lotNumber", "status"], density: "compact"
+      })
+    }]);
+    const user = userEvent.setup();
+
+    const root = await renderPage("2 released media lots found", "/?view=7");
+
+    // The view was applied (its search text and two columns), and both rows are listed.
+    await waitFor(() => expect((root.getByRole("textbox", { name: /Search by lot number/ }) as HTMLInputElement).value).toBe("ML-"));
+    await waitFor(() => expect(root.getAllByRole("columnheader")).toHaveLength(3));
+    expect(root.getByText("2 released media lots found")).toBeTruthy();
+    expect(root.getByText("ML-USABLE")).toBeTruthy();
+    await user.click(root.getByRole("combobox", { name: "Status" }));
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["All Statuses", "Released / Active"]);
+  });
+
   it("renders all 4 KPI tiles in order with scoped counts and descriptions", async () => {
     vi.mocked(masterDataOptions.getReleasedMedia).mockResolvedValue([
       lot({ id: 1, materialId: 10, expiryDate: day(120), status: "Active", isReleasedForUse: true }),
@@ -149,7 +171,7 @@ describe("ApprovedMediaListPage KPI tiles characterization", () => {
 
     const expected = [
       { label: "Total Media Lots", value: "4", desc: "All released lots" },
-      { label: "In Stock", value: "3", desc: "Released, not expired, not out of stock" },
+      { label: "In Stock", value: "3", desc: "Active released lots" },
       { label: "Expiring Soon", value: "1", desc: "Within 30 days" },
       { label: "Media Formulations", value: "3", desc: "Distinct types in use" }
     ];

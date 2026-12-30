@@ -31,6 +31,6 @@ public enum ReviewWorkflowEventType
     StorageLocationChanged,
 
     // A cryovial batch withdrawn for good. The Comment holds the reason.
-    // Shown on screen only: the printed cryovial report leaves it out.
+    // Signed (CryovialBatchWithdrawn).
     BatchDestroyed
 }

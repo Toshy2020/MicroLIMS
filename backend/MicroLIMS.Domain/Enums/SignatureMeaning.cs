@@ -91,5 +91,6 @@ public enum SignatureMeaning
     LaboratoryAddedRequested,
     MonitoringOccurrenceWindowChangeRequested,
     MonitoringDeviationClosureRequested,
-    EquipmentStatusChanged
+    EquipmentStatusChanged,
+    CryovialBatchWithdrawn
 }

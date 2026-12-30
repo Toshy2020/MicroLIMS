@@ -53,7 +53,7 @@ const respond = (url: string, method: string) => {
     if (url === "/media/released") return [MEDIA];
     if (url === "/masterdata/equipment") return [INCUBATOR];
     if (url === "/inventory/equipment") return [FREEZER];
-    if (url === "/signature-meanings") return { Approved: "I approve this record.", "Rejected:Cryovial": "I reject this batch." };
+    if (url === "/signature-meanings") return { Approved: "I approve this record.", "Rejected:Cryovial": "I reject this batch.", CryovialBatchWithdrawn: "I withdraw this cryovial batch from use." };
     if (url === "/health") return undefined;
     return [];
   }
@@ -131,17 +131,19 @@ describe("cryovial request fixtures", () => {
     });
   });
 
-  it("Destroy sends the reason", async () => {
+  it("Destroy sends the reason and the password of its signature", async () => {
     const { captured, user } = await open();
     const dialog = await act(user, 1, "Destroy (decommission batch)");
     await user.type(within(dialog).getByRole("textbox", { name: /Reason for destruction/ }), "  Contaminated batch  ");
+    await within(dialog).findByText("I withdraw this cryovial batch from use.");
+    await user.type(within(dialog).getByLabelText(/^Password/), "pw-123");
     await user.click(within(dialog).getByRole("button", { name: "Confirm Destruction" }));
     expect(await sent(captured)).toStrictEqual({
       method: "post",
       url: "/cryovials/1/destroy",
       params: undefined,
       ifMatch: '"3"',
-      body: { reason: "Contaminated batch" }
+      body: { reason: "Contaminated batch", password: "pw-123" }
     });
   });
 

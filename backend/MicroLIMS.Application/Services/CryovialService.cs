@@ -247,7 +247,10 @@ public class CryovialService
     public const int DestroyReasonMinLength = 5;
     public const int DestroyReasonMaxLength = 500;
 
-    public async Task DestroyAsync(int cryovialId, int userId, string? reason)
+    public Task DestroyAsync(int cryovialId, int userId, string password, string? reason, string? ipAddress) =>
+        UnitOfWork.RunAsync(_db, () => DestroyCoreAsync(cryovialId, userId, password, reason, ipAddress));
+
+    private async Task DestroyCoreAsync(int cryovialId, int userId, string password, string? reason, string? ipAddress)
     {
         var cryovial = await _db.Cryovials.FirstOrDefaultAsync(c => c.Id == cryovialId)
             ?? throw new NotFoundException(
@@ -274,12 +277,15 @@ public class CryovialService
                 MessageCodes.CryovialDestroyReasonRequired,
                 "A reason of 5 to 500 characters is required to destroy a cryovial batch.");
 
+        // Signs after every refusal and before any change, so a wrong password writes nothing.
+        await _reviewGate.SignAndLogAsync(
+            ReviewEntityTypes.Cryovial, cryovialId, userId, password,
+            SignatureMeaning.CryovialBatchWithdrawn,
+            ReviewWorkflowEventType.BatchDestroyed, trimmed, ipAddress,
+            timestamp: _time.GetUtcNow().UtcDateTime);
+
         cryovial.IsDestroyed = true;
         _db.SetNextAuditReason(cryovial, trimmed);
-        await _reviewGate.LogEventAsync(
-            ReviewEntityTypes.Cryovial, cryovialId, userId,
-            ReviewWorkflowEventType.BatchDestroyed, trimmed,
-            timestamp: _time.GetUtcNow().UtcDateTime);
 
         _db.CurrentUserId = userId;
         await _db.SaveChangesAsync();

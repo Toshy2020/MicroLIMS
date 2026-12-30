@@ -172,8 +172,6 @@
     "manualEntry.testDefsLoadError": "Could not load the test list. Retry to choose the laboratory for this water point."
   },
   "inventory": {
-    "media.status.expired": "Expired",
-    "media.kpi.usableDesc": "Released, not expired, not out of stock",
     "equipment.page.columns.instrument": "Instrument",
     "equipment.page.columns.inUse": "In use now",
     "equipment.page.actions.open": "Open",
@@ -841,7 +839,6 @@
     "organisms.loadError": "The organisms could not be loaded."
   },
   "labConfig": {
-    "cryovials.destroy.reasonHelper": "Required, 5 to 500 characters. Recorded in the audit trail.",
     "cryovials.destroy.reasonShort": "Reason must be at least 5 characters.",
     "cryovials.destroy.reasonLabel": "Reason for destruction",
     "escalation.rules.retireConflict": "Someone else changed this rule. Reloading the list.",

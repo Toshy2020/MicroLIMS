@@ -256,10 +256,13 @@ describe("G62 regulated FloatingDialog callers block Escape during pending write
     const user = userEvent.setup();
     const deferred = createDeferred<void>();
     const onCancel = vi.fn();
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { data: { CryovialBatchWithdrawn: "I withdraw this cryovial batch from use." } } } as never);
     renderWithProviders(
       <DestroyCryovialDialog open cryovial={sampleCryovial} onCancel={onCancel} onConfirm={() => deferred.promise} />
     );
     await user.type(screen.getByRole("textbox", { name: /Reason for destruction/ }), "Contaminated batch");
+    await screen.findByText("I withdraw this cryovial batch from use.");
+    await user.type(screen.getByLabelText(/^Password/), "pw-123");
     await user.click(screen.getByRole("button", { name: /Confirm Destruction/i }));
     await assertPendingBlocksEscape(user, onCancel);
     await act(async () => {

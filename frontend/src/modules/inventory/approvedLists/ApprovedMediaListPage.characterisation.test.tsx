@@ -225,14 +225,6 @@ describe("ApprovedMediaListPage register", () => {
     await user.click(screen.getByRole("button", { name: "Reset" }));
     await waitFor(() => expect(registerRows()).toHaveLength(3), { timeout: 5000 });
 
-    await pick(user, "Status", "Out of Stock");
-    await waitFor(() => {
-      expect(registerRows()).toHaveLength(1);
-      expect(hasLot("ML-002")).toBe(true);
-    }, { timeout: 5000 });
-    await user.click(screen.getByRole("button", { name: "Reset" }));
-    await waitFor(() => expect(registerRows()).toHaveLength(3), { timeout: 5000 });
-
     await pick(user, "Status", "Released / Active");
     await waitFor(() => {
       expect(registerRows()).toHaveLength(2);

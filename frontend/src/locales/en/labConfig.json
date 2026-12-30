@@ -2048,13 +2048,9 @@
       "searchCodeOrganismBatch": "Search code, organism, batch"
     },
     "destroy": {
-      "error": "Failed to destroy cryovial batch.",
       "reasonLabel": "Reason for destruction",
       "reasonShort": "Reason must be at least 5 characters.",
-      "reasonHelper": "Required, 5 to 500 characters. Recorded in the audit trail.",
       "title": "Confirm Batch Destruction",
-      "cancel": "Cancel",
-      "destroying": "Destroying...",
       "confirm": "Confirm Destruction",
       "warning": "Destroying this cryovial batch withdraws it permanently: no more vials can be thawed from it, and its already-thawed vials can no longer be used in Media Evaluation or GPT. All of its vials (thawed and unthawed) become eligible for destruction straight away; record the autoclave cycle on the Biological Waste Destruction page.",
       "code": "Cryovial Code",

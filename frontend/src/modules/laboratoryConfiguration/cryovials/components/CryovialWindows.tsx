@@ -18,7 +18,7 @@ interface Props {
   onDirtyChange: (dirty: boolean) => void;
 }
 
-// The approve / reject signature and the thaw, move and destroy windows. Each
+// The approve / reject and destroy signatures, and the thaw and move windows. Each
 // window keeps the batch and version it was opened with.
 export function CryovialWindows({ windows, onDone, onDirtyChange }: Props) {
   const { t } = useTranslation("labConfig");
@@ -86,9 +86,9 @@ export function CryovialWindows({ windows, onDone, onDirtyChange }: Props) {
           onRetry={retry}
           onDirtyChange={onDirtyChange}
           onCancel={close}
-          onConfirm={(reason) =>
+          onConfirm={(reason, password) =>
             submit(
-              (c) => CryovialService.destroy(c.id, reason, c.version),
+              (c) => CryovialService.destroy(c.id, reason, password, c.version),
               (c) => onDone(t("cryovials.page.destroyed", { code: c.code }))
             )
           }

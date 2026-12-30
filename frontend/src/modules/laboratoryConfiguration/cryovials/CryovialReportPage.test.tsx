@@ -109,19 +109,34 @@ describe("CryovialReportPage reference strain", () => {
     );
   });
 
-  it("shows the destruction and its reason on screen only; the other events are printed", async () => {
-    const event = (eventType: string, comment: string) => ({
-      eventType, comment, performedByName: "Sami Head", timestamp: "2026-11-17T09:41:07Z", decision: null
-    });
+  it("shows the destruction, its reason and its signature, and keeps them in the browser print", async () => {
     get.mockResolvedValue({
-      data: { data: summary({ isDestroyed: true, timeline: [event("ApprovalDecisionMade", "Released"), event("BatchDestroyed", "Contamination found")] }) }
+      data: {
+        data: summary({
+          isDestroyed: true,
+          timeline: [{
+            eventType: "BatchDestroyed", comment: "Contamination found", performedByName: "Sami Head",
+            timestamp: "2026-11-17T09:41:07Z", decision: null
+          }],
+          signatures: [{
+            role: "SectionHead", printedName: "Sami Head", username: "sami", meaning: "CryovialBatchWithdrawn",
+            meaningText: "I withdraw this cryovial batch from use.", signedAt: "2026-11-17T09:41:07Z", comment: "Contamination found"
+          }]
+        })
+      }
     });
     renderReport();
 
-    const destroyed = (await screen.findByText(/Contamination found/)).closest(".observation-item")!;
-    expect(destroyed.textContent).toContain("Batch destroyed");
-    expect(destroyed.classList.contains("no-print")).toBe(true);
-    expect(screen.getByText(/Released/).closest(".observation-item")!.classList.contains("no-print")).toBe(false);
+    const meaning = await screen.findByText(/I withdraw this cryovial batch from use\./);
+    const card = meaning.closest(".signature-card") as HTMLElement;
+    for (const shown of ["Sami Head", "@sami", "Section head", "17 Nov 2026, 09:41 UTC", "Contamination found"]) {
+      expect(card.textContent).toContain(shown);
+    }
+    const destroyed = screen.getByText("Batch destroyed", { exact: false }).closest(".observation-item")!;
+    expect(destroyed.textContent).toContain("Contamination found");
+    // Nothing above them is left out of the printed page.
+    expect(card.closest(".no-print")).toBeNull();
+    expect(destroyed.closest(".no-print")).toBeNull();
   });
 
   it("renders electronic signature times in UTC under Asia/Tokyo while leaving preparedAt local", async () => {

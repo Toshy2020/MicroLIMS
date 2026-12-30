@@ -4,7 +4,7 @@
 |---|---|
 | Document number | RA-ACL |
 | Title | After-Cleaning Verification Risk Assessment |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | AI coding agent |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-14 | AI coding agent | Initial risk assessment for URS-ACL. |
 | 0.2 | 2026-12-30 | AI coding agent | Added the Other tests group to URS-ACL-002 and URS-ACL-005. Scores unchanged, pending QA review. |
+| 0.3 | 2026-12-30 | AI coding agent | Added URS-ACL-009 (limit of a retest). Scores pending QA review. |
 
 ## Risk assessment
 
@@ -32,3 +33,4 @@ Scores proposed — pending QA review. Severity (S), probability (P) and detecta
 | URS-ACL-006 | Wrong residue arithmetic or the wrong acceptance limit can produce an incorrect conformity decision. | 3 | 2 | 3 | 18 | High | The server calculates from retained inputs, while the applicable limit needs a lab decision when item and test limits differ (CONF-069). | OQ-ACL-03 — Verify the cleaning residue calculation from retained response and preparation data. |
 | URS-ACL-007 | A wrong part-specific limit can conceal a microbiological cleaning excursion. | 3 | 2 | 3 | 18 | High | The recorder compares a location with its configured limits, while an incorrect outcome requires reconciliation against each machine part. | OQ-ACL-04 — Verify machine-part count outcomes and review readiness. |
 | URS-ACL-008 | Premature review can leave machine locations without recorded results. | 3 | 2 | 2 | 12 | High | Workflow checks active states and location completion, while premature progression requires inspection of the underlying orders. | OQ-ACL-04 — Verify machine-part count outcomes and review readiness. |
+| URS-ACL-009 | A limit changed after a failure lets the retest pass only because of the new limit. | 3 | 2 | 3 | 18 | High | The server keeps the judged limit with each result and judges a retest against the first one, while a wrong limit would look like a normal pass. | OQ-ACL-05 — Verify that a retest is judged against the limit of the first result. |

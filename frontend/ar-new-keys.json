@@ -70,7 +70,8 @@
     "sources.signatureRequests": "Signature requests"
   },
   "testingWorkspace": {
-    "sampleSummary.replacementWaitingForQa": "A replacement identity is waiting for QA: {{isolates}}"
+    "sampleSummary.replacementWaitingForQa": "A replacement identity is waiting for QA: {{isolates}}",
+    "locationGrid.panel.firstResultLimit": "Limit of the first result"
   },
   "receiving": {
     "register.nextAction.waitingForQa": "Waiting for QA",
@@ -1337,6 +1338,8 @@
     "afterCleaning.prep.notTicked": "Cannot be chosen: \"{{group}}\" was not ticked at receipt.",
     "afterCleaning.prep.notAfterCleaning": "Cannot be chosen: this test is for raw materials and packaging only.",
     "afterCleaning.prep.noGroup": "Cannot be chosen: this test has no group in after cleaning.",
+    "afterCleaning.prep.ticksUnknown": "The techniques of this sample are not known, so nothing can be chosen.",
+    "afterCleaning.prep.ticksUnknownTest": "Cannot be chosen: the techniques of this sample are not known.",
     "afterCleaning.prep.limitExpectsUv": "Its limit still expects 'No peaks'. Correct it in After Cleaning.",
     "afterCleaning.prep.partWaits": "This part must wait: correct the limit of {{tests}} in After Cleaning, then prepare. A sample can be prepared only once.",
     "afterCleaning.prep.noneChoosable": "No test of this part can be chosen.",

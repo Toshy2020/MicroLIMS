@@ -122,13 +122,14 @@ public sealed class RetestSampleFactory(IMicroLimsDbContext db, ReferenceNumberG
                 RoomTestConfigurationId = loc.RoomTestConfigurationId,
                 MachinePartConfigurationId = loc.MachinePartConfigurationId,
                 WaterSamplingPointId = loc.WaterSamplingPointId,
-                SamplingConfigurationId = loc.SamplingConfigurationId
+                SamplingConfigurationId = loc.SamplingConfigurationId,
+                OriginLocationId = loc.Id
                 // Deliberately not copying DilutionFactor/CFUResult/
                 // CalculatedResult/ReportedResult/AlertLimit/ActionLimit/
                 // SpecLimit/Status/Unit/RawReadings/EnteredAt/
                 // EnteredByUserId - this is a fresh, unread location on the
-                // retest order; limits get freshly snapshotted when the
-                // analyst records the result, same as any normal batch order.
+                // retest order. A chemistry result is judged against the limit
+                // of the first result, found through OriginLocationId (LocationLimits).
             });
         }
 

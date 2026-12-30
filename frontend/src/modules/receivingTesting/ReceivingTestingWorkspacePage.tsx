@@ -1639,6 +1639,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
           machineId: preparingSample.machineId,
           waterDepartmentId: preparingSample.waterDepartmentId,
           labSectionId: preparingSample.labSectionId,
+          cleaningTechniques: preparingSample.cleaningTechniques ?? null,
           assignedAnalystIds: Array.from(new Set((preparingSample.assignedTests ?? [])
             .map((t) => t.assignedAnalystId)
             .filter((id): id is number => id != null))),

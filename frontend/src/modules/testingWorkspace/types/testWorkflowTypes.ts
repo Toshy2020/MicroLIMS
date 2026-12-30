@@ -163,6 +163,8 @@ export interface CurrentStepLocationItem {
   expectedResultText: string | null;
   unit: string | null;
   specLimit: string | null;
+  /** A retest judged against the limit of the first result, not the limit configured now. */
+  limitOfFirstResult?: boolean;
   value: number | null;
   text: string | null;
 }

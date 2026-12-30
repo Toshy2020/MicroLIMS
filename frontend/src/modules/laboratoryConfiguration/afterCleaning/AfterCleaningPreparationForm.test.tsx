@@ -33,7 +33,6 @@ const mockTestDefs: TestDefinitionOption[] = [
     displayName: "TAMC Swab",
     isActive: true,
     workflowType: "CountTest",
-    cleaningTechnique: "UV",
     sectionId: 1,
     section: { id: 1, name: "Microbiology", code: "MICRO" }
   },
@@ -128,6 +127,7 @@ describe("AfterCleaningPreparationForm filtering", () => {
         <AfterCleaningPreparationForm
           sampleId={456}
           machineId={10}
+          cleaningTechniques={["UV"]}
           labSectionId={2}
           onComplete={onComplete}
         />
@@ -165,6 +165,7 @@ describe("AfterCleaningPreparationForm filtering", () => {
         <AfterCleaningPreparationForm
           sampleId={789}
           machineId={10}
+          cleaningTechniques={null}
           labSectionId={null}
           onComplete={onComplete}
         />
@@ -291,7 +292,7 @@ describe("AfterCleaningPreparationForm filtering", () => {
     testDefsMock.error = new Error("network down");
     render(
       <PinnedLightTheme>
-        <AfterCleaningPreparationForm sampleId={104} machineId={10} labSectionId={2} onComplete={vi.fn()} />
+        <AfterCleaningPreparationForm sampleId={104} machineId={10} cleaningTechniques={null} labSectionId={2} onComplete={vi.fn()} />
       </PinnedLightTheme>
     );
     expect(await screen.findByText("Could not load test definitions.")).toBeTruthy();

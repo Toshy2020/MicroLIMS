@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-WAT |
 | Title | Water monitoring user requirements |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-30 | AI coding agent | Added the limit of a retest (URS-WAT-009). |
 
 ## Requirements
 
@@ -67,4 +68,10 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Requirement:** The system shall give a daily summary of the water results entered on a date, limited to the laboratory sections the user may read.
 **GxP:** No
 **Serves:** Not applicable
+**Status:** Active
+
+### URS-WAT-009
+**Requirement:** The system shall judge the chemistry result of a retested location against the limit that judged the first result of that location, keeping the complete limit with each result, and shall show the person entering the result which limit will be used.
+**GxP:** Yes
+**Serves:** 21 CFR 211.160, 211.194(a) (to be confirmed by QA)
 **Status:** Active

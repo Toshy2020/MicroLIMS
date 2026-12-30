@@ -2587,6 +2587,8 @@
       "notTicked": "Cannot be chosen: \"{{group}}\" was not ticked at receipt.",
       "notAfterCleaning": "Cannot be chosen: this test is for raw materials and packaging only.",
       "noGroup": "Cannot be chosen: this test has no group in after cleaning.",
+      "ticksUnknown": "The techniques of this sample are not known, so nothing can be chosen.",
+      "ticksUnknownTest": "Cannot be chosen: the techniques of this sample are not known.",
       "limitExpectsUv": "Its limit still expects 'No peaks'. Correct it in After Cleaning.",
       "partWaits": "This part must wait: correct the limit of {{tests}} in After Cleaning, then prepare. A sample can be prepared only once.",
       "noneChoosable": "No test of this part can be chosen."

@@ -4,7 +4,7 @@
 |---|---|
 | Document number | RA-WAT |
 | Title | Water Sampling Risk Assessment |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | AI coding agent |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-14 | AI coding agent | Initial risk assessment for URS-WAT. |
+| 0.2 | 2026-12-30 | AI coding agent | Added URS-WAT-009 (limit of a retest). Scores pending QA review. |
 
 ## Risk assessment
 
@@ -31,3 +32,4 @@ Scores proposed — pending QA review. Severity (S), probability (P) and detecta
 | URS-WAT-006 | A misclassified point count can hide a water excursion under a plausible reported count. | 3 | 2 | 3 | 18 | High | The batch recorder uses point/test limits and the comparison selects the most severe exceedance, while a wrong classification requires independent reconciliation. | OQ-WAT-03 — Verify result calculation and limit attribution at each water point. |
 | URS-WAT-007 | An incorrect legacy single-point average can misclassify a water result. | 3 | 1 | 2 | 6 | Medium | The legacy path uses configured limits, and its separate use and displayed inputs make reconciliation possible where it is still used. | Hold legacy single-point acceptance pending CONF-064. |
 | URS-WAT-008 | Not GxP — not assessed | | | | | | | |
+| URS-WAT-009 | A limit changed after a failure lets the retest pass only because of the new limit. | 3 | 2 | 3 | 18 | High | The server keeps the judged limit with each result and judges a retest against the first one, while a wrong limit would look like a normal pass. | OQ-WAT-04 — Verify that a retest is judged against the limit of the first result. |

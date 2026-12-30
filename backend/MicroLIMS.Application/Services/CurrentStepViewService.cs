@@ -307,10 +307,14 @@ public class CurrentStepViewService
             }
         }
 
+        // The limit entry will be judged against: on a retest, the limit of the first result.
+        var limits = await LocationLimits.ForAsync(_db, sampleLocations, ct);
+        var openForEntry = order.Status is not (ApprovalStatus.Voided or ApprovalStatus.Cancelled or ApprovalStatus.Rejected
+            or ApprovalStatus.Approved or ApprovalStatus.Reviewed or ApprovalStatus.ResultEntered);
+
         // HPLC and ICP orders take their limits from the method or the ICP test, never from the location.
         var hasLocationEntry = current.WorkflowType is not (WorkflowType.HplcMethodAssay or WorkflowType.IcpMethodAssay)
-            && sampleLocations.Count > 0 && sampleLocations.Any(l =>
-            (l.SamplingConfiguration?.LimitType != null) || (l.MachinePartConfiguration?.LimitType != null));
+            && sampleLocations.Count > 0 && limits.Values.Any(limit => limit.LimitType != null);
 
         if (hasLocationEntry)
         {
@@ -318,15 +322,10 @@ public class CurrentStepViewService
             {
                 var waterConfig = l.SamplingConfiguration;
                 var acConfig = l.MachinePartConfiguration;
-                var limitType = waterConfig?.LimitType ?? acConfig?.LimitType;
-                var lowerLimit = waterConfig?.LowerLimit ?? acConfig?.LowerLimit;
-                var upperLimit = waterConfig?.UpperLimit ?? acConfig?.UpperLimit;
-                var lowerInclusive = waterConfig?.LowerInclusive ?? acConfig?.LowerInclusive ?? true;
-                var upperInclusive = waterConfig?.UpperInclusive ?? acConfig?.UpperInclusive ?? true;
-                var expectedResultText = waterConfig?.ExpectedResultText ?? acConfig?.ExpectedResultText;
-                var unit = waterConfig?.Unit ?? acConfig?.Unit;
+                var (limitType, lowerLimit, upperLimit, lowerInclusive, upperInclusive, expectedResultText, unit, ofFirstResult) = limits[l.Id];
 
-                string? specLimit = !string.IsNullOrWhiteSpace(l.SpecLimit)
+                // A closed order shows what was recorded; an open one shows what will be used.
+                string? specLimit = !openForEntry && !string.IsNullOrWhiteSpace(l.SpecLimit)
                     ? l.SpecLimit
                     : (limitType.HasValue
                         ? SpecificationService.BuildCanonicalSpecLimit(new Specification
@@ -370,6 +369,7 @@ public class CurrentStepViewService
                     expectedResultText,
                     unit,
                     specLimit,
+                    limitOfFirstResult = ofFirstResult,
                     value = l.CalculatedResult,
                     text = l.ReportedResult
                 };

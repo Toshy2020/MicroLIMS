@@ -15141,6 +15141,27 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int?>("EnteredByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("JudgedExpectedResultText")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("JudgedLimitType")
+                        .HasColumnType("integer");
+
+                    b.Property<bool?>("JudgedLowerInclusive")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("JudgedLowerLimit")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("JudgedUnit")
+                        .HasColumnType("text");
+
+                    b.Property<bool?>("JudgedUpperInclusive")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("JudgedUpperLimit")
+                        .HasColumnType("numeric");
+
                     b.Property<int>("LocationType")
                         .HasColumnType("integer");
 
@@ -15148,6 +15169,9 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int?>("MonitoringOccurrenceId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("OriginLocationId")
                         .HasColumnType("integer");
 
                     b.Property<bool>("PhotoRequiredAtReading")
@@ -15194,6 +15218,8 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasIndex("MachinePartConfigurationId");
 
                     b.HasIndex("MonitoringOccurrenceId");
+
+                    b.HasIndex("OriginLocationId");
 
                     b.HasIndex("RoomTestConfigurationId");
 
@@ -24467,6 +24493,11 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasOne("MicroLIMS.Domain.Entities.MonitoringOccurrence", "MonitoringOccurrence")
                         .WithMany()
                         .HasForeignKey("MonitoringOccurrenceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.SampleLocation", null)
+                        .WithMany()
+                        .HasForeignKey("OriginLocationId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MicroLIMS.Domain.Entities.RoomTestConfiguration", "RoomTestConfiguration")

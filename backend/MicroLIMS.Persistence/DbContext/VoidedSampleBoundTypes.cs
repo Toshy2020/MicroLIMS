@@ -104,6 +104,7 @@ public static class VoidedSampleBoundTypes
     public static readonly IReadOnlyDictionary<(Type Type, string Property), string> Ignored = new Dictionary<(Type, string), string>
     {
         [(typeof(Sample), "OriginSampleId")] = "a live retest of a voided origin goes on; the origin is only a reference",
+        [(typeof(SampleLocation), "OriginLocationId")] = "the failed location a retest copies, read for its limit only; a live retest of a voided origin goes on",
         [(typeof(Sample), "StabilityPullId")] = "the pull a sample belongs to is bound by its own SampleId; this key only points back at it",
         [(typeof(Sample), "ExpectedSampleId")] = "the expected sample (ERP) the sample was received against; the expected sample is bound by its own SampleId",
         [(typeof(Sample), "OosGroupCode")] = "the sample's own group code; documents of a group are decided by VoidedSampleBackstop.GroupIsVoidedAsync",

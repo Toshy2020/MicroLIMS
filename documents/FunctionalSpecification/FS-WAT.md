@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-WAT |
 | Title | Water monitoring functional specification |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-30 | AI coding agent | A retest of a water chemistry result is judged against the limit of the first result (FS-WAT-009). |
 
 ## Scope and reading notes
 
@@ -68,3 +69,9 @@
 **Code:** `backend/MicroLIMS.Application/Workflows/WaterWorkflowEngine.cs` — `GetDailyAggregateAsync`, `ParseAggregateResult`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-065
+
+### FS-WAT-009
+**Satisfies:** URS-WAT-009
+**Function:** Chemistry result of a water sampling point and the limit it is judged against (`LocationResultRecorder`, physicochemical results entered per location). Each location is judged against its configured limit and the judged text is recorded on it. A retest of a failed location is judged against the limit of the first result: the complete limit (type, lower, upper, inclusive ends, expected text, unit) is kept on each location when its result is recorded, a retest location knows the location it retests, and a retest of a retest goes back to the first result. If no earlier location in the chain has a result, or the first result was recorded before limits were kept, the limit in force at entry counts. The result window gets the limit that will be used from the server, shows "Limit of the first result" on a retest, and offers the "No peaks" choices according to that limit. Judging itself, approved results and printed reports are unchanged.
+**Code:** `backend/MicroLIMS.Application/Helpers/LocationLimits.cs` — `ForAsync`; `backend/MicroLIMS.Application/Workflows/TestWorkflow/LocationResultRecorder.cs`; `backend/MicroLIMS.Application/Services/RetestSampleFactory.cs` — `CloneFailedLocationsAsync`; `backend/MicroLIMS.Application/Services/CurrentStepViewService.cs`
+**Verified by:** `RetestLimitPostgresTests` (run 2026-12-30), the screen by `LocationResultsPanel.firstLimit.test.tsx` (run 2026-12-30)

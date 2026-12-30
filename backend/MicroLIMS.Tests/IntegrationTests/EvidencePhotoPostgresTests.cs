@@ -751,6 +751,8 @@ public sealed class EvidencePhotoPostgresTests(PostgresTestFixture fixture)
             var ex = await Assert.ThrowsAsync<PostgresException>(() =>
                 rollback.GetService<IMigrator>().MigrateAsync("20261206191642_AddEmTrendRules"));
             Assert.Contains("Cannot downgrade AddEvidencePhotos", ex.MessageText);
+            // The newer migrations were already taken back before the refusal; the shared database gets them again.
+            await rollback.Database.MigrateAsync();
         }
 
         // Verify empty downgrade + upgrade in a scratch database preserves prior triggers.

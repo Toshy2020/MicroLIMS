@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "../../../i18n";
-import { Box, Chip, Stack, Typography } from "@mui/material";
+import { Alert, Box, Chip, Stack, Typography } from "@mui/material";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import { MonitoringChecklist } from "../../monitoringPlan/components/MonitoringChecklist";
 import { AfterCleaningPreparationService } from "./services/AfterCleaningPreparationService";
@@ -16,7 +16,8 @@ interface Props {
   sampleId: number;
   machineId: number;
   labSectionId?: number | null;
-  cleaningTechniques?: string[] | null;
+  /** Ticked at receipt; null when the sample carries none (microbiology). Required, so no caller can forget it. */
+  cleaningTechniques: string[] | null;
   onComplete: () => void;
 }
 
@@ -68,7 +69,8 @@ export function AfterCleaningPreparationForm({ sampleId, machineId, labSectionId
           const def = testDefinitions.find((td) => td.code === config.testCode);
           const technique = def?.cleaningTechnique ?? undefined;
           const inArea = def?.inAfterCleaningArea !== false;
-          const ticked = !cleaningTechniques || (technique != null && cleaningTechniques.includes(technique));
+          // Only a physicochemical test has a technique: without the sample's ticks it is not offered.
+          const ticked = technique == null ? !cleaningTechniques?.length : Boolean(cleaningTechniques?.includes(technique));
           const needsLimitCheck = Boolean(cleaningTechniques && inArea && ticked && config.needsLimitCheck);
           return { config, technique, inArea, ticked, needsLimitCheck };
         });
@@ -90,7 +92,7 @@ export function AfterCleaningPreparationForm({ sampleId, machineId, labSectionId
         title: part.name,
         subtitle: t("afterCleaning.prep.machinePart"),
         assignedTests: codes,
-        tests: cleaningTechniques || part.tests.some((x) => !x.inArea)
+        tests: cleaningTechniques || part.tests.some((x) => !x.inArea || x.technique)
           ? codes.map((code) => {
               const test = part.tests.find((x) => x.config.testCode === code)!;
               const needsLimitCheck = part.waitingFor.includes(code);
@@ -100,7 +102,9 @@ export function AfterCleaningPreparationForm({ sampleId, machineId, labSectionId
                 blockedReason: !test.inArea
                   ? t("afterCleaning.prep.notAfterCleaning")
                   : !test.ticked
-                    ? test.technique
+                    ? !cleaningTechniques?.length
+                      ? t("afterCleaning.prep.ticksUnknownTest")
+                      : test.technique
                       ? t("afterCleaning.prep.notTicked", { group: t(`afterCleaning.receiptTick.${test.technique}`, { defaultValue: test.technique }) })
                       : t("afterCleaning.prep.noGroup")
                     : needsLimitCheck
@@ -118,6 +122,8 @@ export function AfterCleaningPreparationForm({ sampleId, machineId, labSectionId
       };
     });
   }, [reviewedParts, cleaningTechniques, t]);
+
+  const ticksUnknown = !cleaningTechniques?.length && reviewedParts.some((part) => part.tests.some((x) => x.technique));
 
   const toggle = (partId: number) => setChecked((c) => ({ ...c, [partId]: !c[partId] }));
 
@@ -153,7 +159,10 @@ export function AfterCleaningPreparationForm({ sampleId, machineId, labSectionId
   return (
     <Box>
       <MonitoringChecklist sampleId={sampleId} onChange={setMonitoringIds} />
-      {cleaningTechniques && (
+      {ticksUnknown && (
+        <Alert severity="warning" sx={{ mb: 1.5 }}>{t("afterCleaning.prep.ticksUnknown")}</Alert>
+      )}
+      {cleaningTechniques && cleaningTechniques.length > 0 && (
         <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", mb: 1.5 }}>
           <Typography sx={{ fontSize: 13 }}>{t("afterCleaning.prep.tickedAtReceipt")}</Typography>
           {cleaningTechniques.map((tick) => (

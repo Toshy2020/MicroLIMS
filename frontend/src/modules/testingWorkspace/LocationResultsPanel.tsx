@@ -177,7 +177,14 @@ export function LocationResultsPanel({
                 return (
                   <TableRow key={loc.sampleLocationId}>
                     <TableCell sx={{ fontWeight: 600 }}>{loc.name}</TableCell>
-                    <TableCell><Ltr>{formatLocationLimit(loc)}</Ltr></TableCell>
+                    <TableCell>
+                      <Ltr>{formatLocationLimit(loc)}</Ltr>
+                      {loc.limitOfFirstResult && (
+                        <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                          {t("locationGrid.panel.firstResultLimit")}
+                        </Typography>
+                      )}
+                    </TableCell>
                     <TableCell>{loc.unit ? <Ltr>{loc.unit}</Ltr> : "—"}</TableCell>
                     <TableCell>
                       {isQualitative ? (

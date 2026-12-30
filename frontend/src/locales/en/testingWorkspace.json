@@ -576,6 +576,7 @@
       "limitCol": "Limit",
       "unitCol": "Unit",
       "resultCol": "Result",
+      "firstResultLimit": "Limit of the first result",
       "noLocations": "No locations configured for this test.",
       "noPeaks": "No peaks",
       "noPeaksAria": "No peaks for {{location}}",

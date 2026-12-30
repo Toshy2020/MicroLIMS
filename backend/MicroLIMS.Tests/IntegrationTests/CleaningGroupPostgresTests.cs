@@ -411,6 +411,22 @@ public class CleaningGroupPostgresTests
         Assert.Equal(CleaningGroup.OtherTest, await StoredGroupAsync(id));
     }
 
+    [PostgresFact]
+    [Trait("Requirement", "FS-ACL-001")]
+    public async Task WorkspaceAnswers_CarryTheTicks_ThePreparationWindowNeeds()
+    {
+        var lab = await ArrangeLabAsync();
+        var sample = await ReceiveAsync(lab, "Other", "UV");
+
+        await using var db = _fixture.CreateDbContext();
+        var workspace = new TestingWorkspaceService(db, new UserSectionScopeService(db));
+        var one = await workspace.GetSampleAsync(sample.Id, lab.UserId);
+        var page = await workspace.GetActiveSamplesAsync(new TestingWorkspaceFilterDto { Search = sample.ReferenceNumber }, lab.UserId);
+
+        Assert.Equal(new[] { "UV", "Other" }, one!.CleaningTechniques);
+        Assert.Equal(new[] { "UV", "Other" }, page.Items.Single(s => s.SampleId == sample.Id).CleaningTechniques);
+    }
+
     // ---- switched-off limits, and retests ----------------------------------------------
 
     [PostgresFact]

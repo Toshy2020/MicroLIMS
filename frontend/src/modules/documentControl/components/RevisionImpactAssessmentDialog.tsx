@@ -1,36 +1,25 @@
 import React, { useState, useEffect } from "react";
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  TextField,
-  FormControlLabel,
-  Switch,
-  Box,
-  Typography,
-  Alert,
-  CircularProgress,
-  Divider,
-  Paper
-} from "@mui/material";
+import { TextField, FormControlLabel, Switch, Box, Typography, Alert, CircularProgress, } from "@mui/material";
 import { documentRevisionService } from "../services/documentRevisionService";
 import type {
   RevisionImpactAssessmentDto,
   SaveImpactAssessmentRequest
 } from "../types/documentControlTypes";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatUtcDateTime } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
-import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
+import { formError, toActionError, type DocumentActionError } from "../documentActionError";
+import { DocumentFormDialog } from "./DocumentFormDialog";
 
 interface RevisionImpactAssessmentDialogProps {
   open: boolean;
   onClose: () => void;
   revisionId: number;
   revisionNumber: string;
+  // "CODE · Title" of the document, shown under the heading.
+  documentLabel?: string;
   isEditable: boolean;
   onSaved?: () => void;
+  onReload?: () => void;
 }
 
 interface CategoryState {
@@ -45,13 +34,18 @@ export const RevisionImpactAssessmentDialog: React.FC<RevisionImpactAssessmentDi
   onClose,
   revisionId,
   revisionNumber,
+  documentLabel,
   isEditable,
-  onSaved
+  onSaved,
+  onReload
 }) => {
   const { t } = useTranslation("documentControl");
   const [loading, setLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<DocumentActionError | null>(null);
+  // The assessment could not be read: nothing may be saved over what was not shown.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [existingAssessment, setExistingAssessment] = useState<RevisionImpactAssessmentDto | null>(null);
 
@@ -69,10 +63,14 @@ export const RevisionImpactAssessmentDialog: React.FC<RevisionImpactAssessmentDi
 
   useEffect(() => {
     if (open) {
-      setError(null);
+      setFailure(null);
       setSuccess(null);
+      setLoadFailed(false);
+      setDirty(false);
       loadAssessment();
     }
+    // Loaded when the window opens or the revision changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, revisionId]);
 
   const loadAssessment = async () => {
@@ -107,13 +105,15 @@ export const RevisionImpactAssessmentDialog: React.FC<RevisionImpactAssessmentDi
         ]);
       }
     } catch (_err: unknown) {
-      setError(t("impactAssessment.loadError"));
+      setLoadFailed(true);
+      setFailure(formError(t("impactAssessment.loadError")));
     } finally {
       setLoading(false);
     }
   };
 
   const handleToggle = (index: number, checked: boolean) => {
+    setDirty(true);
     const updated = [...categories];
     updated[index].hasImpact = checked;
     if (!checked) {
@@ -123,6 +123,7 @@ export const RevisionImpactAssessmentDialog: React.FC<RevisionImpactAssessmentDi
   };
 
   const handleDetailsChange = (index: number, text: string) => {
+    setDirty(true);
     const updated = [...categories];
     updated[index].details = text;
     setCategories(updated);
@@ -134,12 +135,12 @@ export const RevisionImpactAssessmentDialog: React.FC<RevisionImpactAssessmentDi
 
   const handleSave = async () => {
     if (!allDetailsValid) {
-      setError(t("impactAssessment.detailsRequiredError"));
+      setFailure(formError(t("impactAssessment.detailsRequiredError")));
       return;
     }
 
     setSaving(true);
-    setError(null);
+    setFailure(null);
     setSuccess(null);
 
     const req: SaveImpactAssessmentRequest = {
@@ -167,57 +168,57 @@ export const RevisionImpactAssessmentDialog: React.FC<RevisionImpactAssessmentDi
       const res = await documentRevisionService.saveImpactAssessment(revisionId, req);
       setExistingAssessment(res);
       setSuccess(t("impactAssessment.savedSuccess"));
+      setDirty(false);
       if (onSaved) onSaved();
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("impactAssessment.saveError")));
+      setFailure(toActionError(err, t("impactAssessment.saveError")));
     } finally {
       setSaving(false);
     }
   };
 
+  const canEdit = isEditable && !loadFailed;
+
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ fontWeight: 600 }}>
-        {t("impactAssessment.title", { rev: revisionNumber })}
-      </DialogTitle>
-      <DialogContent dividers>
-        {loading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
-            <CircularProgress />
-          </Box>
-        ) : (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <Alert severity="info" sx={{ fontSize: "0.85rem" }}>
-              {t("impactAssessment.info")}
-            </Alert>
-
-            {error && <Alert severity="error">{error}</Alert>}
-            {success && <Alert severity="success">{success}</Alert>}
-
+    <DocumentFormDialog
+      open={open}
+      title={t("impactAssessment.title", { rev: revisionNumber })}
+      subtitle={documentLabel}
+      maxWidth="md"
+      onClose={onClose}
+      onSubmit={handleSave}
+      submitLabel={saving ? t("impactAssessment.saving") : t("impactAssessment.submit")}
+      cancelLabel={t("impactAssessment.close")}
+      hideSubmit={!canEdit}
+      submitting={saving}
+      submitDisabled={loading || !allDetailsValid}
+      dirty={dirty}
+      failure={failure}
+      onReload={onReload}
+    >
+      {loading ? (
+        <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
+          <CircularProgress />
+        </Box>
+      ) : (
+        <>
+          <Alert severity="info">{t("impactAssessment.info")}</Alert>
+          {success && <Alert severity="success">{success}</Alert>}
             {existingAssessment && (
-              <Box sx={{
-                p: 1.5,
-                bgcolor: (t) => t.palette.mode === "dark" ? "rgba(46, 125, 50, 0.15)" : "success.50",
-                border: "1px solid",
-                borderColor: (t) => t.custom.status.notDetected.border,
-                borderRadius: 1
-              }}>
-                <Typography variant="caption" sx={{ color: (t) => t.palette.mode === "dark" ? "success.light" : "success.dark", fontWeight: 600 }}>
-                  {t("impactAssessment.completeBanner", {
-                    name: existingAssessment.completedByFullName,
-                    username: existingAssessment.completedByUsername,
-                    date: formatDateTimeWithTimeZone(existingAssessment.completedAt)
-                  })}
-                </Typography>
-              </Box>
+              <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600 }}>
+                {t("impactAssessment.completeBanner", {
+                  name: existingAssessment.completedByFullName,
+                  username: existingAssessment.completedByUsername,
+                  date: formatUtcDateTime(existingAssessment.completedAt)
+                })}
+              </Typography>
             )}
 
-            <Divider sx={{ my: 1 }} />
-
+          <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1 }}>
             {categories.map((cat, idx) => (
-              <Paper key={cat.key} variant="outlined" sx={{ p: 2, bgcolor: cat.hasImpact ? "action.hover" : "background.paper" }}>
-                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+              <Box key={cat.key} sx={{ px: 2, py: 1, borderTop: idx ? "1px solid" : 0, borderColor: "divider" }}>
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                  <Typography variant="subtitle2" component="h3" sx={{ fontWeight: 700 }}>
                     {t(cat.label)}
                   </Typography>
                   <FormControlLabel
@@ -225,51 +226,38 @@ export const RevisionImpactAssessmentDialog: React.FC<RevisionImpactAssessmentDi
                       <Switch
                         checked={cat.hasImpact}
                         onChange={(e) => handleToggle(idx, e.target.checked)}
-                        disabled={!isEditable || saving}
-                        color="warning"
+                        disabled={!canEdit || saving}
+                        slotProps={{ input: { "aria-label": t(cat.label) } }}
                       />
                     }
                     label={cat.hasImpact ? t("impactAssessment.impactIdentified") : t("impactAssessment.noImpact")}
-                    labelPlacement="start"
+                    sx={{ m: 0, minHeight: { xs: 44, sm: 32 }, minWidth: 170 }}
                   />
                 </Box>
 
                 {cat.hasImpact && (
-                  <Box sx={{ mt: 1.5 }}>
+                  <Box sx={{ my: 1 }}>
                     <TextField
                       label={t("impactAssessment.detailsLabel")}
                       multiline
-                      rows={2}
+                      rows={3}
                       fullWidth
                       size="small"
                       value={cat.details}
                       onChange={(e) => handleDetailsChange(idx, e.target.value)}
-                      disabled={!isEditable || saving}
-                      placeholder={t("impactAssessment.detailsPlaceholder", { category: t(cat.label) })}
+                      disabled={!canEdit || saving}
+                      placeholder={t("impactAssessment.detailsPlaceholder", { category: t(cat.label).replace(/^\d+\.\s*/, "") })}
                       error={cat.details.trim().length < 5}
-                      helperText={cat.details.trim().length < 5 ? t("impactAssessment.minCharsError") : ""}
+                      helperText={t("impactAssessment.minCharsError")}
+                      slotProps={{ htmlInput: { "aria-required": true } }}
                     />
                   </Box>
                 )}
-              </Paper>
+              </Box>
             ))}
           </Box>
-        )}
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={saving}>
-          {t("impactAssessment.close")}
-        </Button>
-        {isEditable && (
-          <Button
-            onClick={handleSave}
-            variant="contained"
-            disabled={saving || !allDetailsValid}
-          >
-            {saving ? <CircularProgress size={24} /> : t("impactAssessment.submit")}
-          </Button>
-        )}
-      </DialogActions>
-    </Dialog>
+        </>
+      )}
+    </DocumentFormDialog>
   );
 };

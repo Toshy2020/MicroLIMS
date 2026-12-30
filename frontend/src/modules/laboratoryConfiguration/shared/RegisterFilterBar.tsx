@@ -12,6 +12,8 @@ export interface RegisterFilterSelect {
   label: string;
   value: string;
   allLabel: string;
+  // What the closed list reads while nothing is chosen, instead of "name: all".
+  emptyLabel?: string;
   options: { value: string; label: string; disabled?: boolean }[];
   onChange: (value: string) => void;
 }
@@ -29,11 +31,13 @@ interface Props {
   onReset?: () => void;
   // Saved views and columns of the register below.
   table?: RegisterTableRef;
+  // Phones: say how many of the lists behind "Filters" are set.
+  countOnFilters?: boolean;
 }
 
 // The one filter bar of the laboratory configuration registers. On a phone the
 // lists sit behind "Filters" and every target is at least 44 px.
-export function RegisterFilterBar({ search, onSearch, searchLabel, selects = [], resultCount, onRefresh, refreshing, onReset, table }: Props) {
+export function RegisterFilterBar({ search, onSearch, searchLabel, selects = [], resultCount, onRefresh, refreshing, onReset, table, countOnFilters }: Props) {
   const { t } = useTranslation("labConfig");
   const theme = useTheme();
   const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
@@ -73,7 +77,9 @@ export function RegisterFilterBar({ search, onSearch, searchLabel, selects = [],
       SelectDisplayProps={{ "aria-label": select.label }}
       sx={{ minWidth: isPhone ? "100%" : 170, minHeight: target }}
       renderValue={(value) =>
-        t("register.filterValue", { name: select.label, value: select.options.find((o) => o.value === value)?.label ?? select.allLabel })
+        value === "" && select.emptyLabel
+          ? select.emptyLabel
+          : t("register.filterValue", { name: select.label, value: select.options.find((o) => o.value === value)?.label ?? select.allLabel })
       }
     >
       <MenuItem value="" sx={{ minHeight: target }}>{select.allLabel}</MenuItem>
@@ -118,7 +124,7 @@ export function RegisterFilterBar({ search, onSearch, searchLabel, selects = [],
               startIcon={<FilterListIcon fontSize="small" />}
               sx={{ minHeight: 44, whiteSpace: "nowrap", flexShrink: 0 }}
             >
-              {t("register.filters")}
+              {countOnFilters ? `${t("register.filters")} (${selects.filter((s) => s.value).length})` : t("register.filters")}
             </Button>
           )}
         </Stack>

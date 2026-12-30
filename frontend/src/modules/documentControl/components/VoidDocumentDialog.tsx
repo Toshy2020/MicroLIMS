@@ -1,145 +1,109 @@
-import { useState } from "react";
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  Box,
-  Typography,
-  TextField,
-  Alert,
-  CircularProgress
-} from "@mui/material";
-import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
+import { useEffect, useState } from "react";
+import { Alert, Box, TextField, Typography } from "@mui/material";
 import { documentControlService } from "../services/documentControlService";
-import { Trans } from "react-i18next";
+import { monospaceFontFamily } from "../../../theme/palette";
 import { useTranslation } from "../../../i18n";
-import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
+import { StatusBadge } from "../../../components/StatusBadge";
+import { toActionError, type DocumentActionError } from "../documentActionError";
+import type { DocumentMasterDto } from "../types/documentControlTypes";
+import { DocumentFormDialog } from "./DocumentFormDialog";
+import { FactList } from "./FactList";
 
 interface VoidDocumentDialogProps {
   open: boolean;
   onClose: () => void;
   onSuccess: () => void;
-  documentMasterId: number;
-  companyDocumentCode: string;
-  documentTitle: string;
+  onReload?: () => void | Promise<void>;
+  // The record as loaded: its facts are shown and its version is sent.
+  document: DocumentMasterDto | null;
 }
 
-export function VoidDocumentDialog({
-  open,
-  onClose,
-  onSuccess,
-  documentMasterId,
-  companyDocumentCode,
-  documentTitle
-}: VoidDocumentDialogProps) {
+export function VoidDocumentDialog({ open, onClose, onSuccess, onReload, document }: VoidDocumentDialogProps) {
   const { t } = useTranslation("documentControl");
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<DocumentActionError | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setReason("");
+    setFailure(null);
+  }, [open]);
+
+  if (!document) return null;
 
   const isValid = reason.trim().length >= 10;
+  const current = [...document.revisions].sort((a, b) => b.revisionSequence - a.revisionSequence)[0];
 
   const handleVoid = async () => {
-    if (!isValid) return;
-
     setLoading(true);
-    setError(null);
-
+    setFailure(null);
     try {
-      await documentControlService.voidMaster(documentMasterId, reason.trim());
-      setReason("");
+      await documentControlService.voidMaster(document.id, reason.trim(), document.version);
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("voidDocument.voidError")));
+      setFailure(toActionError(err, t("voidDocument.voidError")));
     } finally {
       setLoading(false);
     }
   };
 
-  const handleClose = () => {
-    if (!loading) {
-      setReason("");
-      setError(null);
-      onClose();
+  // A reload that fails is said here; the window keeps the reason and offers Reload again.
+  const reload = onReload && (async () => {
+    try {
+      await onReload();
+    } catch (err: unknown) {
+      setFailure({ message: t("window.reloadFailed", { error: toActionError(err, t("common.unknownError")).message }), conflict: true });
     }
-  };
+  });
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ pb: 1, display: "flex", alignItems: "center", gap: 1 }}>
-        <WarningAmberOutlinedIcon color="error" />
-        <Typography variant="h6" sx={{ fontWeight: 700, color: "error.main" }}>
-          {t("voidDocument.title")}
-        </Typography>
-      </DialogTitle>
-
-      <DialogContent dividers sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <Alert severity="warning">
-          <Trans
-            i18nKey="voidDocument.warning"
-            ns="documentControl"
-            values={{ code: companyDocumentCode }}
-            components={{ strong: <strong />, code: <code /> }}
-          />
-        </Alert>
-
-        <Box sx={{ p: 1.5, bgcolor: (t) => t.palette.mode === "dark" ? "action.hover" : "grey.50", borderRadius: 1, border: "1px solid", borderColor: "divider" }}>
-          <Typography variant="body2">
-            <Trans
-              i18nKey="voidDocument.codeLine"
-              ns="documentControl"
-              values={{ code: companyDocumentCode }}
-              components={{ strong: <strong /> }}
-            />
-          </Typography>
-          <Typography variant="body2">
-            <Trans
-              i18nKey="voidDocument.titleLine"
-              ns="documentControl"
-              values={{ title: documentTitle }}
-              components={{ strong: <strong /> }}
-            />
-          </Typography>
-        </Box>
-
-        {error && <Alert severity="error">{error}</Alert>}
-
-        <Box>
-          <Typography variant="caption" sx={{ fontWeight: 700, mb: 0.5, display: "block" }}>
-            {t("voidDocument.reasonLabel")}
-          </Typography>
-          <TextField
-            multiline
-            rows={3}
-            fullWidth
-            placeholder={t("voidDocument.reasonPlaceholder")}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            disabled={loading}
-            helperText={t("voidDocument.charsHelper", { count: reason.trim().length })}
-            error={reason.length > 0 && !isValid}
-            slotProps={{ htmlInput: { "aria-label": t("voidDocument.reasonAria") } }}
-          />
-        </Box>
-      </DialogContent>
-
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={handleClose} disabled={loading} color="inherit">
-          {t("common.cancel")}
-        </Button>
-        <Button
-          onClick={handleVoid}
-          variant="contained"
-          color="error"
-          disabled={!isValid || loading}
-          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
-        >
-          {loading ? t("voidDocument.voiding") : t("voidDocument.submit")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    <DocumentFormDialog
+      open={open}
+      title={t("voidDocument.title")}
+      onClose={onClose}
+      onSubmit={handleVoid}
+      submitLabel={loading ? t("voidDocument.voiding") : t("voidDocument.submit")}
+      submitting={loading}
+      submitDisabled={!isValid}
+      destructive
+      dirty={reason.trim().length > 0}
+      failure={failure}
+      onReload={reload}
+    >
+      <FactList
+        facts={[
+          { label: t("voidDocument.facts.code"), value: <Box component="span" sx={{ fontFamily: monospaceFontFamily }}>{document.companyDocumentCode}</Box> },
+          { label: t("voidDocument.facts.title"), value: document.title },
+          { label: t("voidDocument.facts.microLimsId"), value: <Box component="span" sx={{ fontFamily: monospaceFontFamily }}>{document.microLimsDocumentId}</Box> },
+          {
+            label: t("voidDocument.facts.revision"),
+            value: current ? (
+              <Box component="span" sx={{ display: "inline-flex", gap: 1, alignItems: "center" }}>
+                <Typography component="span" variant="body2">{current.revisionNumber}</Typography>
+                <StatusBadge status={current.revisionStatus} />
+              </Box>
+            ) : t("common.none")
+          },
+          { label: t("voidDocument.facts.owner"), value: document.documentOwnerName }
+        ]}
+      />
+      <Alert severity="error" icon={false}>
+        {t("voidDocument.warning", { code: document.companyDocumentCode })}
+      </Alert>
+      <TextField
+        multiline
+        minRows={3}
+        fullWidth
+        required
+        label={t("voidDocument.reasonLabel")}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        disabled={loading}
+        helperText={t("voidDocument.charsHelper", { count: reason.trim().length })}
+        error={reason.length > 0 && !isValid}
+      />
+    </DocumentFormDialog>
   );
 }

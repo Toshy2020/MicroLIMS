@@ -43,7 +43,8 @@ describe("AddItemDialog - saving with Enter", () => {
       { id: 1, code: "ASSAY", displayName: "Assay by titration", isActive: true, workflowType: "Titration" }
     ]);
     vi.mocked(documentControlService.getLibrary).mockResolvedValue({
-      items: [], totalCount: 0, page: 1, pageSize: 20, totalPages: 0
+      items: [], totalCount: 0, page: 1, pageSize: 20, totalPages: 0,
+      counts: { all: 0, inWork: 0, draft: 0, scheduled: 0, effective: 0, reviewOverdue: 0, void: 0, noPdf: 0, obsolete: 0 }
     });
   });
 

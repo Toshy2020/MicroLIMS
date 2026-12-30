@@ -31,6 +31,7 @@ function dossier(over: Partial<ApprovalDossierDto["readiness"]> = {}): ApprovalD
       assignedApproverFullName: "Section Head",
       assignedApproverUsername: "sh",
       status: "Pending",
+      version: 3,
       submissionNotes: null,
       targetEffectiveDate: null
     },
@@ -124,7 +125,31 @@ describe("ApprovalWorkspaceDialog gated approval", () => {
       decision: "ReturnForCorrection",
       decisionNotes: "Section 3 is unclear.",
       effectiveDate: undefined
-    }));
+    }, 3));
+  });
+
+  it("an obsolescence request says so, never offers Return or Decline, and keeps in use only with a reason", async () => {
+    const base = dossier();
+    // Recognised by the task's purpose, not by words in the submission notes.
+    vi.mocked(documentApprovalService.getApprovalDossier).mockResolvedValue({ ...base, task: { ...base.task, purpose: "Obsolescence" } });
+    vi.mocked(actionAvailabilityService.get).mockResolvedValue([{ action: "document.approve", allowed: true, reason: null }]);
+    vi.mocked(documentApprovalService.executeApprovalDecision).mockResolvedValue(base.task);
+    const user = userEvent.setup();
+    mount();
+    await openDecisionTab(user);
+
+    await user.click(await screen.findByRole("button", { name: "Keep in use" }));
+    expect(screen.queryByRole("button", { name: "Return for Correction" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Decline / Cancel" })).toBeNull();
+    const confirm = () => screen.getAllByRole("button", { name: "Keep in use" }).slice(-1)[0];
+    expect(confirm()).toHaveProperty("disabled", true);
+    await user.type(screen.getByLabelText(/Reason for keeping the document in use/), "Still needed in QC.");
+    await user.click(confirm());
+    await waitFor(() => expect(documentApprovalService.executeApprovalDecision).toHaveBeenCalledWith(5, {
+      decision: "KeepInUse",
+      decisionNotes: "Still needed in QC.",
+      effectiveDate: undefined
+    }, 3));
   });
 
   it("names the assigned approver in a note only when the signing user is someone else", async () => {

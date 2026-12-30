@@ -45,6 +45,7 @@ public record DocumentMasterSummaryDto(
     public string? DerivedStatus { get; init; }
     // The revision in use and the one in work or scheduled, when there is one.
     public DocumentLibraryRevisionDto? InUse { get; init; }
+    public bool ReviewOverdue { get; init; }
     public DocumentLibraryRevisionDto? InPreparation { get; init; }
 }
 

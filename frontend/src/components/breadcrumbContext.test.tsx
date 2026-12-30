@@ -8,7 +8,7 @@ import { BreadcrumbProvider, useBreadcrumb } from "./breadcrumbContext";
 import type { MenuGroup } from "../routes/menuConfig";
 import type { NavTrail } from "../routes/navigation";
 
-const registerItem = { label: "Document Library", path: "/document-control/library" };
+const registerItem = { label: "Document library", path: "/document-control/library" };
 const groups: MenuGroup[] = [
   { groupName: "DOCUMENT CONTROL", items: [registerItem, { label: "Audit", path: "/document-control/audit" }] }
 ];
@@ -46,7 +46,7 @@ describe("useBreadcrumb", () => {
     // It is the last crumb, after the menu item, which now links back to its own page.
     const crumbs = nav.querySelectorAll("li");
     expect(crumbs[crumbs.length - 1].contains(current as HTMLElement)).toBe(true);
-    expect(screen.getByRole("link", { name: "Document Library" }).getAttribute("href")).toBe("/document-control/library");
+    expect(screen.getByRole("link", { name: "Document library" }).getAttribute("href")).toBe("/document-control/library");
     expect(nav.querySelectorAll('[aria-current="page"]').length).toBe(1);
   });
 
@@ -59,12 +59,12 @@ describe("useBreadcrumb", () => {
     // Back to the trail without a page crumb, and the tab title drops the label.
     const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(nav.querySelector('[aria-current="page"]')).toBeNull();
-    expect(document.title).toBe("Document Library · MicroLIMS");
+    expect(document.title).toBe("Document library · MicroLIMS");
   });
 
   it("document.title includes the label [FS-NTF-025]", () => {
     render(<Harness label="SOP-QC-001 Sampling" />);
-    expect(document.title).toBe("SOP-QC-001 Sampling · Document Library · MicroLIMS");
+    expect(document.title).toBe("SOP-QC-001 Sampling · Document library · MicroLIMS");
   });
 
   it("truncated crumb exposes its full text", () => {
@@ -94,6 +94,6 @@ describe("useBreadcrumb", () => {
     expect(current.getAttribute("aria-busy")).toBe("true");
     expect(nav.textContent).not.toContain("4711");
     // The tab title leaves the unknown part out rather than showing a placeholder.
-    expect(document.title).toBe("Document Library · MicroLIMS");
+    expect(document.title).toBe("Document library · MicroLIMS");
   });
 });

@@ -1,10 +1,5 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
   TextField,
   FormControl,
   FormLabel,
@@ -15,13 +10,14 @@ import {
   Box,
   Typography,
   CircularProgress,
-  Divider,
   Checkbox
 } from "@mui/material";
 import { documentRevisionService } from "../services/documentRevisionService";
 import type { RevisionType, DocumentRevisionDto } from "../types/documentControlTypes";
 import { useTranslation } from "../../../i18n";
-import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
+import { toActionError, type DocumentActionError } from "../documentActionError";
+import { DocumentFormDialog } from "./DocumentFormDialog";
+import { FactList } from "./FactList";
 
 interface CreateRevisionDialogProps {
   open: boolean;
@@ -31,6 +27,9 @@ interface CreateRevisionDialogProps {
   companyDocumentCode: string;
   currentEffectiveRevisionNumber: string;
   isController: boolean;
+  onReload?: () => void;
+  // The completed periodic review that asked for this revision.
+  originatingPeriodicReviewTaskId?: number;
 }
 
 export const CreateRevisionDialog: React.FC<CreateRevisionDialogProps> = ({
@@ -40,7 +39,9 @@ export const CreateRevisionDialog: React.FC<CreateRevisionDialogProps> = ({
   masterId,
   companyDocumentCode,
   currentEffectiveRevisionNumber,
-  isController
+  isController,
+  onReload,
+  originatingPeriodicReviewTaskId
 }) => {
   const { t } = useTranslation("documentControl");
   const [revisionType, setRevisionType] = useState<RevisionType>("Major");
@@ -54,30 +55,36 @@ export const CreateRevisionDialog: React.FC<CreateRevisionDialogProps> = ({
 
   const [loadingProposed, setLoadingProposed] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<DocumentActionError | null>(null);
 
   useEffect(() => {
     if (open) {
-      setError(null);
+      setFailure(null);
       setReasonForRevision("");
       setChangeSummary("");
       setChangeReference("");
       setAllowOverride(false);
       setCustomRevisionNumber("");
-      loadProposedNumber(revisionType);
+      setRevisionType("Major");
+      loadProposedNumber("Major");
     }
+    // Filled when the window opens only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  const proposalRef = useRef(0);
   const loadProposedNumber = async (type: RevisionType) => {
+    // The number must be the one for the type chosen last, whichever answer comes last.
+    const load = ++proposalRef.current;
     setLoadingProposed(true);
-    setError(null);
+    setFailure(null);
     try {
       const res = await documentRevisionService.proposeNextRevision(masterId, type);
-      setProposedNumber(res.proposedRevisionNumber);
+      if (load === proposalRef.current) setProposedNumber(res.proposedRevisionNumber);
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("createRevision.proposeError")));
+      if (load === proposalRef.current) setFailure(toActionError(err, t("createRevision.proposeError")));
     } finally {
-      setLoadingProposed(false);
+      if (load === proposalRef.current) setLoadingProposed(false);
     }
   };
 
@@ -96,7 +103,7 @@ export const CreateRevisionDialog: React.FC<CreateRevisionDialogProps> = ({
   const handleSubmit = async () => {
     if (!canSubmit) return;
     setSubmitting(true);
-    setError(null);
+    setFailure(null);
 
     try {
       const result = await documentRevisionService.createRevisionFromEffective(masterId, {
@@ -104,59 +111,65 @@ export const CreateRevisionDialog: React.FC<CreateRevisionDialogProps> = ({
         reasonForRevision: reasonForRevision.trim(),
         changeSummary: changeSummary.trim() || undefined,
         changeReference: changeReference.trim() || undefined,
-        customRevisionNumber: allowOverride && customRevisionNumber.trim() ? customRevisionNumber.trim() : undefined
+        customRevisionNumber: allowOverride && customRevisionNumber.trim() ? customRevisionNumber.trim() : undefined,
+        ...(originatingPeriodicReviewTaskId ? { originatingPeriodicReviewTaskId } : {})
       });
       onCreated(result);
       onClose();
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("createRevision.createError")));
+      setFailure(toActionError(err, t("createRevision.createError")));
     } finally {
       setSubmitting(false);
     }
   };
 
+  const dirty = Boolean(reasonForRevision || changeSummary || changeReference || customRevisionNumber || allowOverride || revisionType !== "Major");
+
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 600 }}>
-        {t("createRevision.title", { code: companyDocumentCode })}
-      </DialogTitle>
-      <DialogContent dividers>
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5, mt: 1 }}>
-          <Alert severity="info" sx={{ fontSize: "0.85rem" }}>
-            {t("createRevision.info", { rev: currentEffectiveRevisionNumber })}
-          </Alert>
+    <DocumentFormDialog
+      open={open}
+      title={t("createRevision.title", { code: companyDocumentCode })}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      submitLabel={submitting ? t("createRevision.creating") : t("createRevision.submit")}
+      submitting={submitting}
+      submitDisabled={!canSubmit}
+      dirty={dirty}
+      failure={failure}
+      onReload={onReload}
+    >
+      <Alert severity="info">{t("createRevision.info", { rev: currentEffectiveRevisionNumber })}</Alert>
 
-          {error && <Alert severity="error">{error}</Alert>}
+      <FormControl component="fieldset">
+        <FormLabel component="legend" sx={{ fontWeight: 600, mb: 1 }}>
+          {t("createRevision.classificationLabel")}
+        </FormLabel>
+        <RadioGroup value={revisionType} onChange={handleTypeChange} sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 1 }}>
+          {(["Major", "Minor"] as const).map((type) => (
+            <FormControlLabel
+              key={type}
+              value={type}
+              control={<Radio />}
+              label={t(type === "Major" ? "createRevision.majorLabel" : "createRevision.minorLabel")}
+              sx={{ m: 0, px: 1, minHeight: 44, border: "1px solid", borderRadius: 1, borderColor: revisionType === type ? "primary.main" : "divider" }}
+            />
+          ))}
+        </RadioGroup>
+      </FormControl>
 
-          {/* Revision Type */}
-          <FormControl component="fieldset">
-            <FormLabel component="legend" sx={{ fontWeight: 600, fontSize: "0.9rem" }}>
-              {t("createRevision.classificationLabel")}
-            </FormLabel>
-            <RadioGroup row value={revisionType} onChange={handleTypeChange}>
-              <FormControlLabel value="Major" control={<Radio />} label={t("createRevision.majorLabel")} />
-              <FormControlLabel value="Minor" control={<Radio />} label={t("createRevision.minorLabel")} />
-            </RadioGroup>
-          </FormControl>
-
-          {/* Proposed Number Highlight */}
-          <Box sx={{ p: 2, bgcolor: (t) => t.palette.mode === "dark" ? "action.hover" : "grey.100", borderRadius: 1.5, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <Box>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
-                {t("createRevision.proposedNumberLabel")}
-              </Typography>
-              <Typography variant="h6" sx={{ fontWeight: 700, color: "primary.main" }}>
-                {loadingProposed ? <CircularProgress size={20} /> : t("common.rev", { number: proposedNumber || "—" })}
-              </Typography>
-            </Box>
-            <Typography variant="caption" sx={{
-              color: "text.secondary"
-            }}>
-              {t("createRevision.currentLabel", { rev: currentEffectiveRevisionNumber })}
-            </Typography>
-          </Box>
+      <Box sx={{ p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1, bgcolor: "background.default" }}>
+        <FactList
+          facts={[
+            {
+              label: t("createRevision.proposedNumberLabel"),
+              value: loadingProposed
+                ? <CircularProgress size={16} aria-label={t("createRevision.proposing")} />
+                : <Typography component="span" variant="body2" sx={{ fontWeight: 700 }}>{t("common.rev", { number: proposedNumber || "—" })}</Typography>
+            },
+            { label: t("createRevision.currentFact"), value: t("common.rev", { number: currentEffectiveRevisionNumber }) }
+          ]}
+        />
+      </Box>
 
           {/* Document Controller Override Option */}
           {isController && (
@@ -186,13 +199,11 @@ export const CreateRevisionDialog: React.FC<CreateRevisionDialogProps> = ({
             </Box>
           )}
 
-          <Divider />
-
           {/* Mandatory Reason for Revision */}
           <TextField
             label={t("createRevision.reasonLabel")}
             multiline
-            rows={3}
+            minRows={3}
             required
             value={reasonForRevision}
             onChange={(e) => setReasonForRevision(e.target.value)}
@@ -206,7 +217,7 @@ export const CreateRevisionDialog: React.FC<CreateRevisionDialogProps> = ({
           <TextField
             label={t("createRevision.summaryLabel")}
             multiline
-            rows={3}
+            minRows={3}
             value={changeSummary}
             onChange={(e) => setChangeSummary(e.target.value)}
             placeholder={t("createRevision.summaryPlaceholder")}
@@ -225,20 +236,6 @@ export const CreateRevisionDialog: React.FC<CreateRevisionDialogProps> = ({
             helperText={t("createRevision.referenceHelper")}
             fullWidth
           />
-        </Box>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={submitting}>
-          {t("common.cancel")}
-        </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          disabled={!canSubmit}
-        >
-          {submitting ? <CircularProgress size={24} /> : t("createRevision.submit")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    </DocumentFormDialog>
   );
 };

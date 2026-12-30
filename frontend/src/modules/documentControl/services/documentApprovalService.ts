@@ -1,4 +1,4 @@
-import { apiClient } from "../../../services/apiClient";
+import { apiClient, ifMatch } from "../../../services/apiClient";
 import type {
   DocumentApprovalTaskDto,
   CreateApprovalTaskRequest,
@@ -70,22 +70,26 @@ export const documentApprovalService = {
 
   executeApprovalDecision: async (
     approvalTaskId: number,
-    request: ExecuteApprovalDecisionRequest
+    request: ExecuteApprovalDecisionRequest,
+    version?: number
   ): Promise<DocumentApprovalTaskDto> => {
     const res = await apiClient.post(
       `/document-control/approvals/${approvalTaskId}/decide`,
-      request
+      request,
+      ifMatch(version)
     );
     return res.data.data;
   },
 
   signApproval: async (
     approvalTaskId: number,
-    request: { password: string; decisionNotes?: string; effectiveDate?: string }
+    request: { password: string; decisionNotes?: string; effectiveDate?: string },
+    version?: number
   ): Promise<DocumentApprovalTaskDto> => {
     const res = await apiClient.post(
       `/document-control/approvals/${approvalTaskId}/sign`,
-      request
+      request,
+      ifMatch(version)
     );
     return res.data.data;
   },

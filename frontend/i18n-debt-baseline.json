@@ -1,5 +1,5 @@
 {
-  "total": 698,
+  "total": 697,
   "modules": {
     "components": 17,
     "modules/admin": 10,
@@ -8,7 +8,7 @@
     "modules/authentication": 3,
     "modules/dashboard": 13,
     "modules/discussions": 1,
-    "modules/documentControl": 6,
+    "modules/documentControl": 5,
     "modules/hplcWorkspace": 31,
     "modules/icpWorkspace": 10,
     "modules/inventory": 73,

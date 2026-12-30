@@ -1805,7 +1805,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^Document Control Dashboard$/i, level: 1 },
-    menuEntries: [{ label: "Document Control Dashboard", path: "/document-control", group: "DOCUMENTS" }],
+    menuEntries: [{ label: "Document control dashboard", path: "/document-control", group: "DOCUMENTS" }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1865,7 +1865,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
     expectedOutcome: { kind: "heading", name: /^Document Library$/i, level: 1 },
-    menuEntries: [{ label: "Document Library", path: "/document-control/library", group: "DOCUMENTS" }],
+    menuEntries: [{ label: "Document library", path: "/document-control/library", group: "DOCUMENTS" }],
     parity: "same",
     finding: null,
     notes: ""
@@ -1879,7 +1879,7 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     permissionClauses: [],
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout",
-    expectedOutcome: { kind: "heading", name: /^DOC-TEST-001$/i },
+    expectedOutcome: { kind: "heading", name: /^DOC-TEST-001 · /i },
     menuEntries: [],
     parity: "no menu entry",
     finding: null,

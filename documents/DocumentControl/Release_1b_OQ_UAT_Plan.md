@@ -68,7 +68,7 @@ The qualification plan encompasses two distinct testing perspectives:
 - **Expected Results:** Complete review rounds across all past revisions remain queryable.
 
 ### OQ-1B-08: Identification and Filtering of Overdue Periodic Reviews (`DC-URS-054`)
-- **Objective:** Verify that documents past their `NextReviewDate` display overdue alert badges and are filterable in the Document Library.
+- **Objective:** Verify that documents past their `NextReviewDate` display overdue alert badges and are filterable in the Document library.
 - **Execution Steps:** Seed document with `NextReviewDate = UtcNow.AddDays(-10)`; query library with `isOverdue = true`.
 - **Expected Results:** Document returned in query; UI displays warning badge "Review Overdue (10 days)".
 

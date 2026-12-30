@@ -14,15 +14,14 @@ import {
 } from "@mui/material";
 import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
 import CloseIcon from "@mui/icons-material/Close";
-import SecurityIcon from "@mui/icons-material/Security";
 import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import MenuBookIcon from "@mui/icons-material/MenuBook";
+import { statusLabel } from "../../../theme/statusTokens";
+import { isDraftStatus } from "../record/recordModel";
 import { documentControlService } from "../services/documentControlService";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { toast } from "sonner";
-import { Trans } from "react-i18next";
-import { MIN_LABEL_FONT_SIZE, compactChipStrongSx, compactChipSx } from "../documentControlStyles";
+import { MIN_LABEL_FONT_SIZE, compactChipSx } from "../documentControlStyles";
 import { useTranslation } from "../../../i18n";
 import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
 
@@ -138,7 +137,9 @@ export function ControlledPdfViewer({
     }
   };
 
-  const isSupersededOrObsolete = revisionStatus === "Superseded" || revisionStatus === "Obsolete" || revisionStatus === "Cancelled";
+  // Only the revision in use is for the laboratory; every other one says so on its badge.
+  const notForUse = revisionStatus !== "" && revisionStatus !== "Effective";
+  const downloadLabel = isDraftStatus(revisionStatus) ? t("detail.files.downloadDraft") : t("pdfViewer.downloadCopy");
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth slotProps={{
@@ -148,21 +149,10 @@ export function ControlledPdfViewer({
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <Box>
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
-              <SecurityIcon color="primary" fontSize="small" />
-              <Typography variant="caption" sx={{ fontWeight: 700, color: "primary.main", letterSpacing: 1 }}>
-                {t("pdfViewer.viewerTag")}
-              </Typography>
-              <Chip label={t("pdfViewer.officialCopy")} size="small" color="primary" variant="outlined" sx={compactChipSx} />
-              <StatusBadge status={revisionStatus} />
-              {isSupersededOrObsolete && (
-                <Chip
-                  icon={<WarningAmberIcon />}
-                  label={t("pdfViewer.historicalWarning")}
-                  size="small"
-                  color="warning"
-                  sx={compactChipStrongSx}
-                />
-              )}
+              <StatusBadge
+                status={revisionStatus}
+                label={notForUse ? t("pdfViewer.notForUse", { status: statusLabel(revisionStatus, t) }) : undefined}
+              />
             </Box>
             <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
               {companyDocumentCode}: {title}
@@ -170,16 +160,11 @@ export function ControlledPdfViewer({
             <Typography variant="caption" sx={{
               color: "text.secondary"
             }}>
-              <Trans
-                i18nKey="pdfViewer.metaLine"
-                ns="documentControl"
-                values={{ id: microLimsDocumentId, rev: revisionNumber }}
-                components={{ strong: <strong /> }}
-              />
+              {t("pdfViewer.subtitle", { id: microLimsDocumentId, rev: revisionNumber })}
               {assignmentId ? t("pdfViewer.assignmentSuffix", { id: assignmentId }) : ""}
             </Typography>
           </Box>
-          <Button onClick={onClose} color="inherit" size="small" startIcon={<CloseIcon />}>
+          <Button onClick={onClose} color="inherit" size="small" startIcon={<CloseIcon />} sx={{ minHeight: { xs: 44, sm: 30 } }}>
             {t("pdfViewer.close")}
           </Button>
         </Box>
@@ -239,7 +224,7 @@ export function ControlledPdfViewer({
         )}
       </DialogTitle>
 
-      <DialogContent sx={{ p: 0, height: "100%", display: "flex", flexDirection: "column", bgcolor: (t) => t.palette.mode === "dark" ? "background.default" : "grey.100" }}>
+      <DialogContent sx={{ p: 0, height: "100%", display: "flex", flexDirection: "column", bgcolor: "background.default" }}>
         {loading && (
           <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 2 }}>
             <CircularProgress />
@@ -288,7 +273,7 @@ export function ControlledPdfViewer({
               onClick={handleDownload}
               disabled={loading || !!error || downloading}
             >
-              {downloading ? t("pdfViewer.downloading") : t("pdfViewer.downloadCopy")}
+              {downloading ? t("pdfViewer.downloading") : downloadLabel}
             </Button>
           )}
 
@@ -305,9 +290,6 @@ export function ControlledPdfViewer({
             </Button>
           )}
 
-          <Button onClick={onClose} variant={assignmentId && !isAcknowledged ? "outlined" : "contained"} size="small">
-            Done
-          </Button>
         </Box>
       </DialogActions>
     </Dialog>

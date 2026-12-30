@@ -1,6 +1,6 @@
 import { monospaceFontFamily } from "../../../theme/palette";
 import { compactChipSx, documentCodeSx } from "../documentControlStyles";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Box,
   Typography,
@@ -32,6 +32,8 @@ import type {
   DocumentAuditItemDto,
   AuditActionCategory
 } from "../types/documentControlTypes";
+import { AuditChanges, AuditDetails } from "../components/AuditChanges";
+import { actionText, categoryText, recordTypeText } from "../auditWords";
 import { DateField } from "../../../components/DateField";
 import { formatUtcDateTime } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
@@ -55,7 +57,10 @@ export function DocumentAuditPage() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(20);
 
+  const loadRef = useRef(0);
   const fetchLogs = useCallback(async () => {
+    // A late answer for filters since changed must not replace the newer rows.
+    const load = ++loadRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -63,16 +68,17 @@ export function DocumentAuditPage() {
         searchTerm: searchTerm.trim() || undefined,
         actionCategory: actionCategory !== "" ? actionCategory : undefined,
         dateFrom: dateFrom ? new Date(dateFrom).toISOString() : undefined,
-        dateTo: dateTo ? new Date(dateTo).toISOString() : undefined,
+        dateTo: dateTo || undefined,
         page: page + 1,
         pageSize
       });
+      if (load !== loadRef.current) return;
       setLogs(res.items);
       setTotalCount(res.totalCount);
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("audit.loadError")));
+      if (load === loadRef.current) setError(serverMessage(err) ?? getErrorMessage(err, t("audit.loadError")));
     } finally {
-      setLoading(false);
+      if (load === loadRef.current) setLoading(false);
     }
   }, [searchTerm, actionCategory, dateFrom, dateTo, page, pageSize, t]);
 
@@ -96,7 +102,7 @@ export function DocumentAuditPage() {
         searchTerm: searchTerm.trim() || undefined,
         actionCategory: actionCategory !== "" ? actionCategory : undefined,
         dateFrom: dateFrom ? new Date(dateFrom).toISOString() : undefined,
-        dateTo: dateTo ? new Date(dateTo).toISOString() : undefined
+        dateTo: dateTo || undefined
       });
       setExportSuccessMsg(t("audit.exportSuccess"));
       fetchLogs(); // refresh to show the export audit event
@@ -252,12 +258,15 @@ export function DocumentAuditPage() {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {actionText(log, t)}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: "text.secondary", fontFamily: monospaceFontFamily }}>
                       {log.actionCode || log.action}
                     </Typography>
                   </TableCell>
                   <TableCell>
                     <Chip
-                      label={log.actionCategory}
+                      label={categoryText(log.actionCategory, t)}
                       size="small"
                       color={log.actionCategory === "Security" ? "error" : "default"}
                       variant="outlined"
@@ -266,7 +275,7 @@ export function DocumentAuditPage() {
                   </TableCell>
                   <TableCell>
                     <Typography variant="caption" sx={{ fontFamily: monospaceFontFamily }}>
-                      {log.recordType} {log.entityId ? `(#${log.entityId})` : ""}
+                      {recordTypeText(log.recordType, t)} {log.entityId ? `(#${log.entityId})` : ""}
                     </Typography>
                   </TableCell>
                   <TableCell sx={{ maxWidth: 260 }}>
@@ -277,19 +286,8 @@ export function DocumentAuditPage() {
                     </Typography>
                   </TableCell>
                   <TableCell>
-                    {log.changes.length > 0 ? (
-                      <Box sx={{ display: "flex", flexDirection: "column", gap: 0.25 }}>
-                        {log.changes.map((c, i) => (
-                          <Typography key={i} variant="caption" sx={{ fontFamily: monospaceFontFamily }}>
-                            <strong>{c.fieldName}</strong>: {c.previousValue ? `"${c.previousValue}"` : "null"} → "{c.newValue}"
-                          </Typography>
-                        ))}
-                      </Box>
-                    ) : (
-                      <Typography variant="caption" sx={{
-                        color: "text.secondary"
-                      }}>—</Typography>
-                    )}
+                    <AuditChanges changes={log.changes} />
+                    <AuditDetails log={log} />
                   </TableCell>
                 </TableRow>
               ))

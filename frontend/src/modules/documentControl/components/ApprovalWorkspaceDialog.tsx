@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Trans } from "react-i18next";
 import { i18n, useTranslation } from "../../../i18n";
 import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
@@ -53,9 +53,11 @@ import type {
   DocumentApprovalDecision,
   DocumentApprovalTaskDto
 } from "../types/documentControlTypes";
+import { ActionErrorAlert } from "./ActionErrorAlert";
+import { toActionError } from "../documentActionError";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { DateField } from "../../../components/DateField";
-import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
+import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../../utils/formatDate";
 
 interface ApprovalWorkspaceDialogProps {
   open: boolean;
@@ -90,8 +92,12 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
   const [decisionMode, setDecisionMode] = useState<DocumentApprovalDecision | null>(null);
   const [decisionNotes, setDecisionNotes] = useState("");
   const [effectiveDateOverride, setEffectiveDateOverride] = useState("");
+  // A date the approver typed is theirs: a reload does not put the task's date back over it.
+  const dateTyped = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [showSignatureDialog, setShowSignatureDialog] = useState(false);
+  // The task was saved by someone else after this window loaded it (409).
+  const [conflict, setConflict] = useState(false);
 
   // The server's answer about approving this revision (and why not), once the dossier says which revision it is.
   const availability = useActionAvailability("document-revision", open ? (dossier?.revision.id ?? null) : null);
@@ -99,6 +105,7 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
 
   useEffect(() => {
     if (open && approvalTaskId) {
+      dateTyped.current = false;
       loadDossier();
       setDecisionMode(null);
       setDecisionNotes("");
@@ -111,9 +118,10 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
     try {
       setLoading(true);
       setError(null);
+      setConflict(false);
       const data = await documentApprovalService.getApprovalDossier(approvalTaskId);
       setDossier(data);
-      if (data.task.targetEffectiveDate) {
+      if (data.task.targetEffectiveDate && !dateTyped.current) {
         setEffectiveDateOverride(data.task.targetEffectiveDate.split("T")[0]);
       }
     } catch (err: unknown) {
@@ -123,13 +131,13 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
     }
   };
 
+  const isObsolescence = dossier?.task.purpose === "Obsolescence";
+  const needsReason = decisionMode === "ReturnForCorrection" || decisionMode === "Decline" || decisionMode === "KeepInUse";
+
   const handleExecuteDecision = async () => {
     if (!decisionMode) return;
 
-    if (
-      (decisionMode === "ReturnForCorrection" || decisionMode === "Decline") &&
-      (!decisionNotes || decisionNotes.trim().length < 10)
-    ) {
+    if (needsReason && decisionNotes.trim().length < 10) {
       setError(t("approval.mandatoryReasonError"));
       return;
     }
@@ -147,16 +155,18 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
         {
           decision: decisionMode,
           decisionNotes: decisionNotes.trim() || undefined,
-          effectiveDate: effectiveDateOverride
+          effectiveDate: !isObsolescence && effectiveDateOverride
             ? new Date(effectiveDateOverride).toISOString()
             : undefined
-        }
+        },
+        dossier?.task.version
       );
 
       onDecisionExecuted(updated);
       onClose();
     } catch (err: unknown) {
       refreshAvailability();
+      setConflict(toActionError(err, "").conflict);
       setError(serverMessage(err) ?? getErrorMessage(err, t("approval.executeError")));
     } finally {
       setSubmitting(false);
@@ -171,10 +181,11 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
         {
           password,
           decisionNotes: decisionNotes.trim() || undefined,
-          effectiveDate: effectiveDateOverride
+          effectiveDate: !isObsolescence && effectiveDateOverride
             ? new Date(effectiveDateOverride).toISOString()
             : undefined
-        }
+        },
+        dossier?.task.version
       );
     } catch (err) {
       refreshAvailability();
@@ -227,7 +238,7 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
           <Box>
             {error && (
               <Box sx={{ px: 3, pt: 2 }}>
-                <Alert severity="error">{error}</Alert>
+                <ActionErrorAlert failure={{ message: error, conflict }} onReload={() => void loadDossier()} />
               </Box>
             )}
 
@@ -282,7 +293,7 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
             )}
 
             {/* Obsolescence Recommendation Warning (DC-URS-052) */}
-            {dossier.task.submissionNotes?.toLowerCase().includes("obsolescence") && (
+            {isObsolescence && (
               <Box sx={{ px: 3, pt: 2 }}>
                 <Alert
                   severity="warning"
@@ -374,7 +385,7 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
                         {t("approval.dossier.classification")}
                       </Typography>
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {dossier.revision.revisionType}
+                        {t(`revisionType.${dossier.revision.revisionType}`, { defaultValue: dossier.revision.revisionType })}
                       </Typography>
                     </Grid>
                     <Grid size={12}>
@@ -777,43 +788,58 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
                 </Typography>
 
                 <Grid container spacing={2} sx={{ mb: 3 }}>
-                  <Grid size={4}>
+                  <Grid size={{ xs: 12, sm: isObsolescence ? 6 : 4 }}>
                     <GatedAction action="document.approve" availability={availability}>
                       <Button
                         fullWidth
                         variant={decisionMode === "Approve" ? "contained" : "outlined"}
-                        color={dossier.task.submissionNotes?.toLowerCase().includes("obsolescence") ? "warning" : "success"}
+                        color={isObsolescence ? "warning" : "success"}
                         onClick={() => setDecisionMode("Approve")}
                         sx={{ py: 1.5, fontWeight: 700 }}
                       >
-                        {dossier.task.submissionNotes?.toLowerCase().includes("obsolescence")
+                        {isObsolescence
                           ? t("approval.decision.approveObsolescence")
                           : t("approval.decision.approveRevision")}
                       </Button>
                     </GatedAction>
                   </Grid>
-                  <Grid size={4}>
-                    <Button
-                      fullWidth
-                      variant={decisionMode === "ReturnForCorrection" ? "contained" : "outlined"}
-                      color="warning"
-                      onClick={() => setDecisionMode("ReturnForCorrection")}
-                      sx={{ py: 1.5, fontWeight: 700 }}
-                    >
-                      {t("approval.decision.returnForCorrection")}
-                    </Button>
-                  </Grid>
-                  <Grid size={4}>
-                    <Button
-                      fullWidth
-                      variant={decisionMode === "Decline" ? "contained" : "outlined"}
-                      color="error"
-                      onClick={() => setDecisionMode("Decline")}
-                      sx={{ py: 1.5, fontWeight: 700 }}
-                    >
-                      {t("approval.decision.declineCancel")}
-                    </Button>
-                  </Grid>
+                  {isObsolescence ? (
+                    <Grid size={{ xs: 12, sm: 6 }}>
+                      <Button
+                        fullWidth
+                        variant={decisionMode === "KeepInUse" ? "contained" : "outlined"}
+                        onClick={() => setDecisionMode("KeepInUse")}
+                        sx={{ py: 1.5, fontWeight: 700 }}
+                      >
+                        {t("approval.decision.keepInUse")}
+                      </Button>
+                    </Grid>
+                  ) : (
+                    <>
+                      <Grid size={{ xs: 12, sm: 4 }}>
+                        <Button
+                          fullWidth
+                          variant={decisionMode === "ReturnForCorrection" ? "contained" : "outlined"}
+                          color="warning"
+                          onClick={() => setDecisionMode("ReturnForCorrection")}
+                          sx={{ py: 1.5, fontWeight: 700 }}
+                        >
+                          {t("approval.decision.returnForCorrection")}
+                        </Button>
+                      </Grid>
+                      <Grid size={{ xs: 12, sm: 4 }}>
+                        <Button
+                          fullWidth
+                          variant={decisionMode === "Decline" ? "contained" : "outlined"}
+                          color="error"
+                          onClick={() => setDecisionMode("Decline")}
+                          sx={{ py: 1.5, fontWeight: 700 }}
+                        >
+                          {t("approval.decision.declineCancel")}
+                        </Button>
+                      </Grid>
+                    </>
+                  )}
                 </Grid>
 
                 {decisionMode === "Approve" && (
@@ -825,22 +851,32 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
                         fontWeight: 700,
                         mb: 1
                       }}>
-                      {t("approval.decision.approvingTitle", { rev: dossier.revision.revisionNumber })}
+                      {isObsolescence
+                        ? t("approval.decision.obsoletingTitle", { rev: dossier.revision.revisionNumber })
+                        : t("approval.decision.approvingTitle", { rev: dossier.revision.revisionNumber })}
                     </Typography>
                     <Typography variant="body2" sx={{ mb: 2 }}>
-                      {effectiveDateOverride && new Date(effectiveDateOverride) > new Date()
-                        ? t("approval.decision.futureEffectiveNote", { date: effectiveDateOverride })
+                      {isObsolescence
+                        ? t("approval.decision.obsoletingNote")
+                        : effectiveDateOverride && effectiveDateOverride > new Date().toISOString().slice(0, 10)
+                        // Calendar days in UTC, as the server compares them.
+                        ? t("approval.decision.futureEffectiveNote", { date: formatLabCalendarDate(effectiveDateOverride) })
                         : t("approval.decision.immediateEffectiveNote")}
                     </Typography>
 
-                    <DateField
-                      label={t("approval.decision.effectiveDateLabel")}
-                      value={effectiveDateOverride}
-                      onChange={(v) => setEffectiveDateOverride(v)}
-                      helperText={t("approval.decision.effectiveDateHelper")}
-                      fullWidth
-                      sx={{ mb: 2 }}
-                    />
+                    {!isObsolescence && (
+                      <DateField
+                        label={t("approval.decision.effectiveDateLabel")}
+                        value={effectiveDateOverride}
+                        onChange={(v) => {
+                          dateTyped.current = true;
+                          setEffectiveDateOverride(v);
+                        }}
+                        helperText={t("approval.decision.effectiveDateHelper")}
+                        fullWidth
+                        sx={{ mb: 2 }}
+                      />
+                    )}
 
                     <TextField
                       label={t("approval.decision.approvalNotesLabel")}
@@ -851,6 +887,26 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
                       onChange={(e) => setDecisionNotes(e.target.value)}
                       placeholder={t("approval.decision.approvalNotesPlaceholder")}
                       fullWidth
+                    />
+                  </Paper>
+                )}
+
+                {decisionMode === "KeepInUse" && (
+                  <Paper variant="outlined" sx={{ p: 2.5 }}>
+                    <Typography variant="body2" sx={{ mb: 2 }}>
+                      {t("approval.decision.keepInUseBody", { rev: dossier.revision.revisionNumber })}
+                    </Typography>
+                    <TextField
+                      label={t("approval.decision.keepInUseReasonLabel")}
+                      multiline
+                      rows={3}
+                      required
+                      size="small"
+                      value={decisionNotes}
+                      onChange={(e) => setDecisionNotes(e.target.value)}
+                      fullWidth
+                      helperText={t("approval.decision.charsRequired", { count: decisionNotes.trim().length })}
+                      error={decisionNotes.length > 0 && decisionNotes.trim().length < 10}
                     />
                   </Paper>
                 )}
@@ -937,15 +993,11 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
         {activeTab === 2 && decisionMode && (
           <Button
             variant="contained"
-            color={decisionMode === "Approve" ? "success" : decisionMode === "ReturnForCorrection" ? "warning" : "error"}
+            color={decisionMode === "Approve" ? "success" : decisionMode === "ReturnForCorrection" ? "warning" : decisionMode === "KeepInUse" ? "primary" : "error"}
             onClick={handleExecuteDecision}
-            disabled={
-              submitting ||
-              ((decisionMode === "ReturnForCorrection" || decisionMode === "Decline") &&
-                decisionNotes.trim().length < 10)
-            }
+            disabled={submitting || (needsReason && decisionNotes.trim().length < 10)}
           >
-            {submitting ? t("approval.decision.processing") : decisionMode === "Approve" ? t("approval.decision.signAndApprove") : t("approval.decision.confirmDecision", { decision: decisionMode })}
+            {submitting ? t("approval.decision.processing") : decisionMode === "Approve" ? t("approval.decision.signAndApprove") : decisionMode === "KeepInUse" ? t("approval.decision.keepInUse") : t("approval.decision.confirmDecision", { decision: decisionMode })}
           </Button>
         )}
       </DialogActions>
@@ -956,6 +1008,11 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
           open={showSignatureDialog}
           onClose={() => setShowSignatureDialog(false)}
           onConfirm={handleConfirmSignature}
+          onReload={() => {
+            refreshAvailability();
+            void loadDossier();
+          }}
+          meaningKey={isObsolescence ? "ObsolescenceApproved" : "Approved:DocumentRevision"}
           documentCode={dossier.master.companyDocumentCode}
           documentTitle={dossier.master.title}
           revisionNumber={dossier.revision.revisionNumber}

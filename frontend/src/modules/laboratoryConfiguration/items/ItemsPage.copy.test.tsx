@@ -101,7 +101,8 @@ describe("ItemsPage — New from existing", () => {
       totalCount: 0,
       page: 1,
       pageSize: 20,
-      totalPages: 0
+      totalPages: 0,
+      counts: { all: 0, inWork: 0, draft: 0, scheduled: 0, effective: 0, reviewOverdue: 0, void: 0, noPdf: 0, obsolete: 0 }
     });
   });
 

@@ -741,24 +741,24 @@ describe("G16 accurate server-aligned rules (1.3-A1..A4)", () => {
     });
   });
 
-  it("DocumentControlDashboardPage hides 'All Events' button for Analyst without Audit.View", async () => {
+  it("DocumentControlDashboardPage hides 'All events' button for Analyst without Audit.View", async () => {
     installAdapter();
     seedSession("Analyst", []);
 
     render(<AppShell initialEntry="/document-control" />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Document Control Dashboard" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: "Document control dashboard" })).toBeTruthy();
     expect(await screen.findByText("Recent audit activity is shown to reviewers, section heads and users with audit access.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "All Events" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "All events" })).toBeNull();
   });
 
-  it("DocumentControlDashboardPage shows 'All Events' button for Reviewer and navigates to /document-control/audit", async () => {
+  it("DocumentControlDashboardPage shows 'All events' button for Reviewer and navigates to /document-control/audit", async () => {
     const user = userEvent.setup();
     installAdapter();
     seedSession("Reviewer", []);
 
     render(<AppShell initialEntry="/document-control" />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Document Control Dashboard" })).toBeTruthy();
-    const button = await screen.findByRole("button", { name: "All Events" });
+    expect(await screen.findByRole("heading", { level: 1, name: "Document control dashboard" })).toBeTruthy();
+    const button = await screen.findByRole("button", { name: "All events" });
     await user.click(button);
     expect(await screen.findByRole("heading", { level: 1, name: "Document Audit Trail" })).toBeTruthy();
     expect(currentFullLocation()).toBe("/document-control/audit");

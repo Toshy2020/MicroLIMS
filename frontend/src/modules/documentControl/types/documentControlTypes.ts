@@ -72,7 +72,7 @@ export interface RevisionFileDto {
   supersededByFileId: number | null;
   uploadedAt: string;
   uploadedByUserId: number;
-  uploadedByUserName: string;
+  uploadedByName: string;
 }
 
 export interface DocumentRevisionDto {
@@ -90,25 +90,29 @@ export interface DocumentRevisionDto {
   recordOrigin: RecordOrigin;
   createdAt: string;
   createdByUserId: number;
-  createdByUserName: string;
+  createdByName: string;
   cancelledAt: string | null;
   cancelledByUserId: number | null;
-  cancelledByUserName: string | null;
+  cancelledByName: string | null;
   cancelReason: string | null;
   files: RevisionFileDto[];
+  // Row version, sent back as If-Match when this revision is submitted or cancelled.
+  version?: number;
+  // The reader may see this revision only as number, status and date.
+  restricted?: boolean;
 }
 
 export interface DocumentMasterAssignmentDto {
   id: number;
   documentMasterId: number;
   userId: number;
-  username: string;
+  userName: string;
   userFullName: string;
   assignmentRole: AssignmentRole;
   isActive: boolean;
   assignedAt: string;
   assignedByUserId: number;
-  assignedByUserName: string;
+  assignedByName: string;
 }
 
 export interface DocumentMasterDto {
@@ -128,30 +132,61 @@ export interface DocumentMasterDto {
   sectionIds: number[];
   sectionNames: string[];
   documentOwnerUserId: number;
-  documentOwnerUserName: string;
-  documentOwnerName?: string;
+  documentOwnerName: string;
   confidentiality: DocumentConfidentiality;
   category: string | null;
   recordOrigin: RecordOrigin;
   recordStatus: DocumentRecordStatus;
   currentEffectiveRevisionId: number | null;
-  currentRevisionNumber: string | null;
+  currentEffectiveRevisionNumber: string | null;
   createdAt: string;
   createdByUserId: number;
-  createdByUserName: string;
-  createdByName?: string;
+  createdByName: string;
   modifiedAt: string | null;
   modifiedByUserId: number | null;
-  modifiedByUserName: string | null;
-  modifiedByName?: string;
+  modifiedByName: string | null;
   voidedAt: string | null;
   voidedByUserId: number | null;
-  voidedByUserName: string | null;
-  voidedByName?: string;
+  voidedByName: string | null;
   voidReason: string | null;
   keywords: string[];
   assignments: DocumentMasterAssignmentDto[];
   revisions: DocumentRevisionDto[];
+  // "Obsolete" when the document was made obsolete; decided by the server.
+  derivedStatus?: DocumentDerivedStatus | null;
+}
+
+export type DocumentDerivedStatus = "Obsolete";
+
+export type DocumentLibraryView =
+  | "All"
+  | "InWork"
+  | "Draft"
+  | "Scheduled"
+  | "Effective"
+  | "ReviewOverdue"
+  | "Void"
+  | "NoPdf"
+  | "Obsolete";
+
+export interface DocumentLibraryCounts {
+  all: number;
+  inWork: number;
+  draft: number;
+  scheduled: number;
+  effective: number;
+  reviewOverdue: number;
+  void: number;
+  noPdf: number;
+  obsolete: number;
+}
+
+export interface DocumentLibraryRevisionDto {
+  id: number;
+  revisionNumber: string;
+  status: DocumentRevisionStatus;
+  // Effective date, or the creation date while the revision is in work.
+  date: string | null;
 }
 
 export interface DocumentMasterSummaryDto {
@@ -169,13 +204,13 @@ export interface DocumentMasterSummaryDto {
   sectionIds: number[];
   sectionNames: string[];
   documentOwnerUserId: number;
-  documentOwnerUserName: string;
+  documentOwnerName: string;
   confidentiality: DocumentConfidentiality;
   category: string | null;
   recordOrigin: RecordOrigin;
   recordStatus: DocumentRecordStatus;
   currentEffectiveRevisionId: number | null;
-  currentRevisionNumber: string | null;
+  currentEffectiveRevisionNumber: string | null;
   // Status of the master's current revision - the effective one where there is
   // one, else the newest by revision sequence. Null only if the master holds no
   // revisions at all. Required to render the Library Status column (FRS-1A
@@ -187,6 +222,11 @@ export interface DocumentMasterSummaryDto {
   hasControlledPdf: boolean;
   hasSourceFile: boolean;
   createdAt: string;
+  derivedStatus?: DocumentDerivedStatus | null;
+  // The revision the laboratory works from, and the one being prepared or waiting for its date.
+  inUse?: DocumentLibraryRevisionDto | null;
+  reviewOverdue?: boolean;
+  inPreparation?: DocumentLibraryRevisionDto | null;
 }
 
 export interface DocumentLibraryFilterRequest {
@@ -205,6 +245,7 @@ export interface DocumentLibraryFilterRequest {
   sortDir?: "asc" | "desc";
   page?: number;
   pageSize?: number;
+  view?: DocumentLibraryView;
 }
 
 export interface DocumentLibraryResponse {
@@ -213,6 +254,7 @@ export interface DocumentLibraryResponse {
   page: number;
   pageSize: number;
   totalPages: number;
+  counts: DocumentLibraryCounts;
 }
 
 export interface RegisterDocumentMasterRequest {
@@ -393,6 +435,9 @@ export interface DocumentAuditItemDto {
   actionCategory: AuditActionCategory;
   recordType: string;
   entityId: string;
+  entityName?: string | null;
+  documentCode?: string | null;
+  revisionNumber?: string | null;
   reason: string | null;
   sourceContext: string | null;
   correlationId: string | null;
@@ -552,6 +597,7 @@ export interface RevisionChangeItemDto {
   changeCategory: string;
   status: string;
   originatingReviewFindingId?: number | null;
+  originatingPeriodicReviewFindingId?: number | null;
   createdByUserId: number;
   createdByUsername: string;
   createdByFullName: string;
@@ -640,12 +686,16 @@ export type DocumentApprovalTaskStatus =
   | "Approved"
   | "ReturnedForCorrection"
   | "Declined"
-  | "Cancelled";
+  | "Cancelled"
+  | "KeptInUse";
 
 export type DocumentApprovalDecision =
   | "Approve"
   | "ReturnForCorrection"
-  | "Decline";
+  | "Decline"
+  | "KeepInUse";
+
+export type DocumentApprovalPurpose = "RevisionApproval" | "Obsolescence";
 
 export interface DocumentApprovalTaskDto {
   id: number;
@@ -672,6 +722,8 @@ export interface DocumentApprovalTaskDto {
   decisionNotes?: string | null;
   submissionNotes?: string | null;
   targetEffectiveDate?: string | null;
+  purpose?: DocumentApprovalPurpose;
+  version?: number;
 }
 
 export interface CreateApprovalTaskRequest {

@@ -57,18 +57,19 @@ export const documentControlService = {
     return res.data.data;
   },
 
-  voidMaster: async (id: number, reason: string): Promise<DocumentMasterDto> => {
+  voidMaster: async (id: number, reason: string, version?: number): Promise<DocumentMasterDto> => {
     const payload: VoidDocumentMasterRequest = { reason };
-    const res = await apiClient.post(`/document-control/documents/${id}/void`, payload);
+    const res = await apiClient.post(`/document-control/documents/${id}/void`, payload, ifMatch(version));
     return res.data.data;
   },
 
   cancelDraftRevision: async (
     revisionId: number,
-    reason: string
+    reason: string,
+    version?: number
   ): Promise<DocumentRevisionDto> => {
     const payload: CancelDraftRevisionRequest = { reason };
-    const res = await apiClient.post(`/document-control/revisions/${revisionId}/cancel`, payload);
+    const res = await apiClient.post(`/document-control/revisions/${revisionId}/cancel`, payload, ifMatch(version));
     return res.data.data;
   },
 

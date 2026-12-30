@@ -1,114 +1,107 @@
-import { monospaceFontFamily } from "../../../theme/palette";
-import { compactChipStrongSx, compactChipSx } from "../documentControlStyles";
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import { useTranslation } from "../../../i18n";
-import {
-  Box,
-  Typography,
-  Button,
-  TextField,
-  MenuItem,
-  InputAdornment,
-  Paper,
-  IconButton,
-  Tooltip,
-  Chip,
-  ToggleButton,
-  Alert
-} from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
+import { Alert, Box, Button, Chip, Link, Stack, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
-import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
-import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
-import ClearIcon from "@mui/icons-material/Clear";
-
-import { PageHeader } from "../../../components/PageHeader";
-import { RegisterTable, type RegisterColumn } from "../../../components/lab";
-import { TableToolbar } from "../../../components/lab/table/TableToolbar";
-import { useTableState } from "../../../components/lab/table/useTableState";
 import { toast } from "sonner";
+
+import { useTranslation } from "../../../i18n";
+import { LabPage, RegisterTable, type RegisterColumn, type RegisterRowAction } from "../../../components/lab";
+import { useTableState } from "../../../components/lab/table/useTableState";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { StatusBadge } from "../../../components/StatusBadge";
-import { documentMasterStatusLabel } from "../documentStatusDisplay";
 import { useAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
-import { serverMessage } from "../../../utils/errorMessage";
+import { monospaceFontFamily } from "../../../theme/palette";
+import { serverMessage, getErrorMessage } from "../../../utils/errorMessage";
+import { formatLabCalendarDate } from "../../../utils/formatDate";
+import { RegisterFilterBar } from "../../laboratoryConfiguration/shared/RegisterFilterBar";
+import { MediaStatusTabs } from "../../laboratoryConfiguration/media/components/MediaStatusTabs";
 import { documentControlService } from "../services/documentControlService";
 import { RegisterDocumentDialog } from "../components/RegisterDocumentDialog";
 import { ControlledPdfViewer } from "../components/ControlledPdfViewer";
 import { VoidDocumentDialog } from "../components/VoidDocumentDialog";
+import { libraryStatus } from "../documentDisplay";
 import type {
-  DocumentMasterSummaryDto,
-  DocumentTypeDto,
   DocumentDepartmentDto,
-  DocumentRevisionStatus
+  DocumentLibraryCounts,
+  DocumentLibraryView,
+  DocumentMasterDto,
+  DocumentMasterSummaryDto,
+  DocumentRevisionStatus,
+  DocumentTypeDto
 } from "../types/documentControlTypes";
-import { clickable } from "../../../utils/clickable";
-import { formatLabCalendarDate } from "../../../utils/formatDate";
 
 const TABLE_KEY = "documentControl.library";
 
 const REVISION_STATUSES: readonly DocumentRevisionStatus[] = [
-  "Draft",
-  "InReview",
-  "AwaitingApproval",
-  "FutureEffective",
-  "Effective",
-  "Superseded",
-  "Obsolete",
-  "Cancelled"
+  "Draft", "InReview", "AwaitingApproval", "FutureEffective", "Effective", "Superseded", "Obsolete", "Cancelled"
 ];
+// The statuses no tab covers.
+const RARE_STATUSES: readonly DocumentRevisionStatus[] = ["AwaitingApproval", "Superseded", "Cancelled"];
 
-const DOCUMENT_LIBRARY_SORTABLE_COLUMNS: ReadonlySet<string> = new Set([
-  "companyDocumentCode",
-  "microLimsDocumentId",
-  "title",
-  "effectiveDate"
-]);
+const VIEWS: readonly DocumentLibraryView[] = [
+  "InWork", "Draft", "Scheduled", "Effective", "ReviewOverdue", "Void", "Obsolete", "NoPdf"
+];
+// Reached from the dashboard's lists; a tab only while chosen.
+const HIDDEN_TABS: readonly DocumentLibraryView[] = ["Draft", "NoPdf"];
+
+const COUNT_OF: Record<DocumentLibraryView, keyof DocumentLibraryCounts> = {
+  All: "all", InWork: "inWork", Draft: "draft", Scheduled: "scheduled", Effective: "effective",
+  ReviewOverdue: "reviewOverdue", Void: "void", NoPdf: "noPdf", Obsolete: "obsolete"
+};
+
+const SORTABLE: ReadonlySet<string> = new Set(["companyDocumentCode", "microLimsDocumentId", "title", "effectiveDate"]);
+
+const PHONE_TARGET = { minHeight: { xs: 44, sm: 30 } } as const;
 
 function textFilter(filters: Record<string, string | string[]>, name: string): string {
   const value = filters[name];
   return typeof value === "string" ? value : "";
 }
 
-function errorMessage(err: unknown, fallback: string): string {
-  return serverMessage(err) || (err instanceof Error && err.message ? err.message : fallback);
+const revisionNumberOf = (doc: DocumentMasterSummaryDto) =>
+  doc.inUse?.revisionNumber ?? doc.inPreparation?.revisionNumber ?? doc.currentEffectiveRevisionNumber ?? "";
+
+interface ViewerState {
+  fileId: number;
+  fileName: string;
+  companyCode: string;
+  microLimsId: string;
+  revision: string;
+  title: string;
+  status: string;
 }
 
 export function DocumentLibraryPage() {
   const { t } = useTranslation("documentControl");
   const navigate = useNavigate();
   const { role, permissions } = useAuth();
+  // Voiding stays Controller-only (FRS-1A §4.1:86); registration follows Documents.Register.
   const isController = role === "SectionHead";
-  // Voiding stays Controller-only (a System Administrator is explicitly
-  // excluded, FRS-1A §4.1:86), while registration follows the
-  // Documents.Register permission the server checks
-  // (CanRegisterDocumentMasterAsync), so it needs its own flag.
   const canRegister = permissions.includes(PERMISSIONS.DOCUMENTS_REGISTER);
 
-  // Data state
   const [documents, setDocuments] = useState<DocumentMasterSummaryDto[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
+  const [totalCount, setTotalCount] = useState<number | null>(null);
+  const [counts, setCounts] = useState<DocumentLibraryCounts | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Filter, paging, column choice and saved views live in the shared table state.
   const tableState = useTableState(TABLE_KEY);
   const { setFilter, setSearch, applyState } = tableState;
+  const { filters } = tableState.state;
   const searchTerm = tableState.state.search;
-  const selectedType = textFilter(tableState.state.filters, "documentTypeId");
-  const selectedDept = textFilter(tableState.state.filters, "departmentId");
-  const selectedStatus = textFilter(tableState.state.filters, "revisionStatus");
-  const includeCancelledVoided = textFilter(tableState.state.filters, "showVoided") === "true";
-  const showOverdueOnly = textFilter(tableState.state.filters, "reviewOverdue") === "true";
+  const selectedType = textFilter(filters, "documentTypeId");
+  const selectedDept = textFilter(filters, "departmentId");
+  const selectedStatus = textFilter(filters, "revisionStatus");
+  const includeCancelledVoided = textFilter(filters, "showVoided") === "true";
+  // "reviewOverdue=true" is the address saved views and old links use for the overdue tab.
+  const view =
+    VIEWS.find((v) => v === textFilter(filters, "view")) ??
+    (textFilter(filters, "reviewOverdue") === "true" ? "ReviewOverdue" : undefined);
   const page = tableState.page;
   const pageSize = tableState.state.pageSize === "all" ? 100 : tableState.state.pageSize;
-  const activeSort =
-    tableState.state.sort && DOCUMENT_LIBRARY_SORTABLE_COLUMNS.has(tableState.state.sort.key)
-      ? tableState.state.sort
-      : null;
+  const activeSort = tableState.state.sort && SORTABLE.has(tableState.state.sort.key) ? tableState.state.sort : null;
   const sortBy = activeSort?.key;
   const sortDir = activeSort?.direction;
 
@@ -116,512 +109,376 @@ export function DocumentLibraryPage() {
   const parsedDeptId = selectedDept !== "" && Number.isFinite(Number(selectedDept)) ? Number(selectedDept) : undefined;
   const parsedStatus = REVISION_STATUSES.find((s) => s === selectedStatus);
 
-  // Reference configurations
   const [types, setTypes] = useState<DocumentTypeDto[]>([]);
   const [departments, setDepartments] = useState<DocumentDepartmentDto[]>([]);
-
-  // Dialogs state
-  const [registerOpen, setRegisterOpen] = useState(false);
-  const [pdfViewerState, setPdfViewerState] = useState<{
-    open: boolean;
-    fileId: number | null;
-    fileName?: string;
-    companyCode: string;
-    microLimsId: string;
-    revision: string;
-    title: string;
-    status: string;
-  }>({
-    open: false,
-    fileId: null,
-    companyCode: "",
-    microLimsId: "",
-    revision: "",
-    title: "",
-    status: ""
-  });
-
-  const [voidDialogState, setVoidDialogState] = useState<{
-    open: boolean;
-    masterId: number;
-    code: string;
-    title: string;
-  }>({
-    open: false,
-    masterId: 0,
-    code: "",
-    title: ""
-  });
-
   // Kept apart from `error`, which every library fetch clears.
   const [filtersFailed, setFiltersFailed] = useState(false);
 
-  // Load types and departments
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [viewer, setViewer] = useState<ViewerState | null>(null);
+  const [voidTarget, setVoidTarget] = useState<DocumentMasterDto | null>(null);
+  const [voidOpen, setVoidOpen] = useState(false);
+
   useEffect(() => {
-    Promise.all([
-      documentControlService.getTypes(),
-      documentControlService.getDepartments()
-    ]).then(([t, d]) => {
-      setTypes(t);
-      setDepartments(d);
-    }).catch(() => setFiltersFailed(true));
+    Promise.all([documentControlService.getTypes(), documentControlService.getDepartments()])
+      .then(([typeList, departmentList]) => {
+        setTypes(typeList);
+        setDepartments(departmentList);
+      })
+      .catch(() => setFiltersFailed(true));
   }, []);
 
-  const fetchLibrary = useCallback(async () => {
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+
+  useEffect(() => {
+    // An answer to an earlier filter must not overwrite the list of a later one.
+    let stale = false;
     setLoading(true);
     setError(null);
-
-    try {
-      const res = await documentControlService.getLibrary({
+    documentControlService
+      .getLibrary({
         searchTerm: searchTerm.trim() || undefined,
         documentTypeId: parsedTypeId,
         departmentId: parsedDeptId,
         revisionStatus: parsedStatus,
         includeCancelledAndVoided: includeCancelledVoided,
-        isOverdue: showOverdueOnly ? true : undefined,
+        ...(view ? { view } : {}),
         sortBy,
         sortDir,
         page,
         pageSize
+      })
+      .then((res) => {
+        if (stale) return;
+        setDocuments(res.items);
+        setTotalCount(res.totalCount);
+        setCounts(res.counts ?? null);
+      })
+      .catch((err: unknown) => {
+        if (stale) return;
+        setError(getErrorMessage(err, t("library.loadError")));
+        setDocuments([]);
+        setTotalCount(null);
+        setCounts(null);
+      })
+      .finally(() => {
+        if (!stale) setLoading(false);
       });
-      setDocuments(res.items);
-      setTotalCount(res.totalCount);
-    } catch (err: unknown) {
-      setError(errorMessage(err, t("library.loadError")));
-    } finally {
-      setLoading(false);
-    }
-  }, [searchTerm, parsedTypeId, parsedDeptId, parsedStatus, includeCancelledVoided, showOverdueOnly, sortBy, sortDir, page, pageSize, t]);
+    return () => {
+      stale = true;
+    };
+  }, [searchTerm, parsedTypeId, parsedDeptId, parsedStatus, includeCancelledVoided, view, sortBy, sortDir, page, pageSize, reloadKey, t]);
 
-  useEffect(() => {
-    fetchLibrary();
-  }, [fetchLibrary]);
+  const hasFilters = Boolean(searchTerm || selectedType || selectedDept || selectedStatus || view || includeCancelledVoided);
 
-  const handleClearFilters = () => {
+  const resetFilters = () =>
+    applyState({ filters: {}, search: "", sort: tableState.state.sort, pageSize: tableState.state.pageSize }, tableState.viewId);
+
+  const chooseView = (next: DocumentLibraryView | "All") => {
+    const kept = Object.fromEntries(
+      Object.entries(filters).filter(([name]) => !["view", "reviewOverdue", "showVoided"].includes(name))
+    );
     applyState(
-      { filters: {}, search: "", sort: tableState.state.sort, pageSize: tableState.state.pageSize },
+      { filters: next === "All" ? kept : { ...kept, view: next }, search: searchTerm, sort: tableState.state.sort, pageSize: tableState.state.pageSize },
       tableState.viewId
     );
   };
 
-  const handleOpenPdf = useCallback(async (doc: DocumentMasterSummaryDto) => {
-    // To view the active PDF, we fetch the master details to get the current file ID
-    try {
-      const fullDoc = await documentControlService.getById(doc.id);
-      const currentRev = fullDoc.revisions.find((r) => r.id === fullDoc.currentEffectiveRevisionId) ||
-        fullDoc.revisions[0];
-      const pdfFile = currentRev?.files.find((f) => f.fileRole === "ControlledPdf" && f.isActive);
+  const tabs = (["All", "InWork", "Draft", "Scheduled", "Effective", "ReviewOverdue", "Void", "Obsolete", "NoPdf"] as const)
+    .filter((key) => key === view || !HIDDEN_TABS.includes(key as DocumentLibraryView))
+    .map((key) => ({ key, label: t(`library.views.${key}`), count: counts ? counts[COUNT_OF[key]] : null }));
 
-      if (pdfFile) {
-        setPdfViewerState({
-          open: true,
-          fileId: pdfFile.id,
-          fileName: pdfFile.fileName,
-          companyCode: doc.companyDocumentCode,
-          microLimsId: doc.microLimsDocumentId,
-          revision: currentRev.revisionNumber,
-          title: doc.title,
-          status: currentRev.revisionStatus
-        });
-      } else {
+  const openPdf = useCallback(async (doc: DocumentMasterSummaryDto) => {
+    try {
+      const full = await documentControlService.getById(doc.id);
+      const current =
+        full.revisions.find((r) => r.id === full.currentEffectiveRevisionId) ??
+        [...full.revisions].sort((a, b) => b.revisionSequence - a.revisionSequence)[0];
+      const pdf = current?.files?.find((f) => f.fileRole === "ControlledPdf" && f.isActive);
+      if (!pdf) {
         toast.warning(t("library.noPdfWarning"));
+        return;
       }
+      setViewer({
+        fileId: pdf.id,
+        fileName: pdf.fileName,
+        companyCode: doc.companyDocumentCode,
+        microLimsId: doc.microLimsDocumentId,
+        revision: current.revisionNumber,
+        title: doc.title,
+        status: current.revisionStatus
+      });
     } catch (err: unknown) {
-      toast.error(t("library.loadFileError", { error: errorMessage(err, t("common.unknownError")) }));
+      toast.error(t("library.loadFileError", { error: serverMessage(err) ?? getErrorMessage(err, t("common.unknownError")) }), { duration: Infinity });
     }
   }, [t]);
 
+  // The window shows the record's facts and sends the version they were read with.
+  const startVoid = useCallback(async (doc: DocumentMasterSummaryDto) => {
+    try {
+      setVoidTarget(await documentControlService.getById(doc.id));
+      setVoidOpen(true);
+    } catch (err: unknown) {
+      toast.error(serverMessage(err) ?? getErrorMessage(err, t("library.loadError")), { duration: Infinity });
+    }
+  }, [t]);
+
+  const rowActions = (doc: DocumentMasterSummaryDto): RegisterRowAction[] => {
+    const actions: RegisterRowAction[] = [
+      { label: t("library.actions.open"), onClick: () => navigate(`/document-control/documents/${doc.id}`) },
+      {
+        label: t("library.actions.openPdf"),
+        onClick: () => void openPdf(doc),
+        reason: doc.hasControlledPdf ? undefined : t("library.noPdfWarning")
+      }
+    ];
+    // Never effective and not void; the server refuses anything else.
+    if (isController && doc.recordStatus === "Active" && !doc.currentEffectiveRevisionId && !doc.derivedStatus) {
+      actions.push({ label: t("library.actions.void"), danger: true, onClick: () => void startVoid(doc) });
+    }
+    return actions;
+  };
+
+  const codeLink = (doc: DocumentMasterSummaryDto) => (
+    <Link
+      component={RouterLink}
+      to={`/document-control/documents/${doc.id}`}
+      sx={{ fontFamily: monospaceFontFamily, fontWeight: 700, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", minHeight: { xs: 44, sm: 24 } }}
+    >
+      {doc.companyDocumentCode}
+    </Link>
+  );
+
+  const statusCell = (doc: DocumentMasterSummaryDto) => {
+    const { status, tag } = libraryStatus(doc, t);
+    return (
+      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 0.5 }}>
+        <StatusBadge status={status} />
+        {tag && <Chip label={tag} size="small" variant="outlined" />}
+        {doc.reviewOverdue && <StatusBadge status="Overdue" label={t("library.reviewOverdueChip")} />}
+      </Box>
+    );
+  };
+
+  const filesCell = (doc: DocumentMasterSummaryDto) => (
+    <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
+      {doc.hasControlledPdf && (
+        <Button
+          type="button"
+          size="small"
+          variant="outlined"
+          startIcon={<PictureAsPdfOutlinedIcon fontSize="small" />}
+          aria-label={t("library.viewPdfAria", { code: doc.companyDocumentCode })}
+          onClick={() => void openPdf(doc)}
+          sx={PHONE_TARGET}
+        >
+          {t("library.files.pdf")}
+        </Button>
+      )}
+      {doc.hasSourceFile && <Chip label={t("library.files.source")} size="small" variant="outlined" />}
+      {!doc.hasControlledPdf && (
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+          {doc.hasSourceFile ? t("library.files.noPdf") : t("library.files.none")}
+        </Typography>
+      )}
+    </Stack>
+  );
+
+  const effectiveText = (doc: DocumentMasterSummaryDto) =>
+    doc.effectiveDate ? formatLabCalendarDate(doc.effectiveDate) : t("library.pending");
+
   const columns = useMemo<RegisterColumn<DocumentMasterSummaryDto>[]>(
     () => [
-      {
-        key: "companyDocumentCode",
-        label: t("library.columns.companyCode"),
-        nowrap: true,
-        sortable: true,
-        render: (doc) => (
-          <Typography
-            variant="body2"
-            sx={{
-              fontWeight: 700,
-              color: "primary.main",
-              cursor: "pointer",
-              "&:hover": { textDecoration: "underline" }
-            }}
-            onClick={() => navigate(`/document-control/documents/${doc.id}`)}
-            {...clickable(() => navigate(`/document-control/documents/${doc.id}`))}
-          >
-            {doc.companyDocumentCode}
-          </Typography>
-        )
-      },
-      {
-        key: "microLimsDocumentId",
-        label: t("library.columns.microLimsId"),
-        nowrap: true,
-        sortable: true,
-        render: (doc) => (
-          <Typography variant="caption" sx={{ fontFamily: monospaceFontFamily }}>
-            {doc.microLimsDocumentId}
-          </Typography>
-        )
-      },
+      { key: "companyDocumentCode", label: t("library.columns.companyCode"), nowrap: true, sortable: true, render: codeLink },
       {
         key: "title",
         label: t("library.columns.title"),
         sortable: true,
         render: (doc) => (
-          <Typography
-            variant="body2"
-            sx={{
-              fontWeight: 500,
-              maxWidth: 300,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap"
-            }}
-            title={doc.title}
-          >
-            {doc.title}
-          </Typography>
-        )
-      },
-      {
-        key: "documentTypeCode",
-        label: t("library.columns.type"),
-        render: (doc) => (
-          <Chip label={doc.documentTypeCode} size="small" variant="outlined" sx={compactChipSx} />
-        )
-      },
-      {
-        key: "departmentName",
-        label: t("library.columns.deptSection"),
-        render: (doc) => (
-          <>
-            <Typography
-              variant="caption"
-              sx={{
-                display: "block",
-                fontWeight: 600
-              }}
-            >
-              {doc.departmentName}
-            </Typography>
+          <Box sx={{ minWidth: 200 }}>
+            <Typography variant="body2" sx={{ fontWeight: 700 }}>{doc.title}</Typography>
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
-              {doc.sectionNames && doc.sectionNames.length > 0 ? doc.sectionNames.join(", ") : doc.sectionName}
+              {[doc.microLimsDocumentId, doc.documentTypeCode, doc.departmentName].join(" · ")}
             </Typography>
-          </>
+          </Box>
         )
-      },
-      {
-        key: "documentOwnerUserName",
-        label: t("library.columns.owner"),
-        render: (doc) => <Typography variant="body2">{doc.documentOwnerUserName}</Typography>
       },
       {
         key: "currentRevisionNumber",
         label: t("library.columns.rev"),
         align: "center",
         render: (doc) => (
-          <Typography variant="body2" sx={{ fontWeight: 700 }}>
-            {doc.currentRevisionNumber || "01"}
-          </Typography>
+          <Typography variant="body2" sx={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{revisionNumberOf(doc)}</Typography>
         )
       },
+      { key: "status", label: t("library.columns.status"), render: statusCell },
       {
-        key: "status",
-        label: t("library.columns.status"),
-        render: (doc) =>
-          doc.recordStatus === "Void" ? (
-            <StatusBadge status="Void" label={t("library.voidLabel")} />
-          ) : (
-            <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-              <StatusBadge status={documentMasterStatusLabel(doc)} />
-              {doc.currentEffectiveRevisionId && doc.nextReviewDate && new Date(doc.nextReviewDate) < new Date() && (
-                <Chip label={t("library.reviewOverdueChip")} color="error" size="small" sx={{ ...compactChipStrongSx, width: "fit-content" }} />
-              )}
-            </Box>
-          )
-      },
-      {
-        key: "files",
-        label: t("library.columns.files"),
-        align: "center",
-        render: (doc) => (
-          <Box sx={{ display: "flex", justifyContent: "center", gap: 0.5 }}>
-            {doc.hasControlledPdf && (
-              <Tooltip title={t("library.viewPdfTooltip")}>
-                <IconButton
-                  aria-label={t("library.viewPdfAria", { code: doc.companyDocumentCode })}
-                  size="small"
-                  color="error"
-                  onClick={() => handleOpenPdf(doc)}
-                  sx={{ p: 0.5 }}
-                >
-                  <PictureAsPdfOutlinedIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            )}
-            {doc.hasSourceFile && (
-              <Tooltip title={t("library.sourceFileTooltip")}>
-                <DescriptionOutlinedIcon fontSize="small" color="primary" sx={{ my: "auto" }} />
-              </Tooltip>
-            )}
-            {!doc.hasControlledPdf && !doc.hasSourceFile && (
-              <Typography variant="caption" sx={{ color: "text.disabled" }}>
-                —
-              </Typography>
-            )}
-          </Box>
-        )
+        key: "documentOwnerUserName",
+        label: t("library.columns.owner"),
+        render: (doc) => <Typography variant="body2" sx={{ minWidth: 140 }}>{doc.documentOwnerName}</Typography>
       },
       {
         key: "effectiveDate",
         label: t("library.columns.effectiveDate"),
         sortable: true,
         render: (doc) => (
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-            {doc.effectiveDate ? formatLabCalendarDate(doc.effectiveDate) : t("library.pending")}
-          </Typography>
+          <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{effectiveText(doc)}</Typography>
         )
+      },
+      { key: "files", label: t("library.columns.files"), render: filesCell },
+      {
+        key: "microLimsDocumentId",
+        label: t("library.columns.microLimsId"),
+        nowrap: true,
+        sortable: true,
+        render: (doc) => (
+          <Typography variant="caption" sx={{ fontFamily: monospaceFontFamily }}>{doc.microLimsDocumentId}</Typography>
+        )
+      },
+      { key: "documentTypeCode", label: t("library.columns.type"), render: (doc) => doc.documentTypeCode },
+      {
+        key: "departmentName",
+        label: t("library.columns.deptSection"),
+        render: (doc) =>
+          [doc.departmentName, doc.sectionNames?.length ? doc.sectionNames.join(", ") : doc.sectionName].join(" · ")
       }
     ],
-    [navigate, handleOpenPdf, t]
+    // The cell renderers close over `t` and `openPdf` only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t, openPdf]
   );
 
-  const hasFilters = Boolean(
-    searchTerm || selectedType !== "" || selectedDept !== "" || selectedStatus !== "" || includeCancelledVoided || showOverdueOnly
-  );
+  const statusOptions = [...RARE_STATUSES];
+  if (parsedStatus && !statusOptions.includes(parsedStatus)) statusOptions.push(parsedStatus);
 
   return (
-    <Box sx={{ pb: 4 }}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
-        <PageHeader
-          title={t("library.title")}
-          subtitle={t("library.subtitle")}
-        />
-        {/* Mirrors CanRegisterDocumentMasterAsync. The server check is the
-            control; hiding the button just avoids offering an action that will
-            be refused. */}
-        {canRegister && (
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => setRegisterOpen(true)}
-            sx={{ fontWeight: 600 }}
-          >
-            {t("library.registerNew")}
-          </Button>
-        )}
-      </Box>
-
+    <LabPage
+      title={t("library.title")}
+      subtitle={t("library.subtitle")}
+      actions={canRegister ? (
+        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setRegisterOpen(true)} sx={{ minHeight: { xs: 44, sm: 36 } }}>
+          {t("library.registerNew")}
+        </Button>
+      ) : undefined}
+    >
       {filtersFailed && (
-        <Alert severity="error" sx={{ mb: 2 }}>
-          {t("library.filtersFailed")}
-        </Alert>
+        <Alert severity="error" sx={{ mb: 2 }}>{t("library.filtersFailed")}</Alert>
       )}
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
-        </Alert>
+      {error && <LoadErrorAlert message={error} onRetry={reload} sx={{ mb: 2 }} />}
+
+      <Stack spacing={1.5} sx={{ mb: 2 }}>
+        <MediaStatusTabs
+          options={tabs}
+          value={view ?? "All"}
+          onChange={chooseView}
+          ariaLabel={t("library.views.aria")}
+          selectAriaLabel={t("library.views.aria")}
+        />
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("library.withoutVoid")}</Typography>
+        <RegisterFilterBar
+          search={searchTerm}
+          onSearch={setSearch}
+          searchLabel={t("library.filters.searchPlaceholder")}
+          selects={[
+            {
+              label: t("library.filters.documentType"),
+              value: types.some((type) => String(type.id) === selectedType) ? selectedType : "",
+              allLabel: t("library.filters.allTypes"),
+              options: types.map((type) => ({ value: String(type.id), label: `${type.code}: ${type.name}` })),
+              onChange: (value) => setFilter("documentTypeId", value || null)
+            },
+            {
+              label: t("library.filters.department"),
+              value: departments.some((d) => String(d.id) === selectedDept) ? selectedDept : "",
+              allLabel: t("library.filters.allDepartments"),
+              options: departments.map((d) => ({ value: String(d.id), label: `${d.code}: ${d.name}` })),
+              onChange: (value) => setFilter("departmentId", value || null)
+            },
+            {
+              label: t("library.filters.more"),
+              emptyLabel: t("library.filters.more"),
+              value: parsedStatus ?? "",
+              allLabel: t("library.filters.allStatuses"),
+              options: statusOptions.map((status) => ({ value: status, label: t(`library.statuses.${status}`) })),
+              onChange: (value) => setFilter("revisionStatus", value || null)
+            }
+          ]}
+          resultCount={totalCount}
+          onRefresh={reload}
+          refreshing={loading}
+          onReset={hasFilters ? resetFilters : undefined}
+          table={{ tableKey: TABLE_KEY, tableState }}
+          countOnFilters
+        />
+      </Stack>
+
+      {!error && (
+        <RegisterTable
+          columns={columns}
+          rows={documents}
+          getRowId={(doc) => doc.id}
+          tableKey={TABLE_KEY}
+          tableState={tableState}
+          loading={loading}
+          serverPaged={{
+            totalCount: totalCount ?? 0,
+            sortableColumns: SORTABLE,
+            onSortChange: tableState.setSort,
+            sort: activeSort
+          }}
+          rowActions={rowActions}
+          rowActionsLabel={(doc) => doc.companyDocumentCode}
+          renderPhoneCard={(doc, menuButton) => (
+            <Stack spacing={0.75}>
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 1 }}>
+                {codeLink(doc)}
+                {statusCell(doc)}
+              </Box>
+              <Typography variant="body2" sx={{ fontWeight: 700 }}>{doc.title}</Typography>
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                {[t("common.rev", { number: revisionNumberOf(doc) }), doc.documentOwnerName, effectiveText(doc)].join(" · ")}
+              </Typography>
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
+                {filesCell(doc)}
+                {menuButton}
+              </Box>
+            </Stack>
+          )}
+          empty={{ title: t("library.emptyTitle"), description: t("library.emptyDescription") }}
+        />
       )}
 
-      {/* Filter and Search Bar */}
-      <Paper sx={{ p: 2, mb: 3 }}>
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, alignItems: "center" }}>
-          <TextField
-            size="small"
-            placeholder={t("library.filters.searchPlaceholder")}
-            value={searchTerm}
-            onChange={(e) => setSearch(e.target.value)}
-            sx={{ minWidth: 280, flexGrow: 1 }}
-            slotProps={{
-              htmlInput: { "aria-label": t("library.filters.searchAria") },
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon fontSize="small" color="action" />
-                  </InputAdornment>
-                )
-              }
-            }}
-          />
-
-          <TextField
-            select
-            size="small"
-            label={t("library.filters.documentType")}
-            value={types.some((docType) => String(docType.id) === selectedType) ? selectedType : ""}
-            onChange={(e) => setFilter("documentTypeId", e.target.value || null)}
-            sx={{ minWidth: 160 }}
-          >
-            <MenuItem value="">{t("library.filters.allTypes")}</MenuItem>
-            {types.map((docType) => (
-              <MenuItem key={docType.id} value={String(docType.id)}>
-                {docType.code}: {docType.name}
-              </MenuItem>
-            ))}
-          </TextField>
-
-          <TextField
-            select
-            size="small"
-            label={t("library.filters.department")}
-            value={departments.some((d) => String(d.id) === selectedDept) ? selectedDept : ""}
-            onChange={(e) => setFilter("departmentId", e.target.value || null)}
-            sx={{ minWidth: 160 }}
-          >
-            <MenuItem value="">{t("library.filters.allDepartments")}</MenuItem>
-            {departments.map((d) => (
-              <MenuItem key={d.id} value={String(d.id)}>
-                {d.code}: {d.name}
-              </MenuItem>
-            ))}
-          </TextField>
-
-          <TextField
-            select
-            size="small"
-            label={t("library.filters.status")}
-            value={parsedStatus ?? ""}
-            onChange={(e) => setFilter("revisionStatus", e.target.value || null)}
-            sx={{ minWidth: 150 }}
-          >
-            <MenuItem value="">{t("library.filters.allStatuses")}</MenuItem>
-            <MenuItem value="Draft">{t("library.statuses.Draft")}</MenuItem>
-            <MenuItem value="InReview">{t("library.statuses.InReview")}</MenuItem>
-            <MenuItem value="AwaitingApproval">{t("library.statuses.AwaitingApproval")}</MenuItem>
-            <MenuItem value="FutureEffective">{t("library.statuses.FutureEffective")}</MenuItem>
-            <MenuItem value="Effective">{t("library.statuses.Effective")}</MenuItem>
-            <MenuItem value="Superseded">{t("library.statuses.Superseded")}</MenuItem>
-            <MenuItem value="Obsolete">{t("library.statuses.Obsolete")}</MenuItem>
-            <MenuItem value="Cancelled">{t("library.statuses.Cancelled")}</MenuItem>
-          </TextField>
-
-          <Box role="group" aria-label={t("library.filters.showGroupAria")} sx={{ display: "flex", gap: 1 }}>
-            <ToggleButton
-              value="voided"
-              size="small"
-              selected={includeCancelledVoided}
-              onChange={() => setFilter("showVoided", includeCancelledVoided ? null : "true")}
-              sx={{ height: 40, px: 1.5, textTransform: "none", fontSize: 13, whiteSpace: "nowrap" }}
-            >
-              {t("library.filters.showVoided")}
-            </ToggleButton>
-            <ToggleButton
-              value="overdue"
-              size="small"
-              color="error"
-              selected={showOverdueOnly}
-              onChange={() => setFilter("reviewOverdue", showOverdueOnly ? null : "true")}
-              sx={{ height: 40, px: 1.5, textTransform: "none", fontSize: 13, whiteSpace: "nowrap" }}
-            >
-              {t("library.filters.reviewOverdueOnly")}
-            </ToggleButton>
-          </Box>
-
-          <Button
-            size="small"
-            color="inherit"
-            startIcon={<ClearIcon />}
-            onClick={handleClearFilters}
-            disabled={!hasFilters}
-          >
-            {t("library.filters.reset")}
-          </Button>
-        </Box>
-      </Paper>
-
-      {/* Library Table */}
-      <RegisterTable
-        columns={columns}
-        rows={documents}
-        getRowId={(doc) => doc.id}
-        tableKey={TABLE_KEY}
-        tableState={tableState}
-        toolbar={<TableToolbar tableKey={TABLE_KEY} tableState={tableState} showSearch={false} />}
-        loading={loading}
-        serverPaged={{
-          totalCount,
-          sortableColumns: DOCUMENT_LIBRARY_SORTABLE_COLUMNS,
-          onSortChange: tableState.setSort,
-          sort: activeSort
-        }}
-        rowSx={(doc) => (doc.recordStatus === "Void" ? { bgcolor: "action.hover", opacity: 0.75 } : undefined)}
-        trailingCell={{
-          label: t("common.actions"),
-          render: (doc) => (
-            <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.5 }}>
-              <Tooltip title={t("library.viewDetailsTooltip")}>
-                <IconButton
-                  aria-label={t("library.openDetailsAria", { code: doc.companyDocumentCode })}
-                  size="small"
-                  onClick={() => navigate(`/document-control/documents/${doc.id}`)}
-                >
-                  <VisibilityOutlinedIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-
-              {/* Void Button - Only Document Controller can void and only if never effective */}
-              {isController && doc.recordStatus === "Active" && !doc.currentEffectiveRevisionId && (
-                <Tooltip title={t("library.voidTooltip")}>
-                  <IconButton
-                    aria-label={t("library.voidAria", { code: doc.companyDocumentCode })}
-                    size="small"
-                    color="error"
-                    onClick={() =>
-                      setVoidDialogState({
-                        open: true,
-                        masterId: doc.id,
-                        code: doc.companyDocumentCode,
-                        title: doc.title
-                      })
-                    }
-                  >
-                    <BlockOutlinedIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              )}
-            </Box>
-          )
-        }}
-        empty={{
-          title: t("library.emptyTitle"),
-          description: t("library.emptyDescription")
-        }}
-      />
-
-      {/* Controlled PDF Viewer Modal */}
       <ControlledPdfViewer
-        open={pdfViewerState.open}
-        onClose={() => setPdfViewerState((prev) => ({ ...prev, open: false }))}
-        fileId={pdfViewerState.fileId}
-        fileName={pdfViewerState.fileName}
-        companyDocumentCode={pdfViewerState.companyCode}
-        microLimsDocumentId={pdfViewerState.microLimsId}
-        revisionNumber={pdfViewerState.revision}
-        title={pdfViewerState.title}
-        revisionStatus={pdfViewerState.status}
+        open={viewer !== null}
+        onClose={() => setViewer(null)}
+        fileId={viewer?.fileId ?? null}
+        fileName={viewer?.fileName}
+        companyDocumentCode={viewer?.companyCode ?? ""}
+        microLimsDocumentId={viewer?.microLimsId ?? ""}
+        revisionNumber={viewer?.revision ?? ""}
+        title={viewer?.title ?? ""}
+        revisionStatus={viewer?.status ?? ""}
       />
 
-      {/* Register New Document Modal */}
       <RegisterDocumentDialog
         open={registerOpen}
         onClose={() => setRegisterOpen(false)}
         onSuccess={(created) => {
-          fetchLibrary();
+          reload();
           navigate(`/document-control/documents/${created.id}`);
         }}
       />
 
-      {/* Void Dialog */}
       <VoidDocumentDialog
-        open={voidDialogState.open}
-        onClose={() => setVoidDialogState((prev) => ({ ...prev, open: false }))}
-        onSuccess={() => fetchLibrary()}
-        documentMasterId={voidDialogState.masterId}
-        companyDocumentCode={voidDialogState.code}
-        documentTitle={voidDialogState.title}
+        open={voidOpen}
+        onClose={() => setVoidOpen(false)}
+        onSuccess={reload}
+        onReload={async () => {
+          if (voidTarget) setVoidTarget(await documentControlService.getById(voidTarget.id));
+        }}
+        document={voidTarget}
       />
-    </Box>
+    </LabPage>
   );
 }

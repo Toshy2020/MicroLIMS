@@ -23,7 +23,7 @@
     "loadError": "Failed to load document details.",
     "loading": "Loading document record...",
     "backToLibrary": "Back to Library",
-    "documentLibrary": "Document Library",
+    "documentLibrary": "Document library",
     "notFound": "Document not found.",
     "migratedRecord": "MIGRATED RECORD",
     "microLimsId": "MicroLIMS ID: <ltr>{{id}}</ltr>",
@@ -43,7 +43,9 @@
       "changeItems": "Change items",
       "impactAssessment": "Impact assessment",
       "cancelDraftRevision": "Cancel draft revision",
-      "voidDocumentMaster": "Void document master"
+      "voidDocumentMaster": "Void document",
+      "more": "More",
+      "openObsolescence": "Open obsolescence approval"
     },
     "waiting": {
       "approverAssigned": "Waiting on the assigned approver. Only they can record the approval decision.",
@@ -52,19 +54,21 @@
       "noActions": "No actions are available to you on this document in its current state."
     },
     "futureEffective": {
-      "title": "Revision {{number}} Scheduled for Automatic Activation (Future Effective)",
+      "title": "Revision {{number}} is scheduled to become effective",
       "body": "This revision has been approved and signed under <ltr>21 CFR Part 11</ltr>. It is scheduled for automated activation on <strong>{{date}}</strong>. The current effective revision remains fully active and authoritative until that time.",
       "designatedDate": "the designated target date"
     },
     "voided": {
       "banner": "<strong>RECORD VOIDED:</strong> This Document Master was voided on {{date}} by {{user}}.",
-      "justification": "<strong>Mandatory Justification:</strong> <em>\"{{reason}}\"</em>"
+      "justification": "<strong>Mandatory Justification:</strong> <em>\"{{reason}}\"</em>",
+      "readOnly": "Void document: read only."
     },
     "tabs": {
       "document": "Document",
       "revisions": "Revisions ({{count}})",
       "workflow": "Workflow ({{count}})",
-      "auditTrail": "Audit trail ({{count}})"
+      "auditTrail": "History ({{count}})",
+      "label": "Document page sections"
     },
     "overview": {
       "governanceProperties": "Document Governance Properties",
@@ -99,10 +103,22 @@
       "viewPdfAria": "View controlled PDF {{name}}",
       "downloadAria": "Download {{name}}",
       "empty": "No files currently uploaded for this revision.",
-      "downloadFailed": "Download failed: {{error}}"
+      "downloadFailed": "Download failed: {{error}}",
+      "active": "Active",
+      "superseded": "Superseded",
+      "download": "Download",
+      "downloadDraft": "Download draft",
+      "noFiles": "No files currently uploaded for this revision.",
+      "view": "View",
+      "viewAria": "View {{name}}",
+      "roles": {
+        "ControlledPdf": "Controlled PDF",
+        "SourceFile": "Source DOCX",
+        "Attachment": "Supporting attachment"
+      }
     },
     "revisions": {
-      "title": "Revision History Register",
+      "title": "Revision history register",
       "columns": {
         "revision": "Revision",
         "seq": "Seq",
@@ -115,10 +131,19 @@
         "createdBy": "Created By"
       },
       "cancelled": "Cancelled: {{reason}}",
-      "attachedCount": "{{count}} attached"
+      "attachedCount": "{{count}} attached",
+      "attached_one": "{{count}} attached",
+      "attached_other": "{{count}} attached",
+      "cancelReason": "Reason for cancellation",
+      "changeReference": "Change reference",
+      "expand": "Show files and facts of Rev {{number}}",
+      "collapse": "Hide files and facts of Rev {{number}}",
+      "empty": "No revisions.",
+      "factsTitle": "Rev {{number}} · files and facts",
+      "startedOn": "Started {{date}}"
     },
     "assignments": {
-      "title": "Document Workflow Role Assignments",
+      "title": "Document workflow role assignments",
       "addAssignment": "Add Assignment",
       "columns": {
         "role": "Role",
@@ -126,18 +151,28 @@
         "username": "Username",
         "assignedAt": "Assigned At",
         "assignedBy": "Assigned By",
-        "actions": "Actions"
+        "actions": "Actions",
+        "assignedPerson": "Assigned person"
       },
-      "documentOwner": "Document Owner",
+      "documentOwner": "Document owner",
       "primarySystemOwner": "Primary System Owner",
-      "primaryOwner": "Primary Owner",
+      "primaryOwner": "Primary owner",
       "removeTooltip": "Remove this workflow assignment",
       "removeAria": "Remove {{role}} assignment for {{name}}",
       "removedToast": "Role assignment removed",
       "removeFailedToast": "Failed to remove assignment: {{error}}",
       "removeDialogTitle": "Remove Role Assignment",
       "removeDialogMessage": "Remove this role assignment from the document? The assignment record is retained and remains visible in the audit trail, as controlled records are never deleted.",
-      "removeDialogConfirm": "Remove Assignment"
+      "removeDialogConfirm": "Remove Assignment",
+      "addButton": "Add assignment",
+      "empty": "No active assignments.",
+      "remove": "Remove",
+      "roles": {
+        "Owner": "Co-owner",
+        "Author": "Author",
+        "TechnicalReviewer": "Technical reviewer",
+        "Approver": "Approver"
+      }
     },
     "audit": {
       "title": "Immutable Audit History for Record {{id}}",
@@ -154,7 +189,7 @@
       "empty": "No audit events recorded for this record."
     },
     "technicalReview": {
-      "title": "Technical Review History & Tasks",
+      "title": "Technical review history and tasks",
       "submitForReview": "Submit for Review",
       "columns": {
         "taskId": "Task ID",
@@ -173,7 +208,7 @@
       "empty": "No technical review tasks initiated for this revision."
     },
     "periodicReview": {
-      "title": "Independent Periodic Review History",
+      "title": "Periodic review history",
       "subtitle": "Complete independent review records preserved across all revisions of this document master",
       "columns": {
         "taskId": "Task ID",
@@ -188,7 +223,134 @@
       "overdue": "OVERDUE",
       "notesCount": "{{count}} notes",
       "workspace": "Workspace",
-      "empty": "No periodic review tasks recorded for this document master."
+      "empty": "No periodic review tasks recorded for this document master.",
+      "outcomes": {
+        "RemainsValid": "Remains valid",
+        "RevisionRequired": "Revision required",
+        "ObsolescenceRecommended": "Obsolescence recommended"
+      }
+    },
+    "cards": {
+      "files": "Controlled files on Revision {{number}}",
+      "inUse": "In use now: Rev {{number}}",
+      "notForUse": "Not for lab use",
+      "preparation": "In preparation: Rev {{number}}",
+      "scheduled": "Scheduled: Rev {{number}}",
+      "viewEffective": "View effective PDF"
+    },
+    "details": {
+      "title": "Document details",
+      "createdBy": "Created by",
+      "keywords": "Keywords",
+      "modifiedBy": "Last modified by",
+      "noKeywords": "No keywords assigned.",
+      "origin": "Record origin",
+      "owner": "Owner"
+    },
+    "facts": {
+      "effectiveFrom": "Effective from",
+      "effectiveOn": "Effective {{date}}",
+      "nextReviewOn": "next review {{date}}",
+      "reason": "Reason for revision",
+      "started": "Started",
+      "type": "Revision type"
+    },
+    "header": {
+      "badge": "Rev {{number}} {{status}}",
+      "owner": "Owner: {{name}}"
+    },
+    "history": {
+      "title": "History",
+      "empty": "No history entries for this document.",
+      "loadError": "The history of this document could not be loaded.",
+      "refused": "You cannot see the history of this document.",
+      "whoSees": "The audit trail of a document is shown to reviewers, section heads, users with audit access, and the document's owner and authors."
+    },
+    "next": {
+      "answerFindings": "Your next step: answer the findings and submit again.",
+      "approveMine": "Your next step: record the approval decision.",
+      "awaitingApproval": "This revision is awaiting approval.",
+      "chooseApprover": "Your next step: assign an approver.",
+      "effective": "Rev {{number}} is in use.",
+      "inPreparation": "Rev {{number}} is in preparation.",
+      "inReview": "This revision is in technical review.",
+      "noActions": "No actions are available to you on this document in its current state.",
+      "noApprover": "No approver is assigned yet.",
+      "noStep": "No step is waiting for you.",
+      "obsolescenceMine": "Your next step: approve making this document obsolete, or keep it in use.",
+      "obsolete": "This document is obsolete. It is not for lab use.",
+      "onlyReviewer": "Only the assigned reviewer can record the review decision.",
+      "returnedBy": "Returned by {{name}}, {{date}}.",
+      "reviewMine": "Your next step: review this revision.",
+      "scheduled": "Rev {{number}} becomes effective automatically on {{date}}. Until then, use Rev {{inUse}}.",
+      "scheduledFirst": "Rev {{number}} becomes effective automatically on {{date}}. It is not for lab use before that date.",
+      "staysInUse": "Rev {{number}} stays in use until the approval is signed.",
+      "submit": "Your next step: submit the revision for technical review.",
+      "upload": "Your next step: upload the controlled PDF, then submit for review.",
+      "void": "This document is void. It is read only.",
+      "voidBy": "Voided by {{name}}, {{date}}. Reason: {{reason}}",
+      "waitingApproval": "Waiting for the approval of {{name}}.",
+      "waitingAuthor": "Draft in preparation by {{name}}.",
+      "waitingReview": "Waiting for the review of {{name}}.",
+      "sourceOnly": "A Word source file is attached, but no controlled PDF. Approval needs the PDF, and files can only be added while the revision is a draft."
+    },
+    "parts": {
+      "approvals": "The approval tasks could not be loaded.",
+      "periodic": "The periodic review history could not be loaded.",
+      "reviews": "The technical review tasks could not be loaded.",
+      "tasks": "Some of this page could not be loaded."
+    },
+    "readiness": {
+      "title": "Before you can submit for review",
+      "file": "Source or controlled file",
+      "findings": "Change items",
+      "impact": "Impact assessment",
+      "done": "Done",
+      "notDone": "Not done",
+      "noFindings": "No findings yet",
+      "notNeeded": "Not needed for Rev {{number}}",
+      "open_one": "{{count}} finding still open",
+      "open_other": "{{count}} findings still open",
+      "unknown": "Not checked",
+      "upload": "Upload"
+    },
+    "recommendation": {
+      "title": "Recommendation",
+      "outcome": "Outcome",
+      "obsolescence": "Obsolescence recommended",
+      "by": "Recommended by",
+      "completed": "Completed",
+      "summary": "Summary"
+    },
+    "refusals": {
+      "inWorkflow": "Cannot create a new revision while another revision is currently in draft or review/approval workflow.",
+      "metadata": "Metadata for an effective document cannot be edited directly. Create a new revision instead.",
+      "scheduled": "Rev {{number}} is approved and waiting for its effective date. A new revision can be created after it takes effect.",
+      "void": "A Document Master that has held an effective revision cannot be voided. It must be retired through obsolescence."
+    },
+    "restricted": "The content of this revision is not available to you.",
+    "signature": {
+      "meaning": "Meaning: {{meaning}}",
+      "signedBy": "Signed: {{name}} ({{username}}), {{role}}"
+    },
+    "steps": {
+      "title": "Next step",
+      "done": "Done",
+      "notYet": "Not yet",
+      "draft": "Draft",
+      "review": "Review",
+      "approval": "Approval",
+      "effectiveFrom": "Effective from",
+      "effective": "Effective",
+      "recommended": "Obsolescence recommended",
+      "obsolete": "Obsolete",
+      "started": "Started {{date}}",
+      "personDue": "{{name}}, due {{date}}",
+      "you": "{{name}} (you)",
+      "caption": "Rev {{number}} · where it is now",
+      "firstIssue": "Rev {{number}} · first issue",
+      "waitingCaption": "Rev {{number}} · approved and waiting for its date",
+      "obsolescenceCaption": "Rev {{number}} · obsolescence"
     }
   },
   "config": {
@@ -330,48 +492,81 @@
     }
   },
   "dashboard": {
-    "title": "Document Control Dashboard",
-    "subtitle": "Document governance overview, lifecycle metrics, and quality records status",
+    "title": "Document control dashboard",
+    "subtitle": "Your tasks, open documents and recent events",
     "loadError": "Failed to load dashboard metrics.",
-    "myReadingList": "My Reading List",
-    "documentLibrary": "Document Library",
-    "registerDocument": "Register Document",
+    "myReadingList": "My reading list",
+    "documentLibrary": "Document library",
+    "registerDocument": "Register new document",
     "kpis": {
-      "totalDocuments": "Total Documents",
-      "inSystemCatalog": "In system catalog",
-      "effectiveRecords": "Effective Records",
-      "activeAndReleased": "Active & released",
-      "reviewOverdue": "Review Overdue",
-      "actionRequired": "Action Required",
+      "totalDocuments": "Total documents",
+      "effectiveRecords": "Effective",
+      "activeAndReleased": "Active and released",
+      "reviewOverdue": "Review overdue",
+      "actionRequired": "! Action required",
       "allCurrent": "All current",
-      "draftRevisions": "Draft Revisions",
+      "draftRevisions": "In draft",
       "pendingPublication": "Pending publication",
-      "filePending": "File Pending",
-      "noPdfAttached": "No PDF attached",
-      "voidedMasters": "Voided Masters",
-      "retiredRecords": "Retired records"
+      "filePending": "No PDF attached",
+      "noPdfAttached": "File pending",
+      "voidedMasters": "Void",
+      "retiredRecords": "Retired records",
+      "openList": "Open list →",
+      "withoutVoid": "Without void documents",
+      "inSystemCatalog": "In system catalogue"
     },
     "recentDocs": {
-      "title": "Recently Registered Documents",
-      "viewFullLibrary": "View Full Library",
+      "title": "Recently registered documents",
+      "viewFullLibrary": "View full library",
       "columns": {
-        "companyCode": "Company Code",
+        "companyCode": "Company code",
         "title": "Title",
         "type": "Type",
         "status": "Status",
         "files": "Files",
-        "date": "Date"
+        "date": "Registered"
       },
       "pdfChip": "PDF",
-      "empty": "No documents registered yet."
+      "empty": "No documents registered yet.",
+      "word": "Word"
     },
     "recentAudit": {
-      "title": "Recent Audit Trail Events",
-      "allEvents": "All Events",
+      "title": "Recent audit trail events",
+      "allEvents": "All events",
       "byUser": "By: <strong>{{user}}</strong>",
       "empty": "No recent audit events.",
       "restricted": "Recent audit activity is shown to reviewers, section heads and users with audit access.",
-      "loadError": "Failed to load recent audit activity."
+      "loadError": "Failed to load recent audit activity.",
+      "columns": {
+        "time": "Date and time (UTC)",
+        "user": "User",
+        "record": "Record",
+        "action": "Action",
+        "reason": "Reason",
+        "changes": "Changes"
+      }
+    },
+    "more": "More",
+    "numbers": "Numbers",
+    "tasks": {
+      "title": "My tasks",
+      "loadError": "Your tasks could not be loaded.",
+      "empty": "No document task is waiting for you.",
+      "kinds": {
+        "read": "To read",
+        "review": "To review",
+        "approve": "To approve",
+        "periodic": "Periodic review"
+      },
+      "actions": {
+        "read": "Read",
+        "review": "Open review",
+        "approve": "Open approval",
+        "periodic": "Start review"
+      },
+      "due": "Due {{date}}",
+      "overdueSince": "! Overdue since {{date}}",
+      "openAria": "{{action}}: {{code}}"
     }
   },
   "readingList": {
@@ -472,39 +667,40 @@
     }
   },
   "library": {
-    "title": "Document Library",
-    "subtitle": "Authoritative repository of controlled documents, Standard Operating Procedures, and quality records",
-    "registerNew": "Register New Document",
+    "title": "Document library",
+    "subtitle": "All controlled documents",
+    "registerNew": "Register new document",
     "filtersFailed": "The document types and departments could not be loaded, so those filters are empty. Reload the page to try again.",
     "loadError": "Failed to load document library.",
     "noPdfWarning": "No active controlled PDF file is currently attached to this document revision.",
     "loadFileError": "Failed to load document file details: {{error}}",
     "filters": {
-      "searchPlaceholder": "Search code, title, or keywords...",
+      "searchPlaceholder": "Search code, title, or keywords",
       "searchAria": "Search code, title, or keywords",
-      "documentType": "Document Type",
-      "allTypes": "All Types",
+      "documentType": "Type",
+      "allTypes": "All types",
       "department": "Department",
-      "allDepartments": "All Departments",
+      "allDepartments": "All",
       "status": "Status",
       "allStatuses": "All Statuses",
       "showGroupAria": "Show",
       "showVoided": "Show voided",
       "reviewOverdueOnly": "Review overdue only",
-      "reset": "Reset"
+      "reset": "Reset",
+      "more": "More filters"
     },
     "statuses": {
       "Draft": "Draft",
       "InReview": "In Review",
       "AwaitingApproval": "Awaiting Approval",
-      "FutureEffective": "Future Effective",
+      "FutureEffective": "Scheduled",
       "Effective": "Effective",
       "Superseded": "Superseded",
       "Obsolete": "Obsolete",
       "Cancelled": "Cancelled"
     },
     "columns": {
-      "companyCode": "Company Code",
+      "companyCode": "Company code",
       "microLimsId": "MicroLIMS ID",
       "title": "Title",
       "type": "Type",
@@ -513,10 +709,10 @@
       "rev": "Rev",
       "status": "Status",
       "files": "Files",
-      "effectiveDate": "Effective Date"
+      "effectiveDate": "Effective date"
     },
     "voidLabel": "VOID",
-    "reviewOverdueChip": "REVIEW OVERDUE",
+    "reviewOverdueChip": "! Review overdue",
     "viewPdfTooltip": "View Controlled PDF",
     "viewPdfAria": "View controlled PDF for {{code}}",
     "sourceFileTooltip": "Source File Attached (.docx)",
@@ -526,7 +722,31 @@
     "voidTooltip": "Void Document Master",
     "voidAria": "Void document master {{code}}",
     "emptyTitle": "No controlled documents match the selected filters",
-    "emptyDescription": "Try adjusting your search criteria or register a new document master."
+    "emptyDescription": "Try adjusting your search criteria or register a new document master.",
+    "actions": {
+      "open": "Open",
+      "openPdf": "Open PDF",
+      "void": "Void document"
+    },
+    "files": {
+      "pdf": "PDF",
+      "source": "Word source",
+      "noPdf": "No PDF",
+      "none": "No files"
+    },
+    "views": {
+      "aria": "Document views",
+      "All": "All",
+      "InWork": "In work",
+      "Draft": "Draft",
+      "Scheduled": "Scheduled",
+      "Effective": "Effective",
+      "ReviewOverdue": "Review overdue",
+      "Void": "Void",
+      "Obsolete": "Obsolete",
+      "NoPdf": "No PDF"
+    },
+    "withoutVoid": "All: without void documents"
   },
   "audit": {
     "title": "Document Audit Trail",
@@ -546,7 +766,14 @@
         "Workflow": "Workflow",
         "Security": "Security",
         "Configuration": "Configuration",
-        "System": "System"
+        "System": "System",
+        "Review": "Review",
+        "Approval": "Approval",
+        "Training": "Training",
+        "Kaf": "Knowledge form",
+        "ImportExport": "Import and export",
+        "Other": "Other",
+        "Labelling": "Labelling"
       },
       "dateFrom": "Date From",
       "dateTo": "Date To",
@@ -689,7 +916,7 @@
       "returnForCorrection": "Return for Correction",
       "declineCancel": "Decline / Cancel",
       "approvingTitle": "Approving Revision {{rev}}",
-      "futureEffectiveNote": "Document will transition to Future Effective status until scheduled activation on {{date}}. Current effective SOP remains active.",
+      "futureEffectiveNote": "Document will transition to Scheduled status until scheduled activation on {{date}}. Current effective SOP remains active.",
       "immediateEffectiveNote": "Document will transition to Effective immediately. The prior effective revision will be superseded in the same transaction.",
       "effectiveDateLabel": "Effective Date",
       "effectiveDateHelper": "Leave blank or select today for immediate activation; select a future date for deferred activation.",
@@ -707,7 +934,12 @@
       "close": "Close",
       "processing": "Processing...",
       "signAndApprove": "Sign & Approve...",
-      "confirmDecision": "Confirm {{decision}}"
+      "confirmDecision": "Confirm {{decision}}",
+      "keepInUse": "Keep in use",
+      "keepInUseBody": "Rev {{rev}} stays in use and the obsolescence request is closed. No signature is applied.",
+      "keepInUseReasonLabel": "Reason for keeping the document in use",
+      "obsoletingTitle": "Making Rev {{rev}} obsolete",
+      "obsoletingNote": "Signing makes the document obsolete at once. It is then not for lab use."
     },
     "designatedApproverRole": "Designated Approver",
     "signatureMeaning": "Approved"
@@ -870,24 +1102,24 @@
     "codeTitleRequired": "Company Document Code and Title are required.",
     "fieldsRequired": "Please complete all mandatory selection fields.",
     "registerError": "Failed to register document.",
-    "title": "Register New Document Master",
+    "title": "Register new document",
     "subtitle": "Initial Draft Registration | Permanent MicroLIMS Document ID will be sequence-assigned",
     "info": "The permanent <strong>MicroLIMS Document ID</strong> (e.g. <code>DOC-0000001</code>) is automatically generated by the database sequence upon registration and cannot be modified. Initial status will be <strong>Draft</strong>.",
-    "companyCodeLabel": "Company Document Code *",
+    "companyCodeLabel": "Company Document Code",
     "companyCodePlaceholder": "e.g. SOP-QC-001",
     "companyCodeHelper": "Must be unique across all documents (case-insensitive)",
-    "titleLabel": "Document Title *",
+    "titleLabel": "Document Title",
     "titlePlaceholder": "e.g. Microbial Examination of Non-Sterile Products",
-    "typeLabel": "Document Type *",
-    "confidentialityLabel": "Confidentiality *",
+    "typeLabel": "Document Type",
+    "confidentialityLabel": "Confidentiality",
     "confidentialities": {
       "Public": "Public",
       "Internal": "Internal",
       "Restricted": "Restricted",
       "Confidential": "Confidential"
     },
-    "departmentLabel": "Department *",
-    "primarySectionLabel": "Primary Section *",
+    "departmentLabel": "Department",
+    "primarySectionLabel": "Primary Section",
     "additionalSectionsLabel": "Additional Sections",
     "additionalSectionsPlaceholder": "Select additional sections...",
     "additionalSectionsHelper": "Optional laboratory sections this document also applies to",
@@ -904,7 +1136,14 @@
     "keywordAria": "Enter keyword",
     "addKeyword": "Add Keyword",
     "registering": "Registering...",
-    "submit": "Register Document Master"
+    "submit": "Register document",
+    "facts": {
+      "microLimsId": "MicroLIMS ID",
+      "assigned": "Assigned on registration",
+      "initialStatus": "Initial status"
+    },
+    "ownerLabel": "Document owner",
+    "ownerHelper": "Choose the person by name."
   },
   "changeItems": {
     "loadError": "Failed to load change items.",
@@ -912,7 +1151,7 @@
     "addError": "Failed to add change item.",
     "removeError": "Failed to remove change item.",
     "statusError": "Failed to update status.",
-    "title": "Structured Change Items: Rev {{rev}}",
+    "title": "Change items: Rev {{rev}}",
     "addButton": "Add Change Item",
     "addSectionTitle": "Add New Section Change Item",
     "sectionNumLabel": "Section #",
@@ -950,7 +1189,12 @@
     "close": "Close",
     "confirmTitle": "Remove Change Item",
     "confirmMessage": "Remove this change item from the draft? It will no longer appear in the change item list. The record itself is retained and remains visible in the audit trail, as controlled records are never deleted.",
-    "confirmButton": "Remove Item"
+    "confirmButton": "Remove Item",
+    "allRequired": "Complete all five fields before saving the item.",
+    "count_one": "{{count}} change item",
+    "count_other": "{{count}} change items",
+    "periodicFindingChip": "Periodic review finding",
+    "toggleAria": "Status {{status}} of the change item for {{section}}. Change status."
   },
   "createRevision": {
     "proposeError": "Failed to calculate next revision number.",
@@ -976,7 +1220,10 @@
     "referenceLabel": "Change Reference / Ticket #",
     "referencePlaceholder": "e.g. CC-2026-0042, CAPA-2026-19",
     "referenceHelper": "Optional reference to Change Control or Quality Event ticket",
-    "submit": "Create Draft Revision"
+    "submit": "Create Draft Revision",
+    "creating": "Creating...",
+    "currentFact": "Current effective revision",
+    "proposing": "Proposed revision"
   },
   "draftMetadata": {
     "loadError": "Failed to load master configuration.",
@@ -1057,10 +1304,12 @@
     "loading": "Verifying cryptographic SHA-256 signature and loading PDF...",
     "integrityTitle": "Security & Data Integrity Violation",
     "deliveryErrorTitle": "Document Delivery Error",
-    "footer": "MicroLIMS Document Control | Server-Verified SHA-256 Integrity",
+    "footer": "SHA-256 verified by the server. The downloaded file carries no status mark.",
     "downloading": "Downloading...",
-    "downloadCopy": "Download Controlled Copy",
-    "acknowledgeTraining": "Acknowledge Training"
+    "downloadCopy": "Download",
+    "acknowledgeTraining": "Acknowledge Training",
+    "notForUse": "{{status}}, not for use",
+    "subtitle": "Controlled document viewer · MicroLIMS ID: {{id}} · Revision: {{rev}}"
   },
   "signatureDialog": {
     "passwordRequired": "Password re-authentication is required to apply electronic signature.",
@@ -1098,7 +1347,7 @@
     },
     "replaceTitle": "Replace Draft File",
     "uploadTitle": "Upload Draft File",
-    "subtitle": "Document: <strong>{{code}}</strong> | Revision: <strong>{{rev}} (Draft)</strong>",
+    "subtitle": "Document: {{code}} | Revision: {{rev}} (Draft)",
     "replaceInfo": "An active file already exists for this draft revision. Uploading a new file will set it as the active version while permanently retaining previous copies in the audit trail.",
     "fileRoleLabel": "File Role",
     "controlledPdfOption": "Controlled Document (PDF)",
@@ -1156,7 +1405,7 @@
     "sodBody": "The Author and all participating Technical Reviewers are strictly disqualified from approving this revision. System Administrators are non-exempt.",
     "approverLabel": "Designated Approver",
     "targetEffectiveDateLabel": "Target Effective Date (Optional)",
-    "targetEffectiveDateHelper": "If set to a future date, document will be approved in Future Effective state until activation.",
+    "targetEffectiveDateHelper": "If set to a future date, document will be approved as Scheduled until activation.",
     "dueDateLabel": "Approval Due Date (Optional)",
     "notesLabel": "Submission Notes for Approver (Optional)",
     "notesPlaceholder": "Provide background context or rationale for this approval request...",
@@ -1165,28 +1414,35 @@
   },
   "cancelDraft": {
     "cancelError": "Failed to cancel draft revision.",
-    "title": "CANCEL DRAFT REVISION",
-    "warning": "Cancelling will move Revision <strong>{{rev}}</strong> of <strong>{{code}}</strong> to <em>Cancelled</em> status and deactivate any active draft files. This action cannot be undone.",
-    "reasonLabel": "Mandatory Cancellation Reason (minimum 10 characters required) *",
+    "title": "Cancel draft revision",
+    "warning": "Cancelling will move Revision {{rev}} of {{code}} to Cancelled status and deactivate any active draft files. This action cannot be undone.",
+    "reasonLabel": "Mandatory Cancellation Reason (minimum 10 characters required)",
     "reasonPlaceholder": "State why this draft revision is being cancelled...",
     "reasonAria": "State why this draft revision is being cancelled",
     "charsHelper": "{{count}}/10 characters minimum",
     "close": "Close",
     "cancelling": "Cancelling...",
-    "submit": "Confirm Cancel Draft"
+    "submit": "Confirm cancel draft"
   },
   "voidDocument": {
     "voidError": "Failed to void Document Master.",
-    "title": "VOID DOCUMENT MASTER",
-    "warning": "<strong>Quality Governance Action:</strong> Voiding permanently removes this Document Master from the active register and marks it as Void. It releases the Company Code <code>{{code}}</code> for controlled reuse. The document and its complete revision history remain permanently preserved in the immutable audit trail.",
+    "title": "Void document",
+    "warning": "Quality Governance Action: Voiding permanently removes this Document Master from the active register and marks it as Void. It releases the Company Code {{code}} for controlled reuse. The document and its complete revision history remain permanently preserved in the immutable audit trail.",
     "codeLine": "Document Code: <strong>{{code}}</strong>",
     "titleLine": "Title: <strong>{{title}}</strong>",
-    "reasonLabel": "Mandatory Void Reason (minimum 10 characters required) *",
+    "reasonLabel": "Mandatory Void Reason (minimum 10 characters required)",
     "reasonPlaceholder": "State the regulatory / administrative justification for voiding this document...",
     "reasonAria": "State the regulatory / administrative justification for voiding this document",
     "charsHelper": "{{count}}/10 characters minimum",
     "voiding": "Voiding Record...",
-    "submit": "Confirm Void Record"
+    "submit": "Confirm void record",
+    "facts": {
+      "code": "Company code",
+      "title": "Title",
+      "microLimsId": "MicroLIMS ID",
+      "revision": "Revision",
+      "owner": "Owner"
+    }
   },
   "impactAssessment": {
     "loadError": "Failed to load impact assessment.",
@@ -1194,26 +1450,27 @@
     "savedSuccess": "Revision impact assessment successfully saved and baselined.",
     "saveError": "Failed to save impact assessment.",
     "categories": {
-      "procedure": "1. Procedure or Method Impact",
-      "training": "2. Training Impact",
-      "forms": "3. Forms or Templates Impact",
-      "specifications": "4. Specifications Impact",
-      "equipment": "5. Equipment Impact",
-      "materials": "6. Materials or Media Impact",
-      "validation": "7. Validation Impact",
-      "regulatory": "8. Regulatory Commitment Impact",
-      "relatedDocs": "9. Related Documents Impact"
+      "procedure": "1. Procedure or method impact",
+      "training": "2. Training impact",
+      "forms": "3. Forms or templates impact",
+      "specifications": "4. Specifications impact",
+      "equipment": "5. Equipment impact",
+      "materials": "6. Materials or media impact",
+      "validation": "7. Validation impact",
+      "regulatory": "8. Regulatory commitment impact",
+      "relatedDocs": "9. Related documents impact"
     },
-    "title": "Revision Impact Assessment: Rev {{rev}}",
-    "info": "Every new document revision must undergo a structured impact assessment across all 9 GMP categories. Technical review submission is strictly blocked until this assessment is completed.",
+    "title": "Revision impact assessment: Rev {{rev}}",
+    "info": "Every new document revision must undergo a structured impact assessment across all 9 GMP categories. Technical review submission is blocked until this assessment is complete.",
     "completeBanner": "Assessment Status: COMPLETE • Last Completed by: {{name}} ({{username}}) on {{date}}",
-    "impactIdentified": "Impact Identified",
-    "noImpact": "No Impact",
-    "detailsLabel": "Impact Details & Mitigation *",
+    "impactIdentified": "Impact identified",
+    "noImpact": "No impact",
+    "detailsLabel": "Impact details & mitigation (required)",
     "detailsPlaceholder": "Document specific changes, required actions, or mitigations for {{category}}...",
-    "minCharsError": "Minimum 5 characters required",
+    "minCharsError": "Minimum 5 characters",
     "close": "Close",
-    "submit": "Save & Complete Assessment"
+    "submit": "Save & complete assessment",
+    "saving": "Saving..."
   },
   "submitForReview": {
     "loadError": "Failed to load eligible reviewers.",
@@ -1221,12 +1478,27 @@
     "sodError": "Segregation of Duties: Author cannot be assigned as technical reviewer.",
     "submitError": "Failed to submit for review.",
     "title": "Submit for Technical Review",
-    "sodInfo": "<strong>Segregation of Duties Enforcement:</strong> In accordance with GMP regulations, the author of this revision cannot be assigned as its technical reviewer.",
+    "sodInfo": "Segregation of Duties Enforcement: In accordance with GMP regulations, the author of this revision cannot be assigned as its technical reviewer.",
     "reviewerLabel": "Technical Reviewer",
     "dueDateLabel": "Review Due Date",
     "notesLabel": "Submission Notes",
     "notesPlaceholder": "Provide context or highlight key changes for the technical reviewer...",
-    "submit": "Submit for Review"
+    "submit": "Submit for Review",
+    "submitting": "Submitting...",
+    "checks": {
+      "heading": "Before you can submit",
+      "file": "Source or controlled file",
+      "impact": "Impact assessment",
+      "findings": "Change items from review findings",
+      "attach": "Upload file",
+      "openImpact": "Open impact assessment",
+      "openChangeItems": "Open change items",
+      "done": "Done",
+      "notDone": "Not done",
+      "unknown": "Checking...",
+      "failed": "Could not be checked. The server checks it when you submit.",
+      "missing": "Complete the items above before submitting."
+    }
   },
   "lifecycleStrip": {
     "ariaLabel": "Revision lifecycle",
@@ -1243,7 +1515,7 @@
       "Cancelled": "Abandoned before approval. Retained as a record."
     },
     "offSpineTitle": {
-      "FutureEffective": "Future Effective",
+      "FutureEffective": "Scheduled",
       "Superseded": "Superseded",
       "Obsolete": "Obsolete",
       "Cancelled": "Cancelled"
@@ -1257,6 +1529,259 @@
     "label": "Needs Reassignment"
   },
   "statusDisplay": {
-    "noRevision": "No Revision"
+    "noRevision": "No Revision",
+    "revInReview": "Rev {{number}} in review",
+    "revAwaitingApproval": "Rev {{number}} awaiting approval",
+    "revFrom": "Rev {{number}} from {{date}}",
+    "revDraft": "Rev {{number}} draft"
+  },
+  "window": {
+    "reload": "Reload",
+    "changedByOther": "{{message}} This was changed by someone else. What you typed is kept; reload to see the current record.",
+    "discardTitle": "Discard what you typed?",
+    "discardMessage": "What you typed in this window has not been saved.",
+    "discardConfirm": "Discard",
+    "peopleFailed": "The list of people could not be loaded.",
+    "reloadFailed": "The record could not be reloaded: {{error}}"
+  },
+  "auditWords": {
+    "actions": {
+      "AcknowledgementRejected": "Acknowledgement refused",
+      "AcknowledgementAlreadyRecorded": "Acknowledgement already recorded",
+      "ReadingAssignmentAcknowledged": "Reading acknowledged",
+      "ApprovalTaskCreated": "Approval requested",
+      "ApprovalDossierViewed": "Approval dossier opened",
+      "RevisionReturnedByApprover": "Returned by the approver",
+      "RevisionDeclinedByApprover": "Declined by the approver",
+      "ElectronicSignatureApplied": "Electronic signature applied",
+      "DocumentRevisionApproved": "Revision approved",
+      "DocumentRevisionObsoleted": "Document made obsolete",
+      "ObsolescenceRejectedKeptInUse": "Kept in use",
+      "AuditTrailExported": "Audit trail exported",
+      "DocumentTypeCreated": "Document type created",
+      "DocumentTypeUpdated": "Document type updated",
+      "DocumentDepartmentCreated": "Department created",
+      "DocumentDepartmentUpdated": "Department updated",
+      "DocumentSectionCreated": "Section created",
+      "DocumentSectionUpdated": "Section updated",
+      "DocumentNumberingConfigUpdated": "Numbering settings updated",
+      "ConfigurationSettingUpdated": "Setting updated",
+      "RevisionAutomaticallyActivated": "Revision became effective automatically",
+      "RevisionAutomaticallySuperseded": "Revision superseded automatically",
+      "SystemProcessError": "Automatic process failed",
+      "TrainingEscalationRaised": "Overdue reading escalated",
+      "TrainingEscalationResolved": "Escalation resolved",
+      "UnauthorizedFileAccessAttempted": "File access refused",
+      "RevisionFileReplaced": "File replaced",
+      "RevisionFileUploaded": "File uploaded",
+      "StoredFileMissing": "Stored file missing",
+      "FileIntegrityVerificationFailed": "File integrity check failed",
+      "SourceFileDownloaded": "Source file downloaded",
+      "SourceFileViewed": "Source file viewed",
+      "ControlledFileDownloaded": "Controlled file downloaded",
+      "ControlledFileViewed": "Controlled file viewed",
+      "ReadingDocumentOpened": "Document opened for reading",
+      "DocumentMasterRegistered": "Document registered",
+      "DocumentMasterMetadataUpdated": "Document details updated",
+      "DocumentMasterVoided": "Document voided",
+      "DraftRevisionCancelled": "Draft revision cancelled",
+      "WorkflowAssignmentAdded": "Assignment added",
+      "WorkflowAssignmentRemoved": "Assignment removed",
+      "ReviewTaskCancelledByVoid": "Review task cancelled: document voided",
+      "ApprovalTaskCancelledByVoid": "Approval task cancelled: document voided",
+      "DocumentCustodianReassigned": "Owner reassigned",
+      "DocumentAssignmentReassigned": "Assignment reassigned",
+      "ReviewTaskReassigned": "Review task reassigned",
+      "ApprovalTaskReassigned": "Approval task reassigned",
+      "PeriodicReviewReassigned": "Periodic review reassigned",
+      "RevisionSubmittedForReview": "Revision submitted for review",
+      "ReviewFindingCreated": "Review finding created",
+      "ReviewFindingAuthorResponded": "Author answered a finding",
+      "ReviewFindingVerified": "Finding verified",
+      "ReviewFindingReopened": "Finding reopened",
+      "ReviewFindingResolved": "Finding resolved",
+      "TechnicalReviewCompleted": "Technical review completed",
+      "TechnicalReviewReturned": "Returned by the reviewer",
+      "DocumentRevisionCreated": "New revision created",
+      "RevisionNumberOverridden": "Revision number changed by hand",
+      "RevisionCreatedFromPeriodicReview": "Revision created from a periodic review",
+      "RevisionChangeItemAdded": "Change item added",
+      "RevisionChangeItemUpdated": "Change item updated",
+      "RevisionChangeItemDeactivated": "Change item removed",
+      "ReviewFindingConvertedToChangeItem": "Finding turned into a change item",
+      "RevisionImpactAssessmentSaved": "Impact assessment saved",
+      "PeriodicReviewTaskCreated": "Periodic review scheduled",
+      "PeriodicReviewNoteCreated": "Periodic review note added",
+      "PeriodicReviewFindingResolved": "Periodic review note resolved",
+      "PeriodicReviewAssigned": "Periodic review assigned",
+      "PeriodicReviewCompleted": "Periodic review completed",
+      "PeriodicReviewRemainsValid": "Periodic review: remains valid",
+      "PeriodicReviewRevisionRequired": "Periodic review: revision required",
+      "PeriodicReviewObsolescenceRecommended": "Periodic review: obsolescence recommended",
+      "SupersededAssignmentsClosed": "Reading tasks of the old revision closed",
+      "TrainingCascadeAssignmentsCreated": "Reading tasks created",
+      "ManualTrainingAssignmentsCreated": "Reading tasks assigned",
+      "TrainingAssignmentsCancelledDueToObsolescence": "Reading tasks cancelled: document obsolete",
+      "Create": "Record created",
+      "Update": "Record updated",
+      "Delete": "Record deleted"
+    },
+    "fields": {
+      "AcknowledgedAtUtc": "Acknowledged at",
+      "AssignedApproverUserId": "Assigned approver user ID",
+      "AssignedReviewerUserId": "Assigned reviewer user ID",
+      "AssignedUserId": "Assigned user ID",
+      "AssignedUserName": "Assigned user name",
+      "AssignmentRole": "Assignment role",
+      "AuthorResponse": "Author response",
+      "CancelReason": "Cancel reason",
+      "CancelledCount": "Cancelled count",
+      "Category": "Category",
+      "ChangeCategory": "Change category",
+      "Code": "Code",
+      "CompanyDocumentCode": "Company document code",
+      "CompletedByUserId": "Completed by user ID",
+      "ComputedHash": "Computed fingerprint",
+      "Confidentiality": "Confidentiality",
+      "ContentSha256": "File fingerprint (SHA-256)",
+      "ControlledFileHash": "Controlled file fingerprint",
+      "CopiedNotes": "Copied notes",
+      "Count": "Count",
+      "CreatedCount": "Created count",
+      "CurrentEffectiveRevisionId": "Current effective revision ID",
+      "Decision": "Decision",
+      "DecisionNotes": "Decision notes",
+      "DefaultReviewCycleMonths": "Default review cycle months",
+      "DepartmentId": "Department ID",
+      "DescriptionOfChange": "Description of change",
+      "DocumentMasterId": "Document master ID",
+      "DocumentOwnerUserId": "Document owner user ID",
+      "DocumentTypeId": "Document type ID",
+      "DueDate": "Due date",
+      "DueDateUtc": "Due date",
+      "EffectiveDate": "Effective date",
+      "ErrorMessage": "Error message",
+      "EscalationLevel": "Escalation level",
+      "ExceptionType": "Exception type",
+      "ExportedRecordCount": "Exported record count",
+      "FileId": "File ID",
+      "FileName": "File name",
+      "FileRole": "File role",
+      "FileVersion": "File version",
+      "FinalRevisionNumber": "Final revision number",
+      "GracePeriodDays": "Grace period days",
+      "InitialRevisionNumber": "Initial revision number",
+      "IsActive": "Active",
+      "IsComplete": "Complete",
+      "IsDelayedExecution": "Ran late",
+      "IsEnabled": "Enabled",
+      "IsMandatory": "Mandatory",
+      "Meaning": "Meaning",
+      "MicroLimsDocumentId": "MicroLIMS ID",
+      "Name": "Name",
+      "NewAssignmentsCount": "New assignments count",
+      "NextReviewDate": "Next review date",
+      "NumberFormat": "Number format",
+      "ObsolescenceApprovalTaskId": "Obsolescence approval task ID",
+      "OpenedAtUtc": "Opened at",
+      "OriginatingPeriodicReviewTaskId": "Originating periodic review task ID",
+      "OriginatingReviewFindingId": "Originating review finding ID",
+      "Outcome": "Outcome",
+      "OwnerAssignment": "Owner assignment",
+      "PageNumber": "Page number",
+      "Prefix": "Prefix",
+      "PreviousFileName": "Previous file name",
+      "PreviousSha256": "Previous file fingerprint",
+      "PreviousSizeBytes": "Previous size in bytes",
+      "ProposedRevisionNumber": "Proposed revision number",
+      "RecipientRoleOrTarget": "Recipient role or target",
+      "RecordOrigin": "Record origin",
+      "RecordStatus": "Record status",
+      "RequiresQaApprover": "QA approver required",
+      "ResolutionReason": "Resolution reason",
+      "ReviewCycleNumber": "Review cycle number",
+      "ReviewedSourceFileId": "Reviewed source file ID",
+      "ReviewerVerificationNotes": "Reviewer verification notes",
+      "RevisionFileId": "Revision file ID",
+      "RevisionId": "Revision ID",
+      "RevisionNumber": "Revision number",
+      "RevisionStatus": "Revision status",
+      "RevisionType": "Revision type",
+      "ScheduledDueDate": "Scheduled due date",
+      "ScheduledTriggerUtc": "Scheduled trigger utc",
+      "SectionId": "Section ID",
+      "SectionIds": "Section IDs",
+      "SectionNumber": "Section number",
+      "SettingValue": "Value",
+      "SignatureId": "Signature ID",
+      "SignedAt": "Signed at",
+      "SignerFullName": "Signer full name",
+      "SignerRole": "Signer role",
+      "SignerRoleName": "Signer role name",
+      "SignerUsername": "Signer username",
+      "SizeBytes": "Size in bytes",
+      "SkippedCount": "Skipped count",
+      "SkippedDuplicatesCount": "Skipped duplicates count",
+      "SourceFileVersion": "Source file version",
+      "StatementText": "Statement",
+      "Status": "Status",
+      "StorageKey": "Storage key",
+      "StoredHash": "Stored fingerprint",
+      "SupersededFileId": "Superseded file ID",
+      "TaskStatus": "Task status",
+      "Title": "Title",
+      "UserId": "User ID",
+      "VoidReason": "Void reason"
+    },
+    "records": {
+      "DocumentAcknowledgementRecord": "Acknowledgement",
+      "DocumentApprovalTask": "Approval task",
+      "DocumentDepartment": "Department",
+      "DocumentEscalationRecord": "Escalation",
+      "DocumentKeyword": "Keyword",
+      "DocumentMaster": "Document",
+      "DocumentMasterAssignment": "Assignment",
+      "DocumentNumberingConfiguration": "Numbering settings",
+      "DocumentReviewFinding": "Review finding",
+      "DocumentReviewTask": "Review task",
+      "DocumentRevision": "Revision",
+      "DocumentRoleCurriculum": "Curriculum",
+      "DocumentRoleCurriculumItem": "Curriculum item",
+      "DocumentSection": "Section",
+      "DocumentTrainingAssignment": "Reading task",
+      "DocumentTrainingConfiguration": "Reading settings",
+      "DocumentType": "Document type",
+      "PeriodicReviewFinding": "Periodic review note",
+      "PeriodicReviewTask": "Periodic review",
+      "RevisionChangeItem": "Change item",
+      "RevisionFile": "Revision file",
+      "RevisionImpactAssessment": "Impact assessment",
+      "ConfigurationSetting": "Setting",
+      "ElectronicSignature": "Electronic signature",
+      "AuditLog": "Audit trail"
+    },
+    "allFields": "All recorded fields",
+    "code": "Code {{code}}"
+  },
+  "confidentiality": {
+    "Public": "Public",
+    "Internal": "Internal",
+    "Restricted": "Restricted",
+    "Confidential": "Confidential"
+  },
+  "recordOrigin": {
+    "Native": "Native",
+    "Migrated": "Migrated"
+  },
+  "revisionType": {
+    "Major": "Major",
+    "Minor": "Minor",
+    "Editorial": "Editorial",
+    "Administrative": "Administrative"
+  },
+  "bytes": {
+    "b": "{{size}} B",
+    "kb": "{{size}} KB",
+    "mb": "{{size}} MB"
   }
 }

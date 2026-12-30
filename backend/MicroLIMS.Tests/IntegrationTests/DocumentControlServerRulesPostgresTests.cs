@@ -970,6 +970,7 @@ public partial class DocumentControlServerRulesPostgresTests : IAsyncLifetime
         var counts = all.Counts!;
         Assert.Equal((1, 0, 1, 1, 1, 0, 0), (counts.All, counts.InWork, counts.Scheduled, counts.Effective, counts.ReviewOverdue, counts.Void, counts.NoPdf));
         var row = Assert.Single(all.Items);
+        Assert.True(row.ReviewOverdue);
         Assert.Equal(("01", DocumentRevisionStatus.Effective), (row.InUse!.RevisionNumber, row.InUse.Status));
         Assert.Equal(("02", DocumentRevisionStatus.FutureEffective), (row.InPreparation!.RevisionNumber, row.InPreparation.Status));
         Assert.Equal(NowUtc.AddDays(10), row.InPreparation.Date);

@@ -39,7 +39,7 @@ This protocol defines the formal qualification procedure and operational accepta
 - **Controlled File Repository:** Multi-role file upload (`ControlledPdf`, `SourceFile`), SHA-256 cryptographic ingest hashing, SHA-256 on-the-fly download verification, file replacement with superseding links.
 - **Security & Tamper Detection:** Automatic bit-level file tamper detection, access revocation, and security audit event logging (`FileIntegrityVerificationFailed`).
 - **Discontinuation & Voiding:** Controlled cancellation of drafts (mandatory reason >= 10 chars, file deactivation), quality voiding of never-effective documents strictly by Document Controller (`SectionHead`).
-- **Document Library & Navigation:** Multi-parameter search, status filtering, pagination, and exclusion of voided/cancelled records by default.
+- **Document library & Navigation:** Multi-parameter search, status filtering, pagination, and exclusion of voided/cancelled records by default.
 - **Core Configuration:** Administrative management of Document Types, Departments, Sections, Sequence Numbering, and Global Settings.
 - **Regulatory Audit Trail:** Additive semantic audit trail, record-level audit histories, global filtering, 21 CFR Part 11 self-auditing CSV export, and PostgreSQL database-level trigger immutability.
 
@@ -64,7 +64,7 @@ This protocol defines the formal qualification procedure and operational accepta
 | **Complete** | All entity state transitions, file replacements, cancellations, voidings, and configuration modifications generate relational audit entries. |
 | **Consistent** | Database foreign keys, unique filtered indexes, and transaction boundaries prevent orphan or corrupted records. |
 | **Enduring** | Database triggers on `AuditLogs`, `AuditEventChanges`, and `ElectronicSignatures` reject all `UPDATE` and `DELETE` SQL operations at the PostgreSQL engine level. |
-| **Available** | Controlled documents and audit histories queryable in real-time via the Document Library and Audit Trail screens. |
+| **Available** | Controlled documents and audit histories queryable in real-time via the Document library and Audit Trail screens. |
 
 ---
 
@@ -313,9 +313,9 @@ This protocol defines the formal qualification procedure and operational accepta
 
 ---
 
-### OQ-16: Document Library Server-Side Multi-Filter, Sorting, and Pagination
+### OQ-16: Document library Server-Side Multi-Filter, Sorting, and Pagination
 - **Traceability:** `FS-1a-040`, `FS-1a-041`, `DC-URS-040`, `DC-URS-041`
-- **Objective:** Verify that the Document Library correctly executes server-side filtering by search term, document type, department, section, owner, and status with pagination.
+- **Objective:** Verify that the Document library correctly executes server-side filtering by search term, document type, department, section, owner, and status with pagination.
 - **Pre-conditions:** Multiple test documents registered across various types and departments.
 - **Execution Steps:**
   1. Query library with `SearchTerm = "Sterility"`, `Page = 1`, `PageSize = 10`.
@@ -324,6 +324,21 @@ This protocol defines the formal qualification procedure and operational accepta
 - **Expected Results:** Queries return exact matching subsets with accurate `TotalCount` and `TotalPages`.
 - **Actual Results:** Filtered results verified with correct pagination metadata.
 - **Status:** **PASS**
+
+---
+
+### OQ-16A: Document library and Document Page Screens (added 30-Dec-2026, not yet executed)
+- **Traceability:** `FS-1a-122`, `FS-1a-181`
+- **Pre-conditions:** Documents exist in Draft, Effective, Obsolete and Void status; one user without the audit right.
+- **Execution Steps:**
+  1. Open the Document library and select each status tab.
+  2. Open a document with a draft revision, then the tabs "Revisions", "Workflow" and "History".
+  3. Sign in as the user without the audit right and open the same page.
+  4. Type in "Cancel draft revision" and close the window.
+  5. Open a Void document as Section Head.
+- **Expected Results:** Each tab count equals the number of rows over the same filters; a draft download reads "Download draft"; History shows why it cannot be seen while the rest of the page works; the window asks before discarding the text; the Void document is read only.
+- **Actual Results:**
+- **Status:** NOT EXECUTED
 
 ---
 

@@ -1,25 +1,14 @@
 import { useState, useEffect } from "react";
-import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
-import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  Box,
-  Typography,
-  TextField,
-  MenuItem,
-  Alert,
-  CircularProgress,
-  Chip,
-  Autocomplete
-} from "@mui/material";
-import NoteAddOutlinedIcon from "@mui/icons-material/NoteAddOutlined";
+import { hasServerCode } from "../../../utils/errorMessage";
+import { Box, Button, Typography, TextField, MenuItem, CircularProgress, Chip, Autocomplete } from "@mui/material";
 import { documentControlService } from "../services/documentControlService";
 import { useAuth } from "../../../contexts/AuthContext";
+import { StatusBadge } from "../../../components/StatusBadge";
+import { formError, toActionError, type DocumentActionError } from "../documentActionError";
+import { DocumentFormDialog } from "./DocumentFormDialog";
+import { PersonPicker } from "./PersonPicker";
+import { FactList } from "./FactList";
 import type {
   DocumentTypeDto,
   DocumentDepartmentDto,
@@ -41,7 +30,7 @@ export function RegisterDocumentDialog({
   onSuccess
 }: RegisterDocumentDialogProps) {
   const { t } = useTranslation("documentControl");
-  const { userId } = useAuth();
+  const { userId, fullName } = useAuth();
 
   const [types, setTypes] = useState<DocumentTypeDto[]>([]);
   const [departments, setDepartments] = useState<DocumentDepartmentDto[]>([]);
@@ -53,7 +42,7 @@ export function RegisterDocumentDialog({
   const [departmentId, setDepartmentId] = useState<number>(0);
   const [sectionId, setSectionId] = useState<number>(0);
   const [additionalSectionIds, setAdditionalSectionIds] = useState<number[]>([]);
-  const [ownerUserId, setOwnerUserId] = useState<number>(userId || 1);
+  const [ownerUserId, setOwnerUserId] = useState<number | null>(userId ?? null);
   const [confidentiality, setConfidentiality] = useState<DocumentConfidentiality>("Internal");
   const [category, setCategory] = useState("");
   const [initialRevisionNumber, setInitialRevisionNumber] = useState("01");
@@ -63,7 +52,10 @@ export function RegisterDocumentDialog({
 
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<DocumentActionError | null>(null);
+  const [codeError, setCodeError] = useState<string | null>(null);
+  // Set by the first edit: leaving then asks.
+  const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -74,13 +66,16 @@ export function RegisterDocumentDialog({
     setDepartmentId(0);
     setSectionId(0);
     setAdditionalSectionIds([]);
-    setOwnerUserId(userId || 1);
+    setOwnerUserId(userId ?? null);
     setConfidentiality("Internal");
     setCategory("");
     setInitialRevisionNumber("01");
     setReviewCycleMonths(24);
     setKeywords([]);
-    setError(null);
+    setKeywordInput("");
+    setFailure(null);
+    setCodeError(null);
+    setDirty(false);
 
     setLoadingConfig(true);
     Promise.all([
@@ -102,7 +97,7 @@ export function RegisterDocumentDialog({
         }
       })
       .catch((err: unknown) => {
-        setError(serverMessage(err) ?? getErrorMessage(err, t("registerDialog.loadError")));
+        setFailure(toActionError(err, t("registerDialog.loadError")));
       })
       .finally(() => {
         setLoadingConfig(false);
@@ -148,16 +143,17 @@ export function RegisterDocumentDialog({
 
   const handleRegister = async () => {
     if (!companyDocumentCode.trim() || !title.trim()) {
-      setError(t("registerDialog.codeTitleRequired"));
+      setFailure(formError(t("registerDialog.codeTitleRequired")));
       return;
     }
     if (!documentTypeId || !departmentId || !sectionId || !ownerUserId) {
-      setError(t("registerDialog.fieldsRequired"));
+      setFailure(formError(t("registerDialog.fieldsRequired")));
       return;
     }
 
     setSaving(true);
-    setError(null);
+    setFailure(null);
+    setCodeError(null);
 
     const request: RegisterDocumentMasterRequest = {
       companyDocumentCode: companyDocumentCode.trim(),
@@ -179,218 +175,226 @@ export function RegisterDocumentDialog({
       onSuccess(created);
       onClose();
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("registerDialog.registerError")));
+      const refusal = toActionError(err, t("registerDialog.registerError"));
+      if (hasServerCode(err, "Document.CompanyCodeAlreadyExists") || hasServerCode(err, "Document.CompanyCodeInUse")) {
+        setCodeError(refusal.message);
+      } else {
+        setFailure(refusal);
+      }
     } finally {
       setSaving(false);
     }
   };
 
+  const edited = <T,>(set: (value: T) => void) => (value: T) => {
+    setDirty(true);
+    set(value);
+  };
+
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ pb: 1, display: "flex", alignItems: "center", gap: 1 }}>
-        <NoteAddOutlinedIcon color="primary" />
-        <Box>
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>
-            {t("registerDialog.title")}
-          </Typography>
-          <Typography variant="caption" sx={{
-            color: "text.secondary"
-          }}>
-            {t("registerDialog.subtitle")}
-          </Typography>
+    <DocumentFormDialog
+      open={open}
+      title={t("registerDialog.title")}
+      subtitle={t("registerDialog.subtitle")}
+      maxWidth="md"
+      onClose={onClose}
+      onSubmit={handleRegister}
+      submitLabel={saving ? t("registerDialog.registering") : t("registerDialog.submit")}
+      submitting={saving}
+      submitDisabled={loadingConfig}
+      dirty={dirty || keywordInput.trim().length > 0}
+      failure={failure}
+    >
+      <Box sx={{ p: 1.5, border: "1px solid", borderColor: "divider", borderRadius: 1, bgcolor: "background.default" }}>
+        <FactList
+          facts={[
+            { label: t("registerDialog.facts.microLimsId"), value: t("registerDialog.facts.assigned") },
+            { label: t("registerDialog.facts.initialStatus"), value: <StatusBadge status="Draft" /> }
+          ]}
+        />
+      </Box>
+
+      {loadingConfig ? (
+        <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+          <CircularProgress size={32} />
         </Box>
-      </DialogTitle>
-
-      <DialogContent dividers sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        <Alert severity="info">
-          <Trans
-            i18nKey="registerDialog.info"
-            ns="documentControl"
-            components={{ strong: <strong />, code: <code /> }}
+      ) : (
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
+          <TextField
+            label={t("registerDialog.companyCodeLabel")}
+            required
+            value={companyDocumentCode}
+            onChange={(e) => {
+              setCodeError(null);
+              edited(setCompanyDocumentCode)(e.target.value);
+            }}
+            disabled={saving}
+            error={codeError !== null}
+            helperText={codeError ?? t("registerDialog.companyCodeHelper")}
           />
-        </Alert>
 
-        {error && <Alert severity="error">{error}</Alert>}
+          <TextField
+            select
+            required
+            label={t("registerDialog.typeLabel")}
+            value={documentTypeId || ""}
+            onChange={(e) => edited(handleTypeChange)(Number(e.target.value))}
+            disabled={saving}
+          >
+            {types.map((docType) => (
+              <MenuItem key={docType.id} value={docType.id}>
+                {docType.code}: {docType.name}
+              </MenuItem>
+            ))}
+          </TextField>
 
-        {loadingConfig ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-            <CircularProgress size={32} />
-          </Box>
-        ) : (
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
-            <TextField
-              label={t("registerDialog.companyCodeLabel")}
-              value={companyDocumentCode}
-              onChange={(e) => setCompanyDocumentCode(e.target.value)}
-              disabled={saving}
-              placeholder={t("registerDialog.companyCodePlaceholder")}
-              helperText={t("registerDialog.companyCodeHelper")}
-            />
+          <TextField
+            label={t("registerDialog.titleLabel")}
+            required
+            value={title}
+            onChange={(e) => edited(setTitle)(e.target.value)}
+            disabled={saving}
+            sx={{ gridColumn: { sm: "1 / -1" } }}
+          />
 
-            <TextField
-              label={t("registerDialog.titleLabel")}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              disabled={saving}
-              placeholder={t("registerDialog.titlePlaceholder")}
-            />
+          <TextField
+            select
+            label={t("registerDialog.departmentLabel")}
+            required
+            value={departmentId || ""}
+            onChange={(e) => edited(handleDepartmentChange)(Number(e.target.value))}
+            disabled={saving}
+          >
+            {departments.map((d) => (
+              <MenuItem key={d.id} value={d.id}>
+                {d.code}: {d.name}
+              </MenuItem>
+            ))}
+          </TextField>
 
-            <TextField
-              select
-              label={t("registerDialog.typeLabel")}
-              value={documentTypeId}
-              onChange={(e) => handleTypeChange(Number(e.target.value))}
-              disabled={saving}
-            >
-              {types.map((docType) => (
-                <MenuItem key={docType.id} value={docType.id}>
-                  {docType.code}: {docType.name}
-                </MenuItem>
+          <TextField
+            select
+            required
+            label={t("registerDialog.primarySectionLabel")}
+            value={sectionId || ""}
+            onChange={(e) => edited(handlePrimarySectionChange)(Number(e.target.value))}
+            disabled={saving || sections.length === 0}
+          >
+            {sections.map((s) => (
+              <MenuItem key={s.id} value={s.id}>
+                {s.name}
+              </MenuItem>
+            ))}
+          </TextField>
+
+          <Autocomplete
+            multiple
+            options={sections.filter((s) => s.isActive !== false && s.id !== sectionId)}
+            getOptionLabel={(option) => option.name}
+            isOptionEqualToValue={(option, value) => option.id === value.id}
+            value={sections.filter((s) => additionalSectionIds.includes(s.id) && s.id !== sectionId)}
+            onChange={(_event, newValue) => edited(setAdditionalSectionIds)(newValue.map((s) => s.id))}
+            disabled={saving || !departmentId || sections.length === 0}
+            renderInput={(params) => (
+              <TextField
+                {...params}
+                label={t("registerDialog.additionalSectionsLabel")}
+                helperText={t("registerDialog.additionalSectionsHelper")}
+              />
+            )}
+            sx={{ gridColumn: { sm: "1 / -1" } }}
+          />
+
+          <PersonPicker
+            label={t("registerDialog.ownerLabel")}
+            required
+            value={ownerUserId}
+            currentName={ownerUserId === userId ? fullName ?? undefined : undefined}
+            onChange={edited(setOwnerUserId)}
+            disabled={saving}
+            helperText={t("registerDialog.ownerHelper")}
+          />
+
+          <TextField
+            select
+            required
+            label={t("registerDialog.confidentialityLabel")}
+            value={confidentiality}
+            onChange={(e) => edited(setConfidentiality)(e.target.value as DocumentConfidentiality)}
+            disabled={saving}
+          >
+            <MenuItem value="Public">{t("registerDialog.confidentialities.Public")}</MenuItem>
+            <MenuItem value="Internal">{t("registerDialog.confidentialities.Internal")}</MenuItem>
+            <MenuItem value="Restricted">{t("registerDialog.confidentialities.Restricted")}</MenuItem>
+            <MenuItem value="Confidential">{t("registerDialog.confidentialities.Confidential")}</MenuItem>
+          </TextField>
+
+          <TextField
+            label={t("registerDialog.initialRevLabel")}
+            value={initialRevisionNumber}
+            onChange={(e) => edited(setInitialRevisionNumber)(e.target.value)}
+            disabled={saving}
+            helperText={t("registerDialog.initialRevHelper")}
+          />
+
+          <TextField
+            label={t("registerDialog.reviewCycleLabel")}
+            type="number"
+            value={reviewCycleMonths}
+            onChange={(e) => edited(setReviewCycleMonths)(Number(e.target.value))}
+            disabled={saving}
+            helperText={t("registerDialog.reviewCycleHelper")}
+          />
+
+          <TextField
+            label={t("registerDialog.categoryLabel")}
+            value={category}
+            onChange={(e) => edited(setCategory)(e.target.value)}
+            disabled={saving}
+            sx={{ gridColumn: { sm: "1 / -1" } }}
+          />
+
+          <Box sx={{ gridColumn: { sm: "1 / -1" } }}>
+            <Typography variant="body2" sx={{ fontWeight: 700, mb: 1 }}>
+              {t("registerDialog.keywordsTitle")}
+            </Typography>
+            <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
+              <TextField
+                size="small"
+                fullWidth
+                value={keywordInput}
+                onChange={(e) => setKeywordInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    setDirty(true);
+                    handleAddKeyword();
+                  }
+                }}
+                disabled={saving}
+                slotProps={{ htmlInput: { "aria-label": t("registerDialog.keywordAria") } }}
+              />
+              <Button
+                type="button"
+                variant="outlined"
+                onClick={() => {
+                  setDirty(true);
+                  handleAddKeyword();
+                }}
+                disabled={saving || !keywordInput.trim()}
+                sx={{ flexShrink: 0, minHeight: { xs: 44, sm: "auto" } }}
+              >
+                {t("registerDialog.addKeyword")}
+              </Button>
+            </Box>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+              {keywords.map((kw) => (
+                <Chip key={kw} label={kw} size="small" onDelete={() => handleRemoveKeyword(kw)} disabled={saving} />
               ))}
-            </TextField>
-
-            <TextField
-              select
-              label={t("registerDialog.confidentialityLabel")}
-              value={confidentiality}
-              onChange={(e) => setConfidentiality(e.target.value as DocumentConfidentiality)}
-              disabled={saving}
-            >
-              <MenuItem value="Public">{t("registerDialog.confidentialities.Public")}</MenuItem>
-              <MenuItem value="Internal">{t("registerDialog.confidentialities.Internal")}</MenuItem>
-              <MenuItem value="Restricted">{t("registerDialog.confidentialities.Restricted")}</MenuItem>
-              <MenuItem value="Confidential">{t("registerDialog.confidentialities.Confidential")}</MenuItem>
-            </TextField>
-
-            <TextField
-              select
-              label={t("registerDialog.departmentLabel")}
-              value={departmentId}
-              onChange={(e) => handleDepartmentChange(Number(e.target.value))}
-              disabled={saving}
-            >
-              {departments.map((d) => (
-                <MenuItem key={d.id} value={d.id}>
-                  {d.code}: {d.name}
-                </MenuItem>
-              ))}
-            </TextField>
-
-            <TextField
-              select
-              label={t("registerDialog.primarySectionLabel")}
-              value={sectionId}
-              onChange={(e) => handlePrimarySectionChange(Number(e.target.value))}
-              disabled={saving || sections.length === 0}
-            >
-              {sections.map((s) => (
-                <MenuItem key={s.id} value={s.id}>
-                  {s.name}
-                </MenuItem>
-              ))}
-            </TextField>
-
-            <Autocomplete
-              multiple
-              options={sections.filter((s) => s.isActive !== false && s.id !== sectionId)}
-              getOptionLabel={(option) => option.name}
-              isOptionEqualToValue={(option, value) => option.id === value.id}
-              value={sections.filter((s) => additionalSectionIds.includes(s.id) && s.id !== sectionId)}
-              onChange={(_event, newValue) => {
-                setAdditionalSectionIds(newValue.map((s) => s.id));
-              }}
-              disabled={saving || !departmentId || sections.length === 0}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label={t("registerDialog.additionalSectionsLabel")}
-                  placeholder={additionalSectionIds.length === 0 ? t("registerDialog.additionalSectionsPlaceholder") : undefined}
-                  helperText={t("registerDialog.additionalSectionsHelper")}
-                />
-              )}
-              sx={{ gridColumn: { xs: "1fr", sm: "1 / -1" } }}
-            />
-
-            <TextField
-              label={t("registerDialog.initialRevLabel")}
-              value={initialRevisionNumber}
-              onChange={(e) => setInitialRevisionNumber(e.target.value)}
-              disabled={saving}
-              helperText={t("registerDialog.initialRevHelper")}
-            />
-
-            <TextField
-              label={t("registerDialog.reviewCycleLabel")}
-              type="number"
-              value={reviewCycleMonths}
-              onChange={(e) => setReviewCycleMonths(Number(e.target.value))}
-              disabled={saving}
-              helperText={t("registerDialog.reviewCycleHelper")}
-            />
-
-            <TextField
-              label={t("registerDialog.categoryLabel")}
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              disabled={saving}
-              placeholder={t("registerDialog.categoryPlaceholder")}
-            />
-
-            <TextField
-              label={t("registerDialog.ownerIdLabel")}
-              type="number"
-              value={ownerUserId}
-              onChange={(e) => setOwnerUserId(Number(e.target.value))}
-              disabled={saving}
-              helperText={t("registerDialog.ownerIdHelper")}
-            />
-
-            <Box sx={{ gridColumn: { xs: "1fr", sm: "1 / -1" } }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, mb: 1, display: "block" }}>
-                {t("registerDialog.keywordsTitle")}
-              </Typography>
-              <Box sx={{ display: "flex", gap: 1, mb: 1.5 }}>
-                <TextField
-                  size="small"
-                  placeholder={t("registerDialog.keywordPlaceholder")}
-                  value={keywordInput}
-                  onChange={(e) => setKeywordInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddKeyword();
-                    }
-                  }}
-                  disabled={saving}
-                  slotProps={{ htmlInput: { "aria-label": t("registerDialog.keywordAria") } }}
-                />
-                <Button size="small" variant="outlined" onClick={handleAddKeyword} disabled={saving || !keywordInput.trim()}>
-                  {t("registerDialog.addKeyword")}
-                </Button>
-              </Box>
-              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                {keywords.map((kw) => (
-                  <Chip key={kw} label={kw} size="small" onDelete={() => handleRemoveKeyword(kw)} disabled={saving} />
-                ))}
-              </Box>
             </Box>
           </Box>
-        )}
-      </DialogContent>
-
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={saving} color="inherit">
-          {t("common.cancel")}
-        </Button>
-        <Button
-          onClick={handleRegister}
-          variant="contained"
-          disabled={saving || loadingConfig}
-          startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <NoteAddOutlinedIcon />}
-        >
-          {saving ? t("registerDialog.registering") : t("registerDialog.submit")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+        </Box>
+      )}
+    </DocumentFormDialog>
   );
 }

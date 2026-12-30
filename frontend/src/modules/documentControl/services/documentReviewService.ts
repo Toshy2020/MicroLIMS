@@ -1,4 +1,4 @@
-import { apiClient } from "../../../services/apiClient";
+import { apiClient, ifMatch } from "../../../services/apiClient";
 import type {
   DocumentReviewTaskDto,
   DocumentReviewFindingDto,
@@ -12,11 +12,13 @@ import type {
 export const documentReviewService = {
   submitForReview: async (
     revisionId: number,
-    request: SubmitForReviewRequest
+    request: SubmitForReviewRequest,
+    version?: number
   ): Promise<DocumentReviewTaskDto> => {
     const res = await apiClient.post(
       `/document-control/revisions/${revisionId}/submit-review`,
-      request
+      request,
+      ifMatch(version)
     );
     return res.data.data;
   },

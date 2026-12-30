@@ -550,6 +550,8 @@ public class DocumentMasterService : IDocumentMasterService
                 InUse = inUse is null ? null : new DocumentLibraryRevisionDto(
                     inUse.Id, inUse.RevisionNumber, inUse.RevisionStatus, inUse.EffectiveDate),
                 // Scheduled: the date it takes effect. In work: the date it was started.
+                // The same rule as the ReviewOverdue view, so the row mark and the count cannot disagree.
+                ReviewOverdue = row.RecordStatus == DocumentRecordStatus.Active && inUse?.NextReviewDate < now,
                 InPreparation = coming is null ? null : new DocumentLibraryRevisionDto(
                     coming.Id, coming.RevisionNumber, coming.RevisionStatus,
                     coming.RevisionStatus == DocumentRevisionStatus.FutureEffective ? coming.EffectiveDate : coming.CreatedAt)

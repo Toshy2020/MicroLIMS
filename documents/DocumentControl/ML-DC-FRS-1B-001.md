@@ -153,7 +153,7 @@ The following specifications define the functional behavior, actors, preconditio
 #### FS-1b-053: Independent Maintenance of Periodic Review History (`DC-URS-053`)
 - **Functional Behavior:** Periodic review history records shall be stored in a dedicated relational entity (`PeriodicReviewTask`) and maintained independently from document revision records.
 - **Actors / Roles:** All authorized viewers.
-- **Processing Logic:** Document details displays a dedicated **Periodic Review** tab listing all historical review rounds across all revisions of the Document Master.
+- **Processing Logic:** The document page lists all historical review rounds across all revisions of the Document Master on its **Workflow** tab, under periodic reviews.
 - **Acceptance Criteria:** Review history is preserved across subsequent revisions.
 - **Verification Method:** Integration Test / UI Test.
 

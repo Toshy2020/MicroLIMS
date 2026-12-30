@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AxiosError, AxiosHeaders } from "axios";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
@@ -15,6 +15,7 @@ import { MediaEvaluationService } from "../mediaEvaluation/services/MediaEvaluat
 import type { MediaLot } from "../mediaEvaluation/types/mediaEvaluationTypes";
 import { MediaPreparationService } from "./services/MediaPreparationService";
 import { MediaPage } from "./MediaPage";
+import { MediaLotRecordPage } from "./MediaLotRecordPage";
 
 // Signature dialogs show the server-recorded meaning; answer every code.
 vi.mock("../../../services/signatureMeaningService", () => ({
@@ -49,9 +50,11 @@ vi.mock("../../auditSearch/services/AuditSearchService", () => ({
 vi.mock("../../../components/lab/table/services/tableViewService", () => ({
   tableViewService: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), setDefault: vi.fn() }
 }));
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./services/MediaPreparationService", () => ({
   MediaPreparationService: {
     getAll: vi.fn(),
+    getSummary: vi.fn(),
     getAwaitingApproval: vi.fn(),
     getUsableSolutions: vi.fn(),
     prepare: vi.fn(),
@@ -71,6 +74,7 @@ const MATERIALS = [
 ];
 
 const lot = (over: Partial<MediaLot> & { id: number }): MediaLot => ({
+  version: 1,
   materialId: 301,
   material: MATERIALS[0] as unknown as MediaLot["material"],
   lotNumber: `ML-${over.id}`,
@@ -114,7 +118,11 @@ function renderPage(initialUrl = "/") {
     <PinnedLightTheme>
       <AuthProvider>
         <MemoryRouter initialEntries={[initialUrl]}>
-          <MediaPage />
+          <Routes>
+            <Route path="/" element={<MediaPage />} />
+            <Route path="/laboratory-configuration/media" element={<MediaPage />} />
+            <Route path="/laboratory-configuration/media/:id" element={<MediaLotRecordPage />} />
+          </Routes>
           <LocationProbe />
         </MemoryRouter>
       </AuthProvider>
@@ -125,7 +133,7 @@ function renderPage(initialUrl = "/") {
 const registerRows = () => screen.getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
 const hasLot = (code: string) => registerRows().some((r) => r.includes(code));
 const ready = () => waitFor(() => expect(screen.getByText("ML-2")).toBeTruthy());
-const SEARCH = "Search by lot number, dehydrated material, batch…";
+const SEARCH = "Search lot, material, batch";
 
 async function pickSelect(user: ReturnType<typeof userEvent.setup>, comboName: string, option: string) {
   await user.click(screen.getByRole("combobox", { name: comboName }));
@@ -138,6 +146,7 @@ describe("MediaPage lots register", () => {
     localStorage.clear();
     seedPermissions([PERMISSIONS.MEDIA_PREPARE, PERMISSIONS.MEDIA_RELEASE]);
     vi.mocked(MediaPreparationService.getAll).mockResolvedValue(LOTS);
+    vi.mocked(MediaPreparationService.getSummary).mockResolvedValue(null as never);
     vi.mocked(MediaPreparationService.getAwaitingApproval).mockResolvedValue([{ id: 2 }]);
     vi.mocked(MediaPreparationService.getUsableSolutions).mockResolvedValue([]);
     vi.mocked(MediaPreparationService.decideRelease).mockResolvedValue({});
@@ -157,31 +166,28 @@ describe("MediaPage lots register", () => {
     vi.restoreAllMocks();
   });
 
-  it("loads lots, the approval queue, evaluations and dehydrated materials once, and shows the full-width columns", async () => {
+  it("loads lots, the approval queue and dehydrated materials once, and shows the approved columns", async () => {
     renderPage();
     await ready();
     expect(MediaPreparationService.getAll).toHaveBeenCalledTimes(1);
-    expect(MediaPreparationService.getAll).toHaveBeenCalledWith();
     expect(MediaPreparationService.getAwaitingApproval).toHaveBeenCalledTimes(1);
-    expect(MediaEvaluationService.getAll).toHaveBeenCalledTimes(1);
     expect(masterDataOptions.getMaterials).toHaveBeenCalledWith("DehydratedMedia");
+    // Column order follows tableRegistry.json (the order in the approved picture).
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim())).toEqual([
-      "Prepared On", "Dehydrated Material", "Lot Number", "Expiry Date", "Status", "Actions"
+      "Status", "Lot number", "Dehydrated material", "Prepared", "Expiry", "Actions"
     ]);
     expect(registerRows()).toHaveLength(5);
     const second = registerRows()[1];
     expect(second).toContain("Sabouraud Dextrose Agar Powder");
-    expect(second).toContain("Batch: OX-2602");
+    expect(second).toContain("Batch OX-2602");
     expect(second).toContain("ML-2");
-    expect(second).toContain("ID #2");
-    expect(second).toContain("13/11/26");
-    expect(second).toContain("30/06/27");
-    expect(second).toContain("Awaiting Approval");
-    expect(registerRows()[0]).toContain("Pending Evaluation");
+    expect(second).toContain("13 Nov 2026");
+    expect(second).toContain("30 Jun 2027");
+    expect(second).toContain("Waiting for approval");
+    expect(registerRows()[0]).toContain("Pending evaluation");
     expect(registerRows()[2]).toContain("Released");
-    expect(registerRows()[3]).toContain("Out of Stock");
+    expect(registerRows()[3]).toContain("Out of stock");
     expect(registerRows()[4]).toContain("Rejected");
-    expect(screen.getByText("Media Lots (5)")).toBeTruthy();
   });
 
   it("search narrows by lot number, material name and batch, and Reset Filters restores the list", async () => {
@@ -224,35 +230,32 @@ describe("MediaPage lots register", () => {
     // Types three searches; give it room when the suite runs on a loaded machine.
   }, 15000);
 
-  it("the material and status dropdowns filter, and the status dropdown and the KPI tiles stay in step", async () => {
+  it("the material filter and status tabs stay in step", async () => {
     const user = userEvent.setup();
     renderPage();
     await ready();
 
     await pickSelect(user, "Material", "Sabouraud Dextrose Agar Powder");
     await waitFor(() => expect(registerRows()).toHaveLength(2), { timeout: 5000 });
-    await pickSelect(user, "Status", "Rejected");
+    await user.click(screen.getByRole("button", { name: /^Rejected/ }));
     await waitFor(() => {
       expect(registerRows()).toHaveLength(1);
       expect(hasLot("ML-5")).toBe(true);
     }, { timeout: 5000 });
-    expect(screen.getByRole("button", { name: /^Rejected \(filtered\)/ })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Reset Filters" }));
     await waitFor(() => expect(registerRows()).toHaveLength(5), { timeout: 5000 });
 
-    await user.click(screen.getByRole("button", { name: /^Awaiting Approval/ }));
+    await user.click(screen.getByRole("button", { name: /^Waiting for approval/ }));
     await waitFor(() => {
       expect(registerRows()).toHaveLength(1);
       expect(hasLot("ML-2")).toBe(true);
     }, { timeout: 5000 });
-    expect(screen.getByRole("combobox", { name: "Status" }).textContent).toBe("Awaiting Approval");
-    await user.click(screen.getByRole("button", { name: /^Awaiting Approval \(filtered\)/ }));
+    await user.click(screen.getByRole("button", { name: /^All/ }));
     await waitFor(() => expect(registerRows()).toHaveLength(5), { timeout: 5000 });
-    expect(screen.getByRole("combobox", { name: "Status" }).textContent).toBe("All Statuses");
 
     await user.click(screen.getByRole("button", { name: /^Released/ }));
     await waitFor(() => expect(registerRows()).toHaveLength(1), { timeout: 5000 });
-    await user.click(screen.getByRole("button", { name: /^Total Lots/ }));
+    await user.click(screen.getByRole("button", { name: /^All/ }));
     await waitFor(() => expect(registerRows()).toHaveLength(5), { timeout: 5000 });
   });
 
@@ -266,7 +269,7 @@ describe("MediaPage lots register", () => {
     await user.click(screen.getByRole("button", { name: "Row actions for 2" }));
     await waitFor(() => expect(actionAvailabilityService.get).toHaveBeenCalledWith("media", 2, undefined, expect.any(AbortSignal)));
     const item = await screen.findByRole("menuitem", { name: /Release lot/ });
-    expect(await screen.findByText(sentence)).toBeTruthy();
+    expect(await screen.findAllByText(sentence)).toHaveLength(2); // D12: both Release and Reject show the server reason
     expect(item.getAttribute("aria-disabled")).toBe("true");
     expect(document.getElementById(item.getAttribute("aria-describedby") ?? "")?.textContent).toBe(sentence);
     await user.click(item);
@@ -282,22 +285,25 @@ describe("MediaPage lots register", () => {
     expect(await screen.findByText("No media lots match this filter")).toBeTruthy();
   });
 
-  it("row actions: release and reject only for a lot awaiting approval, record opens a new tab, audit trail", async () => {
+  it("row actions: release and reject only for a lot awaiting approval, printable record opens a new tab, history requires Audit.View", async () => {
+    seedPermissions([PERMISSIONS.MEDIA_PREPARE, PERMISSIONS.MEDIA_RELEASE, PERMISSIONS.AUDIT_VIEW]);
     const user = userEvent.setup();
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     renderPage();
     await ready();
 
     await user.click(screen.getByRole("button", { name: "Row actions for 1" }));
-    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["View lot record (printable)", "Audit trail"]);
-    await user.click(screen.getByRole("menuitem", { name: "View lot record (printable)" }));
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
+      "Open lot record", "View printable lot record", "History"
+    ]);
+    await user.click(screen.getByRole("menuitem", { name: "View printable lot record" }));
     expect(open).toHaveBeenCalledWith("/media/1/report", "_blank", "noopener");
 
     await user.click(screen.getByRole("button", { name: "Row actions for 2" }));
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
-      "Release lot", "Reject lot", "View lot record (printable)", "Audit trail"
+      "Release lot", "Reject lot", "Open lot record", "View printable lot record", "History"
     ]);
-    await user.click(screen.getByRole("menuitem", { name: "Audit trail" }));
+    await user.click(screen.getByRole("menuitem", { name: "History" }));
     await waitFor(() => expect(AuditSearchService.getForEntity).toHaveBeenCalledWith("Media", 2));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -310,12 +316,14 @@ describe("MediaPage lots register", () => {
     expect(dialog.textContent).not.toContain("I am releasing media lot");
     await user.type(within(dialog).getByLabelText(/Password/), "secret-pw");
     await user.click(within(dialog).getByRole("button", { name: "Sign and approve" }));
-    await waitFor(() => expect(MediaPreparationService.decideRelease).toHaveBeenCalledWith(2, "secret-pw", true, undefined));
+    await waitFor(() =>
+      expect(MediaPreparationService.decideRelease).toHaveBeenCalledWith(2, "secret-pw", true, undefined, { headers: { "If-Match": "1" } })
+    );
     expect(await screen.findByText("Media lot ML-2 released for use.")).toBeTruthy();
     await waitFor(() => expect(MediaPreparationService.getAll).toHaveBeenCalledTimes(2));
   });
 
-  it("without the release permission Reject is absent and Release shows the server's role sentence", async () => {
+  it("without the release permission Release and Reject both show the server's role sentence", async () => {
     seedPermissions([PERMISSIONS.MEDIA_PREPARE]);
     const sentence = "Your role does not include this action.";
     vi.mocked(actionAvailabilityService.get).mockResolvedValue([{ action: "media.release", allowed: false, reason: sentence }]);
@@ -323,49 +331,49 @@ describe("MediaPage lots register", () => {
     renderPage();
     await ready();
     await user.click(screen.getByRole("button", { name: "Row actions for 2" }));
-    expect(await screen.findByText(sentence)).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByText(sentence)).toHaveLength(2));
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
-      `Release lot${sentence}`, "View lot record (printable)", "Audit trail"
+      `Release lot${sentence}`, `Reject lot${sentence}`, "Open lot record", "View printable lot record"
     ]);
     expect(screen.getByRole("menuitem", { name: /Release lot/ }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("menuitem", { name: /Reject lot/ }).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("clicking a row opens the split pane: the register narrows to Prepared On, Material / Lot and Status, with no row actions", async () => {
+  it("clicking a lot number navigates to the lot record page", async () => {
     const user = userEvent.setup();
     renderPage();
     await ready();
-    await user.click(screen.getByText("ML-3"));
-    await waitFor(() => expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim())).toEqual([
-      "Prepared On", "Material / Lot", "Status"
-    ]));
-    expect(screen.queryByRole("button", { name: /Row actions for/ })).toBeNull();
-    expect(registerRows()).toHaveLength(5);
-    expect(registerRows()[2]).toContain("Lot: ML-3");
+    await user.click(screen.getByRole("link", { name: "ML-3" }));
+    expect(await screen.findByRole("heading", { level: 1, name: /ML-3/i })).toBeTruthy();
   });
 
-  it("?tab=approved shows the Approved Media list instead", async () => {
+  it("?tab=approved shows the Approved stock tab instead", async () => {
     renderPage("/?tab=approved");
     await waitFor(() => expect(masterDataOptions.getReleasedMedia).toHaveBeenCalledTimes(1));
-    // The page still loads its lots on mount while the other tab is showing.
     expect(MediaPreparationService.getAll).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("tab", { name: "Approved Media" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Approved stock" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("a failed load shows the server message", async () => {
-    vi.mocked(MediaPreparationService.getAll).mockRejectedValue({ response: { data: { message: "Lots unavailable." } } });
+    vi.mocked(MediaPreparationService.getAll).mockRejectedValue(
+      new AxiosError("Request failed", undefined, undefined, undefined, {
+        status: 500,
+        statusText: "500",
+        headers: new AxiosHeaders(),
+        config: { headers: new AxiosHeaders() },
+        data: { message: "Lots unavailable." }
+      })
+    );
     renderPage();
     expect(await screen.findByText("Lots unavailable.")).toBeTruthy();
   });
-  it("?mediaId= opens that lot's workspace once the lots have loaded", async () => {
+  it("?mediaId= redirects to that lot's record page", async () => {
     renderPage("/?mediaId=3");
-    // The workspace header, not the register row (which also shows "ID #3").
-    expect(await screen.findByRole("button", { name: /Close Workspace/ }, { timeout: 5000 })).toBeTruthy();
-    expect(screen.getByText(/Prepared: .* ID #3$/)).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /ML-3/i }, { timeout: 5000 })).toBeTruthy();
   });
 
-  it("?mediaId= for a lot not in the list opens no workspace", async () => {
+  it("?mediaId= for an unknown lot shows AccessNotAvailable", async () => {
     renderPage("/?mediaId=99");
-    await ready();
-    expect(screen.queryByRole("button", { name: /Close Workspace/ })).toBeNull();
+    expect(await screen.findByText(/not available|don't have access|cannot be found/i)).toBeTruthy();
   });
 });

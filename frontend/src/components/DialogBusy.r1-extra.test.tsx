@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
 import { PinnedLightTheme } from "../theme/PinnedLightTheme";
 import { AuthProvider } from "../contexts/AuthContext";
 import { LanguageProvider } from "../i18n/LanguageProvider";
@@ -9,7 +9,7 @@ import { TestWorkflowDialogRouter } from "../modules/testingWorkspace/FloatingDi
 import { TestWorkflowService } from "../modules/testingWorkspace/services/TestWorkflowService";
 import { PathogenSessionDialog } from "../modules/testingWorkspace/pathogenSession/PathogenSessionDialog";
 import { PathogenSessionService } from "../modules/testingWorkspace/services/PathogenSessionService";
-import { MediaEvaluationPage } from "../modules/laboratoryConfiguration/mediaEvaluation/MediaEvaluationPage";
+import { MediaEvaluationRecordPage } from "../modules/laboratoryConfiguration/mediaEvaluation/MediaEvaluationRecordPage";
 import { MediaEvaluationService } from "../modules/laboratoryConfiguration/mediaEvaluation/services/MediaEvaluationService";
 import { CryovialService } from "../modules/laboratoryConfiguration/cryovials/services/CryovialService";
 import { masterDataOptions } from "../services/masterDataOptions";
@@ -223,7 +223,7 @@ describe("G62 R1 testing workspace & media evaluation busy guards", () => {
     });
   });
 
-  it("MediaEvaluationPage blocks Escape while recordIncubation is pending and prevents double-click", async () => {
+  it("MediaEvaluationRecordPage sends recordIncubation once, locks the button and asks before leaving while it runs", async () => {
     const user = userEvent.setup();
     const deferred = createDeferred<unknown>();
     const detail = {
@@ -237,6 +237,8 @@ describe("G62 R1 testing workspace & media evaluation busy guards", () => {
           id: 11,
           organismId: 2,
           organism: { scientificName: "E. coli" },
+          cryovialId: 9,
+          cryovial: { id: 9, code: "CRYO-9" },
           challengeRole: null,
           initialInoculum: "50 CFU",
           outcome: null,
@@ -250,17 +252,34 @@ describe("G62 R1 testing workspace & media evaluation busy guards", () => {
     vi.mocked(masterDataOptions.getEquipment).mockResolvedValue([{ id: 9, name: "INC-9" }] as never);
     vi.mocked(MediaEvaluationService.recordIncubation).mockReturnValue(deferred.promise as never);
 
-    renderWithProviders(<MediaEvaluationPage />);
-    await user.click(await screen.findByText("TSA-05"));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("combobox", { name: /incubator/i }));
+    const router = createMemoryRouter(
+      [
+        { path: "/laboratory-configuration/media-evaluation", element: <p>evaluations register</p> },
+        { path: "/laboratory-configuration/media-evaluation/:id", element: <MediaEvaluationRecordPage /> }
+      ],
+      { initialEntries: ["/laboratory-configuration/media-evaluation/1"] }
+    );
+    render(
+      <PinnedLightTheme>
+        <LanguageProvider>
+          <AuthProvider>
+            <RouterProvider router={router} />
+          </AuthProvider>
+        </LanguageProvider>
+      </PinnedLightTheme>
+    );
+    await user.click(await screen.findByRole("combobox", { name: /incubator/i }));
     await user.click(await screen.findByRole("option", { name: "INC-9" }));
-    await user.dblClick(within(dialog).getByRole("button", { name: /Record Incubation/i }));
+    const recordButton = screen.getByRole("button", { name: /Record Incubation/i }) as HTMLButtonElement;
+    await user.dblClick(recordButton);
 
     expect(MediaEvaluationService.recordIncubation).toHaveBeenCalledTimes(1);
-    expect((within(dialog).getByRole("button", { name: "Close dialog" }) as HTMLButtonElement).disabled).toBe(true);
-    await user.keyboard("{Escape}");
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(recordButton.disabled).toBe(true);
+    await user.click(screen.getByRole("link", { name: /Media evaluations/ }));
+    // The chosen incubator alone would also ask; only a save still running is worded like this.
+    const question = await screen.findByRole("alertdialog");
+    expect(within(question).getByText(/A step is still being saved/)).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/laboratory-configuration/media-evaluation/1");
 
     await act(async () => {
       deferred.reject(new Error("boom"));

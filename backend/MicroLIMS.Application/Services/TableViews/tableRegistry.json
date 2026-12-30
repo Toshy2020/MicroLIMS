@@ -376,13 +376,26 @@
     "title": "Media Lot Register",
     "idColumn": "lotNumber",
     "columns": [
-      { "key": "preparedAt", "label": "Prepared On", "defaultVisible": true },
-      { "key": "material", "label": "Dehydrated Material", "defaultVisible": true },
+      { "key": "status", "label": "Status", "defaultVisible": true },
       { "key": "lotNumber", "label": "Lot Number", "defaultVisible": true },
-      { "key": "expiryDate", "label": "Expiry Date", "defaultVisible": true },
-      { "key": "status", "label": "Status", "defaultVisible": true }
+      { "key": "material", "label": "Dehydrated Material", "defaultVisible": true },
+      { "key": "preparedAt", "label": "Prepared On", "defaultVisible": true },
+      { "key": "expiryDate", "label": "Expiry Date", "defaultVisible": true }
     ],
     "filters": ["search", "materialId", "status"]
+  },
+  {
+    "key": "labConfig.mediaEvaluations",
+    "title": "Media Evaluation Register",
+    "idColumn": "lotNumber",
+    "columns": [
+      { "key": "status", "label": "Status", "defaultVisible": true },
+      { "key": "lotNumber", "label": "Lot Number", "defaultVisible": true },
+      { "key": "media", "label": "Media", "defaultVisible": true },
+      { "key": "evaluationType", "label": "Evaluation Type", "defaultVisible": true },
+      { "key": "outcome", "label": "Outcome", "defaultVisible": true }
+    ],
+    "filters": ["search", "status"]
   },
   {
     "key": "reports.builderPreview",

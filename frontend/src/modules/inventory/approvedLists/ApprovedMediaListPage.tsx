@@ -33,6 +33,9 @@ import { TableToolbar } from "../../../components/lab/table/TableToolbar";
 import { useTableState } from "../../../components/lab/table/useTableState";
 import { formatLabDate, formatLabCalendarDate } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { useHasPermission } from "../../../contexts/AuthContext";
+import { PERMISSIONS } from "../../../routes/routes";
 import { masterDataOptions, mediaClassLabel } from "../../../services/masterDataOptions";
 import { UserService, UserRecord } from "../../users/services/UserService";
 import type { MediaLot } from "../../laboratoryConfiguration/mediaEvaluation/types/mediaEvaluationTypes";
@@ -55,6 +58,8 @@ interface ApprovedMediaFilterState {
 }
 
 const TABLE_KEY = "inventory.approvedMedia";
+// ?tab= belongs to the page that embeds this list.
+const TABLE_OPTIONS = { ignoreParams: ["tab"] };
 
 function textFilter(filters: Record<string, string | string[]>, name: string): string {
   const value = filters[name];
@@ -78,11 +83,14 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
   // Data states
   const [media, setMedia] = useState<ReleasedMediaRow[]>([]);
   const [userMap, setUserMap] = useState<Record<number, string>>({});
+  const [namesFailed, setNamesFailed] = useState(false);
+  // The server gives the user list only to those who manage users; without it the list shows "User #id".
+  const canReadUsers = useHasPermission(PERMISSIONS.USERS_MANAGE);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   // The search, dropdowns and page live in the address and in saved views; the columns in the column chooser.
-  const tableState = useTableState(TABLE_KEY);
+  const tableState = useTableState(TABLE_KEY, undefined, TABLE_OPTIONS);
   const { setFilter, setSearch, applyState } = tableState;
   const stateFilters = tableState.state.filters;
   const stateSearch = tableState.state.search;
@@ -98,10 +106,16 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
     try {
       setLoading(true);
       setError(null);
+      setNamesFailed(false);
       const [releasedMedia, users] = await Promise.all([
         masterDataOptions.getReleasedMedia(),
         // "all": only resolves stored preparer ids to names (historical attribution), never a picker.
-        UserService.getAll("all").catch(() => [] as UserRecord[])
+        canReadUsers
+          ? UserService.getAll("all").catch(() => {
+              setNamesFailed(true);
+              return [] as UserRecord[];
+            })
+          : Promise.resolve([] as UserRecord[])
       ]);
 
       const map: Record<number, string> = {};
@@ -432,6 +446,12 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
           <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>
             {error}
           </Alert>
+        )}
+
+        {namesFailed && (
+          <Box sx={{ mb: 2 }}>
+            <LoadErrorAlert message={t("media.preparerNamesLoadFailed")} onRetry={() => void loadData()} />
+          </Box>
         )}
 
         {/* KPI Row */}

@@ -134,7 +134,7 @@ const address = () => new URLSearchParams(screen.getByLabelText("Address").textC
 const registerRows = () => screen.getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
 const hasLot = (code: string) => registerRows().some((r) => r.includes(code));
 const ready = () => waitFor(() => expect(screen.getByText("ML-2")).toBeTruthy());
-const SEARCH = "Search by lot number, dehydrated material, batch…";
+const SEARCH = "Search lot, material, batch";
 
 const hasHeader = (label: string) =>
   screen.getAllByRole("columnheader").some((h) => h.textContent?.trim() === label);
@@ -190,9 +190,8 @@ describe("MediaPage on the shared table state", () => {
     await waitFor(() => expect(screen.getByText("ML-5")).toBeTruthy());
     expect(registerRows()).toEqual(before);
     expect((screen.getByRole("textbox", { name: SEARCH }) as HTMLInputElement).value).toBe("ox-2602");
-    expect(screen.getByRole("combobox", { name: "Material" }).textContent).toBe("Sabouraud Dextrose Agar Powder");
-    expect(screen.getByRole("combobox", { name: "Status" }).textContent).toBe("Rejected");
-    expect(screen.getByRole("button", { name: /^Rejected \(filtered\)/ })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Material" }).textContent).toContain("Sabouraud Dextrose Agar Powder");
+    expect(screen.getByRole("button", { name: /^Rejected/ }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("Reset Filters clears every filter from the address", async () => {
@@ -228,7 +227,7 @@ describe("MediaPage on the shared table state", () => {
       expect(hasLot("ML-5")).toBe(true);
     }, { timeout: 5000 });
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean)).toEqual([
-      "Prepared On", "Lot Number", "Status", "Actions"
+      "Prepared", "Lot number", "Status", "Actions"
     ]);
   });
 
@@ -238,14 +237,14 @@ describe("MediaPage on the shared table state", () => {
     await ready();
 
     expect(screen.getByRole("button", { name: /Views/ })).toBeTruthy();
-    expect(hasHeader("Dehydrated Material")).toBe(true);
+    expect(hasHeader("Dehydrated material")).toBe(true);
     await user.click(screen.getByRole("button", { name: "Columns" }));
     await user.click(await screen.findByRole("checkbox", { name: "Dehydrated Material" }));
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(hasHeader("Dehydrated Material")).toBe(false));
+    await waitFor(() => expect(hasHeader("Dehydrated material")).toBe(false));
     await user.click(screen.getByRole("button", { name: "Columns" }));
     await user.click(await screen.findByRole("checkbox", { name: "Dehydrated Material" }));
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(hasHeader("Dehydrated Material")).toBe(true));
+    await waitFor(() => expect(hasHeader("Dehydrated material")).toBe(true));
   });
 });

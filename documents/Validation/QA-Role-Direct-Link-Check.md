@@ -42,8 +42,10 @@ How to run each row: paste the address (host and port of the test system, then t
 |---|---|---|---|---|---|
 | 1 | `/receiving` | `Samples.Receive` or `Samples.ReceiveOwnLab` | Redirect to `/dashboard` | | |
 | 2 | `/laboratory-configuration/media` | `Media.Prepare` | Redirect to `/dashboard` | | |
+| 2a | `/laboratory-configuration/media/{id}` | `Media.Prepare` | Redirect to `/dashboard` | | |
 | 3 | `/inventory/approved-media` | `Media.Prepare` (redirects to media page, then guarded) | Ends on `/dashboard` | | |
 | 4 | `/laboratory-configuration/media-evaluation` | `TestWorkflow.Execute` | Redirect to `/dashboard` | | |
+| 4a | `/laboratory-configuration/media-evaluation/{id}` | `TestWorkflow.Execute` | Redirect to `/dashboard` | | |
 | 5 | `/laboratory-configuration/cryovials` | `Cryovials.Manage` | Redirect to `/dashboard` | | |
 | 6 | `/inventory/approved-cryovials` | `Cryovials.Manage` (redirects, then guarded) | Ends on `/dashboard` | | |
 | 7 | `/laboratory-configuration/biological-waste` | `Cryovials.Manage` | Redirect to `/dashboard` | | |

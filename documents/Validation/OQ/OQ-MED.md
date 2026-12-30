@@ -20,9 +20,9 @@ Hold the sterility, GPT and expiry release criteria (CONF-120 and CONF-013), inc
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | Open Media Lots on Media Preparation & Evaluation. Compare lot, evaluation and release listing scope for each user and challenge unauthorized preparation or storage edits with the validation client. | Listings remain scoped and unauthorized operations create no record changes. | | | |
-| 2 | Use Prepare New Media Lot to open Prepare Media Lot. Submit valid electronic data and separately challenge wrong-type, out-of-section, expired, held and rejected additives, including a lot missing its required CoA. | Invalid attempts leave stock and preparation unchanged. | | | |
-| 3 | Reopen the valid lot and compare the lot number, processing fields, user and time, source lot and additive quantities with the fixture and stock records. | The saved lot has a unique number and matches the attributable preparation data. Inventory changes reconcile to the recorded usage. | | | |
+| 1 | Open Media lots (`/laboratory-configuration/media`). Compare lot, evaluation and release listing scope for each user and challenge unauthorized preparation or storage edits with the validation client. | Listings remain scoped and unauthorized operations create no record changes. | | | |
+| 2 | Use Prepare media lot to open Prepare New Media Lot. Submit valid electronic data and separately challenge wrong-type, out-of-section, expired, held and rejected additives, including a lot missing its required CoA. | Invalid attempts leave stock and preparation unchanged. | | | |
+| 3 | Reopen the valid lot record page (`/laboratory-configuration/media/{id}`) and compare the lot number, processing fields, user and time, source lot and additive quantities with the fixture and stock records. | The saved lot has a unique number and matches the attributable preparation data. Inventory changes reconcile to the recorded usage. | | | |
 
 **Actual result:**
 
@@ -48,7 +48,7 @@ Record any failed step on the deviation form and retain the original result.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | Open Media Evaluation for a newly prepared fixture. Compare the assigned challenge and incubation fields with the authorized configuration. Challenge selection with wrong-section, wrong-organism, expired, unapproved or withdrawn source records. | The assigned configuration matches the fixture and ineligible sources are refused. | | | |
+| 1 | Open the evaluation record page (`/laboratory-configuration/media-evaluation/{id}`) for a newly prepared fixture. Compare the assigned challenge and incubation fields with the authorized configuration. Challenge selection with wrong-section, wrong-organism, expired, unapproved or withdrawn source records. | The assigned configuration matches the fixture and ineligible sources are refused. | | | |
 | 2 | Open an electronic incubation fixture before its minimum time and attempt to save an outcome. Repeat on a fixture whose minimum time has elapsed, using the precomputed conforming and nonconforming data. | Early results are refused. The server records the configured decisions and the aggregate conforms only when all challenges conform. | | | |
 | 3 | Compare incomplete, conforming and failed fixtures in Media Evaluation and Approved Media List. Challenge approval of incomplete or failed fixtures. | Incomplete and failed fixtures cannot be approved. The failed fixture is quarantined and unavailable for use. | | | |
 
@@ -76,8 +76,8 @@ Record any failed step on the deviation form and retain the original result.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | Open the lot release actions from Media Lots on Media Preparation & Evaluation. Challenge the preparer, evaluator and wrong password, then sign the valid approval. Sign a rejection on a separate fixture. | Only the independent authorized signer can record a decision. The archived record and status reflect the signer and decision. | | | |
-| 2 | In Media Lots mark the eligible released lot out of stock. Check its saved status and try to select it for use. | The lot shows Out of Stock and is no longer available for use. | | | |
+| 1 | Open the lot record page (`/laboratory-configuration/media/{id}`) release actions (Release lot / Reject lot). Challenge the preparer, evaluator and wrong password, then sign the valid approval. Sign a rejection on a separate fixture with a required comment. | Only the independent authorized signer can record a decision. Both Release and Reject respect the server availability gate and `If-Match` version check. The archived record and status reflect the signer and decision. | | | |
+| 2 | On the eligible released lot record page mark the lot out of stock. Check its saved status and try to select it for use. | The lot shows Out of stock and is no longer available for use. | | | |
 
 **Actual result:**
 

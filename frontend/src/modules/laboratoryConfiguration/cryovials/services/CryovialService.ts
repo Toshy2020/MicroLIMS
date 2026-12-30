@@ -2,7 +2,7 @@ import { apiClient } from "../../../../services/apiClient";
 import type { CryovialItem, PrepareCryovialPayload } from "../types/cryovialTypes";
 
 export const CryovialService = {
-  getAll: () => apiClient.get("/cryovials").then((r) => r.data.data),
+  getAll: (signal?: AbortSignal) => apiClient.get("/cryovials", { signal }).then((r) => r.data.data),
   prepare: (payload: PrepareCryovialPayload): Promise<CryovialItem> =>
     apiClient.post("/cryovials/prepare", payload).then((r) => r.data.data),
   approve: (id: number, approved: boolean, password: string, comment?: string) =>

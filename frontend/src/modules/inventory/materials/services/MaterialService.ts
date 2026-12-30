@@ -28,8 +28,8 @@ export interface SaveMaterialPayload {
 
 export const MaterialService = {
   // ---- Materials Stock ----
-  getAll: (materialType?: string) =>
-    apiClient.get("/inventory/materials", { params: materialType ? { type: materialType } : {} }).then((r) => r.data.data),
+  getAll: (materialType?: string, signal?: AbortSignal) =>
+    apiClient.get("/inventory/materials", { params: materialType ? { type: materialType } : {}, signal }).then((r) => r.data.data),
   getById: (id: number, signal?: AbortSignal) =>
     apiClient.get(`/inventory/materials/${id}`, { signal }).then((r) => r.data.data as MaterialItem),
   getTypeOptions: (sectionId?: number) =>

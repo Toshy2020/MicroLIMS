@@ -55,8 +55,10 @@ const OrganismsPage = lazy(() => import("../modules/laboratoryConfiguration/mast
 const MasterDataWorkbookPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataWorkbook/MasterDataWorkbookPage").then((m) => ({ default: m.MasterDataWorkbookPage })));
 const SpecificationsPage = lazy(() => import("../modules/laboratoryConfiguration/specifications/SpecificationsPage").then((m) => ({ default: m.SpecificationsPage })));
 const MediaPage = lazy(() => import("../modules/laboratoryConfiguration/media/MediaPage").then((m) => ({ default: m.MediaPage })));
+const MediaLotRecordPage = lazy(() => import("../modules/laboratoryConfiguration/media/MediaLotRecordPage").then((m) => ({ default: m.MediaLotRecordPage })));
 const MasterTestingMaterialsPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/MasterTestingMaterialsPage").then((m) => ({ default: m.MasterTestingMaterialsPage })));
 const MediaEvaluationPage = lazy(() => import("../modules/laboratoryConfiguration/mediaEvaluation/MediaEvaluationPage").then((m) => ({ default: m.MediaEvaluationPage })));
+const MediaEvaluationRecordPage = lazy(() => import("../modules/laboratoryConfiguration/mediaEvaluation/MediaEvaluationRecordPage").then((m) => ({ default: m.MediaEvaluationRecordPage })));
 const WaterConfigPage = lazy(() => import("../modules/laboratoryConfiguration/water/WaterConfigPage").then((m) => ({ default: m.WaterConfigPage })));
 const EMConfigPage = lazy(() => import("../modules/laboratoryConfiguration/environmentalMonitoring/EMConfigPage").then((m) => ({ default: m.EMConfigPage })));
 const AfterCleaningConfigPage = lazy(() => import("../modules/laboratoryConfiguration/afterCleaning/AfterCleaningConfigPage").then((m) => ({ default: m.AfterCleaningConfigPage })));
@@ -320,9 +322,11 @@ export function AppRoutes() {
                 on its own. */}
             <Route element={<PermissionRoute code={PERMISSIONS.MEDIA_PREPARE} />}>
               <Route path="/laboratory-configuration/media" element={<MediaPage />} />
+              <Route path="/laboratory-configuration/media/:id" element={<MediaLotRecordPage />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.TEST_WORKFLOW_EXECUTE} />}>
               <Route path="/laboratory-configuration/media-evaluation" element={<MediaEvaluationPage />} />
+              <Route path="/laboratory-configuration/media-evaluation/:id" element={<MediaEvaluationRecordPage />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.CRYOVIALS_MANAGE} />}>
               <Route path="/laboratory-configuration/cryovials" element={<CryovialsPage />} />

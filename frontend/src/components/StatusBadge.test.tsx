@@ -286,8 +286,8 @@ const EXPECTED_STATUS_ENTRIES: Record<string, [StatusTone, StatusShape]> = {
   "AdverseTrend": ["detected", "alarm"],
   "QuarantineFailed": ["pending", "failed"],
   "Destroyed": ["pending", "ended"],
-  "Conform": ["pending", "done"],
-  "NonConform": ["pending", "failed"],
+  "Conform": ["notDetected", "done"],
+  "NonConform": ["detected", "failed"],
   "Assayed": ["pending", "info"],
   "Declined": ["pending", "ended"],
   "Fails": ["pending", "failed"],
@@ -462,7 +462,7 @@ describe("StatusBadge over all STATUS_TONE keys and STATUS_SHAPE exceptions", ()
     }
   });
 
-  it("renders Detected as alarm (not cross), NotDetected as tick, DueTomorrow without tick, NonConform as grey cross", () => {
+  it("renders Detected as alarm (not cross), NotDetected as tick, DueTomorrow without tick, NonConform as red cross", () => {
     const { container } = renderLight(
       <div>
         <div data-case="Detected"><StatusBadge status="Detected" /></div>
@@ -490,11 +490,11 @@ describe("StatusBadge over all STATUS_TONE keys and STATUS_SHAPE exceptions", ()
     expect(dueTomorrow.querySelector('[data-testid="CheckCircleOutlinedIcon"]')).toBeNull();
 
     const nonConform = container.querySelector('[data-case="NonConform"] [data-status-tone]') as HTMLElement;
-    expect(nonConform.getAttribute("data-status-tone")).toBe("pending");
+    expect(nonConform.getAttribute("data-status-tone")).toBe("detected");
     expect(nonConform.querySelector("svg")?.getAttribute("data-status-shape")).toBe("failed");
 
     const conform = container.querySelector('[data-case="Conform"] [data-status-tone]') as HTMLElement;
-    expect(conform.getAttribute("data-status-tone")).toBe("pending");
+    expect(conform.getAttribute("data-status-tone")).toBe("notDetected");
     expect(conform.querySelector("svg")?.getAttribute("data-status-shape")).toBe("done");
 
     const destroyed = container.querySelector('[data-case="Destroyed"] [data-status-tone]') as HTMLElement;

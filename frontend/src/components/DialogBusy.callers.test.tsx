@@ -377,7 +377,32 @@ describe("G62 regulated FloatingDialog callers block Escape during pending write
     renderWithProviders(
       <MarkOutOfStockDialog
         open
-        lot={{ id: 9, lotNumber: "TSB-09", mediaType: { class: "Broth" } }}
+        lot={{
+          id: 9,
+          version: 1,
+          materialId: 1,
+          material: null,
+          lotNumber: "TSB-09",
+          manufacturerLot: "M1",
+          manufacturerName: "Vendor",
+          totalWeight: 10,
+          totalVolume: "500 mL",
+          autoclaveEquipmentId: null,
+          autoclaveProgram: "P01",
+          loadType: "Media",
+          temperature: 121,
+          cycleTime: 15,
+          cycleNumber: 1,
+          ph: 7.2,
+          expiryDate: "2027-06-30",
+          preparedAt: "2026-12-01T08:00:00Z",
+          preparedByUserId: 1,
+          status: "Active",
+          approvalStatus: "Approved",
+          approvedByUserId: 2,
+          approvedAt: "2026-12-02T08:00:00Z",
+          isReleasedForUse: true
+        }}
         onClose={onClose}
         onSuccess={vi.fn()}
       />

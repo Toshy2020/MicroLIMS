@@ -16,7 +16,10 @@ import {
   storageLocationPayload
 } from "../../../../components/StorageLocationPicker";
 import { tableHeadSx } from "../../../../theme";
-import { MediaPreparationService } from "../services/MediaPreparationService";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
+import { getErrorMessage } from "../../../../utils/errorMessage";
+import type { MediaLot } from "../../mediaEvaluation/types/mediaEvaluationTypes";
+import { MediaPreparationService, type MediaStorageEntry } from "../services/MediaPreparationService";
 
 function getForms(t: TFunction<"labConfig">) {
   return [
@@ -28,30 +31,20 @@ function getForms(t: TFunction<"labConfig">) {
 }
 const formLabel = (t: TFunction<"labConfig">, v: string) => getForms(t).find((f) => f.value === v)?.label ?? v;
 
-interface Entry {
-  id: number;
-  form: string;
-  quantity: number;
-  equipmentCode?: string | null;
-  equipmentName?: string | null;
-  equipmentLocation?: string | null;
-  locationText?: string | null;
-}
-
 // equipmentName arrives as "Type - Manufacturer" (sometimes with stray spaces).
-const placeOf = (e: Entry) =>
+const placeOf = (e: MediaStorageEntry) =>
   e.equipmentCode
     ? [(e.equipmentName ?? "").replace(/\s+-\s+/g, " ").replace(/\s+/g, " ").trim(), e.equipmentCode, e.equipmentLocation].filter(Boolean).join(" · ")
     : e.locationText ?? "—";
 
 // Where a released lot physically is. One lot can be held in several forms
 // and places at once (plates in a refrigerator, bottles in the media store).
-export function MediaStoragePanel({ lot }: { lot: any }) {
+export function MediaStoragePanel({ lot }: { lot: MediaLot }) {
   const { t } = useTranslation("labConfig");
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const [entries, setEntries] = useState<MediaStorageEntry[]>([]);
   const [loadError, setLoadError] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [moving, setMoving] = useState<Entry | null>(null);
+  const [moving, setMoving] = useState<MediaStorageEntry | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -142,7 +135,7 @@ export function MediaStoragePanel({ lot }: { lot: any }) {
 }
 
 // Add a new entry, or (with `entry`) move some/all of an existing one.
-function StorageDialog({ lot, entry, onClose, onDone }: { lot: any; entry?: Entry; onClose: () => void; onDone: () => void }) {
+function StorageDialog({ lot, entry, onClose, onDone }: { lot: MediaLot; entry?: MediaStorageEntry; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation("labConfig");
   const forms = getForms(t);
   const [form, setForm] = useState(entry?.form ?? "Plates");
@@ -155,6 +148,12 @@ function StorageDialog({ lot, entry, onClose, onDone }: { lot: any; entry?: Entr
   const qty = Number(quantity);
   const qtyOk = Number.isInteger(qty) && qty > 0 && (!entry || qty <= entry.quantity);
   const valid = qtyOk && isStorageLocationValid(location) && (!entry || reason.trim().length >= 5);
+  const dirty =
+    (entry ? quantity !== String(entry.quantity) : quantity !== "") ||
+    location.equipmentId !== "" ||
+    location.locationText.trim() !== "" ||
+    reason.trim() !== "";
+  const guard = useDiscardGuard(dirty, onClose);
 
   const save = async () => {
     setSubmitting(true);
@@ -164,23 +163,24 @@ function StorageDialog({ lot, entry, onClose, onDone }: { lot: any; entry?: Entr
       if (entry) await MediaPreparationService.moveStorage(lot.id, entry.id, { quantity: qty, ...where, reason: reason.trim() });
       else await MediaPreparationService.addStorage(lot.id, { form, quantity: qty, ...where });
       onDone();
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? t("media.storagePanel.saveError"));
+    } catch (e: unknown) {
+      setError(getErrorMessage(e, t("media.storagePanel.saveError")));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
+    <>
     <FloatingDialog
       open
       busy={submitting}
       maxWidth="sm"
-      onClose={() => { if (!submitting) onClose(); }}
+      onClose={() => { if (!submitting) guard.requestClose(); }}
       title={entry ? t("media.storagePanel.moveTitle") : t("media.storagePanel.addTitle")}
       actions={
         <>
-          <Button onClick={onClose} disabled={submitting}>
+          <Button onClick={() => guard.requestClose()} disabled={submitting}>
             {t("media.storagePanel.cancel")}
           </Button>
           <Button variant="contained" onClick={save} disabled={!valid || submitting}>
@@ -248,5 +248,7 @@ function StorageDialog({ lot, entry, onClose, onDone }: { lot: any; entry?: Entr
         )}
       </Stack>
     </FloatingDialog>
+    {guard.confirmation}
+    </>
   );
 }

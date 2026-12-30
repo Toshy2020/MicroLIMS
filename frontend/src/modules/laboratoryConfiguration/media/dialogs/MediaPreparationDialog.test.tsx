@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, type AxiosResponse } from "axios";
 import { MemoryRouter } from "react-router-dom";
@@ -183,7 +183,7 @@ describe("MediaPreparationDialog", () => {
 
     expect(await screen.findByText(LAST_CHOICE_CAPTION)).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Autoclave" }).textContent).toContain("AC-01");
-    await waitFor(() => expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledWith(41, true));
+    await waitFor(() => expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledWith(41, true, expect.any(AbortSignal)));
     expect(entryDefaultsService.get).toHaveBeenCalledWith({ context: "mediaPreparation" }, expect.anything());
   });
 
@@ -221,7 +221,7 @@ describe("MediaPreparationDialog", () => {
     renderDialog();
     await screen.findByLabelText("Scan dehydrated media stock lot");
     await waitFor(() => {
-      expect(MaterialService.getAll).toHaveBeenCalledWith("DehydratedMedia");
+      expect(MaterialService.getAll).toHaveBeenCalledWith("DehydratedMedia", expect.any(AbortSignal));
     });
 
     await user.type(screen.getByLabelText("Scan dehydrated media stock lot"), "MAT:MAT-DM-001{Enter}");
@@ -244,7 +244,7 @@ describe("MediaPreparationDialog", () => {
     renderDialog();
     await screen.findByLabelText("Scan dehydrated media stock lot");
     await waitFor(() => {
-      expect(MaterialService.getAll).toHaveBeenCalledWith("DehydratedMedia");
+      expect(MaterialService.getAll).toHaveBeenCalledWith("DehydratedMedia", expect.any(AbortSignal));
     });
 
     await user.type(screen.getByLabelText("Scan dehydrated media stock lot"), "MAT:MAT-DM-999{Enter}");
@@ -271,14 +271,14 @@ describe("MediaPreparationDialog", () => {
     renderDialog();
     await screen.findByLabelText("Scan autoclave");
     await waitFor(() => {
-      expect(masterDataOptions.getEquipment).toHaveBeenCalledWith("Autoclave");
+      expect(masterDataOptions.getEquipment).toHaveBeenCalledWith("Autoclave", expect.any(AbortSignal));
     });
 
     await user.type(screen.getByLabelText("Scan autoclave"), "EQ:AC-01{Enter}");
 
     await waitFor(() => {
       expect(screen.getByRole("combobox", { name: "Autoclave" }).textContent).toContain("AC-01");
-      expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledWith(41, true);
+      expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledWith(41, true, expect.any(AbortSignal));
     });
     expect(screen.getByRole("status").textContent).toContain("Selected AC-01");
   });
@@ -298,7 +298,7 @@ describe("MediaPreparationDialog", () => {
     renderDialog();
     await screen.findByLabelText("Scan autoclave");
     await waitFor(() => {
-      expect(masterDataOptions.getEquipment).toHaveBeenCalledWith("Autoclave");
+      expect(masterDataOptions.getEquipment).toHaveBeenCalledWith("Autoclave", expect.any(AbortSignal));
     });
 
     await user.type(screen.getByLabelText("Scan autoclave"), "EQ:AC-99{Enter}");
@@ -327,7 +327,7 @@ describe("MediaPreparationDialog", () => {
     await user.click(await screen.findByRole("option", { name: /AC-01: Autoclave Alpha/ }));
 
     await waitFor(() => {
-      expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledWith(41, true);
+      expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledWith(41, true, expect.any(AbortSignal));
     });
     await user.click(screen.getByRole("combobox", { name: "Autoclave program" }));
     await user.click(await screen.findByRole("option", { name: /P1: Liquid Standard/ }));
@@ -360,7 +360,7 @@ describe("MediaPreparationDialog", () => {
     await user.click(await screen.findByRole("option", { name: /AC-01: Autoclave Alpha/ }));
 
     await waitFor(() => {
-      expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledWith(41, true);
+      expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledWith(41, true, expect.any(AbortSignal));
     });
     await user.click(screen.getByRole("combobox", { name: "Autoclave program" }));
     await user.click(await screen.findByRole("option", { name: /P1: Liquid Standard/ }));
@@ -395,7 +395,7 @@ describe("MediaPreparationDialog", () => {
     await user.click(await screen.findByRole("option", { name: /AC-01: Autoclave Alpha/ }));
 
     await waitFor(() => {
-      expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledWith(41, true);
+      expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledWith(41, true, expect.any(AbortSignal));
     });
     await user.click(screen.getByRole("combobox", { name: "Autoclave program" }));
     await user.click(await screen.findByRole("option", { name: /P1: Liquid Standard/ }));
@@ -540,7 +540,7 @@ describe("MediaPreparationDialog", () => {
     await user.type(screen.getByLabelText(/^Total Volume/i), "1000 mL");
     await user.click(screen.getByRole("combobox", { name: "Autoclave" }));
     await user.click(await screen.findByRole("option", { name: /AC-01: Autoclave Alpha/ }));
-    await waitFor(() => expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledWith(41, true));
+    await waitFor(() => expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledWith(41, true, expect.any(AbortSignal)));
     await user.click(screen.getByRole("combobox", { name: "Autoclave program" }));
     await user.click(await screen.findByRole("option", { name: /P1: Liquid Standard/ }));
     await user.type(screen.getByLabelText(/^Cycle Number/i), "1");
@@ -588,5 +588,100 @@ describe("MediaPreparationDialog", () => {
     } finally {
       await i18n.changeLanguage("en");
     }
+  });
+
+  async function fillLot(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole("combobox", { name: "Dehydrated Media Stock (Inventory)" }));
+    await user.click(await screen.findByRole("option", { name: /Tryptic Soy Agar Powder/ }));
+    await user.type(screen.getByLabelText(/^Total Weight/i), "40");
+    await user.type(screen.getByLabelText(/^Total Volume/i), "1000 mL");
+    await user.click(screen.getByRole("combobox", { name: "Autoclave" }));
+    await user.click(await screen.findByRole("option", { name: /AC-01: Autoclave Alpha/ }));
+    await user.click(screen.getByRole("combobox", { name: "Autoclave program" }));
+    await user.click(await screen.findByRole("option", { name: /P1: Liquid Standard/ }));
+    await user.type(screen.getByLabelText(/^Cycle Number/i), "3");
+    await user.type(screen.getByLabelText(/^pH/i), "7.3");
+    changeDateField(/Expiry Date/i, "2027-06-30");
+  }
+
+  it("really sends the additive that was added", async () => {
+    const user = userEvent.setup();
+    const neutralizer = { ...dehydratedMediaItems[0], id: 610, materialType: "Chemical" as const, materialName: "Lecithin", batchNumber: "LC-1", unit: "Milliliter" as const };
+    vi.mocked(MaterialService.getAll).mockImplementation(async (type?: string) =>
+      type === "DehydratedMedia" ? dehydratedMediaItems : [neutralizer]
+    );
+    vi.mocked(EquipmentConfigurationService.getAutoclavePrograms).mockResolvedValue([sampleProgram]);
+    vi.mocked(MediaPreparationService.prepare).mockResolvedValue({ id: 900 } as never);
+    renderDialog();
+    await fillLot(user);
+
+    await user.click(screen.getByRole("button", { name: "Add additive" }));
+    await user.click(screen.getByRole("combobox", { name: "Additive 1 stock lot" }));
+    await user.click(await screen.findByRole("option", { name: /Lecithin/ }));
+    await user.type(screen.getByRole("spinbutton", { name: "Additive 1 quantity" }), "25");
+    await user.click(screen.getByRole("button", { name: "Save Prepared Lot" }));
+
+    await waitFor(() => expect(MediaPreparationService.prepare).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(MediaPreparationService.prepare).mock.calls[0][0].additives).toEqual([
+      { kind: "StockLot", materialId: 610, solutionPreparationId: null, quantity: 25, unit: expect.any(String) }
+    ]);
+  });
+
+  it("never shows the programs of the autoclave that was left (B4)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(masterDataOptions.getEquipment).mockResolvedValue([
+      autoclaveOptions[0],
+      { ...autoclaveOptions[0], id: 42, name: "Autoclave Beta", code: "AC-02" }
+    ]);
+    let answerFirst: (value: (typeof sampleProgram)[]) => void = () => undefined;
+    let firstSignal: AbortSignal | undefined;
+    vi.mocked(EquipmentConfigurationService.getAutoclavePrograms).mockImplementation((id, _active, signal) => {
+      if (id === 41) {
+        firstSignal = signal;
+        return new Promise((resolve) => (answerFirst = resolve));
+      }
+      return Promise.resolve([{ ...sampleProgram, id: 56, equipmentId: 42, programCode: "Q2", programName: "Beta cycle" }]);
+    });
+    renderDialog();
+    await user.click(await screen.findByRole("combobox", { name: "Autoclave" }));
+    await user.click(await screen.findByRole("option", { name: /AC-01/ }));
+    await user.click(screen.getByRole("combobox", { name: "Autoclave" }));
+    await user.click(await screen.findByRole("option", { name: /AC-02/ }));
+    expect(firstSignal?.aborted).toBe(true);
+    await act(async () => answerFirst([sampleProgram]));
+
+    await user.click(screen.getByRole("combobox", { name: "Autoclave program" }));
+    expect(await screen.findByRole("option", { name: /Q2: Beta cycle/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /P1: Liquid Standard/ })).toBeNull();
+  });
+
+  it("closes without a question when only the server's offered autoclave is filled in (B13)", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    vi.mocked(entryDefaultsService.get).mockResolvedValue({
+      defaults: [{ field: "autoclaveEquipmentId", id: 41, text: null, label: "AC-01", lastUsedAtUtc: "2026-11-13T08:00:00Z" }]
+    });
+    renderDialog(false, onClose);
+    await screen.findByText(LAST_CHOICE_CAPTION);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("says in a full sentence that the programs could not be loaded, and asks again on Retry (B14)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(EquipmentConfigurationService.getAutoclavePrograms).mockRejectedValue(new Error("down"));
+    renderDialog();
+    await user.click(await screen.findByRole("combobox", { name: "Autoclave" }));
+    await user.click(await screen.findByRole("option", { name: /AC-01/ }));
+    expect(await screen.findByText("Could not load the autoclave programs.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Retry loading programs" }));
+    await waitFor(() => expect(EquipmentConfigurationService.getAutoclavePrograms).toHaveBeenCalledTimes(2));
+  });
+
+  it("names the list that failed in the interface language's own words (B19)", async () => {
+    vi.mocked(masterDataOptions.getEquipment).mockRejectedValue(new Error("down"));
+    renderDialog();
+    expect(await screen.findByText(/autoclaves/)).toBeTruthy();
   });
 });

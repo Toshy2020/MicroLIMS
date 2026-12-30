@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
+import { PERMISSIONS } from "../../../routes/routes";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { masterDataOptions } from "../../../services/masterDataOptions";
 import { tableViewService } from "../../../components/lab/table/services/tableViewService";
@@ -107,6 +108,9 @@ describe("ApprovedMediaListPage register", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    // The server gives the user names only with Users.Manage.
+    localStorage.setItem("microlims_token", "t");
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.USERS_MANAGE]));
     vi.mocked(masterDataOptions.getReleasedMedia).mockResolvedValue(ROWS);
     vi.mocked(UserService.getAll).mockResolvedValue([
       { id: 5, fullName: "Alice Analyst" },

@@ -259,10 +259,10 @@ export const masterDataOptions = {
     apiClient.put(`/masterdata/production-stages/${id}`, payload, ifMatch(version)).then((r) => r.data.data),
   deleteProductionStage: (id: number) => apiClient.delete(`/masterdata/production-stages/${id}`),
   getNeutralizers: () => apiClient.get("/masterdata/neutralizers").then((r) => r.data.data),
-  getEquipment: (type?: string) =>
-    apiClient.get("/masterdata/equipment", { params: type ? { type } : {} }).then((r) => r.data.data),
-  getReleasedMedia: (materialId?: number, opts?: { includeExpired?: boolean; excludeId?: number }) =>
-    apiClient.get("/media/released", { params: { ...(materialId ? { materialId } : {}), ...opts } }).then((r) => r.data.data),
+  getEquipment: (type?: string, signal?: AbortSignal) =>
+    apiClient.get("/masterdata/equipment", { params: type ? { type } : {}, signal }).then((r) => r.data.data),
+  getReleasedMedia: (materialId?: number, opts?: { includeExpired?: boolean; excludeId?: number }, signal?: AbortSignal) =>
+    apiClient.get("/media/released", { params: { ...(materialId ? { materialId } : {}), ...opts }, signal }).then((r) => r.data.data),
   getMediaProducts: () =>
     apiClient.get("/masterdata/media-products").then((r) => r.data.data),
   createMediaProduct: (name: string, code: string) =>

@@ -4,9 +4,56 @@ import { i18n } from "../../../../i18n";
 import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
 import { MarkOutOfStockDialog } from "./MarkOutOfStockDialog";
 
+import type { MediaLot } from "../../mediaEvaluation/types/mediaEvaluationTypes";
+
 afterEach(cleanup);
 
-const lot = { id: 1, lotNumber: "TSA-001", mediaClass: "Prepared", materialName: "Tryptic Soy Agar" };
+const lot: MediaLot = {
+  id: 1,
+  version: 1,
+  materialId: 10,
+  material: {
+    id: 10,
+    sectionId: 1,
+    materialType: "DehydratedMedia",
+    customType: null,
+    materialName: "Tryptic Soy Agar",
+    manufacturerName: "Oxoid",
+    batchNumber: "OX-1",
+    receivingDate: "2026-01-01",
+    expiryDate: "2028-01-01",
+    code: "TSA",
+    location: "",
+    mediaProductId: 1,
+    organismId: null,
+    atccNumber: null,
+    quantityReceived: 500,
+    quantityRemaining: 400,
+    unit: "Gram",
+    minimumStockLevel: 50,
+    status: "InStock"
+  },
+  lotNumber: "TSA-001",
+  manufacturerLot: "OX-1",
+  manufacturerName: "Oxoid",
+  totalWeight: 40,
+  totalVolume: "1000 mL",
+  autoclaveEquipmentId: 1,
+  autoclaveProgram: "P01",
+  loadType: "Media",
+  temperature: 121,
+  cycleTime: 15,
+  cycleNumber: 1,
+  ph: 7.3,
+  expiryDate: "2027-06-30",
+  preparedAt: "2026-12-01T08:00:00Z",
+  preparedByUserId: 1,
+  status: "Active",
+  approvalStatus: "Approved",
+  approvedByUserId: 2,
+  approvedAt: "2026-12-02T08:00:00Z",
+  isReleasedForUse: true
+};
 
 describe("MarkOutOfStockDialog language", () => {
   it("shows the English title by default", () => {

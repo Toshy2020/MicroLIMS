@@ -259,13 +259,15 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   Action: "action",
   AdverseTrend: "detected",
 
+  // Outcome of a media evaluation or challenge.
+  Conform: "notDetected",
+  NonConform: "detected",
+
   // Real backend enum values that reach StatusBadge without a prior entry.
   // Mapped to "pending" to preserve their previous rendered colour until a
   // deliberate tone is assigned.
   QuarantineFailed: "pending",
   Destroyed: "pending",
-  Conform: "pending",
-  NonConform: "pending",
   Assayed: "pending",
   Declined: "pending",
   Fails: "pending",
@@ -387,13 +389,13 @@ export const STATUS_SHAPE: Record<string, StatusShape> = {
   Skipped: "ended",
   Revoked: "ended",
 
-  // failed (cross circle; grey tone stays)
+  // failed (cross circle)
   QuarantineFailed: "failed",
   NonConform: "failed",
   Fails: "failed",
   Error: "failed",
 
-  // done (tick circle; grey tone stays)
+  // done (tick circle)
   Conform: "done"
 };
 

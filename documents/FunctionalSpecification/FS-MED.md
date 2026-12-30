@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-MED |
 | Title | Media preparation, evaluation and release functional specification |
-| Version | 0.3 |
+| Version | 0.4 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -18,6 +18,7 @@
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-12-15 | AI coding agent, draft from code | Reconciled with the code: FS-MED-002. |
 | 0.3 | 2026-12-29 | AI coding agent, draft from code | Required comment on media lot rejection (`Media.RejectCommentRequired`; 500-char limit `Media.DecisionCommentTooLong` for both decisions), `IVersionedEntity` (`Version` mapped to `xmin`) and `RecordVersion.EnsureCurrent` on media release/reject and media evaluation challenge steps, server-derived `isReadyToRead` (shared `MediaEvaluationEngine.IsReadyToRead`), and `earliestReadingAt`: FS-MED-005, FS-MED-006, FS-MED-007, FS-MED-009. |
+| 0.4 | 2026-12-29 | AI coding agent, draft from code | UI redesign notes: Media lots register (`/laboratory-configuration/media`) with dedicated record page (`/laboratory-configuration/media/:id`, Overview / Evaluation / History / Storage) and Media evaluations register (`/laboratory-configuration/media-evaluation`) with dedicated record page (`/laboratory-configuration/media-evaluation/:id`, Evaluation / History); browser calculates no recovery preview and compares no clock dates; `If-Match` sent on release/reject and challenge steps with 409 reload; both Release and Reject gated by `media.release` availability; History requires `Audit.View`. `MediaResponse.isExpired` is derived by the server clock (expired status, or `BatchSelectMediaRules.IsMediaExpiredAt`) and is what the lot screens show; it does not block release (CONF-120 open). The evaluation record page reloads by itself: at the earliest reading time, on return to the window (at most one request at a time, not within 5 seconds of the last), and, while the server still answers not ready after that time, again after 5 seconds doubling to 60 seconds until ready or the page is left. It never decides readiness itself, and typed values are kept; a failed reload keeps the loaded data and offers Retry. After a 409 on a signature nothing is signed; signing is offered again only if the lot was read again, still waits for a decision and the server still allows it. |
 
 ## Scope and reading notes
 

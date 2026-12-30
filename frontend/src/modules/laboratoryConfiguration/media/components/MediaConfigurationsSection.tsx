@@ -219,7 +219,11 @@ export function MediaConfigurationsSection({
                         <TableCell align="right">
                           <Stack direction="row" spacing={0.5} sx={{ justifyContent: "flex-end" }}>
                             <Tooltip title={t("media.configurationsSection.editTitle")}>
-                              <IconButton size="small" onClick={() => handleOpenEdit(config)}>
+                              <IconButton
+                                size="small"
+                                aria-label={`${t("media.configurationsSection.editTitle")} ${evaluationTypeLabel(config.evaluationType)}`}
+                                onClick={() => handleOpenEdit(config)}
+                              >
                                 <EditIcon fontSize="small" />
                               </IconButton>
                             </Tooltip>
@@ -227,6 +231,7 @@ export function MediaConfigurationsSection({
                               <IconButton
                                 size="small"
                                 color="error"
+                                aria-label={`${t("media.configurationsSection.deleteTitle")} ${evaluationTypeLabel(config.evaluationType)}`}
                                 onClick={() => setPendingDeleteConfig(config)}
                               >
                                 <DeleteOutlineIcon fontSize="small" />

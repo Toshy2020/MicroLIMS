@@ -118,26 +118,4 @@ describe("Stable id focus retention on inventory KPI cards", () => {
     expect(btn.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("keeps focus on clicked MediaLotKpiCards tile when label gains '(filtered)'", async () => {
-    const user = userEvent.setup();
-    const { useState } = await import("react");
-    const { MediaLotKpiCards } = await import("../../laboratoryConfiguration/media/components/MediaLotKpiCards");
-    type Filter = import("../../laboratoryConfiguration/media/components/MediaLotKpiCards").MediaKpiFilterKey;
-
-    function Harness() {
-      const [filter, setFilter] = useState<Filter | null>("ALL");
-      return <MediaLotKpiCards lots={[]} awaitingApprovalIds={new Set()} activeKpi={filter} onSelectKpi={setFilter} />;
-    }
-
-    render(
-      <ThemeProvider theme={getTheme("light")}>
-        <Harness />
-      </ThemeProvider>
-    );
-
-    const btn = screen.getByRole("button", { name: /Released/ });
-    await user.click(btn);
-    expect(document.activeElement).toBe(btn);
-    expect(btn.textContent).toContain("Released");
-  });
 });

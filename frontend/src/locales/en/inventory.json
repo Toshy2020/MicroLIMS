@@ -546,7 +546,8 @@
     "recordTooltip": "View media lot report record",
     "record": "Record",
     "emptyFiltered": "No approved media lots match the selected filters.",
-    "empty": "No approved media lots currently available in inventory."
+    "empty": "No approved media lots currently available in inventory.",
+    "preparerNamesLoadFailed": "Could not load the names of the preparers. They are shown by user number."
   },
   "equipment": {
     "status": {

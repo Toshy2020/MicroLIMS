@@ -65,6 +65,7 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/laboratoryConfiguration/masterDataSimple/hplcMethod/HplcMethodTable.tsx": ["labConfig.hplcMethods"],
   "/src/modules/laboratoryConfiguration/masterDataWorkbook/MasterDataWorkbookPage.tsx": ["labConfig.workbookImports"],
   "/src/modules/laboratoryConfiguration/media/components/MediaLotRegisterTable.tsx": ["labConfig.mediaLots"],
+  "/src/modules/laboratoryConfiguration/mediaEvaluation/MediaEvaluationPage.tsx": ["labConfig.mediaEvaluations"],
   "/src/modules/reports/builder/PreviewTable.tsx": ["reports.builderPreview", "reports.snapshot"],
   "/src/modules/reports/builder/MyReportsPage.tsx": ["reports.saved"],
   "/src/modules/reports/builder/ScheduleDialog.tsx": ["reports.schedules"],

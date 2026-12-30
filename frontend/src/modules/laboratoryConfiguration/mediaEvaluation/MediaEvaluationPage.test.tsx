@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { evidencePhotoFixture } from "../../../components/photos/photoTestFixture";
@@ -13,6 +13,7 @@ import { photoQueue } from "../../../services/photoQueue";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { CryovialService } from "../cryovials/services/CryovialService";
 import { MediaEvaluationPage } from "./MediaEvaluationPage";
+import { MediaEvaluationRecordPage } from "./MediaEvaluationRecordPage";
 import { MediaEvaluationService } from "./services/MediaEvaluationService";
 import type { MediaEvaluationDetail } from "./types/mediaEvaluationTypes";
 
@@ -110,9 +111,12 @@ function mountPage() {
   return render(
     <I18nextProvider i18n={i18n}>
       <PinnedLightTheme>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={["/laboratory-configuration/media-evaluation"]}>
           <AuthProvider>
-            <MediaEvaluationPage />
+            <Routes>
+              <Route path="/laboratory-configuration/media-evaluation" element={<MediaEvaluationPage />} />
+              <Route path="/laboratory-configuration/media-evaluation/:id" element={<MediaEvaluationRecordPage />} />
+            </Routes>
           </AuthProvider>
         </MemoryRouter>
       </PinnedLightTheme>
@@ -180,6 +184,7 @@ it("locks photo editing and queued Retry when evaluation is Completed or TestWor
   await user.click(await screen.findByText("LOT-41"));
   expect(await screen.findByRole("button", { name: "View photo Reference plate" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Take / add photo" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Void photo" })).toBeNull();
   expect(await screen.findByRole("button", { name: "Retry" })).toHaveProperty("disabled", true);
   first.unmount();
 
@@ -191,6 +196,7 @@ it("locks photo editing and queued Retry when evaluation is Completed or TestWor
   await user.click(await screen.findByText("LOT-41"));
   expect(await screen.findByRole("button", { name: "View photo Reference plate" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Take / add photo" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Void photo" })).toBeNull();
   expect(await screen.findByRole("button", { name: "Retry" })).toHaveProperty("disabled", true);
 });
 

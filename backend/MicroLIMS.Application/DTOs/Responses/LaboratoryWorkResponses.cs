@@ -160,6 +160,8 @@ public class MediaResponse
     public int? ApprovedByUserId { get; init; }
     public DateTime? ApprovedAt { get; init; }
     public bool IsReleasedForUse { get; init; }
+    // The server's answer to "is this lot expired", so no screen compares dates with the browser clock.
+    public bool IsExpired { get; init; }
     public List<MediaAdditiveResponse> Additives { get; init; } = new();
     public ValueProvenanceDto? TotalWeightProvenance { get; init; }
     public ValueProvenanceDto? PhProvenance { get; init; }
@@ -192,6 +194,7 @@ public class MediaResponse
         ApprovedByUserId = e.ApprovedByUserId,
         ApprovedAt = e.ApprovedAt,
         IsReleasedForUse = e.IsReleasedForUse,
+        IsExpired = e.Status == MediaStatus.Expired || BatchSelectMediaRules.IsMediaExpiredAt(e.ExpiryDate, nowUtc),
         Additives = e.Additives.OrderBy(a => a.Order).Select(a => new MediaAdditiveResponse
         {
             Kind = a.Kind, Name = a.Name, Code = a.Code, Quantity = a.Quantity, Unit = a.Unit

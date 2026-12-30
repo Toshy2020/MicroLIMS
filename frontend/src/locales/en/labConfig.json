@@ -849,6 +849,132 @@
         "loadThawed": "Could not load thawed vials.",
         "assign": "Could not assign the organism source.",
         "thaw": "Could not thaw a vial."
+      },
+      "disksLoadFailed": "Could not load the lyophilized microorganism disks.",
+      "batchesLoadFailed": "Could not load the reference vial batches.",
+      "disksNotPermitted": "Lyophilized disks cannot be listed with your permissions.",
+      "batchesLoading": "Loading cryovial batches…",
+      "batchNotOffered": "The batch chosen earlier is no longer offered (destroyed, expired, used up or no longer approved). Choose another."
+    },
+    "register": {
+      "pageTitle": "Media evaluations",
+      "pageSubtitle": "Created automatically when a media lot is prepared",
+      "searchPlaceholder": "Search lot number",
+      "statusAriaLabel": "Status",
+      "statusTabsAriaLabel": "Media evaluation status",
+      "statuses": {
+        "all": "All",
+        "Assigned": "Assigned",
+        "InProgress": "In progress",
+        "Completed": "Completed"
+      },
+      "columns": {
+        "status": "Status",
+        "lotNumber": "Lot number",
+        "media": "Media",
+        "evaluationType": "Evaluation type",
+        "outcome": "Outcome"
+      },
+      "resultCount_one": "{{count}} result",
+      "resultCount_other": "{{count}} results",
+      "refreshAriaLabel": "Refresh evaluations",
+      "loadError": "Could not load media evaluations.",
+      "emptyFilteredTitle": "No evaluations match this filter",
+      "emptyFilteredDesc": "Clear the search or switch to All to see evaluations.",
+      "emptyTitle": "No media evaluations yet",
+      "emptyDesc": "Evaluations are created automatically when a media lot is prepared.",
+      "actions": {
+        "openEvaluation": "Open evaluation",
+        "openMediaLot": "Open media lot",
+        "history": "History"
+      }
+    },
+    "record": {
+      "backToEvaluations": "Media evaluations",
+      "openMediaLot": "Open media lot",
+      "subtitleMeta": "{{media}} · {{count}} challenge organisms",
+      "subtitleMeta_one": "{{media}} · {{count}} challenge organism",
+      "subtitleMeta_other": "{{media}} · {{count}} challenge organisms",
+      "tabs": {
+        "evaluation": "Evaluation",
+        "history": "History"
+      },
+      "loadError": "Could not load this media evaluation.",
+      "lookupsFailed": {
+        "cryovials": "reference cryovials",
+        "disks": "lyophilized microorganism disks",
+        "incubators": "incubators",
+        "referenceLots": "prior released lots"
+      },
+      "conflictMessage": "Someone else changed this evaluation. The latest version has been loaded — review it before saving again.",
+      "conflictReloadFailed": "Someone else changed this evaluation, and it could not be read again. Choose Retry before saving again.",
+      "historyNoPermission": "You need Audit.View permission to see this evaluation's history.",
+      "fields": {
+        "initialInoculum": "Initial inoculum",
+        "incubator": "Incubator",
+        "earliestReading": "Earliest reading",
+        "readOn": "Read on",
+        "referenceLot": "Reference lot (prior lot or manual text)",
+        "referenceLotHint": "Or switch to manual entry for a prior lot code or description.",
+        "previousCount": "Previous media count",
+        "newCount": "New media count",
+        "recoveryPercent": "Recovery %",
+        "calculatedOnSave": "Calculated when you save",
+        "growthObserved": "Growth observed?",
+        "observedDescription": "Observed description",
+        "expectedDescription": "Expected: {{value}}",
+        "judgement": "Judgement",
+        "turbidOrClear": "Turbid or clear?",
+        "organismSource": "Organism source"
+      },
+      "steps": {
+        "incubationLockedNoSource": "Choose an organism source before recording incubation.",
+        "resultLockedNoIncubation": "Record incubation before entering a result.",
+        "resultLockedNotReady": "Incubation still in progress — earliest reading at {{dateTime}}.",
+        "resultLockedNotReadyNoDate": "Incubation still in progress — not ready to read yet.",
+        "readyToRead": "Ready to read",
+        "saveResult": "Save result",
+        "recordIncubation": "Record incubation",
+        "selectIncubator": "Select incubator"
+      },
+      "validation": {
+        "countRequired": "Enter a whole number.",
+        "countInvalid": "Must be a non-negative whole number.",
+        "choiceRequired": "Select a result before saving.",
+        "descriptionRequired": "Enter the observed description."
+      },
+      "resultCard": {
+        "referenceLot": "Reference lot:",
+        "previousCount": "Previous count:",
+        "newCount": "New count:",
+        "recovery": "Recovery:",
+        "cfuValue": "{{value}} CFU",
+        "recoveryValue": "{{value}} %",
+        "growthObserved": "Growth observed:",
+        "observed": "Observed:",
+        "state": "State:",
+        "yes": "Yes",
+        "no": "No",
+        "turbid": "Turbid",
+        "clear": "Clear"
+      },
+      "sourceLabels": {
+        "thawedVial": "thawed vial",
+        "disk": "lyophilized disk",
+        "notSelected": "Not selected yet"
+      },
+      "noChallenges": "No challenges assigned yet — add Media Challenge Specs for this material under Laboratory Configuration.",
+      "conform": "Conform",
+      "nonConform": "NonConform",
+      "manualEntryOption": "Enter manually…",
+      "manualEntryLabel": "Reference lot code or description",
+      "manualEntryPlaceholder": "Prior lot code or description",
+      "referenceLotOption": "{{lot}}, prepared {{date}}",
+      "referenceNotPermitted": "Prior lots cannot be listed with your permissions. Enter the reference lot code or description.",
+      "leaveWhileSaving": {
+        "title": "Leave while saving?",
+        "message": "A step is still being saved. If you leave now you will not see whether it was recorded.",
+        "confirm": "Leave page"
       }
     }
   },
@@ -1422,6 +1548,148 @@
       "lifecycleTimelineHeading": "LIFECYCLE TIMELINE",
       "timelineEventBy": "{{event}} by {{user}}",
       "systemUser": "System"
+    },
+    "lotsRegister": {
+      "pageTitle": "Media lots",
+      "tabs": {
+        "lots": "Lots",
+        "approved": "Approved stock"
+      },
+      "prepareButton": "Prepare media lot",
+      "searchPlaceholder": "Search lot, material, batch",
+      "materialFilterLabel": "Material: {{value}}",
+      "allOption": "All",
+      "statusAriaLabel": "Status",
+      "statusTabsAriaLabel": "Media lot status",
+      "statuses": {
+        "all": "All",
+        "Pending Evaluation": "Pending evaluation",
+        "Awaiting Approval": "Waiting for approval",
+        "Released": "Released",
+        "Expired": "Expired",
+        "Rejected": "Rejected",
+        "Out of Stock": "Out of stock"
+      },
+      "columns": {
+        "status": "Status",
+        "lotNumber": "Lot number",
+        "dehydratedMaterial": "Dehydrated material",
+        "prepared": "Prepared",
+        "expiry": "Expiry"
+      },
+      "expiredFlag": "Expired",
+      "batchLine": "Batch {{batchNumber}}",
+      "showingOf": "Showing {{shown}} of {{total}} lots.",
+      "resultCount_one": "{{count}} result",
+      "resultCount_other": "{{count}} results",
+      "refreshAriaLabel": "Refresh media lots",
+      "actions": {
+        "openRecord": "Open lot record",
+        "releaseLot": "Release lot",
+        "rejectLot": "Reject lot",
+        "viewPrintable": "View printable lot record",
+        "history": "History"
+      },
+      "emptyFilteredTitle": "No media lots match this filter",
+      "emptyFilteredDesc": "Reset the filters to see all lots.",
+      "emptyTitle": "No media lots yet",
+      "emptyDesc": "Prepare the first media lot.",
+      "partialOutage": {
+        "awaitingQueue": "approval queue (Waiting for approval and Pending evaluation counts are unknown)",
+        "materials": "dehydrated media materials"
+      },
+      "countsUnknown": "—",
+      "filtersButton": "Filters"
+    },
+    "lotRecord": {
+      "backToLots": "Media lots",
+      "preparedAndExpires": "Prepared {{prepared}} · Expires {{expiry}}",
+      "preparedOnly": "Prepared {{prepared}}",
+      "loadError": "Could not load this media lot.",
+      "summaryLoadError": "Part of this lot's record (preparer, autoclave, additives, evaluation and approval details) could not be loaded. Some fields cannot be shown until you retry.",
+      "decisionBannerAllowed": "Ready for your decision. Evaluation completed with outcome {{outcome}}. Releasing or rejecting requires your electronic signature.",
+      "decisionBannerAllowedGeneric": "Ready for your decision. Releasing or rejecting requires your electronic signature.",
+      "statusUnknown": "Approval status unknown",
+      "evaluationUnknown": "The evaluation of this lot could not be loaded.",
+      "partialOutage": {
+        "awaitingQueue": "approval queue",
+        "evaluation": "media evaluation"
+      },
+      "actions": {
+        "releaseLot": "Release lot",
+        "rejectLot": "Reject lot",
+        "lotRecord": "Lot record",
+        "markOutOfStock": "Mark out of stock",
+        "more": "More"
+      },
+      "tabs": {
+        "overview": "Overview",
+        "evaluation": "Evaluation",
+        "history": "History",
+        "storage": "Storage"
+      },
+      "sections": {
+        "preparation": "Preparation",
+        "sterilisation": "Sterilisation",
+        "additives": "Additives",
+        "evaluation": "Evaluation",
+        "evaluationWithType": "Evaluation · {{type}}",
+        "whereUsed": "Where used",
+        "signaturesAndTimeline": "Release & signatures"
+      },
+      "fields": {
+        "preparedOn": "Prepared on",
+        "preparedBy": "Prepared by",
+        "dehydratedStock": "Dehydrated stock",
+        "manufacturerBatch": "Manufacturer / batch",
+        "totalWeight": "Total weight",
+        "totalVolume": "Total volume",
+        "phAt25": "pH at 25 °C",
+        "expiryDate": "Expiry date",
+        "autoclave": "Autoclave",
+        "programLoad": "Program / load",
+        "loadType": "Load type",
+        "temperature": "Temperature",
+        "cycleTime": "Cycle time",
+        "cycleNumber": "Cycle number",
+        "evaluation": "Evaluation",
+        "status": "Status",
+        "outcome": "Outcome",
+        "challenges": "Challenges"
+      },
+      "openEvaluationLink": "Open evaluation",
+      "noAdditives": "No additives recorded.",
+      "noEvaluation": "No evaluation record linked to this lot.",
+      "conflict": {
+        "nothingSigned": "Someone else changed this lot. Nothing was signed.",
+        "reloaded": "The latest version of the lot has been loaded. Review it before you sign.",
+        "checking": "Reading the lot again. Signing is off until it has been read.",
+        "reloadFailed": "The lot could not be read again, so signing is off.",
+        "decided": "This lot no longer waits for a decision, so it cannot be signed.",
+        "refused": "You can no longer sign a decision for this lot."
+      },
+      "historyNoPermission": "You need Audit.View permission to see this lot's history.",
+      "challengePending": "Pending",
+      "weightUnit": "{{weight}} g",
+      "tempUnit": "{{temp}} °C",
+      "minutesUnit": "{{minutes}} min",
+      "cycleHash": "#{{number}}",
+      "additiveStockLot": "Stock lot",
+      "additivePreparedSolution": "Prepared solution",
+      "atccSuffix": "(ATCC {{atcc}})",
+      "organismSource": "Organism source",
+      "incubationValue": "{{temp}}, {{duration}}h",
+      "notLoaded": "Could not be loaded."
+    },
+    "preparationErrors": {
+      "balancesLoadFailed": "balances",
+      "phMetersLoadFailed": "pH meters",
+      "autoclaves": "autoclaves",
+      "dehydratedStock": "dehydrated media stock",
+      "additiveStock": "additive stock lots",
+      "solutions": "prepared solutions",
+      "programsLoadFailedMessage": "Could not load the autoclave programs.",
+      "retryPrograms": "Retry loading programs"
     }
   },
   "biologicalWaste": {

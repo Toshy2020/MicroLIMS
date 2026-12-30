@@ -1091,7 +1091,7 @@ describe("KNOWN MISMATCH (04 §4) and NEW FINDING direct-URL pins", () => {
     configureDefaultMocks([]);
     seedSession("Analyst", [PERMISSIONS.MEDIA_PREPARE]);
     renderApp("/laboratory-configuration/media");
-    expect(await screen.findByRole("heading", { level: 1, name: /^Media Preparation & Evaluation$/i })).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 1, name: /^Media lots$/i })).toBeTruthy();
     expect(currentLocation()).toBe("/laboratory-configuration/media");
   });
 

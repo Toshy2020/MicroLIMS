@@ -1,5 +1,6 @@
 export interface CryovialItem {
   id: number;
+  version?: number;
   code: string;
   materialId: number;
   material?: {
@@ -39,6 +40,7 @@ export interface CryovialItem {
   approvedByName?: string | null;
   approvedAt?: string | null;
   isDestroyed: boolean;
+  isExpired?: boolean;
   identityConfirmations?: {
     id?: number;
     mediaId: number;

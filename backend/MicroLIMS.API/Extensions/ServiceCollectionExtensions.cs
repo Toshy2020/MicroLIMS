@@ -77,7 +77,8 @@ public static class ServiceCollectionExtensions
                       // client-side error reports cannot be tied to the backend
                       // error from the same action. Content-Disposition carries
                       // the server's name for a downloaded file (exports, reports).
-                      .WithExposedHeaders(MicroLIMS.API.Middleware.CorrelationIdMiddleware.HeaderName, "Content-Disposition", MicroLIMS.API.Middleware.MaintenanceModeMiddleware.HeaderName));
+                      .WithExposedHeaders(MicroLIMS.API.Middleware.CorrelationIdMiddleware.HeaderName, "Content-Disposition", MicroLIMS.API.Middleware.MaintenanceModeMiddleware.HeaderName,
+                          MicroLIMS.API.Controllers.DocumentControl.DocumentAuditController.TruncatedHeader));
         });
         return services;
     }

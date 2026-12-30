@@ -144,6 +144,8 @@ public class DocumentControlAcknowledgementUnitTests
 
         var assignment1 = new DocumentTrainingAssignment
         {
+            // The reader has already opened the controlled PDF (FS-1c-005).
+            OpenedAtUtc = DateTime.UtcNow,
             DocumentMasterId = master.Id,
             DocumentRevisionId = rev1.Id,
             AssignedUserId = analyst1.Id,
@@ -497,9 +499,8 @@ public class DocumentControlAcknowledgementUnitTests
         Assert.Contains("read, understood, and agree", contextForAssignee.LegalStatementText);
 
         // When queried by different user
-        var contextForOther = await service.PresentAcknowledgementContextAsync(assignment1.Id, actingUserId: analyst2.Id);
-        Assert.False(contextForOther.CanAcknowledge);
-        Assert.Contains("Only the assigned user", contextForOther.ValidationMessage);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.PresentAcknowledgementContextAsync(assignment1.Id, actingUserId: analyst2.Id));
     }
 
     [Fact]
@@ -574,7 +575,9 @@ public class DocumentControlAcknowledgementUnitTests
         Assert.Null(rev2Assignment.AcknowledgedAtUtc);
         Assert.Equal(assignment1.Id, rev2Assignment.SourceAssignmentId);
 
-        // 6. Analyst1 acknowledges Rev 02 independently
+        // 6. Analyst1 acknowledges Rev 02 independently, after opening it
+        rev2Assignment.OpenedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
         var ackResultRev2 = await ackService.AcknowledgeAssignmentAsync(
             new AcknowledgementSubmissionRequest(rev2Assignment.Id, rev2.Id, ConfirmedLegalStatement: true),
             actingUserId: analyst1.Id);

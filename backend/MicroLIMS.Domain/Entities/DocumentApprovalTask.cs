@@ -2,9 +2,10 @@ using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.Domain.Entities;
 
-public class DocumentApprovalTask
+public class DocumentApprovalTask : IVersionedEntity
 {
     public int Id { get; set; }
+    public uint Version { get; set; }
 
     public int DocumentRevisionId { get; set; }
     public DocumentRevision DocumentRevision { get; set; } = null!;
@@ -29,6 +30,9 @@ public class DocumentApprovalTask
     public string? SubmissionNotes { get; set; }
 
     public DateTime? TargetEffectiveDate { get; set; }
+
+    // What the approver is asked to decide. Stored, never read from the notes.
+    public DocumentApprovalPurpose Purpose { get; set; } = DocumentApprovalPurpose.RevisionApproval;
 
     // Release 1d: Approval dossier linkages
     public int? ApprovedSourceFileId { get; set; }

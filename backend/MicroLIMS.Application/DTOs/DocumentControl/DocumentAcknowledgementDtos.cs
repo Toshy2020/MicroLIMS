@@ -21,7 +21,11 @@ public record AcknowledgementPresentationDto(
     string LegalStatementText,
     bool CanAcknowledge,
     string? ValidationMessage
-);
+)
+{
+    // When the assigned person first opened the controlled PDF; acknowledgement is refused without it.
+    public DateTime? OpenedAtUtc { get; init; }
+}
 
 public record AcknowledgementSubmissionRequest(
     int AssignmentId,

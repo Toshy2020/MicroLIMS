@@ -1,7 +1,7 @@
 # Release 1b Operational Qualification (OQ) & User Acceptance Testing (UAT) Plan
 
 **Document ID:** ML-DC-R1B-OQ-UAT-PLAN-001  
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** Approved Qualification Plan  
 **Module:** Document Control (Release 1b)  
 **System:** MicroLIMS Enterprise Laboratory Information Management System  
@@ -186,6 +186,26 @@ The qualification plan encompasses two distinct testing perspectives:
 - **Objective:** Verify that an unhandled error during worker execution logs a critical incident and alerts administrators without halting processing of other documents.
 - **Execution Steps:** Inject simulated database failure on one document; process batch.
 - **Expected Results:** Error captured in audit logs; remaining documents processed successfully.
+
+---
+
+### Cases added in version 1.1 (30-Dec-2026, user decision; not executed)
+
+| Case | Steps | Expected |
+|---|---|---|
+| OQ-1B-29 | Recommend obsolescence; sign the approval as a permitted approver | Revision Obsolete, signature "I approve making this document obsolete.", open reading cancelled |
+| OQ-1B-30 | On the same request try the author, the recommender, a wrong password, Return and Decline; then Keep in use with a short and a full reason | Each refused and the document stays Effective; Keep in use with a full reason closes the task |
+| OQ-1B-31 | Return a review with a finding; answer it; resubmit; reopen with and without a note | Finding listed in round 2; note required |
+| OQ-1B-32 | Complete a periodic review as Revision Required with one open note; create the revision twice from it | One change item; second use refused |
+| OQ-1B-33 | Approve a revision for a future date; try to create another revision | Refused |
+| OQ-1B-34 | Act on a record that another user changed after it was opened | Refused, nothing signed |
+| OQ-1B-35 | Void a document with an open review and approval task; try each review, approval and finding action on it | Tasks cancelled, notifications resolved; every action refused; PDF not readable by an ordinary user |
+| OQ-1B-36 | Answer a finding, then try to verify, reopen and resolve it as the same person; try to answer as its raiser and as the open-round reviewer; act on findings of an Effective revision | All refused |
+| OQ-1B-37 | For a document type that requires a QA approver: Keep in use and approval task reassignment with a non-QA user | Refused; accepted with a QA user |
+| OQ-1B-38 | Hand a periodic review to a QA user of another department, then to another role of another department | First accepted, second refused |
+| OQ-1B-39 | Void a draft document, then try to edit it, cancel the draft, change its change items, upload a file, submit it and hand over one of its tasks | All refused; nothing changes |
+| OQ-1B-40 | Void a document that has a scheduled revision past its date; let the worker run twice | Not activated; no error entry |
+| OQ-1B-41 | Answer a finding, then choose the same person as the next reviewer at submission and at reassignment; resolve the finding and choose again | Refused with the reason; accepted after the finding is resolved |
 
 ---
 

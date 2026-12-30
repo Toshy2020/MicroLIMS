@@ -61,7 +61,12 @@ public record TrainingMatrixGridDto(
     int TotalPendingCells,
     int TotalOverdueCells,
     int TotalSupersededGapCells
-);
+)
+{
+    // How many match the filter before the grid is cut to 200 people and 100 documents.
+    public int TotalMatchingUsers { get; init; }
+    public int TotalMatchingDocuments { get; init; }
+}
 
 public record ComplianceKpiSummaryDto(
     int TotalTrackedUsers,

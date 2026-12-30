@@ -2,9 +2,10 @@
 
 namespace MicroLIMS.Domain.Entities;
 
-public class PeriodicReviewTask
+public class PeriodicReviewTask : IVersionedEntity
 {
     public int Id { get; set; }
+    public uint Version { get; set; }
 
     public int DocumentMasterId { get; set; }
     public DocumentMaster DocumentMaster { get; set; } = null!;

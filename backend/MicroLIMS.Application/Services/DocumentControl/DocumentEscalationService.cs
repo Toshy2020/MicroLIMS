@@ -355,7 +355,7 @@ public class DocumentEscalationService : IDocumentEscalationService
         int actingUserId,
         DateTime? utcNowOverride = null,
         CancellationToken cancellationToken = default) =>
-        UnitOfWork.RunAsync(_db, () => ResolveEscalationCoreAsync(request, actingUserId, utcNowOverride, cancellationToken));
+        UnitOfWork.RunAsync(_db, () => ResolveEscalationCoreAsync(request, actingUserId, utcNowOverride, cancellationToken), ct: cancellationToken);
 
     private async Task<DocumentEscalationSummaryDto> ResolveEscalationCoreAsync(
         ResolveEscalationRequest request,
@@ -370,6 +370,7 @@ public class DocumentEscalationService : IDocumentEscalationService
                 "A resolution reason is mandatory to resolve an escalation record.");
         }
 
+        await DocumentGuards.LockMasterOfEscalationAsync(_db, request.EscalationRecordId, cancellationToken);
         var record = await _db.DocumentEscalationRecords
             .Include(e => e.DocumentMaster)
             .Include(e => e.DocumentRevision)
@@ -385,6 +386,8 @@ public class DocumentEscalationService : IDocumentEscalationService
             _logger.LogInformation("Escalation record {RecordId} is already resolved.", record.Id);
             return MapToSummary(record);
         }
+
+        DocumentGuards.EnsureNotVoid(record.DocumentMaster.RecordStatus);
 
         var nowUtc = utcNowOverride ?? _time.GetUtcNow().UtcDateTime;
 

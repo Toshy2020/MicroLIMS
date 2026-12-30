@@ -5,6 +5,7 @@
 - **Release:** Release 1c (Controlled Planning Baseline)
 - **Module:** Document Control Module — Subsystem: Training & Reading Lists
 - **Effective Date:** 2026-09-04
+- **Version:** 1.1 (30-Dec-2026, user decision: FS-1c-001 cascade on immediate approval, FS-1c-001/002 department of a curriculum or group assignment, FS-1c-005 opening before acknowledging, FS-1c-008 obsolescence; version 1.0 was the planning baseline of 2026-09-04)
 - **Authoritative Baseline:** MicroLIMS Document Control URS v1.1 (`DC-URS-080`..`091`, `DC-URS-111`..`122`, `DC-URS-170`..`176`, `DC-URS-189`..`192`)
 - **Validation Standard:** GAMP 5, 21 CFR Part 11, EU GMP Annex 11, ICH Q9
 
@@ -43,6 +44,11 @@ Release 1c manages the complete personnel document qualification lifecycle:
 - **Data Integrity:** Idempotent processing prevents duplicate assignment creation for the same user and revision.
 - **Acceptance Criteria:** 100% of target users receive an assignment; zero duplicate records created; due dates correctly offset.
 - **Verification Method:** Automated Integration Test & OQ Protocol.
+- **On approval (version 1.1):** an approval that makes a revision Effective at once runs the same cascade in the approval transaction (process name `DocumentApproval`). Running it again creates nothing.
+- **Department (version 1.1):** when a curriculum names a department, only active users with the role who are members of that department receive the assignment; with no department, everyone with the role. When nobody matches, nothing is created (the result reports 0) and the fallback to the document's assigned users is not used for a document whose curricula name a department. Existing assignments are not changed.
+- **Training matrix (version 1.1):** a department curriculum marks a document as required only for the role members of that department, the same rule as for the assignments. Retraining of people who completed the earlier revision is not limited by department. A voided document receives no assignment.
+- **Replaced revision (version 1.1):** its open assignments are closed (FS-1c-008) also when the document does not require reading.
+
 
 ---
 
@@ -61,6 +67,10 @@ Release 1c manages the complete personnel document qualification lifecycle:
 - **Data Integrity:** Relational foreign keys enforce valid user and revision IDs.
 - **Acceptance Criteria:** Unauthorized users receive HTTP 403; assigned users immediately see assignment in "My Reading List".
 - **Verification Method:** Unit Tests & OQ-1C-02.
+
+---
+
+**Department (version 1.1):** a group assignment that names a department reaches only the active users with the role who are members of that department.
 
 ---
 
@@ -120,6 +130,8 @@ Release 1c manages the complete personnel document qualification lifecycle:
 - **Data Integrity:** Relational constraint prevents acknowledging an unassigned revision; record becomes append-only upon completion.
 - **Acceptance Criteria:** User cannot acknowledge without checking confirmation; timestamp is strictly server UTC; statement text is permanently preserved.
 - **Verification Method:** Integration Test & OQ-1C-04.
+- **Opening (version 1.1):** the server records the first time the assigned person fetches the controlled PDF of that revision through the view endpoint (`OpenedAtUtc`, audit `ReadingDocumentOpened`) and refuses the acknowledgement without it. A download, another person's view and the self-declared progress do not count. Another person's reading context or status is read only with `Documents.TrainingViewMatrix`.
+
 
 ---
 
@@ -179,6 +191,8 @@ Release 1c manages the complete personnel document qualification lifecycle:
 - **Data Integrity:** Zero hard deletes; full historical accountability of non-completed training.
 - **Acceptance Criteria:** No open assignments remain for superseded revisions; zero records deleted from database.
 - **Verification Method:** Integration Test & OQ-1C-07.
+- **Obsolescence (version 1.1):** the signed obsolescence approval (FS-1b-052) closes the open assignments in its own transaction as `Cancelled`.
+
 
 ---
 

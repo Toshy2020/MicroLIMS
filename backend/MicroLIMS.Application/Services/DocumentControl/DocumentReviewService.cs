@@ -36,12 +36,12 @@ public class DocumentReviewService : IDocumentReviewService
         _publisher = publisher ?? new NotificationPublisher(db, _time);
     }
 
-    private async Task<(bool IsActive, RoleType? RoleType)> GetUserRoleAsync(int userId)
+    private async Task<(bool IsActive, RoleType? RoleType)> GetUserRoleAsync(int userId, CancellationToken cancellationToken = default)
     {
         var user = await _db.Users
             .Include(u => u.Role)
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == userId);
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
         if (user == null || !user.IsActive)
             return (false, null);
@@ -49,23 +49,27 @@ public class DocumentReviewService : IDocumentReviewService
         return (true, user.Role?.Type);
     }
 
-    public Task<DocumentReviewTaskDto> SubmitForReviewAsync(int revisionId, SubmitForReviewRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => SubmitForReviewCoreAsync(revisionId, request, userId));
+    public Task<DocumentReviewTaskDto> SubmitForReviewAsync(int revisionId, SubmitForReviewRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => SubmitForReviewCoreAsync(revisionId, request, userId, cancellationToken), cancellationToken);
 
-    private async Task<DocumentReviewTaskDto> SubmitForReviewCoreAsync(int revisionId, SubmitForReviewRequest request, int userId)
+    private async Task<DocumentReviewTaskDto> SubmitForReviewCoreAsync(int revisionId, SubmitForReviewRequest request, int userId, CancellationToken cancellationToken)
     {
-        var (isActive, role) = await GetUserRoleAsync(userId);
+        var (isActive, role) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
         if (!isActive || role == null)
             throw new UnauthorizedAccessException("User is inactive or not found.");
 
+        await DocumentGuards.LockMasterOfRevisionAsync(_db, revisionId, cancellationToken);
         var revision = await _db.DocumentRevisions
             .Include(r => r.DocumentMaster)
             .Include(r => r.Files)
             .Include(r => r.ReviewTasks)
-            .FirstOrDefaultAsync(r => r.Id == revisionId);
+            .FirstOrDefaultAsync(r => r.Id == revisionId, cancellationToken);
 
         if (revision == null)
             throw new KeyNotFoundException($"Document revision {revisionId} not found.");
+
+        DocumentGuards.EnsureNotVoid(revision.DocumentMaster.RecordStatus);
+        RecordVersion.EnsureCurrent(_db, revision);
 
         if (revision.RevisionStatus != DocumentRevisionStatus.Draft)
             throw new BusinessRuleException(
@@ -88,7 +92,7 @@ public class DocumentReviewService : IDocumentReviewService
         }
 
         // WP2 Gate: Multi-category Revision Impact Assessment (DC-URS-062)
-        var impact = await _db.RevisionImpactAssessments.FirstOrDefaultAsync(a => a.DocumentRevisionId == revisionId);
+        var impact = await _db.RevisionImpactAssessments.FirstOrDefaultAsync(a => a.DocumentRevisionId == revisionId, cancellationToken: cancellationToken);
         if (revision.RevisionSequence > 1 || impact != null)
         {
             if (impact == null || !impact.IsComplete)
@@ -102,9 +106,9 @@ public class DocumentReviewService : IDocumentReviewService
         // WP2 Gate: Unresolved Originating Findings / Change Items Gate (DC-URS-063, DC-URS-064)
         var unaddressedOriginatingItems = await _db.RevisionChangeItems
             .Where(c => c.DocumentRevisionId == revisionId &&
-                        c.OriginatingReviewFindingId.HasValue &&
+                        (c.OriginatingReviewFindingId.HasValue || c.OriginatingPeriodicReviewFindingId.HasValue) &&
                         c.Status != RevisionChangeItemStatus.Addressed)
-            .ToListAsync();
+            .ToListAsync(cancellationToken: cancellationToken);
 
         if (unaddressedOriginatingItems.Count > 0)
         {
@@ -128,7 +132,7 @@ public class DocumentReviewService : IDocumentReviewService
             throw new UnauthorizedAccessException("Segregation of Duties Violation: The author cannot assign themselves as technical reviewer.");
 
         // Target reviewer must exist and be active
-        var (reviewerActive, reviewerRole) = await GetUserRoleAsync(request.ReviewerUserId);
+        var (reviewerActive, reviewerRole) = await GetUserRoleAsync(request.ReviewerUserId, cancellationToken: cancellationToken);
         if (!reviewerActive || reviewerRole == null)
             throw new BusinessRuleException(
                 MessageCodes.DocumentAssignedReviewerInactive,
@@ -139,6 +143,11 @@ public class DocumentReviewService : IDocumentReviewService
             throw new BusinessRuleException(
                 MessageCodes.DocumentAssignedReviewerMissingPermission,
                 "The selected reviewer's role does not hold the Documents.Review permission.");
+
+        // Whoever answered an unresolved finding cannot be the one who checks that answer.
+        if ((await UnresolvedFindingAnswerersAsync(_db, revision.Id, cancellationToken)).Contains(request.ReviewerUserId))
+            throw AnsweredFindingRefusal(await _db.Users.AsNoTracking()
+                .Where(u => u.Id == request.ReviewerUserId).Select(u => u.FullName).FirstAsync(cancellationToken));
 
         // Check for any existing active review tasks
         var hasActiveTask = revision.ReviewTasks.Any(t => t.Status == ReviewTaskStatus.Pending || t.Status == ReviewTaskStatus.InProgress);
@@ -171,7 +180,7 @@ public class DocumentReviewService : IDocumentReviewService
         _db.QueueSignal(LiveSignalKinds.MyWork, $"user:{request.ReviewerUserId}");
 
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         await _publisher.PublishAsync(new NotificationRequest(
             Type: "DocumentTask",
@@ -181,7 +190,7 @@ public class DocumentReviewService : IDocumentReviewService
             TargetId: task.Id,
             SectionId: revision.DocumentMaster.SectionId,
             DedupeKey: $"DocumentTask:review:{task.Id}",
-            DueAtUtc: request.DueDate));
+            DueAtUtc: request.DueDate), ct: cancellationToken);
 
         var changes = new List<AuditFieldChange>
         {
@@ -204,12 +213,12 @@ public class DocumentReviewService : IDocumentReviewService
             documentRevisionId: revision.Id,
             reason: $"Submitted for technical review: {request.SubmissionNotes}",
             changes: changes,
-            entityId: task.Id.ToString());
+            entityId: task.Id.ToString(), cancellationToken: cancellationToken);
 
-        return await GetReviewTaskByIdAsync(task.Id, userId);
+        return await GetReviewTaskByIdAsync(task.Id, userId, cancellationToken: cancellationToken);
     }
 
-    public async Task<DocumentReviewTaskDto> GetReviewTaskByIdAsync(int reviewTaskId, int userId)
+    public async Task<DocumentReviewTaskDto> GetReviewTaskByIdAsync(int reviewTaskId, int userId, CancellationToken cancellationToken = default)
     {
         var task = await _db.DocumentReviewTasks
             .Include(t => t.DocumentRevision)
@@ -218,37 +227,25 @@ public class DocumentReviewService : IDocumentReviewService
             .Include(t => t.AssignedByUser)
             .Include(t => t.DecisionByUser)
             .Include(t => t.ReviewedSourceFile)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.CreatedByUser)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.AuthorResponseByUser)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.ReviewerVerifiedByUser)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.ResolvedByUser)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.RevisionFile)
             .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == reviewTaskId);
+            .FirstOrDefaultAsync(t => t.Id == reviewTaskId, cancellationToken: cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Document review task {reviewTaskId} not found.");
 
-        var canView = await _auth.CanViewDocumentAsync(task.DocumentRevision.DocumentMasterId, userId);
-        if (!canView)
+        if (!await _auth.CanReadRevisionAsync(task.DocumentRevisionId, userId, cancellationToken: cancellationToken))
             throw new UnauthorizedAccessException("User is not authorized to view this document review task.");
 
-        return MapToTaskDto(task);
+        return (await MapWithRevisionFindingsAsync(new[] { task }, cancellationToken: cancellationToken))[0];
     }
 
-    public async Task<List<DocumentReviewTaskDto>> GetReviewTasksByRevisionIdAsync(int revisionId, int userId)
+    public async Task<List<DocumentReviewTaskDto>> GetReviewTasksByRevisionIdAsync(int revisionId, int userId, CancellationToken cancellationToken = default)
     {
-        var revision = await _db.DocumentRevisions.AsNoTracking().FirstOrDefaultAsync(r => r.Id == revisionId);
+        var revision = await _db.DocumentRevisions.AsNoTracking().FirstOrDefaultAsync(r => r.Id == revisionId, cancellationToken: cancellationToken);
         if (revision == null)
             throw new KeyNotFoundException($"Document revision {revisionId} not found.");
 
-        var canView = await _auth.CanViewDocumentAsync(revision.DocumentMasterId, userId);
-        if (!canView)
+        if (!await _auth.CanReadRevisionAsync(revisionId, userId, cancellationToken: cancellationToken))
             throw new UnauthorizedAccessException("User is not authorized to view review tasks for this document.");
 
         var tasks = await _db.DocumentReviewTasks
@@ -258,26 +255,16 @@ public class DocumentReviewService : IDocumentReviewService
             .Include(t => t.AssignedByUser)
             .Include(t => t.DecisionByUser)
             .Include(t => t.ReviewedSourceFile)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.CreatedByUser)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.AuthorResponseByUser)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.ReviewerVerifiedByUser)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.ResolvedByUser)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.RevisionFile)
             .Where(t => t.DocumentRevisionId == revisionId)
             .OrderByDescending(t => t.ReviewCycleNumber)
             .ThenByDescending(t => t.AssignedAt)
             .AsNoTracking()
-            .ToListAsync();
+            .ToListAsync(cancellationToken: cancellationToken);
 
-        return tasks.Select(MapToTaskDto).ToList();
+        return await MapWithRevisionFindingsAsync(tasks, cancellationToken: cancellationToken);
     }
 
-    public async Task<List<DocumentReviewTaskDto>> GetMyAssignedReviewTasksAsync(int userId)
+    public async Task<List<DocumentReviewTaskDto>> GetMyAssignedReviewTasksAsync(int userId, CancellationToken cancellationToken = default)
     {
         var tasks = await _db.DocumentReviewTasks
             .Include(t => t.DocumentRevision)
@@ -286,37 +273,32 @@ public class DocumentReviewService : IDocumentReviewService
             .Include(t => t.AssignedByUser)
             .Include(t => t.DecisionByUser)
             .Include(t => t.ReviewedSourceFile)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.CreatedByUser)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.AuthorResponseByUser)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.ReviewerVerifiedByUser)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.ResolvedByUser)
-            .Include(t => t.Findings)
-                .ThenInclude(f => f.RevisionFile)
             .Where(t => t.AssignedReviewerUserId == userId && (t.Status == ReviewTaskStatus.Pending || t.Status == ReviewTaskStatus.InProgress))
             .OrderByDescending(t => t.AssignedAt)
             .AsNoTracking()
-            .ToListAsync();
+            .ToListAsync(cancellationToken: cancellationToken);
 
-        return tasks.Select(MapToTaskDto).ToList();
+        return await MapWithRevisionFindingsAsync(tasks, cancellationToken: cancellationToken);
     }
 
-    public Task<DocumentReviewFindingDto> AddReviewFindingAsync(int reviewTaskId, AddReviewFindingRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => AddReviewFindingCoreAsync(reviewTaskId, request, userId));
+    public Task<DocumentReviewFindingDto> AddReviewFindingAsync(int reviewTaskId, AddReviewFindingRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => AddReviewFindingCoreAsync(reviewTaskId, request, userId, cancellationToken), cancellationToken);
 
-    private async Task<DocumentReviewFindingDto> AddReviewFindingCoreAsync(int reviewTaskId, AddReviewFindingRequest request, int userId)
+    private async Task<DocumentReviewFindingDto> AddReviewFindingCoreAsync(int reviewTaskId, AddReviewFindingRequest request, int userId, CancellationToken cancellationToken)
     {
+        await DocumentGuards.LockMasterOfReviewTaskAsync(_db, reviewTaskId, cancellationToken);
         var task = await _db.DocumentReviewTasks
             .Include(t => t.DocumentRevision)
                 .ThenInclude(r => r.Files)
+            .Include(t => t.DocumentRevision)
+                .ThenInclude(r => r.DocumentMaster)
             .Include(t => t.ReviewedSourceFile)
-            .FirstOrDefaultAsync(t => t.Id == reviewTaskId);
+            .FirstOrDefaultAsync(t => t.Id == reviewTaskId, cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Document review task {reviewTaskId} not found.");
+
+        DocumentGuards.EnsureNotVoid(task.DocumentRevision.DocumentMaster.RecordStatus);
 
         if (task.Status != ReviewTaskStatus.Pending && task.Status != ReviewTaskStatus.InProgress)
             throw new BusinessRuleException(
@@ -329,7 +311,7 @@ public class DocumentReviewService : IDocumentReviewService
             throw new UnauthorizedAccessException("Segregation of Duties Violation: The author cannot create reviewer findings.");
 
         // Must be the assigned reviewer or SectionHead
-        var (isActive, role) = await GetUserRoleAsync(userId);
+        var (isActive, role) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
         if (!isActive || role == null)
             throw new UnauthorizedAccessException("User is inactive or not found.");
 
@@ -368,7 +350,7 @@ public class DocumentReviewService : IDocumentReviewService
 
         _db.DocumentReviewFindings.Add(finding);
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         var changes = new List<AuditFieldChange>
         {
@@ -395,23 +377,17 @@ public class DocumentReviewService : IDocumentReviewService
             documentRevisionId: task.DocumentRevisionId,
             reason: $"Finding created: {finding.CommentText}",
             changes: changes,
-            entityId: finding.Id.ToString());
+            entityId: finding.Id.ToString(), cancellationToken: cancellationToken);
 
-        return await GetFindingByIdAsync(finding.Id);
+        return await GetFindingByIdAsync(finding.Id, cancellationToken: cancellationToken);
     }
 
-    public Task<DocumentReviewFindingDto> RespondToFindingAsync(int findingId, RespondToFindingRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => RespondToFindingCoreAsync(findingId, request, userId));
+    public Task<DocumentReviewFindingDto> RespondToFindingAsync(int findingId, RespondToFindingRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => RespondToFindingCoreAsync(findingId, request, userId, cancellationToken), cancellationToken);
 
-    private async Task<DocumentReviewFindingDto> RespondToFindingCoreAsync(int findingId, RespondToFindingRequest request, int userId)
+    private async Task<DocumentReviewFindingDto> RespondToFindingCoreAsync(int findingId, RespondToFindingRequest request, int userId, CancellationToken cancellationToken)
     {
-        var finding = await _db.DocumentReviewFindings
-            .Include(f => f.DocumentReviewTask)
-                .ThenInclude(t => t.DocumentRevision)
-            .FirstOrDefaultAsync(f => f.Id == findingId);
-
-        if (finding == null)
-            throw new KeyNotFoundException($"Review finding {findingId} not found.");
+        var finding = await LoadFindingForActionAsync(findingId, answering: true, cancellationToken);
 
         if (finding.Status != ReviewFindingStatus.Open && finding.Status != ReviewFindingStatus.AuthorResponded)
             throw new BusinessRuleException(
@@ -424,6 +400,11 @@ public class DocumentReviewService : IDocumentReviewService
         if (!canEdit)
             throw new UnauthorizedAccessException("User is not authorized to respond to this review finding.");
 
+        // The reviewer side does not answer its own finding (Rule: independent answer and verification).
+        if (userId == finding.CreatedByUserId ||
+            await IsOpenRoundReviewerAsync(finding.DocumentReviewTask.DocumentRevisionId, userId, cancellationToken))
+            throw new UnauthorizedAccessException("Segregation of Duties Violation: The person who raised a finding, or who is reviewing the revision, cannot answer it.");
+
         var prevStatus = finding.Status.ToString();
         finding.AuthorResponse = request.Response.Trim();
         finding.AuthorResponseAt = _time.GetUtcNow().UtcDateTime;
@@ -431,7 +412,7 @@ public class DocumentReviewService : IDocumentReviewService
         finding.Status = ReviewFindingStatus.AuthorResponded;
 
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         var changes = new List<AuditFieldChange>
         {
@@ -447,44 +428,43 @@ public class DocumentReviewService : IDocumentReviewService
             documentRevisionId: finding.DocumentReviewTask.DocumentRevisionId,
             reason: "Author responded to review finding",
             changes: changes,
-            entityId: finding.Id.ToString());
+            entityId: finding.Id.ToString(), cancellationToken: cancellationToken);
 
-        return await GetFindingByIdAsync(finding.Id);
+        return await GetFindingByIdAsync(finding.Id, cancellationToken: cancellationToken);
     }
 
-    public Task<DocumentReviewFindingDto> VerifyFindingAsync(int findingId, VerifyFindingRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => VerifyFindingCoreAsync(findingId, request, userId));
+    public Task<DocumentReviewFindingDto> VerifyFindingAsync(int findingId, VerifyFindingRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => VerifyFindingCoreAsync(findingId, request, userId, cancellationToken), cancellationToken);
 
-    private async Task<DocumentReviewFindingDto> VerifyFindingCoreAsync(int findingId, VerifyFindingRequest request, int userId)
+    private async Task<DocumentReviewFindingDto> VerifyFindingCoreAsync(int findingId, VerifyFindingRequest request, int userId, CancellationToken cancellationToken)
     {
-        var finding = await _db.DocumentReviewFindings
-            .Include(f => f.DocumentReviewTask)
-                .ThenInclude(t => t.DocumentRevision)
-            .FirstOrDefaultAsync(f => f.Id == findingId);
-
-        if (finding == null)
-            throw new KeyNotFoundException($"Review finding {findingId} not found.");
+        var finding = await LoadFindingForActionAsync(findingId, answering: false, cancellationToken);
 
         // Hard Segregation of Duties: Author cannot verify findings
         if (userId == finding.DocumentReviewTask.DocumentRevision.CreatedByUserId)
             throw new UnauthorizedAccessException("Segregation of Duties Violation: The author cannot verify reviewer findings.");
 
         // Must be the assigned reviewer or SectionHead
-        var (isActive, role) = await GetUserRoleAsync(userId);
+        var (isActive, role) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
         if (!isActive || role == null)
             throw new UnauthorizedAccessException("User is inactive or not found.");
 
-        var isAssignedReviewer = userId == finding.DocumentReviewTask.AssignedReviewerUserId ||
-            await _db.DocumentReviewTasks.AnyAsync(t =>
-                t.DocumentRevisionId == finding.DocumentReviewTask.DocumentRevisionId &&
-                t.AssignedReviewerUserId == userId &&
-                (t.Status == ReviewTaskStatus.Pending || t.Status == ReviewTaskStatus.InProgress));
+        var isOpenRoundReviewer = await IsOpenRoundReviewerAsync(finding.DocumentReviewTask.DocumentRevisionId, userId, cancellationToken);
 
-        if (!isAssignedReviewer && role != RoleType.SectionHead)
+        if (!isOpenRoundReviewer && role != RoleType.SectionHead)
             throw new UnauthorizedAccessException("Only the assigned technical reviewer may verify findings.");
 
         if (!await _auth.CanPerformTechnicalReviewAsync(userId))
             throw new UnauthorizedAccessException("Your role does not hold the Documents.Review permission required to perform technical review.");
+
+        EnsureDidNotAnswer(finding, userId);
+
+        // Open -> AuthorResponded -> ReviewerVerified -> Resolved (FS-1b-068): only an answered finding is verified.
+        if (finding.Status != ReviewFindingStatus.AuthorResponded)
+            throw new BusinessRuleException(
+                MessageCodes.DocumentReviewFindingVerifyRequiresResponse,
+                $"A review finding can only be verified after the author has responded. Current status is {finding.Status}.",
+                new Dictionary<string, string> { ["status"] = finding.Status.ToString() });
 
         var prevStatus = finding.Status.ToString();
         finding.ReviewerVerificationNotes = request.VerificationNotes?.Trim();
@@ -493,7 +473,7 @@ public class DocumentReviewService : IDocumentReviewService
         finding.Status = ReviewFindingStatus.ReviewerVerified;
 
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         var changes = new List<AuditFieldChange>
         {
@@ -509,23 +489,81 @@ public class DocumentReviewService : IDocumentReviewService
             documentRevisionId: finding.DocumentReviewTask.DocumentRevisionId,
             reason: "Reviewer verified finding resolution",
             changes: changes,
-            entityId: finding.Id.ToString());
+            entityId: finding.Id.ToString(), cancellationToken: cancellationToken);
 
-        return await GetFindingByIdAsync(finding.Id);
+        return await GetFindingByIdAsync(finding.Id, cancellationToken: cancellationToken);
     }
 
-    public Task<DocumentReviewFindingDto> ResolveFindingAsync(int findingId, int userId) =>
-        UnitOfWork.RunAsync(_db, () => ResolveFindingCoreAsync(findingId, userId));
+    public Task<DocumentReviewFindingDto> ReopenFindingAsync(int findingId, ReopenFindingRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => ReopenFindingCoreAsync(findingId, request, userId, cancellationToken), cancellationToken);
 
-    private async Task<DocumentReviewFindingDto> ResolveFindingCoreAsync(int findingId, int userId)
+    // The reviewer does not accept the author's answer: the finding goes back to Open (FS-1b-068). Who may do this
+    // is who may verify.
+    private async Task<DocumentReviewFindingDto> ReopenFindingCoreAsync(int findingId, ReopenFindingRequest request, int userId, CancellationToken cancellationToken)
     {
-        var finding = await _db.DocumentReviewFindings
-            .Include(f => f.DocumentReviewTask)
-                .ThenInclude(t => t.DocumentRevision)
-            .FirstOrDefaultAsync(f => f.Id == findingId);
+        var finding = await LoadFindingForActionAsync(findingId, answering: false, cancellationToken);
 
-        if (finding == null)
-            throw new KeyNotFoundException($"Review finding {findingId} not found.");
+        if (userId == finding.DocumentReviewTask.DocumentRevision.CreatedByUserId)
+            throw new UnauthorizedAccessException("Segregation of Duties Violation: The author cannot return a reviewer finding to Open.");
+
+        var (isActive, role) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
+        if (!isActive || role == null)
+            throw new UnauthorizedAccessException("User is inactive or not found.");
+
+        var isOpenRoundReviewer = await IsOpenRoundReviewerAsync(finding.DocumentReviewTask.DocumentRevisionId, userId, cancellationToken);
+
+        if (!isOpenRoundReviewer && role != RoleType.SectionHead)
+            throw new UnauthorizedAccessException("Only the assigned technical reviewer may return a finding to Open.");
+
+        if (!await _auth.CanPerformTechnicalReviewAsync(userId))
+            throw new UnauthorizedAccessException("Your role does not hold the Documents.Review permission required to perform technical review.");
+
+        EnsureDidNotAnswer(finding, userId);
+
+        if (finding.Status is not (ReviewFindingStatus.AuthorResponded or ReviewFindingStatus.ReviewerVerified))
+            throw new BusinessRuleException(
+                MessageCodes.DocumentReviewFindingCannotReopenInStatus,
+                $"A review finding in status {finding.Status} cannot be returned to Open.",
+                new Dictionary<string, string> { ["status"] = finding.Status.ToString() });
+
+        if (string.IsNullOrWhiteSpace(request.Note))
+            throw new BusinessRuleException(
+                MessageCodes.DocumentReviewFindingReopenRequiresNote,
+                "A note is required to return a finding to Open.");
+
+        var prevStatus = finding.Status.ToString();
+        var prevNote = finding.ReviewerVerificationNotes;
+        finding.ReviewerVerificationNotes = request.Note.Trim();
+        finding.ReviewerVerifiedAt = null;
+        finding.ReviewerVerifiedByUserId = null;
+        finding.Status = ReviewFindingStatus.Open;
+
+        _db.CurrentUserId = userId;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.RecordUserEventAsync(
+            actionCode: "ReviewFindingReopened",
+            actionCategory: AuditActionCategory.Review,
+            recordType: nameof(DocumentReviewFinding),
+            documentMasterId: finding.DocumentReviewTask.DocumentRevision.DocumentMasterId,
+            documentRevisionId: finding.DocumentReviewTask.DocumentRevisionId,
+            reason: finding.ReviewerVerificationNotes,
+            changes: new[]
+            {
+                new AuditFieldChange("Status", prevStatus, finding.Status.ToString()),
+                new AuditFieldChange("ReviewerVerificationNotes", prevNote, finding.ReviewerVerificationNotes)
+            },
+            entityId: finding.Id.ToString(), cancellationToken: cancellationToken);
+
+        return await GetFindingByIdAsync(finding.Id, cancellationToken: cancellationToken);
+    }
+
+    public Task<DocumentReviewFindingDto> ResolveFindingAsync(int findingId, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => ResolveFindingCoreAsync(findingId, userId, cancellationToken), cancellationToken);
+
+    private async Task<DocumentReviewFindingDto> ResolveFindingCoreAsync(int findingId, int userId, CancellationToken cancellationToken)
+    {
+        var finding = await LoadFindingForActionAsync(findingId, answering: false, cancellationToken);
 
         // Hard Reviewer Concurrence Gate (DC-URS-070):
         // The author shall NOT be able to close a reviewer-required comment.
@@ -533,21 +571,19 @@ public class DocumentReviewService : IDocumentReviewService
             throw new UnauthorizedAccessException("Segregation of Duties Violation: The author cannot close or resolve a reviewer-mandated finding without reviewer verification.");
 
         // Must be assigned reviewer or SectionHead
-        var (isActive, role) = await GetUserRoleAsync(userId);
+        var (isActive, role) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
         if (!isActive || role == null)
             throw new UnauthorizedAccessException("User is inactive or not found.");
 
-        var isAssignedReviewer = userId == finding.DocumentReviewTask.AssignedReviewerUserId ||
-            await _db.DocumentReviewTasks.AnyAsync(t =>
-                t.DocumentRevisionId == finding.DocumentReviewTask.DocumentRevisionId &&
-                t.AssignedReviewerUserId == userId &&
-                (t.Status == ReviewTaskStatus.Pending || t.Status == ReviewTaskStatus.InProgress));
+        var isOpenRoundReviewer = await IsOpenRoundReviewerAsync(finding.DocumentReviewTask.DocumentRevisionId, userId, cancellationToken);
 
-        if (!isAssignedReviewer && role != RoleType.SectionHead)
+        if (!isOpenRoundReviewer && role != RoleType.SectionHead)
             throw new UnauthorizedAccessException("Only the assigned technical reviewer or document controller may resolve review findings.");
 
         if (!await _auth.CanPerformTechnicalReviewAsync(userId))
             throw new UnauthorizedAccessException("Your role does not hold the Documents.Review permission required to perform technical review.");
+
+        EnsureDidNotAnswer(finding, userId);
 
         // The finding lifecycle is a ladder, not a set of interchangeable states:
         // Open -> AuthorResponded -> ReviewerVerified -> Resolved
@@ -575,7 +611,7 @@ public class DocumentReviewService : IDocumentReviewService
         finding.Status = ReviewFindingStatus.Resolved;
 
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         var changes = new List<AuditFieldChange>
         {
@@ -590,24 +626,27 @@ public class DocumentReviewService : IDocumentReviewService
             documentRevisionId: finding.DocumentReviewTask.DocumentRevisionId,
             reason: "Review finding marked as resolved",
             changes: changes,
-            entityId: finding.Id.ToString());
+            entityId: finding.Id.ToString(), cancellationToken: cancellationToken);
 
-        return await GetFindingByIdAsync(finding.Id);
+        return await GetFindingByIdAsync(finding.Id, cancellationToken: cancellationToken);
     }
 
-    public Task<DocumentReviewTaskDto> DecideReviewAsync(int reviewTaskId, ReviewDecisionRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => DecideReviewCoreAsync(reviewTaskId, request, userId));
+    public Task<DocumentReviewTaskDto> DecideReviewAsync(int reviewTaskId, ReviewDecisionRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => DecideReviewCoreAsync(reviewTaskId, request, userId, cancellationToken), cancellationToken);
 
-    private async Task<DocumentReviewTaskDto> DecideReviewCoreAsync(int reviewTaskId, ReviewDecisionRequest request, int userId)
+    private async Task<DocumentReviewTaskDto> DecideReviewCoreAsync(int reviewTaskId, ReviewDecisionRequest request, int userId, CancellationToken cancellationToken)
     {
+        await DocumentGuards.LockMasterOfReviewTaskAsync(_db, reviewTaskId, cancellationToken);
         var task = await _db.DocumentReviewTasks
             .Include(t => t.DocumentRevision)
                 .ThenInclude(r => r.DocumentMaster)
-            .Include(t => t.Findings)
-            .FirstOrDefaultAsync(t => t.Id == reviewTaskId);
+            .FirstOrDefaultAsync(t => t.Id == reviewTaskId, cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Document review task {reviewTaskId} not found.");
+
+        DocumentGuards.EnsureNotVoid(task.DocumentRevision.DocumentMaster.RecordStatus);
+        RecordVersion.EnsureCurrent(_db, task);
 
         if (task.Status != ReviewTaskStatus.Pending && task.Status != ReviewTaskStatus.InProgress)
             throw new BusinessRuleException(
@@ -620,7 +659,7 @@ public class DocumentReviewService : IDocumentReviewService
             throw new UnauthorizedAccessException("Segregation of Duties Violation: The author cannot perform technical review of their own revision.");
 
         // Must be assigned reviewer or SectionHead
-        var (isActive, role) = await GetUserRoleAsync(userId);
+        var (isActive, role) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
         if (!isActive || role == null)
             throw new UnauthorizedAccessException("User is inactive or not found.");
 
@@ -639,7 +678,7 @@ public class DocumentReviewService : IDocumentReviewService
                 .Where(f => f.DocumentReviewTask.DocumentRevisionId == task.DocumentRevisionId &&
                             f.IsMandatory &&
                             f.Status != ReviewFindingStatus.Resolved)
-                .ToListAsync();
+                .ToListAsync(cancellationToken: cancellationToken);
 
             if (unresolvedMandatoryFindings.Any())
             {
@@ -661,10 +700,10 @@ public class DocumentReviewService : IDocumentReviewService
             // Advance revision to AwaitingApproval (DC-URS-073)
             task.DocumentRevision.RevisionStatus = DocumentRevisionStatus.AwaitingApproval;
 
-            await _publisher.ResolveAsync($"DocumentTask:review:{task.Id}");
+            await _publisher.ResolveAsync($"DocumentTask:review:{task.Id}", ct: cancellationToken);
 
             _db.CurrentUserId = userId;
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(cancellationToken);
 
             var changes = new List<AuditFieldChange>
             {
@@ -682,7 +721,7 @@ public class DocumentReviewService : IDocumentReviewService
                 documentRevisionId: task.DocumentRevisionId,
                 reason: $"Technical review completed. Notes: {task.ReviewNotes}",
                 changes: changes,
-                entityId: task.Id.ToString());
+                entityId: task.Id.ToString(), cancellationToken: cancellationToken);
         }
         else if (request.Decision == ReviewDecision.ReturnForCorrection)
         {
@@ -698,10 +737,10 @@ public class DocumentReviewService : IDocumentReviewService
             // Return revision to Draft status so author can make corrections (DC-URS-072, DC-URS-1D-010)
             task.DocumentRevision.RevisionStatus = DocumentRevisionStatus.Draft;
 
-            await _publisher.ResolveAsync($"DocumentTask:review:{task.Id}");
+            await _publisher.ResolveAsync($"DocumentTask:review:{task.Id}", ct: cancellationToken);
 
             _db.CurrentUserId = userId;
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(cancellationToken);
 
             var changes = new List<AuditFieldChange>
             {
@@ -719,7 +758,7 @@ public class DocumentReviewService : IDocumentReviewService
                 documentRevisionId: task.DocumentRevisionId,
                 reason: $"Technical review returned for correction. Notes: {task.ReviewNotes}",
                 changes: changes,
-                entityId: task.Id.ToString());
+                entityId: task.Id.ToString(), cancellationToken: cancellationToken);
         }
         else
         {
@@ -728,10 +767,54 @@ public class DocumentReviewService : IDocumentReviewService
                 "Invalid review decision.");
         }
 
-        return await GetReviewTaskByIdAsync(task.Id, userId);
+        return await GetReviewTaskByIdAsync(task.Id, userId, cancellationToken: cancellationToken);
     }
 
-    private async Task<DocumentReviewFindingDto> GetFindingByIdAsync(int findingId)
+    // A finding with the state its action depends on: not on a void document, and only in a revision state that
+    // takes the action.
+    private async Task<DocumentReviewFinding> LoadFindingForActionAsync(int findingId, bool answering, CancellationToken cancellationToken)
+    {
+        await DocumentGuards.LockMasterOfFindingAsync(_db, findingId, cancellationToken);
+        var finding = await _db.DocumentReviewFindings
+            .Include(f => f.DocumentReviewTask)
+                .ThenInclude(t => t.DocumentRevision)
+                    .ThenInclude(r => r.DocumentMaster)
+            .FirstOrDefaultAsync(f => f.Id == findingId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Review finding {findingId} not found.");
+
+        var revision = finding.DocumentReviewTask.DocumentRevision;
+        DocumentGuards.EnsureNotVoid(revision.DocumentMaster.RecordStatus);
+        DocumentGuards.EnsureFindingState(revision.RevisionStatus, answering);
+        return finding;
+    }
+
+    // Everyone who answered a finding of the revision that is not yet resolved, in any review round.
+    internal static Task<List<int>> UnresolvedFindingAnswerersAsync(IMicroLimsDbContext db, int revisionId, CancellationToken cancellationToken) =>
+        db.DocumentReviewFindings.AsNoTracking()
+            .Where(f => f.DocumentReviewTask.DocumentRevisionId == revisionId
+                        && f.Status != ReviewFindingStatus.Resolved && f.AuthorResponseByUserId != null)
+            .Select(f => f.AuthorResponseByUserId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+    internal static BusinessRuleException AnsweredFindingRefusal(string fullName) =>
+        new(MessageCodes.DocumentReviewerAnsweredFinding,
+            $"{fullName} answered a finding of this revision that is not yet resolved and cannot be its reviewer. Choose another person, or have the finding resolved first.",
+            new Dictionary<string, string> { ["fullName"] = fullName });
+
+    private Task<bool> IsOpenRoundReviewerAsync(int revisionId, int userId, CancellationToken cancellationToken) =>
+        _db.DocumentReviewTasks.AnyAsync(t =>
+            t.DocumentRevisionId == revisionId &&
+            t.AssignedReviewerUserId == userId &&
+            (t.Status == ReviewTaskStatus.Pending || t.Status == ReviewTaskStatus.InProgress), cancellationToken);
+
+    private static void EnsureDidNotAnswer(DocumentReviewFinding finding, int userId)
+    {
+        if (finding.AuthorResponseByUserId == userId)
+            throw new UnauthorizedAccessException("Segregation of Duties Violation: Whoever answered a finding cannot verify, reopen or resolve it.");
+    }
+
+    private async Task<DocumentReviewFindingDto> GetFindingByIdAsync(int findingId, CancellationToken cancellationToken = default)
     {
         var f = await _db.DocumentReviewFindings
             .Include(x => x.CreatedByUser)
@@ -739,8 +822,9 @@ public class DocumentReviewService : IDocumentReviewService
             .Include(x => x.ReviewerVerifiedByUser)
             .Include(x => x.ResolvedByUser)
             .Include(x => x.RevisionFile)
+            .Include(x => x.DocumentReviewTask)
             .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == findingId);
+            .FirstOrDefaultAsync(x => x.Id == findingId, cancellationToken: cancellationToken);
 
         if (f == null)
             throw new KeyNotFoundException($"Finding {findingId} not found.");
@@ -748,7 +832,26 @@ public class DocumentReviewService : IDocumentReviewService
         return MapToFindingDto(f);
     }
 
-    private static DocumentReviewTaskDto MapToTaskDto(DocumentReviewTask t)
+    // A review answer carries the findings of every round of its revision, so a finding raised before a return
+    // can still be answered, verified and resolved.
+    private async Task<List<DocumentReviewTaskDto>> MapWithRevisionFindingsAsync(IReadOnlyList<DocumentReviewTask> tasks, CancellationToken cancellationToken = default)
+    {
+        var revisionIds = tasks.Select(t => t.DocumentRevisionId).Distinct().ToList();
+        var findings = await _db.DocumentReviewFindings
+            .Include(f => f.CreatedByUser)
+            .Include(f => f.AuthorResponseByUser)
+            .Include(f => f.ReviewerVerifiedByUser)
+            .Include(f => f.ResolvedByUser)
+            .Include(f => f.DocumentReviewTask)
+            .Where(f => revisionIds.Contains(f.DocumentReviewTask.DocumentRevisionId))
+            .OrderBy(f => f.DocumentReviewTask.ReviewCycleNumber).ThenBy(f => f.PageNumber).ThenBy(f => f.SectionNumber).ThenBy(f => f.Id)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken: cancellationToken);
+        var byRevision = findings.ToLookup(f => f.DocumentReviewTask.DocumentRevisionId);
+        return tasks.Select(t => MapToTaskDto(t, byRevision[t.DocumentRevisionId].ToList())).ToList();
+    }
+
+    private static DocumentReviewTaskDto MapToTaskDto(DocumentReviewTask t, IReadOnlyList<DocumentReviewFinding> findings)
     {
         return new DocumentReviewTaskDto
         {
@@ -775,9 +878,10 @@ public class DocumentReviewService : IDocumentReviewService
             SubmissionNotes = t.SubmissionNotes,
             ReviewCycleNumber = t.ReviewCycleNumber,
             ReviewedSourceFileId = t.ReviewedSourceFileId,
-            TotalFindingsCount = t.Findings?.Count ?? 0,
-            OpenMandatoryFindingsCount = t.Findings?.Count(f => f.IsMandatory && f.Status != ReviewFindingStatus.Resolved) ?? 0,
-            Findings = t.Findings?.Select(MapToFindingDto).ToList() ?? new List<DocumentReviewFindingDto>()
+            TotalFindingsCount = findings.Count,
+            OpenMandatoryFindingsCount = findings.Count(f => f.IsMandatory && f.Status != ReviewFindingStatus.Resolved),
+            Findings = findings.Select(MapToFindingDto).ToList(),
+            Version = t.Version
         };
     }
 
@@ -787,6 +891,7 @@ public class DocumentReviewService : IDocumentReviewService
         {
             Id = f.Id,
             DocumentReviewTaskId = f.DocumentReviewTaskId,
+            ReviewCycleNumber = f.DocumentReviewTask?.ReviewCycleNumber ?? 0,
             CreatedByUserId = f.CreatedByUserId,
             CreatedByUsername = f.CreatedByUser?.Username ?? string.Empty,
             CreatedByFullName = f.CreatedByUser?.FullName ?? string.Empty,

@@ -464,7 +464,7 @@ public class DocumentControlPeriodicReviewUnitTests
         };
 
         // Act 1: Zero tasks
-        var zeroTasksResult = await controller.GetMasterReviewHistory(master.Id);
+        var zeroTasksResult = await controller.GetMasterReviewHistory(master.Id, default);
         var okResultZero = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(zeroTasksResult.Result);
         var zeroList = Assert.IsAssignableFrom<IEnumerable<PeriodicReviewTaskDto>>(okResultZero.Value);
         Assert.Empty(zeroList);
@@ -473,7 +473,7 @@ public class DocumentControlPeriodicReviewUnitTests
         var gen = await service.GenerateDueReviewTasksAsync();
         Assert.Equal(1, gen.CreatedTasksCount);
 
-        var oneTaskResult = await controller.GetMasterReviewHistory(master.Id);
+        var oneTaskResult = await controller.GetMasterReviewHistory(master.Id, default);
         var okResultOne = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(oneTaskResult.Result);
         var oneList = Assert.IsAssignableFrom<IEnumerable<PeriodicReviewTaskDto>>(okResultOne.Value);
         Assert.Single(oneList);

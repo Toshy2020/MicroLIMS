@@ -65,22 +65,48 @@ public class DocumentReassignmentService : IDocumentReassignmentService
         public bool Covers(int departmentId) => AllDepartments || DepartmentIds.Contains(departmentId);
     }
 
-    private async Task<Scope?> TryGetScopeAsync(int userId)
+    private Task<Scope?> TryGetScopeAsync(int userId, CancellationToken cancellationToken = default) => TryGetScopeAsync(_db, _auth, userId, cancellationToken);
+
+    private static async Task<Scope?> TryGetScopeAsync(IMicroLimsDbContext db, IDocumentAuthorizationService auth, int userId, CancellationToken cancellationToken = default)
     {
-        if (await _auth.HoldsPermissionAsync(userId, PermissionConstants.DocumentsConfigManage))
+        if (await auth.HoldsPermissionAsync(userId, PermissionConstants.DocumentsConfigManage))
             return new Scope(true, new HashSet<int>());
-        if (await _auth.HoldsPermissionAsync(userId, PermissionConstants.DocumentsReassign))
+        if (await auth.HoldsPermissionAsync(userId, PermissionConstants.DocumentsReassign))
         {
-            var departments = await _db.UserOrgMemberships.AsNoTracking()
-                .Where(m => m.UserId == userId).Select(m => m.DepartmentId).Distinct().ToListAsync();
+            var departments = await db.UserOrgMemberships.AsNoTracking()
+                .Where(m => m.UserId == userId).Select(m => m.DepartmentId).Distinct().ToListAsync(cancellationToken: cancellationToken);
             return new Scope(false, departments.ToHashSet());
         }
         return null;
     }
 
-    private async Task<Scope> GetScopeAsync(int userId) =>
-        await TryGetScopeAsync(userId)
-        ?? throw new UnauthorizedAccessException("Reassigning document responsibilities needs the Documents.Reassign or Documents.ConfigManage permission.");
+    private const string ReassignPermissionMessage = "Reassigning document responsibilities needs the Documents.Reassign or Documents.ConfigManage permission.";
+
+    private async Task<Scope> GetScopeAsync(int userId, CancellationToken cancellationToken = default) =>
+        await TryGetScopeAsync(userId, cancellationToken: cancellationToken)
+        ?? throw new UnauthorizedAccessException(ReassignPermissionMessage);
+
+    // The same rule and scope for a reassignment made outside this queue (the periodic review reviewer): the actor
+    // holds the permission for the document's department and the new holder is a member of it, or has the QA role.
+    internal static async Task EnsureMayReassignAsync(IMicroLimsDbContext db, IDocumentAuthorizationService auth,
+        int actorUserId, int departmentId, User newHolder, CancellationToken cancellationToken = default)
+    {
+        var scope = await TryGetScopeAsync(db, auth, actorUserId, cancellationToken: cancellationToken)
+            ?? throw new UnauthorizedAccessException(ReassignPermissionMessage);
+        EnsureCovers(scope, departmentId);
+
+        // A periodic review may also go to Quality Assurance from outside the department.
+        if (await db.Users.AnyAsync(u => u.Id == newHolder.Id && u.Role!.Type == RoleType.Qa, cancellationToken: cancellationToken)) return;
+
+        if (await db.UserOrgMemberships.AnyAsync(m => m.UserId == newHolder.Id && m.DepartmentId == departmentId, cancellationToken: cancellationToken))
+            return;
+        var departmentName = await db.DocumentDepartments.AsNoTracking()
+            .Where(d => d.Id == departmentId).Select(d => d.Name).FirstAsync(cancellationToken: cancellationToken);
+        throw new BusinessRuleException(
+            MessageCodes.DocumentReassignmentUserNotInDepartment,
+            $"User '{newHolder.FullName}' is not a member of the department '{departmentName}' that owns this document.",
+            new Dictionary<string, string> { ["fullName"] = newHolder.FullName, ["departmentName"] = departmentName });
+    }
 
     private static void EnsureCovers(Scope scope, int departmentId)
     {
@@ -105,7 +131,7 @@ public class DocumentReassignmentService : IDocumentReassignmentService
         public DateTime? DeactivatedAt { get; init; }
     }
 
-    private async Task<List<Raw>> LoadAsync(IReadOnlyCollection<int>? departments)
+    private async Task<List<Raw>> LoadAsync(IReadOnlyCollection<int>? departments, CancellationToken cancellationToken = default)
     {
         var items = new List<Raw>();
 
@@ -119,7 +145,7 @@ public class DocumentReassignmentService : IDocumentReassignmentService
             Code = m.CompanyDocumentCode, Title = m.Title,
             RevisionNumber = m.Revisions.OrderByDescending(r => r.RevisionSequence).Select(r => r.RevisionNumber).FirstOrDefault(),
             HolderName = m.DocumentOwnerUser.FullName, DeactivatedAt = m.DocumentOwnerUser.DeactivatedAt
-        }).ToListAsync());
+        }).ToListAsync(cancellationToken: cancellationToken));
 
         var assignments = _db.DocumentMasterAssignments.AsNoTracking()
             .Where(a => a.IsActive && a.AssignmentRole != AssignmentRole.Owner && !a.User.IsActive
@@ -135,7 +161,7 @@ public class DocumentReassignmentService : IDocumentReassignmentService
                 .OrderByDescending(r => r.RevisionSequence).Select(r => r.RevisionNumber).FirstOrDefault(),
             AssignmentRole = a.AssignmentRole,
             HolderName = a.User.FullName, DeactivatedAt = a.User.DeactivatedAt
-        }).ToListAsync());
+        }).ToListAsync(cancellationToken: cancellationToken));
 
         var reviews = _db.DocumentReviewTasks.AsNoTracking()
             .Where(t => (t.Status == ReviewTaskStatus.Pending || t.Status == ReviewTaskStatus.InProgress)
@@ -149,7 +175,7 @@ public class DocumentReassignmentService : IDocumentReassignmentService
             Code = t.DocumentRevision.DocumentMaster.CompanyDocumentCode, Title = t.DocumentRevision.DocumentMaster.Title,
             RevisionNumber = t.DocumentRevision.RevisionNumber,
             HolderName = t.AssignedReviewerUser.FullName, DeactivatedAt = t.AssignedReviewerUser.DeactivatedAt
-        }).ToListAsync());
+        }).ToListAsync(cancellationToken: cancellationToken));
 
         var approvals = _db.DocumentApprovalTasks.AsNoTracking()
             .Where(t => t.Status == DocumentApprovalTaskStatus.Pending
@@ -163,7 +189,7 @@ public class DocumentReassignmentService : IDocumentReassignmentService
             Code = t.DocumentRevision.DocumentMaster.CompanyDocumentCode, Title = t.DocumentRevision.DocumentMaster.Title,
             RevisionNumber = t.DocumentRevision.RevisionNumber,
             HolderName = t.AssignedApproverUser.FullName, DeactivatedAt = t.AssignedApproverUser.DeactivatedAt
-        }).ToListAsync());
+        }).ToListAsync(cancellationToken: cancellationToken));
 
         var periodic = _db.PeriodicReviewTasks.AsNoTracking()
             .Where(t => (t.Status == PeriodicReviewTaskStatus.Pending || t.Status == PeriodicReviewTaskStatus.InProgress)
@@ -177,7 +203,7 @@ public class DocumentReassignmentService : IDocumentReassignmentService
             Code = t.DocumentMaster.CompanyDocumentCode, Title = t.DocumentMaster.Title,
             RevisionNumber = t.DocumentRevision.RevisionNumber,
             HolderName = t.AssignedReviewerUser!.FullName, DeactivatedAt = t.AssignedReviewerUser!.DeactivatedAt
-        }).ToListAsync());
+        }).ToListAsync(cancellationToken: cancellationToken));
 
         return items;
     }
@@ -202,11 +228,11 @@ public class DocumentReassignmentService : IDocumentReassignmentService
     private static bool IsOverdue(DateTime? deactivatedAt, DateTime now, int days) =>
         deactivatedAt is { } at && at <= now.AddDays(-days);
 
-    private async Task<List<ReassignmentItemDto>> BuildItemsAsync(IReadOnlyCollection<int>? departments)
+    private async Task<List<ReassignmentItemDto>> BuildItemsAsync(IReadOnlyCollection<int>? departments, CancellationToken cancellationToken = default)
     {
         var now = _time.GetUtcNow().UtcDateTime;
         var days = await EscalationDaysAsync();
-        return (await LoadAsync(departments))
+        return (await LoadAsync(departments, cancellationToken: cancellationToken))
             .Select(r =>
             {
                 var (role, permission) = RoleFor(r.ItemType, r.AssignmentRole);
@@ -270,25 +296,49 @@ public class DocumentReassignmentService : IDocumentReassignmentService
         public string Role { get; init; } = "";
         public string Permission { get; init; } = "";
         public HashSet<int> Excluded { get; init; } = new();
+        // The only role that may take over (a document type that needs a QA approver), when there is one.
+        public RoleType? RequiredRole { get; init; }
+        // Answered a finding of the revision that is still unresolved: they cannot be the one who checks the answer.
+        public HashSet<int> Answered { get; set; } = new();
+        // A role that may take over without being a member of the department (periodic review: QA).
+        public RoleType? OutsideDepartmentRole { get; init; }
+        // The record a stale form would be about; role assignments have no row version.
+        public IVersionedEntity? Record { get; init; }
         public AuditActionCategory Category { get; init; }
         public string ActionCode { get; init; } = "";
         public string RecordType { get; init; } = "";
         public required Func<int, DateTime, Task<List<AuditFieldChange>>> Apply { get; init; }
     }
 
-    private async Task<Target> ResolveAsync(string? itemType, int itemId)
+    // The document an item belongs to, to lock it before the item is read.
+    private Task<int?> MasterIdOfAsync(string? itemType, int itemId, CancellationToken cancellationToken) => itemType switch
+    {
+        ReassignmentItemTypes.Custodian => Task.FromResult<int?>(itemId),
+        ReassignmentItemTypes.Assignment => _db.DocumentMasterAssignments.Where(a => a.Id == itemId)
+            .Select(a => (int?)a.DocumentMasterId).FirstOrDefaultAsync(cancellationToken),
+        ReassignmentItemTypes.ReviewTask => _db.DocumentReviewTasks.Where(t => t.Id == itemId)
+            .Select(t => (int?)t.DocumentRevision.DocumentMasterId).FirstOrDefaultAsync(cancellationToken),
+        ReassignmentItemTypes.ApprovalTask => _db.DocumentApprovalTasks.Where(t => t.Id == itemId)
+            .Select(t => (int?)t.DocumentRevision.DocumentMasterId).FirstOrDefaultAsync(cancellationToken),
+        ReassignmentItemTypes.PeriodicReview => _db.PeriodicReviewTasks.Where(t => t.Id == itemId)
+            .Select(t => (int?)t.DocumentMasterId).FirstOrDefaultAsync(cancellationToken),
+        _ => Task.FromResult<int?>(null)
+    };
+
+    private async Task<Target> ResolveAsync(string? itemType, int itemId, CancellationToken cancellationToken = default)
     {
         switch (itemType)
         {
             case ReassignmentItemTypes.Custodian:
             {
                 var m = await _db.DocumentMasters.Include(x => x.Department).Include(x => x.DocumentOwnerUser)
-                            .FirstOrDefaultAsync(x => x.Id == itemId && x.RecordStatus == DocumentRecordStatus.Active)
+                            .FirstOrDefaultAsync(x => x.Id == itemId && x.RecordStatus == DocumentRecordStatus.Active, cancellationToken: cancellationToken)
                         ?? throw new KeyNotFoundException($"Document {itemId} was not found or is not active.");
                 EnsureHolderInactive(m.DocumentOwnerUser);
                 return new Target
                 {
                     ItemType = itemType, ItemId = itemId, MasterId = m.Id, DepartmentId = m.DepartmentId, DepartmentName = m.Department.Name,
+                    Record = m,
                     Code = m.CompanyDocumentCode, Title = m.Title, HolderUserId = m.DocumentOwnerUserId,
                     Role = "Custodian", Permission = PermissionConstants.DocumentsDraftEdit,
                     Category = AuditActionCategory.Document, ActionCode = "DocumentCustodianReassigned", RecordType = nameof(DocumentMaster),
@@ -302,11 +352,11 @@ public class DocumentReassignmentService : IDocumentReassignmentService
                         // An Owner-role assignment made at registration follows the custodianship.
                         var ownerRows = await _db.DocumentMasterAssignments
                             .Where(a => a.DocumentMasterId == m.Id && a.AssignmentRole == AssignmentRole.Owner && a.IsActive && a.UserId == previous)
-                            .ToListAsync();
+                            .ToListAsync(cancellationToken: cancellationToken);
                         if (ownerRows.Count > 0)
                         {
                             foreach (var row in ownerRows) row.IsActive = false;
-                            await GrantAssignmentAsync(m.Id, newUserId, AssignmentRole.Owner, now);
+                            await GrantAssignmentAsync(m.Id, newUserId, AssignmentRole.Owner, now, cancellationToken: cancellationToken);
                             changes.Add(new("OwnerAssignment", previous.ToString(), newUserId.ToString()));
                         }
                         return changes;
@@ -317,7 +367,7 @@ public class DocumentReassignmentService : IDocumentReassignmentService
             {
                 var a = await _db.DocumentMasterAssignments
                             .Include(x => x.User).Include(x => x.DocumentMaster).ThenInclude(x => x.Department)
-                            .FirstOrDefaultAsync(x => x.Id == itemId && x.IsActive && x.AssignmentRole != AssignmentRole.Owner)
+                            .FirstOrDefaultAsync(x => x.Id == itemId && x.IsActive && x.AssignmentRole != AssignmentRole.Owner, cancellationToken: cancellationToken)
                         ?? throw new KeyNotFoundException($"Assignment {itemId} was not found or is no longer active.");
                 EnsureHolderInactive(a.User);
                 var (role, permission) = RoleFor(itemType, a.AssignmentRole);
@@ -332,7 +382,7 @@ public class DocumentReassignmentService : IDocumentReassignmentService
                         var previous = a.UserId;
                         // The old assignment is closed, not edited: it stays as the record of who held the role.
                         a.IsActive = false;
-                        await GrantAssignmentAsync(m.Id, newUserId, a.AssignmentRole, now);
+                        await GrantAssignmentAsync(m.Id, newUserId, a.AssignmentRole, now, cancellationToken: cancellationToken);
                         return new List<AuditFieldChange>
                         {
                             new("AssignmentRole", a.AssignmentRole.ToString(), a.AssignmentRole.ToString()),
@@ -347,7 +397,7 @@ public class DocumentReassignmentService : IDocumentReassignmentService
                 var t = await _db.DocumentReviewTasks
                             .Include(x => x.AssignedReviewerUser)
                             .Include(x => x.DocumentRevision).ThenInclude(r => r.DocumentMaster).ThenInclude(m => m.Department)
-                            .FirstOrDefaultAsync(x => x.Id == itemId && (x.Status == ReviewTaskStatus.Pending || x.Status == ReviewTaskStatus.InProgress))
+                            .FirstOrDefaultAsync(x => x.Id == itemId && (x.Status == ReviewTaskStatus.Pending || x.Status == ReviewTaskStatus.InProgress), cancellationToken: cancellationToken)
                         ?? throw new KeyNotFoundException($"Review task {itemId} was not found or is no longer open.");
                 EnsureHolderInactive(t.AssignedReviewerUser);
                 var r = t.DocumentRevision;
@@ -356,8 +406,10 @@ public class DocumentReassignmentService : IDocumentReassignmentService
                     ItemType = itemType, ItemId = itemId, MasterId = r.DocumentMasterId, RevisionId = r.Id,
                     DepartmentId = r.DocumentMaster.DepartmentId, DepartmentName = r.DocumentMaster.Department.Name,
                     Code = r.DocumentMaster.CompanyDocumentCode, Title = r.DocumentMaster.Title, HolderUserId = t.AssignedReviewerUserId,
+                    Record = t,
                     Role = "Technical reviewer", Permission = PermissionConstants.DocumentsReview,
                     Excluded = new HashSet<int> { r.CreatedByUserId },
+                    Answered = (await DocumentReviewService.UnresolvedFindingAnswerersAsync(_db, r.Id, cancellationToken)).ToHashSet(),
                     Category = AuditActionCategory.Review, ActionCode = "ReviewTaskReassigned", RecordType = nameof(DocumentReviewTask),
                     Apply = (newUserId, _) =>
                     {
@@ -373,7 +425,8 @@ public class DocumentReassignmentService : IDocumentReassignmentService
                             .Include(x => x.AssignedApproverUser)
                             .Include(x => x.DocumentRevision).ThenInclude(r => r.ReviewTasks)
                             .Include(x => x.DocumentRevision).ThenInclude(r => r.DocumentMaster).ThenInclude(m => m.Department)
-                            .FirstOrDefaultAsync(x => x.Id == itemId && x.Status == DocumentApprovalTaskStatus.Pending)
+                            .Include(x => x.DocumentRevision).ThenInclude(r => r.DocumentMaster).ThenInclude(m => m.DocumentType)
+                            .FirstOrDefaultAsync(x => x.Id == itemId && x.Status == DocumentApprovalTaskStatus.Pending, cancellationToken: cancellationToken)
                         ?? throw new KeyNotFoundException($"Approval task {itemId} was not found or is no longer pending.");
                 EnsureHolderInactive(t.AssignedApproverUser);
                 var r = t.DocumentRevision;
@@ -384,12 +437,17 @@ public class DocumentReassignmentService : IDocumentReassignmentService
                     excluded.Add(rt.AssignedReviewerUserId);
                     if (rt.DecisionByUserId is { } decided) excluded.Add(decided);
                 }
+                // The person who recommended an obsolescence does not decide on it either.
+                if (t.Purpose == DocumentApprovalPurpose.Obsolescence)
+                    excluded.Add(t.AssignedByUserId);
                 return new Target
                 {
                     ItemType = itemType, ItemId = itemId, MasterId = r.DocumentMasterId, RevisionId = r.Id,
                     DepartmentId = r.DocumentMaster.DepartmentId, DepartmentName = r.DocumentMaster.Department.Name,
                     Code = r.DocumentMaster.CompanyDocumentCode, Title = r.DocumentMaster.Title, HolderUserId = t.AssignedApproverUserId,
+                    Record = t,
                     Role = "Approver", Permission = PermissionConstants.DocumentsApprove, Excluded = excluded,
+                    RequiredRole = r.DocumentMaster.DocumentType.RequiresQaApprover ? RoleType.Qa : null,
                     Category = AuditActionCategory.Approval, ActionCode = "ApprovalTaskReassigned", RecordType = nameof(DocumentApprovalTask),
                     Apply = (newUserId, _) =>
                     {
@@ -405,7 +463,7 @@ public class DocumentReassignmentService : IDocumentReassignmentService
                             .Include(x => x.AssignedReviewerUser)
                             .Include(x => x.DocumentRevision)
                             .Include(x => x.DocumentMaster).ThenInclude(m => m.Department)
-                            .FirstOrDefaultAsync(x => x.Id == itemId && (x.Status == PeriodicReviewTaskStatus.Pending || x.Status == PeriodicReviewTaskStatus.InProgress))
+                            .FirstOrDefaultAsync(x => x.Id == itemId && (x.Status == PeriodicReviewTaskStatus.Pending || x.Status == PeriodicReviewTaskStatus.InProgress), cancellationToken: cancellationToken)
                         ?? throw new KeyNotFoundException($"Periodic review {itemId} was not found or is no longer open.");
                 if (t.AssignedReviewerUser is null)
                     throw new BusinessRuleException(
@@ -417,7 +475,9 @@ public class DocumentReassignmentService : IDocumentReassignmentService
                     ItemType = itemType, ItemId = itemId, MasterId = t.DocumentMasterId, RevisionId = t.DocumentRevisionId,
                     DepartmentId = t.DocumentMaster.DepartmentId, DepartmentName = t.DocumentMaster.Department.Name,
                     Code = t.DocumentMaster.CompanyDocumentCode, Title = t.DocumentMaster.Title, HolderUserId = t.AssignedReviewerUserId!.Value,
+                    Record = t,
                     Role = "Periodic reviewer", Permission = PermissionConstants.DocumentsPeriodicReview,
+                    OutsideDepartmentRole = RoleType.Qa,
                     Excluded = new HashSet<int> { t.DocumentRevision.CreatedByUserId },
                     Category = AuditActionCategory.Review, ActionCode = "PeriodicReviewReassigned", RecordType = nameof(PeriodicReviewTask),
                     Apply = (newUserId, _) =>
@@ -449,10 +509,10 @@ public class DocumentReassignmentService : IDocumentReassignmentService
     }
 
     // Reactivates or creates the (document, user, role) assignment.
-    private async Task GrantAssignmentAsync(int masterId, int userId, AssignmentRole role, DateTime now)
+    private async Task GrantAssignmentAsync(int masterId, int userId, AssignmentRole role, DateTime now, CancellationToken cancellationToken = default)
     {
         var existing = await _db.DocumentMasterAssignments
-            .FirstOrDefaultAsync(x => x.DocumentMasterId == masterId && x.UserId == userId && x.AssignmentRole == role);
+            .FirstOrDefaultAsync(x => x.DocumentMasterId == masterId && x.UserId == userId && x.AssignmentRole == role, cancellationToken: cancellationToken);
         if (existing is null)
         {
             _db.DocumentMasterAssignments.Add(new DocumentMasterAssignment
@@ -473,42 +533,51 @@ public class DocumentReassignmentService : IDocumentReassignmentService
 
     // ---- candidates ----------------------------------------------------------------------------
 
-    private async Task<List<ReassignmentCandidateDto>> FindCandidatesAsync(Target target)
+    private async Task<List<ReassignmentCandidateDto>> FindCandidatesAsync(Target target, CancellationToken cancellationToken = default)
     {
-        var excluded = target.Excluded.Append(target.HolderUserId).ToList();
+        var excluded = target.Excluded.Concat(target.Answered).Append(target.HolderUserId).ToList();
+        var outside = target.OutsideDepartmentRole;
+        var required = target.RequiredRole;
         return await (
             from u in _db.Users.AsNoTracking()
             where u.IsActive
                   && !excluded.Contains(u.Id)
-                  && _db.UserOrgMemberships.Any(m => m.UserId == u.Id && m.DepartmentId == target.DepartmentId)
+                  && (_db.UserOrgMemberships.Any(m => m.UserId == u.Id && m.DepartmentId == target.DepartmentId) ||
+                      (outside != null && u.Role!.Type == outside))
+                  && (required == null || u.Role!.Type == required)
                   && _db.RolePermissions.Any(rp => rp.RoleId == u.RoleId && rp.Permission!.Code == target.Permission)
             orderby u.FullName
             select new ReassignmentCandidateDto(u.Id, u.FullName, u.JobTitle, u.Role != null ? u.Role.Name : "")
-        ).ToListAsync();
+        ).ToListAsync(cancellationToken: cancellationToken);
     }
 
-    public async Task<IReadOnlyList<ReassignmentCandidateDto>> GetCandidatesAsync(string itemType, int itemId, int userId)
+    public async Task<IReadOnlyList<ReassignmentCandidateDto>> GetCandidatesAsync(string itemType, int itemId, int userId, CancellationToken cancellationToken = default)
     {
-        var scope = await GetScopeAsync(userId);
-        var target = await ResolveAsync(itemType, itemId);
+        var scope = await GetScopeAsync(userId, cancellationToken: cancellationToken);
+        var target = await ResolveAsync(itemType, itemId, cancellationToken: cancellationToken);
         EnsureCovers(scope, target.DepartmentId);
-        return await FindCandidatesAsync(target);
+        return await FindCandidatesAsync(target, cancellationToken: cancellationToken);
     }
 
     // ---- the hand-over -------------------------------------------------------------------------
 
-    public Task<ReassignmentResultDto> ReassignAsync(ReassignRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => ReassignCoreAsync(request, userId));
+    public Task<ReassignmentResultDto> ReassignAsync(ReassignRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => ReassignCoreAsync(request, userId, cancellationToken), cancellationToken);
 
-    private async Task<ReassignmentResultDto> ReassignCoreAsync(ReassignRequest request, int userId)
+    private async Task<ReassignmentResultDto> ReassignCoreAsync(ReassignRequest request, int userId, CancellationToken cancellationToken)
     {
-        var scope = await GetScopeAsync(userId);
+        var scope = await GetScopeAsync(userId, cancellationToken: cancellationToken);
         var reason = AdminActionReason.Require(request.Reason, "reassign a document responsibility");
 
-        var target = await ResolveAsync(request.ItemType, request.ItemId);
+        await DocumentGuards.LockMasterAsync(_db, await MasterIdOfAsync(request.ItemType, request.ItemId, cancellationToken), cancellationToken);
+        var target = await ResolveAsync(request.ItemType, request.ItemId, cancellationToken: cancellationToken);
         EnsureCovers(scope, target.DepartmentId);
+        DocumentGuards.EnsureNotVoid(await _db.DocumentMasters.AsNoTracking()
+            .Where(m => m.Id == target.MasterId).Select(m => m.RecordStatus).FirstAsync(cancellationToken));
+        if (target.Record is not null)
+            RecordVersion.EnsureCurrent(_db, target.Record);
 
-        var newUser = await _db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == request.NewUserId)
+        var newUser = await _db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == request.NewUserId, cancellationToken: cancellationToken)
             ?? throw new BusinessRuleException(
                 MessageCodes.DocumentReassignmentUserNotFound,
                 $"User {request.NewUserId} was not found.",
@@ -522,7 +591,8 @@ public class DocumentReassignmentService : IDocumentReassignmentService
             throw new BusinessRuleException(
                 MessageCodes.DocumentReassignmentMustBeDifferentUser,
                 "The new holder must be a different user.");
-        if (!await _db.UserOrgMemberships.AnyAsync(m => m.UserId == newUser.Id && m.DepartmentId == target.DepartmentId))
+        if ((target.OutsideDepartmentRole is null || newUser.Role?.Type != target.OutsideDepartmentRole) &&
+            !await _db.UserOrgMemberships.AnyAsync(m => m.UserId == newUser.Id && m.DepartmentId == target.DepartmentId, cancellationToken: cancellationToken))
             throw new BusinessRuleException(
                 MessageCodes.DocumentReassignmentUserNotInDepartment,
                 $"User '{newUser.FullName}' is not a member of the department '{target.DepartmentName}' that owns this document.",
@@ -541,8 +611,15 @@ public class DocumentReassignmentService : IDocumentReassignmentService
                     ["role"] = target.Role,
                     ["permission"] = target.Permission
                 });
+        // The type's QA approver rule, as when the approver was first chosen.
+        DocumentApprovalService.EnsureQaApproverRequirement(
+            target.RequiredRole == RoleType.Qa, requireApproved: false,
+            Array.Empty<(RoleType?, RoleType?, DocumentApprovalTaskStatus)>(), proposedApproverRole: newUser.Role?.Type);
         if (target.Excluded.Contains(newUser.Id))
             throw new UnauthorizedAccessException($"Segregation of Duties Violation: '{newUser.FullName}' took part in this revision as its author or technical reviewer and cannot take over as {target.Role}.");
+
+        if (target.Answered.Contains(newUser.Id))
+            throw DocumentReviewService.AnsweredFindingRefusal(newUser.FullName);
 
         var now = _time.GetUtcNow().UtcDateTime;
         _actingUserId = userId;
@@ -551,7 +628,7 @@ public class DocumentReassignmentService : IDocumentReassignmentService
 
         _db.CurrentUserId = userId;
         _db.CurrentReason = reason;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         await _audit.RecordUserEventAsync(
             actionCode: target.ActionCode,
@@ -561,7 +638,7 @@ public class DocumentReassignmentService : IDocumentReassignmentService
             documentRevisionId: target.RevisionId,
             reason: reason,
             changes: changes,
-            entityId: target.ItemId.ToString());
+            entityId: target.ItemId.ToString(), cancellationToken: cancellationToken);
 
         _db.QueueSignal(LiveSignalKinds.Record, $"document:{target.MasterId}");
         _db.QueueSignal(LiveSignalKinds.MyWork, $"user:{newUser.Id}");
@@ -569,13 +646,13 @@ public class DocumentReassignmentService : IDocumentReassignmentService
         await NotifyAsync(newUser.Id,
             NotificationType,
             $"You are now {target.Role} for {target.Code} – {target.Title} (handed over from a deactivated user). Reason: {reason}",
-            "info");
+            "info", cancellationToken: cancellationToken);
 
         return new ReassignmentResultDto(target.ItemType, target.ItemId, target.MasterId, previousUserId, newUser.Id, newUser.FullName);
     }
 
     // The existing notification mechanism: a persisted NotificationLog (shown in the user's notifications).
-    private async Task NotifyAsync(int recipientId, string type, string message, string severity)
+    private async Task NotifyAsync(int recipientId, string type, string message, string severity, CancellationToken cancellationToken = default)
     {
         await _publisher.PublishAsync(new NotificationRequest(
             Type: type,
@@ -585,8 +662,8 @@ public class DocumentReassignmentService : IDocumentReassignmentService
             TargetId: null,
             SectionId: null,
             DedupeKey: null,
-            Severity: severity));
-        await _db.SaveChangesAsync();
+            Severity: severity), ct: cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken: cancellationToken);
     }
 
     // ---- safety net ----------------------------------------------------------------------------

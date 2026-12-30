@@ -2,7 +2,7 @@
 
 **Document Number:** ML-DC-FRS-1B-001  
 **Title:** MicroLIMS Document Control Module — Functional Requirements Specification (Release 1b)  
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** Approved Baseline  
 **Release Scope:** Release 1b — Technical Review, Revision Creation & Incrementation, Approval Workflow, 21 CFR Part 11 Electronic Signature, Effective Date Automation, Periodic Review  
 **Applicable Regulations:** GAMP 5, US FDA 21 CFR Part 11, EU Annex 11, ALCOA+ Principles  
@@ -18,6 +18,7 @@
 |---|---|---|---|
 | 0.1 | 03-Sep-2026 | Validation & Architecture Team | Initial Draft FRS for Release 1b derived directly from URS v1.1. |
 | 1.0 | 03-Sep-2026 | Lead Architect & CSV Specialist | Approved Baseline v1.0 following technical baseline analysis. |
+| 1.1 | 30-Dec-2026 | AI coding agent | User decision 2026-12-30: signed obsolescence approval and Keep in use (FS-1b-052), decisions only on the matching state (FS-1b-075), findings of all rounds (FS-1b-068), periodic notes (FS-1b-050/051), one new revision at a time (FS-1b-055), reassignment scope of periodic reviews (department member or QA), findings states and independence (FS-1b-068), voided documents, QA approver rule on Keep in use and reassignment, version check. |
 
 ### 1.2 Sign-off & Controlled Approvals
 | Role | Title | Verification Mandate |
@@ -125,7 +126,8 @@ The following specifications define the functional behavior, actors, preconditio
 - **Inputs:** `OriginatingPeriodicReviewTaskId`.
 - **Processing Logic:**
   1. Unlocks "Create Revision" action referencing the review task.
-  2. Copies all `PeriodicReviewFinding` records from the review task into `RevisionChangeItem` records attached to the new draft revision, marked as `Source = PeriodicReview`.
+  2. Copies the Open `PeriodicReviewFinding` records of the review task into `RevisionChangeItem` records of the new draft revision, once and in the same transaction, keeping the originating finding id. The items are not Addressed.
+  3. The review task must belong to the same document, be completed with `RevisionRequired` and not have been used by another revision that is not Cancelled; otherwise the revision is refused.
 - **Outputs:** New draft revision linked to `OriginatingPeriodicReviewTaskId` with pre-populated change items.
 - **Audit Requirements:** `ActionCode = "RevisionCreatedFromPeriodicReview"`.
 - **Acceptance Criteria:** All review findings are traceable within the draft revision.
@@ -141,6 +143,12 @@ The following specifications define the functional behavior, actors, preconditio
 - **Audit Requirements:** `ActionCode = "ObsolescenceRecommended"`.
 - **Acceptance Criteria:** Document cannot be marked obsolete directly by the reviewer without quality approval.
 - **Verification Method:** OQ Automated Test.
+- **Approval task purpose (version 1.1):** every approval task stores its purpose, revision approval or obsolescence. It is never read from note text.
+- **Approve obsolescence:** password signature with its own meaning, "I approve making this document obsolete." In the same transaction the revision goes Effective to Obsolete, the document no longer has an effective revision (its record stays Active), open reading assignments are cancelled with reason "Document Obsoleted" (FS-1c-008), and the audit trail records it.
+- **Keep in use:** the other decision; reason of at least 10 characters, task closed, revision unchanged, audit `ObsolescenceRejectedKeptInUse`. Return for correction and Decline do not exist for this purpose.
+- **Who:** the assigned approver or a Section Head, with `Documents.Approve`, under the QA approver rule of the document type. Never the author of the revision, a technical reviewer of it, or the person who recommended the obsolescence. When no permitted approver exists the recommendation is refused. One pending obsolescence task per revision.
+- **Waits:** it cannot be approved while another revision of the document is in Draft, InReview, AwaitingApproval or FutureEffective.
+
 
 #### FS-1b-053: Independent Maintenance of Periodic Review History (`DC-URS-053`)
 - **Functional Behavior:** Periodic review history records shall be stored in a dedicated relational entity (`PeriodicReviewTask`) and maintained independently from document revision records.
@@ -175,6 +183,8 @@ The following specifications define the functional behavior, actors, preconditio
 - **Error Handling:** Rejects request if another revision is already in draft or workflow (`InvalidOperationException`).
 - **Acceptance Criteria:** Master retains identity; prior effective revision remains effective; new revision initialized in Draft.
 - **Verification Method:** OQ Automated Test.
+- **One new revision at a time (version 1.1):** creating a revision is refused while one is FutureEffective.
+
 
 #### FS-1b-057: Proposed Revision Numbering & Override Control (`DC-URS-057`, `DC-URS-060`)
 - **Functional Behavior:** The system shall automatically propose the next revision number based on `RevisionType` (`Major` -> `02`, `03` or `Minor` -> `01.1`, `01.2`), while allowing authorized Document Controllers to adjust it where company numbering rules require it.
@@ -253,8 +263,14 @@ The following specifications define the functional behavior, actors, preconditio
 - **Processing Logic:**
   1. Reviewer posts finding in state `Open`.
   2. Author enters `AuthorResponse` and transitions finding to `AuthorResponded`.
-  3. Reviewer verifies change and transitions finding to `ReviewerVerified` or returns it to `Open`.
-  4. Reviewer closes finding to `Resolved`.
+  3. Reviewer verifies change and transitions finding to `ReviewerVerified` (only from `AuthorResponded`) or returns it to `Open` with a required note (from `AuthorResponded` or `ReviewerVerified`, audit `ReviewFindingReopened`).
+  4. Reviewer closes finding to `Resolved` (only from `ReviewerVerified`).
+  5. A review task lists the findings of every round of the revision, each with its round number and task. After a return the author answers open findings while the revision is Draft; the reviewer of the next round verifies, resolves or reopens findings of earlier rounds.
+  6. States: an answer is accepted only while the revision is Draft or InReview; verify, reopen and resolve only while it is InReview (a review round is open). In every other state the finding cannot change.
+  7. Who: verify, reopen and resolve belong to the assigned reviewer of the open round or a Section Head; a replaced reviewer no longer acts. Whoever answered a finding cannot verify, reopen or resolve it; whoever raised it, or is the assigned reviewer of the open round, cannot answer it.
+  8. Voided document: read only. Every writing action is refused, among them submit, review decision, approval task and decision, periodic review actions, every finding action, change items, impact assessment, files, draft cancellation and reassignment. Voiding cancels the open review and approval tasks and resolves their notifications in the same transaction, with audit (`ReviewTaskCancelledByVoid`, `ApprovalTaskCancelledByVoid`); revision statuses are not changed (FS-1a-172).
+  9. Writing actions on one document exclude each other: each locks the document record and reads the state after the lock. The effective-date worker does the same: it takes only Active documents, and a voided document with a scheduled revision is left alone, with no error entry.
+  10. Whoever answered a finding of the revision that is not yet Resolved cannot be assigned as its next technical reviewer, neither at submission nor by reassignment.
 - **Acceptance Criteria:** Complete discussion thread recorded with author and reviewer identities.
 - **Verification Method:** Unit / Integration Test.
 
@@ -289,6 +305,11 @@ The following specifications define the functional behavior, actors, preconditio
   3. `Decline`: Requires mandatory reason (>= 10 chars); marks revision as `Cancelled` (or `Rejected`).
 - **Acceptance Criteria:** Approval decisions are recorded with full attribution and justifications.
 - **Verification Method:** OQ Automated Test.
+- **State first (version 1.1):** approve, return and decline are refused unless the revision is AwaitingApproval. An approval that makes the revision Effective at once creates the reading assignments and closes the open ones of the replaced revision in the same transaction (FS-1c-001, FS-1c-008).
+- **Periodic review reassignment:** only by a holder of `Documents.ConfigManage`, or of `Documents.Reassign` for the document's department. The new periodic reviewer is a member of the document's department or a user with the QA role, active, holding `Documents.PeriodicReview` and not the author of the revision. The other reassignments stay within the department.
+- **QA approver rule:** where the document type requires approval by Quality Assurance, it applies to Keep in use as well, and an approval task is reassigned only to a QA user.
+- **Manual periodic review generation:** permission `System.ManageJobs`; the time is the server time.
+
 
 #### FS-1b-076 & FS-1b-077: 21 CFR Part 11 Electronic Signature on Approval (`DC-URS-076`, `DC-URS-077`)
 - **Functional Behavior:** Approving a document revision shall strictly require an authenticated 21 CFR Part 11 electronic signature with password re-entry. The signature captures signer identity, timestamp (UTC), role, and meaning.
@@ -383,6 +404,7 @@ stateDiagram-v2
     AwaitingApproval --> Cancelled: Decline / Reject
     AwaitingApproval --> FutureEffective: Approve (EffectiveDate > Today)
     AwaitingApproval --> Effective: Approve (EffectiveDate <= Today)
+    Effective --> Effective: Keep in use (obsolescence refused, with reason)
     FutureEffective --> Effective: Auto-Activate (Worker reached EffectiveDate)
     Effective --> Superseded: Auto-Supersede (New revision becomes Effective)
     Effective --> Obsolete: Approve Obsolescence (via Quality Workflow)

@@ -9,6 +9,8 @@ using MicroLIMS.Application.Interfaces.DocumentControl;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Abstractions.Live;
+using MicroLIMS.Shared.Constants;
 
 namespace MicroLIMS.Application.Services.DocumentControl;
 
@@ -37,12 +39,12 @@ public class PeriodicReviewService : IPeriodicReviewService
         _logger = logger;
     }
 
-    private async Task<(bool IsActive, RoleType? RoleType)> GetUserRoleAsync(int userId)
+    private async Task<(bool IsActive, RoleType? RoleType)> GetUserRoleAsync(int userId, CancellationToken cancellationToken = default)
     {
         var user = await _db.Users
             .Include(u => u.Role)
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == userId);
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
         if (user == null || !user.IsActive)
             return (false, null);
@@ -111,6 +113,15 @@ public class PeriodicReviewService : IPeriodicReviewService
 
             try
             {
+                // The document may have been voided since the list was read.
+                await DocumentGuards.LockMasterAsync(_db, master.Id, cancellationToken);
+                if (!await _db.DocumentMasters.AsNoTracking()
+                        .AnyAsync(m => m.Id == master.Id && m.RecordStatus == DocumentRecordStatus.Active, cancellationToken))
+                {
+                    skippedCount++;
+                    continue;
+                }
+
                 // Determine default assigned reviewer: DocumentOwner or designated TechnicalReviewer assignment
                 int? assignedUserId = master.DocumentOwnerUserId;
                 var reviewerAssignment = master.Assignments.FirstOrDefault(a => a.AssignmentRole == AssignmentRole.TechnicalReviewer && a.IsActive);
@@ -160,7 +171,7 @@ public class PeriodicReviewService : IPeriodicReviewService
                         new AuditFieldChange("Status", null, PeriodicReviewTaskStatus.Pending.ToString()),
                         new AuditFieldChange("ScheduledDueDate", null, dueDate.ToString("O")),
                         new AuditFieldChange("AssignedReviewerUserId", null, assignedUserId?.ToString())
-                    }
+                    }, cancellationToken: cancellationToken
                 );
 
                 if (tx != null)
@@ -191,7 +202,7 @@ public class PeriodicReviewService : IPeriodicReviewService
                     documentMasterId: master.Id,
                     documentRevisionId: rev.Id,
                     reason: $"Failure during periodic review task creation: {ex.Message}",
-                    entityId: master.Id.ToString()
+                    entityId: master.Id.ToString(), cancellationToken: cancellationToken
                 );
             }
             finally
@@ -212,7 +223,7 @@ public class PeriodicReviewService : IPeriodicReviewService
         );
     }
 
-    public async Task<List<PeriodicReviewTaskDto>> GetReviewTasksAsync(int? masterId = null, int? revisionId = null, PeriodicReviewTaskStatus? status = null, int? reviewerUserId = null)
+    public async Task<List<PeriodicReviewTaskDto>> GetReviewTasksAsync(int userId, int? masterId = null, int? revisionId = null, PeriodicReviewTaskStatus? status = null, int? reviewerUserId = null, CancellationToken cancellationToken = default)
     {
         var query = _db.PeriodicReviewTasks
             .Include(t => t.DocumentMaster)
@@ -237,12 +248,19 @@ public class PeriodicReviewService : IPeriodicReviewService
 
         var list = await query
             .OrderByDescending(t => t.CreatedAt)
-            .ToListAsync();
+            .ToListAsync(cancellationToken: cancellationToken);
 
-        return list.Select(MapToTaskDto).ToList();
+        var readable = await _auth.FilterReadableRevisionIdsAsync(list.Select(t => t.DocumentRevisionId).Distinct().ToList(), userId, cancellationToken: cancellationToken);
+        return list.Where(t => readable.Contains(t.DocumentRevisionId)).Select(MapToTaskDto).ToList();
     }
 
-    public async Task<PeriodicReviewTaskDto> GetReviewTaskByIdAsync(int taskId, int userId)
+    private async Task EnsureCanReadAsync(int revisionId, int userId, CancellationToken cancellationToken = default)
+    {
+        if (!await _auth.CanReadRevisionAsync(revisionId, userId, cancellationToken: cancellationToken))
+            throw new UnauthorizedAccessException("You do not have permission to read this document revision.");
+    }
+
+    public async Task<PeriodicReviewTaskDto> GetReviewTaskByIdAsync(int taskId, int userId, CancellationToken cancellationToken = default)
     {
         var task = await _db.PeriodicReviewTasks
             .Include(t => t.DocumentMaster)
@@ -251,15 +269,16 @@ public class PeriodicReviewService : IPeriodicReviewService
             .Include(t => t.CompletedByUser)
             .Include(t => t.Findings).ThenInclude(f => f.CreatedByUser)
             .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == taskId);
+            .FirstOrDefaultAsync(t => t.Id == taskId, cancellationToken: cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Periodic review task {taskId} not found.");
 
+        await EnsureCanReadAsync(task.DocumentRevisionId, userId, cancellationToken: cancellationToken);
         return MapToTaskDto(task);
     }
 
-    public async Task<PeriodicReviewWorkspaceDto> GetReviewWorkspaceAsync(int taskId, int userId)
+    public async Task<PeriodicReviewWorkspaceDto> GetReviewWorkspaceAsync(int taskId, int userId, CancellationToken cancellationToken = default)
     {
         var task = await _db.PeriodicReviewTasks
             .Include(t => t.DocumentMaster).ThenInclude(m => m.DocumentType)
@@ -273,10 +292,12 @@ public class PeriodicReviewService : IPeriodicReviewService
             .Include(t => t.CompletedByUser)
             .Include(t => t.Findings).ThenInclude(f => f.CreatedByUser)
             .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == taskId);
+            .FirstOrDefaultAsync(t => t.Id == taskId, cancellationToken: cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Periodic review task {taskId} not found.");
+
+        await EnsureCanReadAsync(task.DocumentRevisionId, userId, cancellationToken: cancellationToken);
 
         var rev = task.DocumentRevision;
         var master = task.DocumentMaster;
@@ -356,7 +377,7 @@ public class PeriodicReviewService : IPeriodicReviewService
                 f.Id, f.DocumentRevisionId, f.FileRole, f.FileName, f.ContentType, f.SizeBytes, f.ContentSha256,
                 f.IsActive, f.SupersededByFileId, f.UploadedAt, f.UploadedByUserId, f.UploadedByUser?.FullName ?? ""
             )).ToList()
-        );
+        ) { Version = rev.Version };
 
         // Fetch independent review history across all tasks for this master
         var historicalTasks = await _db.PeriodicReviewTasks
@@ -368,7 +389,9 @@ public class PeriodicReviewService : IPeriodicReviewService
             .Where(t => t.DocumentMasterId == master.Id && t.Id != task.Id)
             .OrderByDescending(t => t.CreatedAt)
             .AsNoTracking()
-            .ToListAsync();
+            .ToListAsync(cancellationToken: cancellationToken);
+
+        var readable = await _auth.FilterReadableRevisionIdsAsync(historicalTasks.Select(t => t.DocumentRevisionId).Distinct().ToList(), userId, cancellationToken: cancellationToken);
 
         return new PeriodicReviewWorkspaceDto(
             MapToTaskDto(task),
@@ -376,21 +399,25 @@ public class PeriodicReviewService : IPeriodicReviewService
             revDto,
             pdfDto,
             task.Findings.Select(MapToFindingDto).ToList(),
-            historicalTasks.Select(MapToTaskDto).ToList()
+            historicalTasks.Where(t => readable.Contains(t.DocumentRevisionId)).Select(MapToTaskDto).ToList()
         );
     }
 
-    public Task<PeriodicReviewFindingDto> AddFindingAsync(int taskId, CreatePeriodicReviewFindingRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => AddFindingCoreAsync(taskId, request, userId));
+    public Task<PeriodicReviewFindingDto> AddFindingAsync(int taskId, CreatePeriodicReviewFindingRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => AddFindingCoreAsync(taskId, request, userId, cancellationToken), cancellationToken);
 
-    private async Task<PeriodicReviewFindingDto> AddFindingCoreAsync(int taskId, CreatePeriodicReviewFindingRequest request, int userId)
+    private async Task<PeriodicReviewFindingDto> AddFindingCoreAsync(int taskId, CreatePeriodicReviewFindingRequest request, int userId, CancellationToken cancellationToken)
     {
+        await DocumentGuards.LockMasterOfPeriodicTaskAsync(_db, taskId, cancellationToken);
         var task = await _db.PeriodicReviewTasks
             .Include(t => t.DocumentRevision)
-            .FirstOrDefaultAsync(t => t.Id == taskId);
+            .Include(t => t.DocumentMaster)
+            .FirstOrDefaultAsync(t => t.Id == taskId, cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Periodic review task {taskId} not found.");
+
+        DocumentGuards.EnsureNotVoid(task.DocumentMaster.RecordStatus);
 
         if (task.Status == PeriodicReviewTaskStatus.Completed || task.Status == PeriodicReviewTaskStatus.Cancelled)
             throw new BusinessRuleException(
@@ -426,9 +453,9 @@ public class PeriodicReviewService : IPeriodicReviewService
 
         _db.PeriodicReviewFindings.Add(finding);
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
-        var user = await _db.Users.FindAsync(userId);
+        var user = await _db.Users.FindAsync(new object[] { userId }, cancellationToken);
 
         await _audit.RecordUserEventAsync(
             actionCode: "PeriodicReviewNoteCreated",
@@ -437,7 +464,7 @@ public class PeriodicReviewService : IPeriodicReviewService
             documentMasterId: task.DocumentMasterId,
             documentRevisionId: task.DocumentRevisionId,
             reason: $"Added periodic review note (Page: {request.PageNumber}, Section: {request.SectionNumber})",
-            entityId: finding.Id.ToString()
+            entityId: finding.Id.ToString(), cancellationToken: cancellationToken
         );
 
         return new PeriodicReviewFindingDto(
@@ -454,18 +481,22 @@ public class PeriodicReviewService : IPeriodicReviewService
         );
     }
 
-    public Task<PeriodicReviewFindingDto> ResolveFindingAsync(int taskId, int findingId, int userId) =>
-        UnitOfWork.RunAsync(_db, () => ResolveFindingCoreAsync(taskId, findingId, userId));
+    public Task<PeriodicReviewFindingDto> ResolveFindingAsync(int taskId, int findingId, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => ResolveFindingCoreAsync(taskId, findingId, userId, cancellationToken), cancellationToken);
 
-    private async Task<PeriodicReviewFindingDto> ResolveFindingCoreAsync(int taskId, int findingId, int userId)
+    private async Task<PeriodicReviewFindingDto> ResolveFindingCoreAsync(int taskId, int findingId, int userId, CancellationToken cancellationToken)
     {
+        await DocumentGuards.LockMasterOfPeriodicTaskAsync(_db, taskId, cancellationToken);
         var finding = await _db.PeriodicReviewFindings
             .Include(f => f.PeriodicReviewTask).ThenInclude(t => t.DocumentRevision)
+            .Include(f => f.PeriodicReviewTask).ThenInclude(t => t.DocumentMaster)
             .Include(f => f.CreatedByUser)
-            .FirstOrDefaultAsync(f => f.Id == findingId && f.PeriodicReviewTaskId == taskId);
+            .FirstOrDefaultAsync(f => f.Id == findingId && f.PeriodicReviewTaskId == taskId, cancellationToken);
 
         if (finding == null)
             throw new KeyNotFoundException($"Finding {findingId} not found on task {taskId}.");
+
+        DocumentGuards.EnsureNotVoid(finding.PeriodicReviewTask.DocumentMaster.RecordStatus);
 
         if (finding.PeriodicReviewTask.Status == PeriodicReviewTaskStatus.Completed)
             throw new BusinessRuleException(
@@ -481,7 +512,7 @@ public class PeriodicReviewService : IPeriodicReviewService
 
         finding.Status = PeriodicReviewFindingStatus.Resolved;
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         await _audit.RecordUserEventAsync(
             actionCode: "PeriodicReviewFindingResolved",
@@ -490,24 +521,28 @@ public class PeriodicReviewService : IPeriodicReviewService
             documentMasterId: finding.PeriodicReviewTask.DocumentMasterId,
             documentRevisionId: finding.PeriodicReviewTask.DocumentRevisionId,
             reason: $"Resolved periodic review finding #{finding.Id}",
-            entityId: finding.Id.ToString()
+            entityId: finding.Id.ToString(), cancellationToken: cancellationToken
         );
 
         return MapToFindingDto(finding);
     }
 
-    public Task<PeriodicReviewTaskDto> AssignReviewerAsync(int taskId, AssignPeriodicReviewerRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => AssignReviewerCoreAsync(taskId, request, userId));
+    public Task<PeriodicReviewTaskDto> AssignReviewerAsync(int taskId, AssignPeriodicReviewerRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => AssignReviewerCoreAsync(taskId, request, userId, cancellationToken), cancellationToken);
 
-    private async Task<PeriodicReviewTaskDto> AssignReviewerCoreAsync(int taskId, AssignPeriodicReviewerRequest request, int userId)
+    private async Task<PeriodicReviewTaskDto> AssignReviewerCoreAsync(int taskId, AssignPeriodicReviewerRequest request, int userId, CancellationToken cancellationToken)
     {
+        await DocumentGuards.LockMasterOfPeriodicTaskAsync(_db, taskId, cancellationToken);
         var task = await _db.PeriodicReviewTasks
             .Include(t => t.DocumentRevision)
             .Include(t => t.DocumentMaster)
-            .FirstOrDefaultAsync(t => t.Id == taskId);
+            .FirstOrDefaultAsync(t => t.Id == taskId, cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Periodic review task {taskId} not found.");
+
+        DocumentGuards.EnsureNotVoid(task.DocumentMaster.RecordStatus);
+        RecordVersion.EnsureCurrent(_db, task);
 
         if (task.Status == PeriodicReviewTaskStatus.Completed || task.Status == PeriodicReviewTaskStatus.Cancelled)
             throw new BusinessRuleException(
@@ -515,7 +550,7 @@ public class PeriodicReviewService : IPeriodicReviewService
                 "Cannot reassign a completed or cancelled review task.");
 
         // Check target reviewer exists and is active
-        var (targetActive, targetRole) = await GetUserRoleAsync(request.ReviewerUserId);
+        var (targetActive, targetRole) = await GetUserRoleAsync(request.ReviewerUserId, cancellationToken: cancellationToken);
         if (!targetActive || targetRole == null)
             throw new BusinessRuleException(
                 MessageCodes.DocumentPeriodicReviewReviewerInactive,
@@ -531,12 +566,15 @@ public class PeriodicReviewService : IPeriodicReviewService
         if (request.ReviewerUserId == task.DocumentRevision.CreatedByUserId)
             throw new UnauthorizedAccessException("Segregation of Duties Violation: The author of the document revision cannot be assigned as its periodic reviewer.");
 
+        var newReviewer = await _db.Users.AsNoTracking().FirstAsync(u => u.Id == request.ReviewerUserId, cancellationToken: cancellationToken);
+        await DocumentReassignmentService.EnsureMayReassignAsync(_db, _auth, userId, task.DocumentMaster.DepartmentId, newReviewer, cancellationToken: cancellationToken);
+
         var previousAssignee = task.AssignedReviewerUserId;
         task.AssignedReviewerUserId = request.ReviewerUserId;
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
-        var targetUser = await _db.Users.FindAsync(request.ReviewerUserId);
+        var targetUser = await _db.Users.FindAsync(new object[] { request.ReviewerUserId }, cancellationToken);
 
         await _audit.RecordUserEventAsync(
             actionCode: "PeriodicReviewAssigned",
@@ -549,25 +587,29 @@ public class PeriodicReviewService : IPeriodicReviewService
             changes: new[]
             {
                 new AuditFieldChange("AssignedReviewerUserId", previousAssignee?.ToString(), request.ReviewerUserId.ToString())
-            }
+            }, cancellationToken: cancellationToken
         );
 
-        return await GetReviewTaskByIdAsync(taskId, userId);
+        return await GetReviewTaskByIdAsync(taskId, userId, cancellationToken: cancellationToken);
     }
 
-    public Task<PeriodicReviewTaskDto> CompleteReviewAsync(int taskId, CompletePeriodicReviewRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => CompleteReviewCoreAsync(taskId, request, userId));
+    public Task<PeriodicReviewTaskDto> CompleteReviewAsync(int taskId, CompletePeriodicReviewRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => CompleteReviewCoreAsync(taskId, request, userId, cancellationToken), cancellationToken);
 
-    private async Task<PeriodicReviewTaskDto> CompleteReviewCoreAsync(int taskId, CompletePeriodicReviewRequest request, int userId)
+    private async Task<PeriodicReviewTaskDto> CompleteReviewCoreAsync(int taskId, CompletePeriodicReviewRequest request, int userId, CancellationToken cancellationToken)
     {
+        await DocumentGuards.LockMasterOfPeriodicTaskAsync(_db, taskId, cancellationToken);
         var task = await _db.PeriodicReviewTasks
             .Include(t => t.DocumentMaster)
             .Include(t => t.DocumentRevision)
             .Include(t => t.Findings)
-            .FirstOrDefaultAsync(t => t.Id == taskId);
+            .FirstOrDefaultAsync(t => t.Id == taskId, cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Periodic review task {taskId} not found.");
+
+        DocumentGuards.EnsureNotVoid(task.DocumentMaster.RecordStatus);
+        RecordVersion.EnsureCurrent(_db, task);
 
         if (task.Status == PeriodicReviewTaskStatus.Completed)
             throw new BusinessRuleException(
@@ -580,7 +622,7 @@ public class PeriodicReviewService : IPeriodicReviewService
                 "Cannot complete a cancelled periodic review task.");
 
         // Validate user role
-        var (isActorActive, actorRole) = await GetUserRoleAsync(userId);
+        var (isActorActive, actorRole) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
         if (!isActorActive || actorRole == null)
             throw new UnauthorizedAccessException("User is inactive or not found.");
 
@@ -608,6 +650,11 @@ public class PeriodicReviewService : IPeriodicReviewService
         var master = task.DocumentMaster;
         var cycleMonths = task.ReviewCycleMonths > 0 ? task.ReviewCycleMonths : (rev.ReviewCycleMonths ?? 24);
 
+        // Settled before anything is written: a recommendation nobody may decide on is refused.
+        int obsolescenceApproverId = 0;
+        if (request.Outcome == PeriodicReviewOutcome.ObsolescenceRecommended)
+            obsolescenceApproverId = await FindObsolescenceApproverAsync(master, rev, userId, cancellationToken: cancellationToken);
+
         task.Outcome = request.Outcome;
         task.ReviewSummary = request.ReviewSummary.Trim();
         task.CompletedAt = now;
@@ -631,7 +678,7 @@ public class PeriodicReviewService : IPeriodicReviewService
             rev.NextReviewDate = newNextReviewDate;
 
             _db.CurrentUserId = userId;
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(cancellationToken);
 
             await _audit.RecordUserEventAsync(
                 actionCode: auditAction,
@@ -645,7 +692,7 @@ public class PeriodicReviewService : IPeriodicReviewService
                 {
                     new AuditFieldChange("Outcome", null, PeriodicReviewOutcome.RemainsValid.ToString()),
                     new AuditFieldChange("NextReviewDate", previousNextReview?.ToString("O"), newNextReviewDate.ToString("O"))
-                }
+                }, cancellationToken: cancellationToken
             );
         }
         else if (request.Outcome == PeriodicReviewOutcome.RevisionRequired)
@@ -657,7 +704,7 @@ public class PeriodicReviewService : IPeriodicReviewService
             auditAction = "PeriodicReviewRevisionRequired";
 
             _db.CurrentUserId = userId;
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(cancellationToken);
 
             await _audit.RecordUserEventAsync(
                 actionCode: auditAction,
@@ -670,7 +717,7 @@ public class PeriodicReviewService : IPeriodicReviewService
                 changes: new[]
                 {
                     new AuditFieldChange("Outcome", null, PeriodicReviewOutcome.RevisionRequired.ToString())
-                }
+                }, cancellationToken: cancellationToken
             );
         }
         else if (request.Outcome == PeriodicReviewOutcome.ObsolescenceRecommended)
@@ -683,29 +730,13 @@ public class PeriodicReviewService : IPeriodicReviewService
             auditAction = "PeriodicReviewObsolescenceRecommended";
 
             _db.CurrentUserId = userId;
-            await _db.SaveChangesAsync();
-
-            // Create obsolescence approval task if not already in flight
-            var approverAssignment = await _db.DocumentMasterAssignments
-                .FirstOrDefaultAsync(a => a.DocumentMasterId == master.Id && a.AssignmentRole == AssignmentRole.Approver && a.IsActive);
-
-            int approverUserId = approverAssignment?.UserId ?? master.DocumentOwnerUserId;
-            // Ensure approver is not the reviewer or author
-            if (approverUserId == userId || approverUserId == rev.CreatedByUserId)
-            {
-                var adminOrController = await _db.Users
-                    .Include(u => u.Role)
-                    .FirstOrDefaultAsync(u => u.IsActive && u.Role != null && u.Role.Type == RoleType.SectionHead && u.Id != userId && u.Id != rev.CreatedByUserId);
-                if (adminOrController != null)
-                {
-                    approverUserId = adminOrController.Id;
-                }
-            }
+            await _db.SaveChangesAsync(cancellationToken);
 
             var approvalTask = new DocumentApprovalTask
             {
                 DocumentRevisionId = rev.Id,
-                AssignedApproverUserId = approverUserId,
+                Purpose = DocumentApprovalPurpose.Obsolescence,
+                AssignedApproverUserId = obsolescenceApproverId,
                 AssignedByUserId = userId,
                 AssignedAt = now,
                 DueDate = now.AddDays(14),
@@ -714,7 +745,8 @@ public class PeriodicReviewService : IPeriodicReviewService
             };
 
             _db.DocumentApprovalTasks.Add(approvalTask);
-            await _db.SaveChangesAsync();
+            _db.QueueSignal(LiveSignalKinds.MyWork, $"user:{obsolescenceApproverId}");
+            await _db.SaveChangesAsync(cancellationToken);
 
             await _audit.RecordUserEventAsync(
                 actionCode: auditAction,
@@ -728,7 +760,7 @@ public class PeriodicReviewService : IPeriodicReviewService
                 {
                     new AuditFieldChange("Outcome", null, PeriodicReviewOutcome.ObsolescenceRecommended.ToString()),
                     new AuditFieldChange("ObsolescenceApprovalTaskId", null, approvalTask.Id.ToString())
-                }
+                }, cancellationToken: cancellationToken
             );
         }
         else
@@ -738,10 +770,73 @@ public class PeriodicReviewService : IPeriodicReviewService
                 "Invalid periodic review outcome.");
         }
 
-        return await GetReviewTaskByIdAsync(taskId, userId);
+        return await GetReviewTaskByIdAsync(taskId, userId, cancellationToken: cancellationToken);
     }
 
-    public async Task<List<PeriodicReviewTaskDto>> GetMasterReviewHistoryAsync(int masterId, int userId)
+    // Who is asked to decide an obsolescence: the document's approver, else its owner, else a Section Head (or,
+    // where the document type asks for Quality Assurance, a QA user). Never the author of the revision, the person
+    // recommending, a technical reviewer of the revision, or anyone without Documents.Approve.
+    private async Task<int> FindObsolescenceApproverAsync(DocumentMaster master, DocumentRevision rev, int recommenderUserId, CancellationToken cancellationToken = default)
+    {
+        if (rev.RevisionStatus != DocumentRevisionStatus.Effective)
+            throw new BusinessRuleException(
+                MessageCodes.DocumentObsolescenceRequiresEffective,
+                $"This revision is {rev.RevisionStatus}. Only an Effective revision can be made obsolete.",
+                new Dictionary<string, string> { ["status"] = rev.RevisionStatus.ToString() });
+
+        if (await _db.DocumentApprovalTasks.AnyAsync(t => t.DocumentRevisionId == rev.Id &&
+                t.Purpose == DocumentApprovalPurpose.Obsolescence && t.Status == DocumentApprovalTaskStatus.Pending, cancellationToken: cancellationToken))
+            throw new BusinessRuleException(
+                MessageCodes.DocumentObsolescenceAlreadyRequested,
+                "An obsolescence approval for this revision is already waiting for a decision.");
+
+        var requiresQa = await _db.DocumentTypes.AsNoTracking()
+            .Where(t => t.Id == master.DocumentTypeId)
+            .Select(t => t.RequiresQaApprover)
+            .FirstOrDefaultAsync(cancellationToken: cancellationToken);
+
+        var barred = new HashSet<int> { recommenderUserId, rev.CreatedByUserId };
+        var reviewTasks = await _db.DocumentReviewTasks.AsNoTracking()
+            .Where(t => t.DocumentRevisionId == rev.Id)
+            .Select(t => new { t.AssignedReviewerUserId, t.DecisionByUserId })
+            .ToListAsync(cancellationToken: cancellationToken);
+        foreach (var t in reviewTasks)
+        {
+            barred.Add(t.AssignedReviewerUserId);
+            if (t.DecisionByUserId is { } decided) barred.Add(decided);
+        }
+
+        var eligible = await _db.Users.AsNoTracking()
+            .Where(u => u.IsActive && !barred.Contains(u.Id) && u.Role != null
+                        && (requiresQa
+                            ? u.Role.Type == RoleType.Qa
+                            : u.Role.Type == RoleType.Reviewer || u.Role.Type == RoleType.SectionHead || u.Role.Type == RoleType.Qa)
+                        && _db.RolePermissions.Any(rp => rp.RoleId == u.RoleId && rp.Permission!.Code == PermissionConstants.DocumentsApprove))
+            .OrderBy(u => u.Id)
+            .Select(u => new { u.Id, RoleType = u.Role!.Type })
+            .ToListAsync(cancellationToken: cancellationToken);
+
+        var assigned = await _db.DocumentMasterAssignments.AsNoTracking()
+            .Where(a => a.DocumentMasterId == master.Id && a.AssignmentRole == AssignmentRole.Approver && a.IsActive)
+            .Select(a => a.UserId)
+            .ToListAsync(cancellationToken: cancellationToken);
+
+        var fallbackRole = requiresQa ? RoleType.Qa : RoleType.SectionHead;
+        var chosen = eligible.FirstOrDefault(u => assigned.Contains(u.Id))
+            ?? eligible.FirstOrDefault(u => u.Id == master.DocumentOwnerUserId)
+            ?? eligible.FirstOrDefault(u => u.RoleType == fallbackRole);
+
+        if (chosen is not null) return chosen.Id;
+        if (requiresQa)
+            throw new BusinessRuleException(
+                MessageCodes.DocumentObsolescenceNoEligibleQaApprover,
+                "No Quality Assurance user is permitted to approve this obsolescence. The author, a technical reviewer of this revision and the person recommending it cannot approve it.");
+        throw new BusinessRuleException(
+            MessageCodes.DocumentObsolescenceNoEligibleApprover,
+            "No user is permitted to approve this obsolescence. The author, a technical reviewer of this revision and the person recommending it cannot approve it.");
+    }
+
+    public async Task<List<PeriodicReviewTaskDto>> GetMasterReviewHistoryAsync(int masterId, int userId, CancellationToken cancellationToken = default)
     {
         var tasks = await _db.PeriodicReviewTasks
             .Include(t => t.DocumentMaster)
@@ -752,9 +847,15 @@ public class PeriodicReviewService : IPeriodicReviewService
             .Where(t => t.DocumentMasterId == masterId)
             .OrderByDescending(t => t.CreatedAt)
             .AsNoTracking()
-            .ToListAsync();
+            .ToListAsync(cancellationToken: cancellationToken);
 
-        return tasks.Select(MapToTaskDto).ToList();
+        // A void document's history stays with those who may still open the document.
+        if (await _db.DocumentMasters.AsNoTracking().AnyAsync(m => m.Id == masterId, cancellationToken: cancellationToken) &&
+            !await _auth.CanViewDocumentAsync(masterId, userId))
+            throw new UnauthorizedAccessException("You do not have permission to view this document.");
+
+        var readable = await _auth.FilterReadableRevisionIdsAsync(tasks.Select(t => t.DocumentRevisionId).Distinct().ToList(), userId, cancellationToken: cancellationToken);
+        return tasks.Where(t => readable.Contains(t.DocumentRevisionId)).Select(MapToTaskDto).ToList();
     }
 
     private PeriodicReviewTaskDto MapToTaskDto(PeriodicReviewTask t)
@@ -788,7 +889,7 @@ public class PeriodicReviewService : IPeriodicReviewService
             t.ReviewSummary,
             t.Findings?.Count ?? 0,
             t.Findings?.OrderBy(f => f.PageNumber).ThenBy(f => f.SectionNumber).Select(MapToFindingDto).ToList() ?? new List<PeriodicReviewFindingDto>()
-        );
+        ) { Version = t.Version };
     }
 
     private static PeriodicReviewFindingDto MapToFindingDto(PeriodicReviewFinding f)

@@ -91,5 +91,8 @@ public enum SignatureMeaning
     LaboratoryAddedRequested,
     MonitoringOccurrenceWindowChangeRequested,
     MonitoringDeviationClosureRequested,
-    EquipmentStatusChanged
+    EquipmentStatusChanged,
+    // Arrives with the cryovial change (built on another branch); listed here so both branches number alike.
+    CryovialBatchWithdrawn,
+    ObsolescenceApproved
 }

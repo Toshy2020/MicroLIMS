@@ -45,8 +45,8 @@ public class DocumentFileService : IDocumentFileService
         string originalFileName,
         string declaredContentType,
         byte[] content,
-        int userId) =>
-        UnitOfWork.RunAsync(_db, () => UploadRevisionFileCoreAsync(revisionId, fileRole, originalFileName, declaredContentType, content, userId));
+        int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => UploadRevisionFileCoreAsync(revisionId, fileRole, originalFileName, declaredContentType, content, userId, cancellationToken: cancellationToken), ct: cancellationToken);
 
     private async Task<RevisionFileDto> UploadRevisionFileCoreAsync(
         int revisionId,
@@ -54,7 +54,7 @@ public class DocumentFileService : IDocumentFileService
         string originalFileName,
         string declaredContentType,
         byte[] content,
-        int userId)
+        int userId, CancellationToken cancellationToken = default)
     {
         if (content == null || content.Length == 0)
             throw new ArgumentException("File content cannot be empty.", nameof(content));
@@ -104,6 +104,10 @@ public class DocumentFileService : IDocumentFileService
                 : declaredContentType.Trim();
         }
 
+        await DocumentGuards.LockMasterOfRevisionAsync(_db, revisionId, cancellationToken);
+        DocumentGuards.EnsureNotVoid(await _db.DocumentRevisions.AsNoTracking()
+            .Where(r => r.Id == revisionId).Select(r => r.DocumentMaster.RecordStatus).FirstOrDefaultAsync(cancellationToken: cancellationToken));
+
         var canUpload = await _authService.CanUploadOrReplaceDraftFileAsync(revisionId, userId);
         if (!canUpload)
         {
@@ -119,14 +123,14 @@ public class DocumentFileService : IDocumentFileService
                     new("FileRole", fileRole.ToString(), null),
                     new("UserId", userId.ToString(), null)
                 },
-                entityId: revisionId.ToString());
+                entityId: revisionId.ToString(), cancellationToken: cancellationToken);
 
             throw new UnauthorizedAccessException("You do not have permission to upload or replace files for this revision.");
         }
 
         var revision = await _db.DocumentRevisions
             .Include(r => r.DocumentMaster)
-            .FirstOrDefaultAsync(r => r.Id == revisionId)
+            .FirstOrDefaultAsync(r => r.Id == revisionId, cancellationToken: cancellationToken)
             ?? throw new KeyNotFoundException($"Document Revision {revisionId} not found.");
 
         // Rule DC-URS-024, DC-URS-025: Files can only be uploaded/replaced in Draft state
@@ -151,12 +155,12 @@ public class DocumentFileService : IDocumentFileService
             try
             {
                 existingActiveFile = await _db.RevisionFiles
-                    .FirstOrDefaultAsync(f => f.DocumentRevisionId == revisionId && f.FileRole == fileRole && f.IsActive);
+                    .FirstOrDefaultAsync(f => f.DocumentRevisionId == revisionId && f.FileRole == fileRole && f.IsActive, cancellationToken: cancellationToken);
 
                 var currentMaxVersion = await _db.RevisionFiles
                     .Where(f => f.DocumentRevisionId == revisionId && f.FileRole == fileRole)
                     .Select(f => (int?)f.FileVersion)
-                    .MaxAsync() ?? 0;
+                    .MaxAsync(cancellationToken: cancellationToken) ?? 0;
 
                 newFile = new RevisionFile
                 {
@@ -180,7 +184,7 @@ public class DocumentFileService : IDocumentFileService
 
                 _db.RevisionFiles.Add(newFile);
                 _db.CurrentUserId = userId;
-                await _db.SaveChangesAsync(); // Generates newFile.Id without filtered unique index collision
+                await _db.SaveChangesAsync(cancellationToken: cancellationToken); // Generates newFile.Id without filtered unique index collision
                 break;
             }
             catch (DbUpdateException ex) when (attempt < maxRetries && IsUniqueConstraintViolation(ex))
@@ -198,7 +202,7 @@ public class DocumentFileService : IDocumentFileService
         if (existingActiveFile != null)
         {
             existingActiveFile.SupersededByFileId = newFile.Id;
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(cancellationToken: cancellationToken);
 
             // Record replacement audit event
             var changes = new List<AuditFieldChange>
@@ -218,11 +222,11 @@ public class DocumentFileService : IDocumentFileService
                 documentRevisionId: revisionId,
                 reason: $"Replacement of active {fileRole} file (v{newFile.FileVersion}) on Draft revision {revision.RevisionNumber}",
                 changes: changes,
-                entityId: newFile.Id.ToString());
+                entityId: newFile.Id.ToString(), cancellationToken: cancellationToken);
         }
         else
         {
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(cancellationToken: cancellationToken);
 
             var changes = new List<AuditFieldChange>
             {
@@ -241,10 +245,10 @@ public class DocumentFileService : IDocumentFileService
                 documentRevisionId: revisionId,
                 reason: $"Upload of initial {fileRole} file (v{newFile.FileVersion}) on Draft revision {revision.RevisionNumber}",
                 changes: changes,
-                entityId: newFile.Id.ToString());
+                entityId: newFile.Id.ToString(), cancellationToken: cancellationToken);
         }
 
-        var uploaderName = (await _db.Users.FindAsync(userId))?.FullName ?? "Unknown";
+        var uploaderName = (await _db.Users.FindAsync(new object[] { userId }, cancellationToken))?.FullName ?? "Unknown";
         return new RevisionFileDto(
             newFile.Id,
             newFile.DocumentRevisionId,
@@ -264,17 +268,17 @@ public class DocumentFileService : IDocumentFileService
         );
     }
 
-    public async Task<(RevisionFileDto Metadata, byte[] Content)> GetFileContentAsync(int fileId, int userId, bool isDownload = false)
+    public async Task<(RevisionFileDto Metadata, byte[] Content)> GetFileContentAsync(int fileId, int userId, bool isDownload = false, CancellationToken cancellationToken = default)
     {
         var file = await _db.RevisionFiles
             .Include(f => f.DocumentRevision).ThenInclude(r => r.DocumentMaster)
             .Include(f => f.UploadedByUser)
-            .FirstOrDefaultAsync(f => f.Id == fileId)
+            .FirstOrDefaultAsync(f => f.Id == fileId, cancellationToken: cancellationToken)
             ?? throw new KeyNotFoundException($"File {fileId} not found.");
 
         if (file.FileRole == FileRole.SourceFile)
         {
-            var canAccessSource = await _authService.CanAccessSourceFileAsync(fileId, userId);
+            var canAccessSource = await _authService.CanAccessSourceFileAsync(fileId, userId, cancellationToken: cancellationToken);
             if (!canAccessSource)
             {
                 await _auditEventService.RecordUserEventAsync(
@@ -290,14 +294,14 @@ public class DocumentFileService : IDocumentFileService
                         new("FileRole", file.FileRole.ToString(), null),
                         new("UserId", userId.ToString(), null)
                     },
-                    entityId: fileId.ToString());
+                    entityId: fileId.ToString(), cancellationToken: cancellationToken);
 
                 throw new UnauthorizedAccessException("Access to source/editable document files is restricted.");
             }
         }
         else
         {
-            var canAccessPdf = await _authService.CanAccessControlledPdfAsync(fileId, userId);
+            var canAccessPdf = await _authService.CanAccessControlledPdfAsync(fileId, userId, cancellationToken: cancellationToken);
             if (!canAccessPdf)
             {
                 await _auditEventService.RecordUserEventAsync(
@@ -313,7 +317,7 @@ public class DocumentFileService : IDocumentFileService
                         new("FileRole", file.FileRole.ToString(), null),
                         new("UserId", userId.ToString(), null)
                     },
-                    entityId: fileId.ToString());
+                    entityId: fileId.ToString(), cancellationToken: cancellationToken);
 
                 throw new UnauthorizedAccessException("You do not have permission to view or download this controlled document PDF.");
             }
@@ -324,14 +328,14 @@ public class DocumentFileService : IDocumentFileService
         {
             var downloadSetting = await _db.ConfigurationSettings
                 .AsNoTracking()
-                .FirstOrDefaultAsync(s => s.SettingKey == "DocumentControl.ControlledCopy.DownloadPermitted");
+                .FirstOrDefaultAsync(s => s.SettingKey == "DocumentControl.ControlledCopy.DownloadPermitted", cancellationToken: cancellationToken);
 
-            var (isActive, role, roleId) = await GetUserRoleAsync(userId);
+            var (isActive, role, roleId) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
             // Doc Controller and read-only audit oversight (Audit.View) can always download;
             // being System Administrator no longer implies it.
             var isPrivileged = role == RoleType.SectionHead
                 || (isActive && await _db.RolePermissions.AsNoTracking()
-                    .AnyAsync(rp => rp.RoleId == roleId && rp.Permission!.Code == PermissionConstants.AuditView));
+                    .AnyAsync(rp => rp.RoleId == roleId && rp.Permission!.Code == PermissionConstants.AuditView, cancellationToken: cancellationToken));
 
             if (downloadSetting != null &&
                 string.Equals(downloadSetting.SettingValue, "false", StringComparison.OrdinalIgnoreCase) &&
@@ -367,7 +371,7 @@ public class DocumentFileService : IDocumentFileService
                     new("StorageKey", file.StorageKey, null),
                     new("ContentSha256", file.ContentSha256, null)
                 },
-                entityId: file.Id.ToString());
+                entityId: file.Id.ToString(), cancellationToken: cancellationToken);
 
             throw;
         }
@@ -397,7 +401,7 @@ public class DocumentFileService : IDocumentFileService
                     new("ComputedHash", null, computedHash),
                     new("FileId", file.Id.ToString(), null)
                 },
-                entityId: file.Id.ToString());
+                entityId: file.Id.ToString(), cancellationToken: cancellationToken);
 
             throw new BusinessRuleException(
                 MessageCodes.DocumentFileIntegrityDeliveryBlocked,
@@ -409,13 +413,17 @@ public class DocumentFileService : IDocumentFileService
             ? (isDownload ? "SourceFileDownloaded" : "SourceFileViewed")
             : (isDownload ? "ControlledFileDownloaded" : "ControlledFileViewed");
 
+        // The first opening by a person who has to read this revision is kept on the assignment (FS-1c-005).
+        if (!isDownload && file.FileRole == FileRole.ControlledPdf && file.IsActive)
+            await RecordFirstOpeningAsync(file, userId, cancellationToken);
+
         await _auditEventService.RecordUserEventAsync(
             actionCode: actionCode,
             actionCategory: AuditActionCategory.Document,
             recordType: nameof(RevisionFile),
             documentMasterId: file.DocumentRevision?.DocumentMasterId,
             documentRevisionId: file.DocumentRevisionId,
-            entityId: file.Id.ToString());
+            entityId: file.Id.ToString(), cancellationToken: cancellationToken);
 
         var dto = new RevisionFileDto(
             file.Id,
@@ -437,6 +445,45 @@ public class DocumentFileService : IDocumentFileService
 
         return (dto, content);
     }
+
+    private Task RecordFirstOpeningAsync(RevisionFile file, int userId, CancellationToken cancellationToken) =>
+        UnitOfWork.RunAsync(_db, async () =>
+        {
+            // Opening a voided document is a read only: nothing is written on it.
+            await DocumentGuards.LockMasterOfRevisionAsync(_db, file.DocumentRevisionId, cancellationToken);
+            var waiting = await _db.DocumentTrainingAssignments.AsNoTracking()
+                .Where(a => a.DocumentRevisionId == file.DocumentRevisionId && a.AssignedUserId == userId && a.OpenedAtUtc == null
+                            && a.DocumentMaster.RecordStatus != DocumentRecordStatus.Void
+                            && (a.Status == TrainingAssignmentStatus.Assigned
+                                || a.Status == TrainingAssignmentStatus.Reading
+                                || a.Status == TrainingAssignmentStatus.Overdue
+                                || a.Status == TrainingAssignmentStatus.KafPending))
+                .Select(a => new { a.Id, a.DocumentMasterId, a.DocumentRevisionId })
+                .ToListAsync(cancellationToken);
+
+            var now = _time.GetUtcNow().UtcDateTime;
+            foreach (var assignment in waiting)
+            {
+                // One conditional statement decides who opened first: an opening that finds the time already there
+                // changes nothing and records nothing. Committed with the event below.
+                var changed = await _db.DocumentTrainingAssignments
+                    .Where(a => a.Id == assignment.Id && a.OpenedAtUtc == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(a => a.OpenedAtUtc, now), cancellationToken);
+                if (changed == 0) continue;
+
+                _db.CurrentUserId = userId;
+                await _auditEventService.RecordUserEventAsync(
+                    actionCode: "ReadingDocumentOpened",
+                    actionCategory: AuditActionCategory.Document,
+                    recordType: nameof(DocumentTrainingAssignment),
+                    documentMasterId: assignment.DocumentMasterId,
+                    documentRevisionId: assignment.DocumentRevisionId,
+                    reason: "Controlled PDF opened by the assigned reader",
+                    changes: new[] { new AuditFieldChange("OpenedAtUtc", null, now.ToString("O")) },
+                    entityId: assignment.Id.ToString(),
+                    cancellationToken: cancellationToken);
+            }
+        }, cancellationToken);
 
     private static (bool IsValid, string CanonicalMimeType) ValidateWordDocument(string ext, byte[] content)
     {
@@ -474,12 +521,12 @@ public class DocumentFileService : IDocumentFileService
                msg.Contains("unique", StringComparison.OrdinalIgnoreCase);
     }
 
-    private async Task<(bool IsActive, RoleType? RoleType, int RoleId)> GetUserRoleAsync(int userId)
+    private async Task<(bool IsActive, RoleType? RoleType, int RoleId)> GetUserRoleAsync(int userId, CancellationToken cancellationToken = default)
     {
         var user = await _db.Users
             .Include(u => u.Role)
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == userId);
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
         if (user == null || !user.IsActive)
             return (false, null, 0);

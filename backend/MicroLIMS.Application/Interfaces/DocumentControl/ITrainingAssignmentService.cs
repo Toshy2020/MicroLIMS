@@ -16,7 +16,8 @@ public interface ITrainingAssignmentService
         int effectiveRevisionId,
         int? supersededRevisionId = null,
         DateTime? utcNowOverride = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string processName = "DocumentEffectiveDateWorker");
 
     /// <summary>
     /// Idempotently assigns a controlled document revision to specified users.

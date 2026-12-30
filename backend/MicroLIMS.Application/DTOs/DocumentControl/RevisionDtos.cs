@@ -40,6 +40,8 @@ public record RevisionChangeItemDto(
 {
     // The record's row version, sent back as If-Match with an edit.
     public uint Version { get; init; }
+    // Set when the item was copied from a periodic review note.
+    public int? OriginatingPeriodicReviewFindingId { get; init; }
 }
 
 public record AddChangeItemRequest(

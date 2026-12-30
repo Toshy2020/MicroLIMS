@@ -2,7 +2,7 @@
 
 **Document Number:** ML-DC-FRS-1A-001  
 **Title:** MicroLIMS Document Control Module — Functional Requirements Specification (Release 1a)  
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** Approved Baseline  
 **Release Scope:** Release 1a — Master Document Register, Controlled Files, Document Library & Details, Core Configuration, Audit Trail  
 **Applicable Regulations:** GAMP 5, 21 CFR Part 11, EU Annex 11, ALCOA+ Principles  
@@ -18,6 +18,7 @@
 |---|---|---|---|
 | 0.1 | 06-Aug-2026 | Document Control Team | Initial Draft for Review (v0.1) |
 | 1.0 | 02-Sep-2026 | Lead System Architect | Formal Baseline v1.0 following WP1 completion and preparation for WP2 Application/API layer. Incorporates WP1 persistence schema, sequence helpers, audit triggers, and URS v1.1 203-requirement trace. |
+| 1.1 | 30-Dec-2026 | AI coding agent | User decision 2026-12-30: section 5.1 added (library views and counts, the Obsolete view, reading of revisions not in force, voided documents, audit rows and export, one version check). |
 
 ### 1.2 Sign-off & Controlled Approvals
 | Role | Title | Verification Mandate |
@@ -121,6 +122,16 @@ The following table provides the complete requirement-by-requirement specificati
 | **FS-1a-195** | DC-URS-151<br>DC-URS-182 | Time Handling & System Time Zone | All timestamps generated server-side via `DateTime.UtcNow`. Single system time zone in `ConfigurationSetting` used for display. | Client-supplied timestamps never accepted for controlled records. System time zone key: `System.TimeZone`. | Valid IANA or Windows time zone ID. | Changing time zone setting raises audit event. | Rejection of invalid time zone. | Unit test for server timestamp generation. | **IMPLEMENTED IN WP1** (Conventions/Seed) / **TO BE IMPLEMENTED IN WP2** (Service Enforcement) |
 | **FS-1a-135** | DC-URS-135 | Default Review Cycles Configuration | Configurable default review cycle per document type. | Setting on `DocumentType.DefaultReviewCycleMonths`. Defaults to 24 or 36 months; applied to new revisions. | Integer 1 to 120. | System Administrator only. | Audit event on update. | Value outside range rejected. | Unit test. | **IMPLEMENTED IN WP1** (Entity) / **TO BE IMPLEMENTED IN WP2** (Service/Controller) |
 | **FS-1a-168** | DC-URS-168 | Document Master Workflow Assignments Foundation | Maintain per-document assignments: Owner, Author, Technical Reviewer, Approver in `DocumentMasterAssignment`. | Captures assigned users per role. Editable by Document Controller and Admin in Release 1a. Foundation for Release 1b enforcement. | Role in (`AssignmentRole.Owner`, `Author`, `TechnicalReviewer`, `Approver`). User must be active. | Document Controller or Admin. | Audit event `WorkflowAssignmentChanged`. | Duplicate active assignment for same user and role rejected. | Unit & Integration tests. | **IMPLEMENTED IN WP1** (Entity/Schema) / **TO BE IMPLEMENTED IN WP2** (Service/API) |
+
+---
+
+### 5.1 Rules added on 2026-12-30 (version 1.1)
+
+- **FS-1a-122 (library):** the library also filters by view (All, In work, Draft, Scheduled, Effective, Review overdue, Void, No PDF, Obsolete) and returns the count of every view over the same filters, not over one page. "In work" is a Draft, InReview or AwaitingApproval revision; "Scheduled" is a FutureEffective one; "No PDF" is a document that is not obsolete and whose shown revision has no active controlled PDF. "Effective" means a revision with status Effective. A document is Obsolete when it has no Effective revision and the newest revision that ever was in force is Obsolete; its record stays Active, the row and the document carry the server-derived status "Obsolete", it is part of "All", and no new revision can be created from it. Each row gives the revision in use and the revision in work or scheduled (number, status, date) and the owner's full name. Voided documents are seen only by Section Heads and holders of Audit.View: one rule for the list, the counts, the single read, the revisions and the controlled PDF.
+- **Reading a revision:** the details, change items, impact assessment, review tasks, approval tasks, dossier, signature and periodic review records of a revision that is not Effective are read only by the people involved (creator, owner, assigned author, reviewer, approver, periodic reviewer), Section Heads, holders of Audit.View and reviewer roles; an Effective revision follows the document view rule; records of a void document only by Section Heads and Audit.View. The record of a document that is not void stays readable to every active user; for a revision the person may not read it gives only id, revision number, status, the relevant date and a "restricted" sign (no reasons, references, files or names).
+- **Voided documents are read only:** every writing action on the document is refused (metadata, assignments, draft cancellation, new revision, files, change items, impact assessment; review, approval, periodic review, reassignment and reading actions). Opening a file of a voided document records no reading. The source (Word) file and the controlled PDF of a voided document are read only by Section Heads and holders of Audit.View. No next revision number is proposed from a revision that is not Effective.
+- **FS-1a-181 (audit rows):** rows carry the company document code and the revision number. A "to" date given as a plain date (no time zone) includes that whole UTC day; an instant with a time zone is exactly that instant. The CSV export holds at most 5,000 rows and says when more rows match (response header `X-Export-Truncated`); its columns are unchanged.
+- **Version check:** approve and sign, return, decline, keep in use, cancel draft, void, review decision, submit for review, periodic review completion and reassignment refuse a stale record version (HTTP 409) and write and sign nothing.
 
 ---
 

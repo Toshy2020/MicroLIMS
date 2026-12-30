@@ -26,7 +26,11 @@ public record PeriodicReviewTaskDto(
     string? ReviewSummary,
     int TotalFindingsCount,
     List<PeriodicReviewFindingDto> Findings
-);
+)
+{
+    // Row version, sent back as If-Match with a completion or a reassignment.
+    public uint Version { get; init; }
+}
 
 public record PeriodicReviewFindingDto(
     int Id,

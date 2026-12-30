@@ -35,6 +35,8 @@ public static class ReportVocabulary
         ["BiologicalWasteDestroyed"] = "I confirm that the listed items were destroyed as biological waste.",
         ["CalibrationRecorded"] = "I confirm that this calibration is recorded accurately.",
         ["EquipmentStatusChanged"] = "I change the service status of this instrument for the reason stated.",
+        ["CryovialBatchWithdrawn"] = "I withdraw this cryovial batch from use.",
+        ["ObsolescenceApproved"] = "I approve making this document obsolete.",
         ["MaintenanceEntryRecorded"] = "I confirm that this logbook entry is accurate.",
         ["MaintenanceEntryVoided"] = "I void this logbook entry.",
         ["MonitoringPlanApproved"] = "I approve this monitoring plan revision.",

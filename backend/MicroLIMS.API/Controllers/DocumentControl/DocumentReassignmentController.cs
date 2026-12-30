@@ -34,10 +34,10 @@ public class DocumentReassignmentController : ControllerBase
         Ok(ApiResponse<ReassignmentCountDto>.Ok(await _service.GetCountAsync(CurrentUserId)));
 
     [HttpGet("candidates")]
-    public async Task<IActionResult> GetCandidates([FromQuery] string itemType, [FromQuery] int itemId) =>
-        Ok(ApiResponse<IReadOnlyList<ReassignmentCandidateDto>>.Ok(await _service.GetCandidatesAsync(itemType, itemId, CurrentUserId)));
+    public async Task<IActionResult> GetCandidates([FromQuery] string itemType, [FromQuery] int itemId, CancellationToken cancellationToken) =>
+        Ok(ApiResponse<IReadOnlyList<ReassignmentCandidateDto>>.Ok(await _service.GetCandidatesAsync(itemType, itemId, CurrentUserId, cancellationToken: cancellationToken)));
 
     [HttpPost]
-    public async Task<IActionResult> Reassign([FromBody] ReassignRequest request) =>
-        Ok(ApiResponse<ReassignmentResultDto>.Ok(await _service.ReassignAsync(request, CurrentUserId)));
+    public async Task<IActionResult> Reassign([FromBody] ReassignRequest request, CancellationToken cancellationToken) =>
+        Ok(ApiResponse<ReassignmentResultDto>.Ok(await _service.ReassignAsync(request, CurrentUserId, cancellationToken)));
 }

@@ -48,6 +48,7 @@ public class TrainingMatrixService : ITrainingMatrixService
         if (filter.UserId.HasValue)
             usersQuery = usersQuery.Where(u => u.Id == filter.UserId.Value);
 
+        var totalMatchingUsers = await usersQuery.CountAsync(cancellationToken);
         var users = await usersQuery
             .OrderBy(u => u.FullName)
             .Take(200) // bounded page limit for matrix performance
@@ -73,6 +74,7 @@ public class TrainingMatrixService : ITrainingMatrixService
         if (filter.DocumentMasterId.HasValue)
             docsQuery = docsQuery.Where(d => d.Id == filter.DocumentMasterId.Value);
 
+        var totalMatchingDocuments = await docsQuery.CountAsync(cancellationToken);
         var docs = await docsQuery
             .OrderBy(d => d.CompanyDocumentCode)
             .Take(100) // bounded column limit
@@ -80,16 +82,12 @@ public class TrainingMatrixService : ITrainingMatrixService
 
         var docMasterIds = docs.Select(d => d.Id).ToList();
 
-        // 3. Fetch Curriculum Items for mapped roles
-        var roleIds = users.Select(u => u.RoleId).Distinct().ToList();
-        var curriculumItems = await _db.DocumentRoleCurriculumItems
-            .Include(i => i.DocumentRoleCurriculum)
-            .Where(i => i.DocumentRoleCurriculum.IsActive && roleIds.Contains(i.DocumentRoleCurriculum.RoleId) && docMasterIds.Contains(i.DocumentMasterId))
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
-
-        var curriculumLookup = new HashSet<(int RoleId, int MasterId)>(
-            curriculumItems.Select(ci => (ci.DocumentRoleCurriculum.RoleId, ci.DocumentMasterId)));
+        // 3. Who a curriculum requires to read which of these documents
+        var required = (await DocumentCurriculum.Readers(_db)
+                .Where(r => userIds.Contains(r.UserId) && docMasterIds.Contains(r.MasterId))
+                .ToListAsync(cancellationToken))
+            .Select(r => (r.UserId, r.MasterId))
+            .ToHashSet();
 
         // 4. Fetch all training assignments for these users and docs
         var assignments = await _db.DocumentTrainingAssignments
@@ -104,16 +102,12 @@ public class TrainingMatrixService : ITrainingMatrixService
 
         // 5. Build Cells
         var cells = new List<TrainingMatrixCellDto>();
-        int totalCompliant = 0;
-        int totalPending = 0;
-        int totalOverdue = 0;
-        int totalSupersededGap = 0;
 
         foreach (var u in users)
         {
             foreach (var d in docs)
             {
-                var isRequired = curriculumLookup.Contains((u.RoleId, d.Id));
+                var isRequired = required.Contains((u.Id, d.Id));
                 assignmentsByUserAndMaster.TryGetValue((u.Id, d.Id), out var userDocAssignments);
 
                 var effRevId = d.CurrentEffectiveRevisionId;
@@ -147,23 +141,19 @@ public class TrainingMatrixService : ITrainingMatrixService
                             currentRevAssignment.Status == TrainingAssignmentStatus.CompletedPassed)
                         {
                             status = "Qualified";
-                            totalCompliant++;
                         }
                         else if (qualifiedPrior)
                         {
                             status = "TrainedOnSupersededOnly";
-                            totalSupersededGap++;
                         }
                         else if (currentRevAssignment.DueDateUtc < nowUtc || currentRevAssignment.Status == TrainingAssignmentStatus.Overdue)
                         {
                             status = "Overdue";
                             isOverdue = true;
-                            totalOverdue++;
                         }
                         else
                         {
                             status = "Pending";
-                            totalPending++;
                         }
                     }
                     else
@@ -172,7 +162,6 @@ public class TrainingMatrixService : ITrainingMatrixService
                         if (qualifiedPrior)
                         {
                             status = "TrainedOnSupersededOnly";
-                            totalSupersededGap++;
                         }
                         else
                         {
@@ -183,7 +172,6 @@ public class TrainingMatrixService : ITrainingMatrixService
                 else if (isRequired)
                 {
                     status = "Pending"; // Required by curriculum but not yet individually dispatched
-                    totalPending++;
                 }
 
                 // Filter by compliance status if requested
@@ -212,6 +200,9 @@ public class TrainingMatrixService : ITrainingMatrixService
                 ));
             }
         }
+
+        var (totalCompliant, totalPending, totalOverdue, totalSupersededGap) =
+            await CountCellsAsync(usersQuery, docsQuery, nowUtc, cancellationToken);
 
         var userHeaders = users.Select(u => new TrainingMatrixUserHeaderDto(
             UserId: u.Id,
@@ -243,7 +234,48 @@ public class TrainingMatrixService : ITrainingMatrixService
             TotalPendingCells: totalPending,
             TotalOverdueCells: totalOverdue,
             TotalSupersededGapCells: totalSupersededGap
-        );
+        )
+        {
+            TotalMatchingUsers = totalMatchingUsers,
+            TotalMatchingDocuments = totalMatchingDocuments
+        };
+    }
+
+    // The totals cover every matching user and document, not only the cells the grid holds. Counted in the
+    // database by the same rules as a cell's status.
+    private async Task<(int Compliant, int Pending, int Overdue, int Gap)> CountCellsAsync(
+        IQueryable<User> users, IQueryable<DocumentMaster> documents, DateTime nowUtc, CancellationToken cancellationToken)
+    {
+        var all = _db.DocumentTrainingAssignments.AsNoTracking();
+        var assignments = all.Where(a => users.Any(u => u.Id == a.AssignedUserId) && documents.Any(d => d.Id == a.DocumentMasterId));
+
+        // A cell reads the newest assignment for the effective revision.
+        var current = assignments.Where(a => a.DocumentRevisionId == a.DocumentMaster.CurrentEffectiveRevisionId &&
+            !all.Any(b => b.AssignedUserId == a.AssignedUserId && b.DocumentRevisionId == a.DocumentRevisionId &&
+                          (b.CreatedAtUtc > a.CreatedAtUtc || (b.CreatedAtUtc == a.CreatedAtUtc && b.Id > a.Id))));
+        var currentQualified = current.Where(a => a.Status == TrainingAssignmentStatus.Acknowledged || a.Status == TrainingAssignmentStatus.CompletedPassed);
+        var priorQualified = assignments.Where(a => a.DocumentRevisionId != a.DocumentMaster.CurrentEffectiveRevisionId &&
+            (a.Status == TrainingAssignmentStatus.Acknowledged || a.Status == TrainingAssignmentStatus.CompletedPassed));
+        var open = current.Where(a => a.Status != TrainingAssignmentStatus.Acknowledged && a.Status != TrainingAssignmentStatus.CompletedPassed &&
+            !priorQualified.Any(p => p.AssignedUserId == a.AssignedUserId && p.DocumentMasterId == a.DocumentMasterId));
+
+        var compliant = await currentQualified.CountAsync(cancellationToken);
+        var overdue = await open.CountAsync(a => a.DueDateUtc < nowUtc || a.Status == TrainingAssignmentStatus.Overdue, cancellationToken);
+        var pending = await open.CountAsync(a => !(a.DueDateUtc < nowUtc || a.Status == TrainingAssignmentStatus.Overdue), cancellationToken);
+        var gap = await priorQualified
+            .Where(p => !currentQualified.Any(c => c.AssignedUserId == p.AssignedUserId && c.DocumentMasterId == p.DocumentMasterId))
+            .Select(p => new { p.AssignedUserId, p.DocumentMasterId })
+            .Distinct()
+            .CountAsync(cancellationToken);
+
+        // Required by a curriculum and not yet assigned at all.
+        var readers = DocumentCurriculum.Readers(_db);
+        var requiredUnassigned = await users
+            .SelectMany(u => documents, (u, d) => new { UserId = u.Id, MasterId = d.Id })
+            .CountAsync(x => readers.Any(r => r.UserId == x.UserId && r.MasterId == x.MasterId) &&
+                             !all.Any(a => a.AssignedUserId == x.UserId && a.DocumentMasterId == x.MasterId), cancellationToken);
+
+        return (compliant, pending + requiredUnassigned, overdue, gap);
     }
 
     public async Task<ComplianceKpiSummaryDto> GetComplianceKpisAsync(

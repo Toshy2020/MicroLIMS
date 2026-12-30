@@ -16,6 +16,8 @@ public class DocumentAuditController : ControllerBase
 {
     private readonly IDocumentAuditService _auditService;
 
+    public const string TruncatedHeader = "X-Export-Truncated";
+
     public DocumentAuditController(IDocumentAuditService auditService)
     {
         _auditService = auditService;
@@ -25,26 +27,29 @@ public class DocumentAuditController : ControllerBase
         int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
     [HttpGet("audit")]
-    public async Task<IActionResult> SearchAuditTrail([FromQuery] DocumentAuditFilterRequest filter)
+    public async Task<IActionResult> SearchAuditTrail([FromQuery] DocumentAuditFilterRequest filter, CancellationToken cancellationToken)
     {
-        var result = await _auditService.SearchAuditLogsAsync(filter, CurrentUserId);
+        var result = await _auditService.SearchAuditLogsAsync(filter, CurrentUserId, cancellationToken: cancellationToken);
         return Ok(ApiResponse<DocumentAuditResponse>.Ok(result));
     }
 
     [HttpGet("documents/{id:int}/audit")]
-    public async Task<IActionResult> GetDocumentAuditHistory(int id, [FromQuery] int? revisionId = null)
+    public async Task<IActionResult> GetDocumentAuditHistory(int id, [FromQuery] int? revisionId = null, CancellationToken cancellationToken = default)
     {
-        var result = await _auditService.GetRecordAuditHistoryAsync(id, revisionId, CurrentUserId);
+        var result = await _auditService.GetRecordAuditHistoryAsync(id, revisionId, CurrentUserId, cancellationToken: cancellationToken);
         return Ok(ApiResponse<List<DocumentAuditItemDto>>.Ok(result));
     }
 
     [HttpPost("audit/export")]
-    public async Task<IActionResult> ExportAuditTrail([FromBody] DocumentAuditFilterRequest filter)
+    public async Task<IActionResult> ExportAuditTrail([FromBody] DocumentAuditFilterRequest filter, CancellationToken cancellationToken)
     {
-        var (bytes, contentType, fileName) = await _auditService.ExportAuditTrailAsync(filter, CurrentUserId);
+        var (bytes, contentType, fileName, truncated) = await _auditService.ExportAuditTrailAsync(filter, CurrentUserId, cancellationToken: cancellationToken);
 
         Response.Headers["Content-Disposition"] = $"attachment; filename=\"{fileName}\"";
         Response.Headers["X-Content-Type-Options"] = "nosniff";
+        // More rows match than one file holds: the screen says so. The file itself is unchanged.
+        if (truncated)
+            Response.Headers[TruncatedHeader] = "true";
 
         return File(bytes, contentType);
     }

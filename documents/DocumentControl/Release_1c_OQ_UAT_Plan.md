@@ -5,6 +5,7 @@
 - **Release Version:** MicroLIMS v1.2.0-rel1c (Controlled Planning Protocol)
 - **Module:** Document Control Module — Subsystem: Training & Reading Lists
 - **Date:** 2026-09-04
+- **Protocol Version:** 1.1 (30-Dec-2026: cases OQ-1C-11 and OQ-1C-12 added, user decision)
 - **Protocol Status:** **PLANNING ONLY (DO NOT EXECUTE UNTIL AUTHORIZED)**
 - **Authoritative Baseline:** MicroLIMS Document Control URS v1.1 (`DC-URS-080`..`091`, `DC-URS-111`..`122`, `DC-URS-170`..`176`, `DC-URS-189`..`192`)
 - **Scope:** 10 Formal OQ Protocols / 3 Realistic Regulated UAT Scenarios
@@ -36,6 +37,17 @@ This document specifies the formal test cases for Operational Qualification (OQ)
 | **OQ-1C-08** | **Training Matrix Multi-Axis Grid & Filter Performance**<br>(`DC-URS-111`, `DC-URS-112`, `DC-URS-113`) | Seed 200 users and 50 documents. Open Training Matrix page. Apply Department and Status filters. | Grid renders within <2.0s; color-coded cell states (`Qualified`, `Pending`, `Overdue`, `NotAssigned`) match database records exactly. | `[ ] PLANNED` |
 | **OQ-1C-09** | **Identification of Superseded-Only Qualified Personnel**<br>(`DC-URS-114`, `DC-URS-174`) | User C completed Rev 01 but has not acknowledged newly effective Rev 02. Query Training Matrix with "Superseded Gap" filter. | User C is displayed with high-visibility orange warning tag `Trained on Superseded Only`; cell details show Rev 01 completion date. | `[ ] PLANNED` |
 | **OQ-1C-10** | **Retraining Assignment Re-Issuance Rules**<br>(`DC-URS-176`) | Trigger retraining re-issuance for a failed or invalidated assignment according to configured document type policy. | System generates a new assignment record linked to the same revision, preserving prior attempt in history. | `[ ] PLANNED` |
+
+---
+
+#### Cases added in version 1.1 (not executed)
+
+| Case | Steps | Expected |
+|---|---|---|
+| **OQ-1C-11** | Try to acknowledge before opening the PDF; open it; acknowledge | Refused first, then accepted; the opening time is recorded |
+| **OQ-1C-12** | Approve a revision that takes effect at once, over one with open reading | New assignments exist, the open ones are closed, none is duplicated by the worker |
+| **OQ-1C-13** | Curriculum for a role in one department, with a role holder inside and one outside it; then a curriculum with no department; then a group assignment naming the department; then a department with no matching user | Only the member; both; only the member; no assignment and none to anyone else |
+| **OQ-1C-14** | Open the training matrix for a role with a curriculum for one department, with a role holder inside and one outside it | The document is required of the member only |
 
 ---
 

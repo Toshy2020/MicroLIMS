@@ -21,6 +21,9 @@ public class DocumentTrainingAssignment
     public DateTime AssignedDateUtc { get; set; } = DateTime.UtcNow;
     public DateTime DueDateUtc { get; set; }
 
+    // First time the assigned person fetched the controlled PDF of this revision (FS-1c-005).
+    public DateTime? OpenedAtUtc { get; set; }
+
     public DateTime? AcknowledgedAtUtc { get; set; }
     public string? StatementText { get; set; }
     public int? AcknowledgedByUserId { get; set; }

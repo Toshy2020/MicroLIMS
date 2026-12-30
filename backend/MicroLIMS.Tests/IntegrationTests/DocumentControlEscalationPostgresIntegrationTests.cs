@@ -114,6 +114,8 @@ public class DocumentControlEscalationPostgresIntegrationTests
 
         var assignment = new DocumentTrainingAssignment
         {
+            // The reader has already opened the controlled PDF (FS-1c-005).
+            OpenedAtUtc = DateTime.UtcNow,
             DocumentMasterId = master.Id,
             DocumentRevisionId = rev.Id,
             AssignedUserId = _fixture.SeededUserId,

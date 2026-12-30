@@ -34,7 +34,13 @@ public record DocumentApprovalTaskDto(
     string? DecisionNotes,
     string? SubmissionNotes,
     DateTime? TargetEffectiveDate
-);
+)
+{
+    // RevisionApproval or Obsolescence: what the approver is asked to decide.
+    public DocumentApprovalPurpose Purpose { get; init; }
+    // Row version, sent back as If-Match with a decision.
+    public uint Version { get; init; }
+}
 
 public record ApprovalReadinessDto(
     bool IsReady,

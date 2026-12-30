@@ -659,7 +659,7 @@ public class DocumentControlTrainingAssignmentEngineUnitTests
     private class FailingMockTrainingAssignmentService : ITrainingAssignmentService
     {
         public Task<TrainingAssignmentGenerationResultDto> ProcessEffectiveRevisionCascadeAsync(
-            int effectiveRevisionId, int? supersededRevisionId = null, DateTime? utcNowOverride = null, CancellationToken cancellationToken = default)
+            int effectiveRevisionId, int? supersededRevisionId = null, DateTime? utcNowOverride = null, CancellationToken cancellationToken = default, string processName = "DocumentEffectiveDateWorker")
         {
             throw new InvalidOperationException("Simulated unexpected error in training assignment cascade.");
         }

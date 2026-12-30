@@ -2,6 +2,7 @@ using System.Globalization;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Application.Helpers;
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 using MicroLIMS.Application.DTOs.DocumentControl;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Interfaces.DocumentControl;
@@ -10,6 +11,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Messages;
+using MicroLIMS.Application.Services.Notifications;
 
 namespace MicroLIMS.Application.Services.DocumentControl;
 
@@ -20,15 +22,18 @@ public class DocumentMasterService : IDocumentMasterService
     private readonly IAuditEventService _auditEventService;
     private readonly IDocumentAuthorizationService _authService;
     private readonly TimeProvider _time;
+    private readonly INotificationPublisher _publisher;
 
     public DocumentMasterService(
         IMicroLimsDbContext db,
         IDatabaseSequenceHelper sequenceHelper,
         IAuditEventService auditEventService,
         IDocumentAuthorizationService authService,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        INotificationPublisher? publisher = null)
     {
         _time = timeProvider ?? TimeProvider.System;
+        _publisher = publisher ?? new NotificationPublisher(db, _time);
         _db = db;
         _sequenceHelper = sequenceHelper;
         _auditEventService = auditEventService;
@@ -239,7 +244,7 @@ public class DocumentMasterService : IDocumentMasterService
         return await GetByIdAsync(master.Id, userId);
     }
 
-    public async Task<DocumentMasterDto> GetByIdAsync(int id, int userId)
+    public async Task<DocumentMasterDto> GetByIdAsync(int id, int userId, CancellationToken cancellationToken = default)
     {
         var canView = await _authService.CanViewDocumentAsync(id, userId);
         if (!canView)
@@ -261,10 +266,26 @@ public class DocumentMasterService : IDocumentMasterService
             .Include(d => d.Revisions).ThenInclude(r => r.CancelledByUser)
             .Include(d => d.Revisions).ThenInclude(r => r.Files).ThenInclude(f => f.UploadedByUser)
             .AsNoTracking()
-            .FirstOrDefaultAsync(d => d.Id == id)
+            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException($"Document Master {id} not found.");
 
-        return MapToDto(master);
+        var readable = await _authService.FilterReadableRevisionIdsAsync(master.Revisions.Select(r => r.Id).ToList(), userId, cancellationToken);
+        var dto = MapToDto(master);
+        return dto with { Revisions = dto.Revisions.Select(r => readable.Contains(r.Id) ? r : Restrict(r)).ToList() };
+    }
+
+    // What a person who may not read a revision still sees of it (as the library shows): that it exists, its
+    // number, status and relevant date (in effect or scheduled: the effective date; otherwise when it was started).
+    internal static DocumentRevisionDto Restrict(DocumentRevisionDto r)
+    {
+        var date = r.EffectiveDate ?? r.CreatedAt;
+        return new DocumentRevisionDto(
+            r.Id, r.DocumentMasterId, r.RevisionNumber, r.RevisionSequence, r.RevisionStatus,
+            EffectiveDate: r.EffectiveDate, NextReviewDate: null, ReviewCycleMonths: null, RevisionType: null,
+            ReasonForRevision: null, ChangeReference: null, r.RecordOrigin, CreatedAt: date, CreatedByUserId: 0,
+            CreatedByName: "", CancelledAt: null, CancelledByUserId: null, CancelledByName: null, CancelReason: null,
+            Files: new List<RevisionFileDto>())
+        { Restricted = true };
     }
 
     private static readonly IReadOnlyDictionary<string, Func<IQueryable<DocumentMaster>, bool, IOrderedQueryable<DocumentMaster>>> LibrarySortAllowList =
@@ -290,22 +311,45 @@ public class DocumentMasterService : IDocumentMasterService
                 d => d.Id),
         };
 
+    private static Expression<Func<DocumentMaster, bool>> ViewFilter(DocumentLibraryView view, DateTime nowUtc) => view switch
+    {
+        DocumentLibraryView.InWork => d => d.Revisions.Any(r => r.RevisionStatus == DocumentRevisionStatus.Draft ||
+            r.RevisionStatus == DocumentRevisionStatus.InReview || r.RevisionStatus == DocumentRevisionStatus.AwaitingApproval),
+        DocumentLibraryView.Draft => d => d.Revisions.Any(r => r.RevisionStatus == DocumentRevisionStatus.Draft),
+        DocumentLibraryView.Scheduled => d => d.Revisions.Any(r => r.RevisionStatus == DocumentRevisionStatus.FutureEffective),
+        DocumentLibraryView.Effective => DocumentLifecycle.HasEffective,
+        DocumentLibraryView.Obsolete => DocumentLifecycle.Obsolete,
+        DocumentLibraryView.ReviewOverdue => d => d.Revisions.Any(r => r.RevisionStatus == DocumentRevisionStatus.Effective &&
+            r.NextReviewDate != null && r.NextReviewDate < nowUtc),
+        // The revision the row shows (in use, else newest) has no controlled PDF. Not an obsolete document.
+        DocumentLibraryView.NoPdf => NoPdf,
+        _ => d => true
+    };
+
+    private static readonly Expression<Func<DocumentMaster, bool>> NoPdf = WithoutObsolete(d =>
+        !(d.Revisions.Any(r => r.RevisionStatus == DocumentRevisionStatus.Effective)
+            ? d.Revisions.Any(r => r.RevisionStatus == DocumentRevisionStatus.Effective && r.Files.Any(f => f.FileRole == FileRole.ControlledPdf && f.IsActive))
+            : d.Revisions.OrderByDescending(r => r.RevisionSequence).Take(1).Any(r => r.Files.Any(f => f.FileRole == FileRole.ControlledPdf && f.IsActive))));
+
+    private static Expression<Func<DocumentMaster, bool>> WithoutObsolete(Expression<Func<DocumentMaster, bool>> filter)
+    {
+        var master = filter.Parameters[0];
+        var obsolete = new ParameterSwap(DocumentLifecycle.Obsolete.Parameters[0], master).Visit(DocumentLifecycle.Obsolete.Body);
+        return Expression.Lambda<Func<DocumentMaster, bool>>(Expression.AndAlso(filter.Body, Expression.Not(obsolete)), master);
+    }
+
+    private sealed class ParameterSwap(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node) => node == from ? to : node;
+    }
+
     public async Task<DocumentLibraryResponse> GetLibraryAsync(DocumentLibraryFilterRequest filter, int userId, CancellationToken cancellationToken = default)
     {
-        var query = _db.DocumentMasters
-            .Include(d => d.DocumentType)
-            .Include(d => d.Department)
-            .Include(d => d.Section)
-            .Include(d => d.Sections).ThenInclude(s => s.Section)
-            .Include(d => d.DocumentOwnerUser)
-            .Include(d => d.Keywords)
-            .Include(d => d.Revisions).ThenInclude(r => r.Files)
-            .AsNoTracking()
-            .AsQueryable();
+        var query = _db.DocumentMasters.AsNoTracking().AsQueryable();
 
-        // Check if user is allowed to view cancelled/voided documents
-        var canViewPrivileged = await _authService.CanQueryGlobalAuditAsync(userId);
-        if (!filter.IncludeCancelledAndVoided || !canViewPrivileged)
+        // Who sees void documents: the same rule as for opening one.
+        var canViewPrivileged = await _authService.CanViewVoidDocumentsAsync(userId, cancellationToken);
+        if (!canViewPrivileged)
         {
             query = query.Where(d => d.RecordStatus == DocumentRecordStatus.Active);
         }
@@ -346,23 +390,50 @@ public class DocumentMasterService : IDocumentMasterService
 
         if (filter.IsOverdue.HasValue)
         {
-            var nowUtc = _time.GetUtcNow().UtcDateTime;
-            if (filter.IsOverdue.Value)
+            var overdue = ViewFilter(DocumentLibraryView.ReviewOverdue, _time.GetUtcNow().UtcDateTime);
+            query = query.Where(filter.IsOverdue.Value
+                ? overdue
+                : Expression.Lambda<Func<DocumentMaster, bool>>(Expression.Not(overdue.Body), overdue.Parameters));
+        }
+
+        var now = _time.GetUtcNow().UtcDateTime;
+        var active = query.Where(d => d.RecordStatus == DocumentRecordStatus.Active);
+
+        // The numbers behind the status tabs and the dashboard: the same filters, every document, not one page.
+        // One grouped query: each view's filter gives its rows, counted by view.
+        var voided = query.Where(d => d.RecordStatus == DocumentRecordStatus.Void);
+        var tagged = Enum.GetValues<DocumentLibraryView>()
+            .Select(v =>
             {
-                query = query.Where(d => d.CurrentEffectiveRevisionId != null &&
-                                         d.Revisions.Any(r => r.Id == d.CurrentEffectiveRevisionId &&
-                                                              r.RevisionStatus == DocumentRevisionStatus.Effective &&
-                                                              r.NextReviewDate != null &&
-                                                              r.NextReviewDate < nowUtc));
-            }
-            else
-            {
-                query = query.Where(d => d.CurrentEffectiveRevisionId == null ||
-                                         !d.Revisions.Any(r => r.Id == d.CurrentEffectiveRevisionId &&
-                                                               r.RevisionStatus == DocumentRevisionStatus.Effective &&
-                                                               r.NextReviewDate != null &&
-                                                               r.NextReviewDate < nowUtc));
-            }
+                var tag = (int)v;
+                return (v == DocumentLibraryView.Void ? voided : active.Where(ViewFilter(v, now))).Select(_ => tag);
+            })
+            .Aggregate((all, next) => all.Concat(next));
+        var byView = await tagged
+            .GroupBy(v => v)
+            .Select(g => new { View = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => (DocumentLibraryView)x.View, x => x.Count, cancellationToken);
+        int CountOf(DocumentLibraryView v) => byView.GetValueOrDefault(v);
+        var counts = new DocumentLibraryCounts(
+            All: CountOf(DocumentLibraryView.All),
+            InWork: CountOf(DocumentLibraryView.InWork),
+            Draft: CountOf(DocumentLibraryView.Draft),
+            Scheduled: CountOf(DocumentLibraryView.Scheduled),
+            Effective: CountOf(DocumentLibraryView.Effective),
+            ReviewOverdue: CountOf(DocumentLibraryView.ReviewOverdue),
+            Void: CountOf(DocumentLibraryView.Void),
+            NoPdf: CountOf(DocumentLibraryView.NoPdf),
+            Obsolete: CountOf(DocumentLibraryView.Obsolete));
+
+        if (filter.View is { } view)
+        {
+            query = view == DocumentLibraryView.Void
+                ? query.Where(d => d.RecordStatus == DocumentRecordStatus.Void)
+                : active.Where(ViewFilter(view, now));
+        }
+        else if (!filter.IncludeCancelledAndVoided)
+        {
+            query = active;
         }
 
         // Sorting (validated against allow-list with Id tie-breaker before paging)
@@ -387,61 +458,115 @@ public class DocumentMasterService : IDocumentMasterService
         var totalCount = await query.CountAsync(cancellationToken);
         var (page, pageSize) = Paging.Normalize(filter.Page, filter.PageSize, defaultPageSize: 20);
 
-        var masters = await orderedQuery
+        var rows = await orderedQuery
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync(cancellationToken);
-
-        var items = masters.Select(m =>
-        {
-            var curRev = m.CurrentEffectiveRevisionId.HasValue
-                ? m.Revisions.FirstOrDefault(r => r.Id == m.CurrentEffectiveRevisionId.Value)
-                : m.Revisions.OrderByDescending(r => r.RevisionSequence).FirstOrDefault();
-
-            var hasPdf = curRev?.Files.Any(f => f.FileRole == FileRole.ControlledPdf && f.IsActive) ?? false;
-            var hasDocx = curRev?.Files.Any(f => f.FileRole == FileRole.SourceFile && f.IsActive) ?? false;
-
-            var (sectionIds, sectionNames) = DocumentDtoMapper.MapSections(m);
-            return new DocumentMasterSummaryDto(
+            .Select(m => new
+            {
                 m.Id,
                 m.MicroLimsDocumentId,
                 m.CompanyDocumentCode,
                 m.Title,
                 m.DocumentTypeId,
-                m.DocumentType?.Name ?? "",
-                m.DocumentType?.Code ?? "",
                 m.DepartmentId,
-                m.Department?.Name ?? "",
                 m.SectionId,
-                m.Section?.Name ?? "",
                 m.DocumentOwnerUserId,
-                DocumentDtoMapper.HolderName(m.DocumentOwnerUser),
                 m.Confidentiality,
                 m.Category,
                 m.RecordOrigin,
                 m.RecordStatus,
                 m.CurrentEffectiveRevisionId,
+                m.CreatedAt,
+                TypeName = m.DocumentType.Name,
+                TypeCode = m.DocumentType.Code,
+                DepartmentName = m.Department.Name,
+                SectionName = m.Section.Name,
+                OwnerName = m.DocumentOwnerUser.FullName,
+                OwnerActive = m.DocumentOwnerUser.IsActive,
+                OtherSections = m.Sections.Where(s => s.SectionId != m.SectionId)
+                    .Select(s => new { s.SectionId, s.Section.Name }).ToList(),
+                Revisions = m.Revisions.Select(r => new
+                {
+                    r.Id,
+                    r.RevisionNumber,
+                    r.RevisionSequence,
+                    r.RevisionStatus,
+                    r.EffectiveDate,
+                    r.NextReviewDate,
+                    r.CreatedAt,
+                    HasPdf = r.Files.Any(f => f.FileRole == FileRole.ControlledPdf && f.IsActive),
+                    HasSource = r.Files.Any(f => f.FileRole == FileRole.SourceFile && f.IsActive)
+                }).ToList()
+            })
+            .ToListAsync(cancellationToken);
+
+        var items = rows.Select(row =>
+        {
+            var newestFirst = row.Revisions.OrderByDescending(r => r.RevisionSequence).ToList();
+            var inUse = newestFirst.FirstOrDefault(r => r.RevisionStatus == DocumentRevisionStatus.Effective);
+            var curRev = inUse ?? newestFirst.FirstOrDefault();
+            var coming = newestFirst.FirstOrDefault(r => r.RevisionStatus is
+                DocumentRevisionStatus.Draft or DocumentRevisionStatus.InReview or
+                DocumentRevisionStatus.AwaitingApproval or DocumentRevisionStatus.FutureEffective);
+
+            var sections = row.OtherSections
+                .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(s => (s.SectionId, s.Name))
+                .Prepend((row.SectionId, row.SectionName))
+                .ToList();
+
+            return new DocumentMasterSummaryDto(
+                row.Id,
+                row.MicroLimsDocumentId,
+                row.CompanyDocumentCode,
+                row.Title,
+                row.DocumentTypeId,
+                row.TypeName,
+                row.TypeCode,
+                row.DepartmentId,
+                row.DepartmentName,
+                row.SectionId,
+                row.SectionName,
+                row.DocumentOwnerUserId,
+                row.OwnerActive ? row.OwnerName : DocumentDtoMapper.InactiveHolderLabel,
+                row.Confidentiality,
+                row.Category,
+                row.RecordOrigin,
+                row.RecordStatus,
+                row.CurrentEffectiveRevisionId,
                 curRev?.RevisionNumber,
                 curRev?.RevisionStatus,
                 curRev?.EffectiveDate,
                 curRev?.NextReviewDate,
-                hasPdf,
-                hasDocx,
-                m.CreatedAt,
-                sectionIds,
-                sectionNames
-            );
+                curRev?.HasPdf ?? false,
+                curRev?.HasSource ?? false,
+                row.CreatedAt,
+                sections.Select(s => s.Item1).ToList(),
+                sections.Select(s => s.Item2).ToList()
+            )
+            {
+                DerivedStatus = DocumentLifecycle.IsObsolete(row.Revisions.Select(r => (r.RevisionSequence, r.RevisionStatus)))
+                    ? DocumentLifecycle.ObsoleteStatus : null,
+                InUse = inUse is null ? null : new DocumentLibraryRevisionDto(
+                    inUse.Id, inUse.RevisionNumber, inUse.RevisionStatus, inUse.EffectiveDate),
+                // Scheduled: the date it takes effect. In work: the date it was started.
+                InPreparation = coming is null ? null : new DocumentLibraryRevisionDto(
+                    coming.Id, coming.RevisionNumber, coming.RevisionStatus,
+                    coming.RevisionStatus == DocumentRevisionStatus.FutureEffective ? coming.EffectiveDate : coming.CreatedAt)
+            };
         }).ToList();
 
         var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
-        return new DocumentLibraryResponse(items, totalCount, page, pageSize, totalPages);
+        return new DocumentLibraryResponse(items, totalCount, page, pageSize, totalPages) { Counts = counts };
     }
 
-    public Task<DocumentMasterDto> UpdateDraftMetadataAsync(int id, UpdateDocumentMasterDraftRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => UpdateDraftMetadataCoreAsync(id, request, userId));
+    public Task<DocumentMasterDto> UpdateDraftMetadataAsync(int id, UpdateDocumentMasterDraftRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => UpdateDraftMetadataCoreAsync(id, request, userId, cancellationToken: cancellationToken), ct: cancellationToken);
 
-    private async Task<DocumentMasterDto> UpdateDraftMetadataCoreAsync(int id, UpdateDocumentMasterDraftRequest request, int userId)
+    private async Task<DocumentMasterDto> UpdateDraftMetadataCoreAsync(int id, UpdateDocumentMasterDraftRequest request, int userId, CancellationToken cancellationToken = default)
     {
+        await DocumentGuards.LockMasterAsync(_db, id, cancellationToken);
+
         var canEdit = await _authService.CanEditDraftMetadataAsync(id, userId);
         if (!canEdit)
             throw new UnauthorizedAccessException("You do not have permission to edit metadata for this document.");
@@ -450,18 +575,15 @@ public class DocumentMasterService : IDocumentMasterService
             .Include(d => d.Revisions)
             .Include(d => d.Keywords)
             .Include(d => d.Sections)
-            .FirstOrDefaultAsync(d => d.Id == id)
+            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken: cancellationToken)
             ?? throw new KeyNotFoundException($"Document Master {id} not found.");
 
         RecordVersion.EnsureCurrent(_db, master);
 
-        if (master.RecordStatus == DocumentRecordStatus.Void)
-            throw new BusinessRuleException(
-                MessageCodes.DocumentVoidedCannotEdit,
-                "A voided document cannot be edited.");
+        DocumentGuards.EnsureNotVoid(master.RecordStatus, MessageCodes.DocumentVoidedCannotEdit, "A voided document cannot be edited.");
 
         // In Release 1a, master metadata can only be directly edited if the document has never held an effective revision
-        if (master.CurrentEffectiveRevisionId.HasValue || master.Revisions.Any(r => r.RevisionStatus == DocumentRevisionStatus.Effective || r.RevisionStatus == DocumentRevisionStatus.Superseded))
+        if (master.CurrentEffectiveRevisionId.HasValue || master.Revisions.Any(r => r.RevisionStatus is DocumentRevisionStatus.Effective or DocumentRevisionStatus.Superseded or DocumentRevisionStatus.Obsolete))
         {
             throw new BusinessRuleException(
                 MessageCodes.DocumentEffectiveMetadataCannotEditDirectly,
@@ -476,7 +598,7 @@ public class DocumentMasterService : IDocumentMasterService
         {
             var codeExists = await _db.DocumentMasters
                 .AnyAsync(d => d.Id != id &&
-                               d.CompanyDocumentCode.ToLower() == trimmedCode.ToLower());
+                               d.CompanyDocumentCode.ToLower() == trimmedCode.ToLower(), cancellationToken: cancellationToken);
             if (codeExists)
                 throw new BusinessRuleException(
                     MessageCodes.DocumentCompanyCodeInUse,
@@ -484,7 +606,7 @@ public class DocumentMasterService : IDocumentMasterService
                     new Dictionary<string, string> { ["companyDocumentCode"] = trimmedCode });
         }
 
-        var docType = await _db.DocumentTypes.FindAsync(request.DocumentTypeId)
+        var docType = await _db.DocumentTypes.FindAsync(new object[] { request.DocumentTypeId }, cancellationToken)
             ?? throw new BusinessRuleException(
                 MessageCodes.DocumentTypeNotFound,
                 $"Document Type {request.DocumentTypeId} not found.",
@@ -495,7 +617,7 @@ public class DocumentMasterService : IDocumentMasterService
                 $"Document Type '{docType.Name}' is deactivated.",
                 new Dictionary<string, string> { ["name"] = docType.Name });
 
-        var dept = await _db.DocumentDepartments.FindAsync(request.DepartmentId)
+        var dept = await _db.DocumentDepartments.FindAsync(new object[] { request.DepartmentId }, cancellationToken)
             ?? throw new BusinessRuleException(
                 MessageCodes.DocumentDepartmentNotFound,
                 $"Department {request.DepartmentId} not found.",
@@ -506,7 +628,7 @@ public class DocumentMasterService : IDocumentMasterService
                 $"Department '{dept.Name}' is deactivated.",
                 new Dictionary<string, string> { ["name"] = dept.Name });
 
-        var section = await _db.DocumentSections.FindAsync(request.SectionId)
+        var section = await _db.DocumentSections.FindAsync(new object[] { request.SectionId }, cancellationToken)
             ?? throw new BusinessRuleException(
                 MessageCodes.DocumentSectionNotFound,
                 $"Section {request.SectionId} not found.",
@@ -525,7 +647,7 @@ public class DocumentMasterService : IDocumentMasterService
 
         var newSectionIds = await ResolveSectionIdsAsync(request.SectionId, request.SectionIds, dept);
 
-        var ownerUser = await _db.Users.FindAsync(request.DocumentOwnerUserId)
+        var ownerUser = await _db.Users.FindAsync(new object[] { request.DocumentOwnerUserId }, cancellationToken)
             ?? throw new BusinessRuleException(
                 MessageCodes.DocumentOwnerUserNotFound,
                 $"Owner user {request.DocumentOwnerUserId} not found.",
@@ -616,7 +738,7 @@ public class DocumentMasterService : IDocumentMasterService
         master.ModifiedByUserId = userId;
 
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken: cancellationToken);
 
         if (changes.Count > 0)
         {
@@ -626,16 +748,16 @@ public class DocumentMasterService : IDocumentMasterService
                 recordType: nameof(DocumentMaster),
                 documentMasterId: master.Id,
                 changes: changes,
-                entityId: master.Id.ToString());
+                entityId: master.Id.ToString(), cancellationToken: cancellationToken);
         }
 
-        return await GetByIdAsync(master.Id, userId);
+        return await GetByIdAsync(master.Id, userId, cancellationToken: cancellationToken);
     }
 
-    public Task<DocumentMasterDto> VoidMasterAsync(int id, VoidDocumentMasterRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => VoidMasterCoreAsync(id, request, userId));
+    public Task<DocumentMasterDto> VoidMasterAsync(int id, VoidDocumentMasterRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => VoidMasterCoreAsync(id, request, userId, cancellationToken), cancellationToken);
 
-    private async Task<DocumentMasterDto> VoidMasterCoreAsync(int id, VoidDocumentMasterRequest request, int userId)
+    private async Task<DocumentMasterDto> VoidMasterCoreAsync(int id, VoidDocumentMasterRequest request, int userId, CancellationToken cancellationToken)
     {
         var canVoid = await _authService.CanVoidDocumentMasterAsync(id, userId);
         if (!canVoid)
@@ -644,17 +766,20 @@ public class DocumentMasterService : IDocumentMasterService
         if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length < 10)
             throw new ArgumentException("A mandatory void reason of at least 10 characters is required.", nameof(request.Reason));
 
+        await DocumentGuards.LockMasterAsync(_db, id, cancellationToken);
         var master = await _db.DocumentMasters
             .Include(d => d.Revisions)
-            .FirstOrDefaultAsync(d => d.Id == id)
+            .FirstOrDefaultAsync(d => d.Id == id, cancellationToken)
             ?? throw new KeyNotFoundException($"Document Master {id} not found.");
+
+        RecordVersion.EnsureCurrent(_db, master);
 
         if (master.RecordStatus == DocumentRecordStatus.Void)
             throw new BusinessRuleException(
                 MessageCodes.DocumentMasterAlreadyVoided,
                 "Document Master is already voided.");
 
-        if (master.CurrentEffectiveRevisionId.HasValue || master.Revisions.Any(r => r.RevisionStatus == DocumentRevisionStatus.Effective || r.RevisionStatus == DocumentRevisionStatus.Superseded))
+        if (master.CurrentEffectiveRevisionId.HasValue || master.Revisions.Any(r => r.RevisionStatus is DocumentRevisionStatus.Effective or DocumentRevisionStatus.Superseded or DocumentRevisionStatus.Obsolete))
         {
             throw new BusinessRuleException(
                 MessageCodes.DocumentMasterEffectiveCannotVoid,
@@ -670,7 +795,7 @@ public class DocumentMasterService : IDocumentMasterService
         master.VoidReason = trimmedReason;
 
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         var changes = new List<AuditFieldChange>
         {
@@ -685,16 +810,67 @@ public class DocumentMasterService : IDocumentMasterService
             documentMasterId: master.Id,
             reason: trimmedReason,
             changes: changes,
-            entityId: master.Id.ToString());
+            entityId: master.Id.ToString(), cancellationToken: cancellationToken);
 
-        return await GetByIdAsync(master.Id, userId);
+        await CloseOpenTasksAsync(master.Id, userId, trimmedReason, cancellationToken);
+
+        return await GetByIdAsync(master.Id, userId, cancellationToken);
     }
 
-    public Task<DocumentRevisionDto> CancelDraftRevisionAsync(int revisionId, CancelDraftRevisionRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => CancelDraftRevisionCoreAsync(revisionId, request, userId));
-
-    private async Task<DocumentRevisionDto> CancelDraftRevisionCoreAsync(int revisionId, CancelDraftRevisionRequest request, int userId)
+    // A voided document leaves nobody with something to do: its open review and approval tasks are cancelled and
+    // their notifications resolved, in the voiding transaction. Revision statuses are not changed.
+    private async Task CloseOpenTasksAsync(int documentMasterId, int userId, string reason, CancellationToken cancellationToken)
     {
+        var reviews = await _db.DocumentReviewTasks
+            .Where(t => t.DocumentRevision.DocumentMasterId == documentMasterId &&
+                        (t.Status == ReviewTaskStatus.Pending || t.Status == ReviewTaskStatus.InProgress))
+            .ToListAsync(cancellationToken);
+        var approvals = await _db.DocumentApprovalTasks
+            .Where(t => t.DocumentRevision.DocumentMasterId == documentMasterId && t.Status == DocumentApprovalTaskStatus.Pending)
+            .ToListAsync(cancellationToken);
+
+        foreach (var task in reviews)
+        {
+            var previous = task.Status.ToString();
+            task.Status = ReviewTaskStatus.Cancelled;
+            await CloseTaskAsync(nameof(DocumentReviewTask), "ReviewTaskCancelledByVoid", AuditActionCategory.Review,
+                $"DocumentTask:review:{task.Id}", documentMasterId, task.DocumentRevisionId, task.Id, previous, task.Status.ToString(), userId, reason, cancellationToken);
+        }
+        foreach (var task in approvals)
+        {
+            var previous = task.Status.ToString();
+            task.Status = DocumentApprovalTaskStatus.Cancelled;
+            await CloseTaskAsync(nameof(DocumentApprovalTask), "ApprovalTaskCancelledByVoid", AuditActionCategory.Approval,
+                $"DocumentTask:approval:{task.Id}", documentMasterId, task.DocumentRevisionId, task.Id, previous, task.Status.ToString(), userId, reason, cancellationToken);
+        }
+    }
+
+    private async Task CloseTaskAsync(string recordType, string actionCode, AuditActionCategory category, string dedupeKey,
+        int documentMasterId, int revisionId, int taskId, string previousStatus, string newStatus, int userId, string reason,
+        CancellationToken cancellationToken)
+    {
+        await _publisher.ResolveAsync(dedupeKey, cancellationToken);
+        _db.CurrentUserId = userId;
+        await _db.SaveChangesAsync(cancellationToken);
+        await _auditEventService.RecordUserEventAsync(
+            actionCode: actionCode,
+            actionCategory: category,
+            recordType: recordType,
+            documentMasterId: documentMasterId,
+            documentRevisionId: revisionId,
+            reason: reason,
+            changes: new[] { new AuditFieldChange("Status", previousStatus, newStatus) },
+            entityId: taskId.ToString(CultureInfo.InvariantCulture),
+            cancellationToken: cancellationToken);
+    }
+
+    public Task<DocumentRevisionDto> CancelDraftRevisionAsync(int revisionId, CancelDraftRevisionRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => CancelDraftRevisionCoreAsync(revisionId, request, userId, cancellationToken), cancellationToken);
+
+    private async Task<DocumentRevisionDto> CancelDraftRevisionCoreAsync(int revisionId, CancelDraftRevisionRequest request, int userId, CancellationToken cancellationToken)
+    {
+        await DocumentGuards.LockMasterOfRevisionAsync(_db, revisionId, cancellationToken);
+
         var canCancel = await _authService.CanCancelDraftRevisionAsync(revisionId, userId);
         if (!canCancel)
             throw new UnauthorizedAccessException("You do not have permission to cancel this draft revision.");
@@ -706,8 +882,12 @@ public class DocumentMasterService : IDocumentMasterService
             .Include(r => r.Files)
             .Include(r => r.CreatedByUser)
             .Include(r => r.CancelledByUser)
-            .FirstOrDefaultAsync(r => r.Id == revisionId)
+            .Include(r => r.DocumentMaster)
+            .FirstOrDefaultAsync(r => r.Id == revisionId, cancellationToken)
             ?? throw new KeyNotFoundException($"Document Revision {revisionId} not found.");
+
+        DocumentGuards.EnsureNotVoid(revision.DocumentMaster.RecordStatus);
+        RecordVersion.EnsureCurrent(_db, revision);
 
         if (revision.RevisionStatus != DocumentRevisionStatus.Draft)
             throw new BusinessRuleException(
@@ -730,7 +910,7 @@ public class DocumentMasterService : IDocumentMasterService
         }
 
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         var changes = new List<AuditFieldChange>
         {
@@ -746,29 +926,28 @@ public class DocumentMasterService : IDocumentMasterService
             documentRevisionId: revision.Id,
             reason: trimmedReason,
             changes: changes,
-            entityId: revision.Id.ToString());
+            entityId: revision.Id.ToString(), cancellationToken: cancellationToken);
 
         return DocumentDtoMapper.MapRevision(revision);
     }
 
-    public Task<DocumentMasterAssignmentDto> AddOrUpdateAssignmentAsync(int documentMasterId, CreateAssignmentRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => AddOrUpdateAssignmentCoreAsync(documentMasterId, request, userId));
+    public Task<DocumentMasterAssignmentDto> AddOrUpdateAssignmentAsync(int documentMasterId, CreateAssignmentRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => AddOrUpdateAssignmentCoreAsync(documentMasterId, request, userId, cancellationToken: cancellationToken), ct: cancellationToken);
 
-    private async Task<DocumentMasterAssignmentDto> AddOrUpdateAssignmentCoreAsync(int documentMasterId, CreateAssignmentRequest request, int userId)
+    private async Task<DocumentMasterAssignmentDto> AddOrUpdateAssignmentCoreAsync(int documentMasterId, CreateAssignmentRequest request, int userId, CancellationToken cancellationToken = default)
     {
+        await DocumentGuards.LockMasterAsync(_db, documentMasterId, cancellationToken);
+
         var canManage = await _authService.CanEditDraftMetadataAsync(documentMasterId, userId);
         if (!canManage)
             throw new UnauthorizedAccessException("You do not have permission to manage assignments for this document.");
 
-        var master = await _db.DocumentMasters.FindAsync(documentMasterId)
+        var master = await _db.DocumentMasters.FindAsync(new object[] { documentMasterId }, cancellationToken)
             ?? throw new KeyNotFoundException($"Document Master {documentMasterId} not found.");
 
-        if (master.RecordStatus == DocumentRecordStatus.Void)
-            throw new BusinessRuleException(
-                MessageCodes.DocumentVoidedCannotAddAssignments,
-                "Cannot add assignments to a voided document.");
+        DocumentGuards.EnsureNotVoid(master.RecordStatus, MessageCodes.DocumentVoidedCannotAddAssignments, "Cannot add assignments to a voided document.");
 
-        var targetUser = await _db.Users.FindAsync(request.UserId)
+        var targetUser = await _db.Users.FindAsync(new object[] { request.UserId }, cancellationToken)
             ?? throw new BusinessRuleException(
                 MessageCodes.UserNotFound,
                 $"User {request.UserId} not found.",
@@ -801,7 +980,7 @@ public class DocumentMasterService : IDocumentMasterService
         var existing = await _db.DocumentMasterAssignments
             .FirstOrDefaultAsync(a => a.DocumentMasterId == documentMasterId &&
                                       a.UserId == request.UserId &&
-                                      a.AssignmentRole == request.AssignmentRole);
+                                      a.AssignmentRole == request.AssignmentRole, cancellationToken: cancellationToken);
 
         var now = _time.GetUtcNow().UtcDateTime;
         if (existing != null)
@@ -828,7 +1007,7 @@ public class DocumentMasterService : IDocumentMasterService
         }
 
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken: cancellationToken);
 
         var changes = new List<AuditFieldChange>
         {
@@ -843,7 +1022,7 @@ public class DocumentMasterService : IDocumentMasterService
             recordType: nameof(DocumentMasterAssignment),
             documentMasterId: documentMasterId,
             changes: changes,
-            entityId: existing.Id.ToString());
+            entityId: existing.Id.ToString(), cancellationToken: cancellationToken);
 
         return new DocumentMasterAssignmentDto(
             existing.Id,
@@ -855,27 +1034,32 @@ public class DocumentMasterService : IDocumentMasterService
             existing.IsActive,
             existing.AssignedAt,
             existing.AssignedByUserId,
-            (await _db.Users.FindAsync(userId))?.FullName ?? "Unknown"
+            (await _db.Users.FindAsync(new object[] { userId }, cancellationToken))?.FullName ?? "Unknown"
         );
     }
 
-    public Task RemoveAssignmentAsync(int documentMasterId, int assignmentId, int userId) =>
-        UnitOfWork.RunAsync(_db, () => RemoveAssignmentCoreAsync(documentMasterId, assignmentId, userId));
+    public Task RemoveAssignmentAsync(int documentMasterId, int assignmentId, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => RemoveAssignmentCoreAsync(documentMasterId, assignmentId, userId, cancellationToken: cancellationToken), ct: cancellationToken);
 
-    private async Task RemoveAssignmentCoreAsync(int documentMasterId, int assignmentId, int userId)
+    private async Task RemoveAssignmentCoreAsync(int documentMasterId, int assignmentId, int userId, CancellationToken cancellationToken = default)
     {
+        await DocumentGuards.LockMasterAsync(_db, documentMasterId, cancellationToken);
+
         var canManage = await _authService.CanEditDraftMetadataAsync(documentMasterId, userId);
         if (!canManage)
             throw new UnauthorizedAccessException("You do not have permission to manage assignments for this document.");
 
         var assignment = await _db.DocumentMasterAssignments
             .Include(a => a.User)
-            .FirstOrDefaultAsync(a => a.Id == assignmentId && a.DocumentMasterId == documentMasterId)
+            .Include(a => a.DocumentMaster)
+            .FirstOrDefaultAsync(a => a.Id == assignmentId && a.DocumentMasterId == documentMasterId, cancellationToken: cancellationToken)
             ?? throw new KeyNotFoundException($"Assignment {assignmentId} not found on Document Master {documentMasterId}.");
+
+        DocumentGuards.EnsureNotVoid(assignment.DocumentMaster.RecordStatus);
 
         assignment.IsActive = false;
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken: cancellationToken);
 
         var changes = new List<AuditFieldChange>
         {
@@ -890,7 +1074,7 @@ public class DocumentMasterService : IDocumentMasterService
             recordType: nameof(DocumentMasterAssignment),
             documentMasterId: documentMasterId,
             changes: changes,
-            entityId: assignment.Id.ToString());
+            entityId: assignment.Id.ToString(), cancellationToken: cancellationToken);
     }
 
     // Effective section set = primary + extras (distinct). Every extra must exist, be
@@ -921,11 +1105,10 @@ public class DocumentMasterService : IDocumentMasterService
         return ids;
     }
 
-    private static DocumentMasterDto MapToDto(DocumentMaster m)
+    internal static DocumentMasterDto MapToDto(DocumentMaster m)
     {
-        var curRev = m.CurrentEffectiveRevisionId.HasValue
-            ? m.Revisions.FirstOrDefault(r => r.Id == m.CurrentEffectiveRevisionId.Value)
-            : m.Revisions.OrderByDescending(r => r.RevisionSequence).FirstOrDefault();
+        var curRev = DocumentLifecycle.EffectiveOf(m.Revisions)
+            ?? m.Revisions.OrderByDescending(r => r.RevisionSequence).FirstOrDefault();
 
         var (sectionIds, sectionNames) = DocumentDtoMapper.MapSections(m);
         return new DocumentMasterDto(
@@ -965,6 +1148,10 @@ public class DocumentMasterService : IDocumentMasterService
             m.Revisions.OrderByDescending(r => r.RevisionSequence).Select(DocumentDtoMapper.MapRevision).ToList(),
             sectionIds,
             sectionNames
-        ) { Version = m.Version };
+) {
+            Version = m.Version,
+            DerivedStatus = DocumentLifecycle.IsObsolete(m.Revisions.Select(r => (r.RevisionSequence, r.RevisionStatus)))
+                ? DocumentLifecycle.ObsoleteStatus : null
+        };
     }
 }

@@ -416,7 +416,7 @@ public class DocumentControlElectronicSignatureUnitTests
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             approvalService.ExecuteApprovalDecisionAsync(task.Id, request, approver.Id));
 
-        Assert.Contains("Status must be 'AwaitingApproval'", ex.Message);
+        Assert.Contains("while it is AwaitingApproval", ex.Message);
     }
 
     [Fact]

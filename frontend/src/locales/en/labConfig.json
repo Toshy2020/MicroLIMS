@@ -2049,6 +2049,9 @@
     },
     "destroy": {
       "error": "Failed to destroy cryovial batch.",
+      "reasonLabel": "Reason for destruction",
+      "reasonShort": "Reason must be at least 5 characters.",
+      "reasonHelper": "Required, 5 to 500 characters. Recorded in the audit trail.",
       "title": "Confirm Batch Destruction",
       "cancel": "Cancel",
       "destroying": "Destroying...",

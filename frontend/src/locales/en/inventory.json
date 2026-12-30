@@ -495,7 +495,7 @@
       "total": "Total Media Lots",
       "totalDesc": "All released lots",
       "inStock": "In Stock",
-      "inStockDesc": "Active released lots",
+      "usableDesc": "Released, not expired, not out of stock",
       "expiring": "Expiring Soon",
       "expiringDesc": "Within 30 days",
       "formulations": "Media Formulations",
@@ -519,6 +519,7 @@
     },
     "status": {
       "outOfStock": "Out of Stock",
+      "expired": "Expired",
       "released": "Released"
     },
     "filters": {

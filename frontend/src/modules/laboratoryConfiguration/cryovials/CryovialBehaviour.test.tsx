@@ -128,14 +128,37 @@ describe("refused because somebody else changed the batch", () => {
     const user = await open();
     await choose(user, "CV-001", /Destroy/);
     const dialog = await screen.findByRole("dialog");
+    const reason = within(dialog).getByRole("textbox", { name: /Reason for destruction/ });
+    await user.type(reason, "Contaminated batch");
     await user.click(within(dialog).getByRole("button", { name: "Confirm Destruction" }));
 
     await within(dialog).findByText(/nothing was saved/i);
+    expect((reason as HTMLTextAreaElement).value).toBe("Contaminated batch");
     await waitFor(() =>
       expect((within(dialog).getByRole("button", { name: "Confirm Destruction" }) as HTMLButtonElement).disabled).toBe(true)
     );
     expect(writes(captured)).toHaveLength(1);
     expect(writes(captured)[0]).toMatchObject({ url: "/cryovials/1/destroy", ifMatch: '"3"' });
+  });
+
+  it("destroy: nothing is sent without a reason of at least 5 characters, and a typed one asks before closing", async () => {
+    const captured = serve(() => [APPROVED]);
+    const user = await open();
+    await choose(user, "CV-001", /Destroy/);
+    const dialog = await screen.findByRole("dialog");
+    const confirm = within(dialog).getByRole("button", { name: "Confirm Destruction" }) as HTMLButtonElement;
+    const reason = within(dialog).getByRole("textbox", { name: /Reason for destruction/ });
+    expect(confirm.disabled).toBe(true);
+
+    await user.type(reason, "  four  ");
+    expect(confirm.disabled).toBe(true);
+    expect(within(dialog).getByText("Reason must be at least 5 characters.")).toBeTruthy();
+    expect(writes(captured)).toHaveLength(0);
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    const question = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+    await user.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect((reason as HTMLTextAreaElement).value).toBe("  four  ");
   });
 
   it("move storage: sends the version and keeps the reason", async () => {
@@ -198,13 +221,13 @@ describe("nothing is shown as done before the server answers", () => {
   it.each([
     ["destroy", /Destroy/, /CV-001.*destroyed/i],
     ["thaw", /Thaw/, /CV-001.*thawed/i]
-  ])("%s", async (kind, action, sentence) => {
+  ])("%s", async (_kind, action, sentence) => {
     let answer: (value: unknown) => void = () => undefined;
     serve(() => [APPROVED], () => new Promise((resolve) => { answer = resolve; }));
     const user = await open();
     await choose(user, "CV-001", action);
     const dialog = await screen.findByRole("dialog");
-    if (kind === "thaw") await user.type(within(dialog).getByRole("textbox", { name: /reason/i }), "GPT of lot 12");
+    await user.type(within(dialog).getByRole("textbox", { name: /reason/i }), "GPT of lot 12");
     await user.click(within(dialog).getByRole("button", { name: /Destroy|Confirm|Thaw/ }));
 
     expect(screen.getByRole("dialog")).toBeTruthy();

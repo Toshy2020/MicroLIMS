@@ -131,16 +131,17 @@ describe("cryovial request fixtures", () => {
     });
   });
 
-  it("Destroy sends no body", async () => {
+  it("Destroy sends the reason", async () => {
     const { captured, user } = await open();
     const dialog = await act(user, 1, "Destroy (decommission batch)");
+    await user.type(within(dialog).getByRole("textbox", { name: /Reason for destruction/ }), "  Contaminated batch  ");
     await user.click(within(dialog).getByRole("button", { name: "Confirm Destruction" }));
     expect(await sent(captured)).toStrictEqual({
       method: "post",
       url: "/cryovials/1/destroy",
       params: undefined,
       ifMatch: '"3"',
-      body: undefined
+      body: { reason: "Contaminated batch" }
     });
   });
 

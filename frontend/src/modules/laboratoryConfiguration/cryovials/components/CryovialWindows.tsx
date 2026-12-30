@@ -84,10 +84,11 @@ export function CryovialWindows({ windows, onDone, onDirtyChange }: Props) {
           cryovial={batch}
           conflict={conflict}
           onRetry={retry}
+          onDirtyChange={onDirtyChange}
           onCancel={close}
-          onConfirm={() =>
+          onConfirm={(reason) =>
             submit(
-              (c) => CryovialService.destroy(c.id, c.version),
+              (c) => CryovialService.destroy(c.id, reason, c.version),
               (c) => onDone(t("cryovials.page.destroyed", { code: c.code }))
             )
           }

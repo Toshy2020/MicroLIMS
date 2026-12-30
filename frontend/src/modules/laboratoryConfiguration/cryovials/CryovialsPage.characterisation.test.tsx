@@ -376,8 +376,9 @@ describe("CryovialsPage register", () => {
     await user.click(screen.getByRole("button", { name: "Row actions for CV-001" }));
     await user.click(screen.getByRole("menuitem", { name: "Destroy (decommission batch)" }));
     const destroyDialog = await screen.findByRole("dialog");
+    await user.type(within(destroyDialog).getByRole("textbox", { name: /Reason for destruction/ }), "Contaminated batch");
     await user.click(within(destroyDialog).getByRole("button", { name: "Confirm Destruction" }));
-    await waitFor(() => expect(CryovialService.destroy).toHaveBeenCalledWith(1, undefined));
+    await waitFor(() => expect(CryovialService.destroy).toHaveBeenCalledWith(1, "Contaminated batch", undefined));
     expect(await screen.findByText("Batch CV-001 has been decommissioned and destroyed.")).toBeTruthy();
 
     // Change storage location

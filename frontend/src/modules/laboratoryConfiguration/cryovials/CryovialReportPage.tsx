@@ -217,7 +217,8 @@ export function CryovialReportPage() {
           </div>
         )}
 
-        <EventTimelineSection events={s.timeline} />
+        {/* The destruction and its reason are read here; the printed record keeps its content. */}
+        <EventTimelineSection events={s.timeline.map((e) => ({ ...e, screenOnly: e.eventType === "BatchDestroyed" }))} />
         <SignatureSection signatures={s.signatures} />
         <ArchivedCopiesSection
           copies={archivedCopies}

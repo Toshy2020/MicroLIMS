@@ -1187,7 +1187,7 @@ public static class ReportDocumentMapper
         }
 
         doc.Blocks.Add(new HeadingBlock { Text = "lifecycle timeline" });
-        doc.Blocks.Add(ToTimelineBlock(s.Timeline, labZone));
+        doc.Blocks.Add(ToTimelineBlock(CryovialSummaryService.PrintedTimeline(s).ToList(), labZone));
 
         if (s.Signatures.Count > 0)
         {

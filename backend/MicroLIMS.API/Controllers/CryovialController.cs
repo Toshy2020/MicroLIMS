@@ -13,6 +13,7 @@ public record PrepareCryovialsHttpRequest(
     List<IdentityConfirmationRowRequest> Panel, int DiscsUsed);
 public record ApproveRequest(bool Approved, string Password, string? Comment);
 public record ThawVialRequest(string? Notes);
+public record DestroyCryovialRequest(string? Reason);
 public record MoveCryovialStorageRequest(int? EquipmentId, string? LocationText, string Reason);
 
 // Cryovial batches - prepared directly from a LyophilizedMicroorganism
@@ -56,10 +57,10 @@ public class CryovialController : ControllerBase
     }
 
     [HttpPost("{id}/destroy")]
-    public async Task<IActionResult> Destroy(int id)
+    public async Task<IActionResult> Destroy(int id, [FromBody] DestroyCryovialRequest r)
     {
         await _scopeService.EnsureCryovialAccessAsync(CurrentUserId, id);
-        await _service.DestroyAsync(id);
+        await _service.DestroyAsync(id, CurrentUserId, r.Reason);
         return Ok(ApiResponse<object>.Ok(new { }));
     }
 

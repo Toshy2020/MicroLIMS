@@ -4,11 +4,13 @@ namespace MicroLIMS.Shared.Messages;
 public static partial class MessageCodes
 {
     public const string CryovialAlreadyDecided = "Cryovial.AlreadyDecided";
+    public const string CryovialAlreadyDestroyed = "Cryovial.AlreadyDestroyed";
     public const string CryovialBatchExpired = "Cryovial.BatchExpired";
     public const string CryovialCannotApproveOwnBatch = "Cryovial.CannotApproveOwnBatch";
     public const string CryovialCodeClash = "Cryovial.CodeClash";
     public const string CryovialConfirmationMediaNotFound = "Cryovial.ConfirmationMediaNotFound";
     public const string CryovialConfirmationMediaNotUsable = "Cryovial.ConfirmationMediaNotUsable";
+    public const string CryovialDestroyReasonRequired = "Cryovial.DestroyReasonRequired";
     public const string CryovialDestroyedCannotMove = "Cryovial.DestroyedCannotMove";
     public const string CryovialIdentityConfirmationRequired = "Cryovial.IdentityConfirmationRequired";
     public const string CryovialMaterialNotLyophilized = "Cryovial.MaterialNotLyophilized";
@@ -17,6 +19,7 @@ public static partial class MessageCodes
     public const string CryovialNotApprovedCannotMove = "Cryovial.NotApprovedCannotMove";
     public const string CryovialNotApprovedForUse = "Cryovial.NotApprovedForUse";
     public const string CryovialNotFound = "Cryovial.NotFound";
+    public const string CryovialPendingCannotDestroy = "Cryovial.PendingCannotDestroy";
     public const string CryovialPhysicalCheckRequired = "Cryovial.PhysicalCheckRequired";
     public const string CryovialStorageMoveReasonRequired = "Cryovial.StorageMoveReasonRequired";
     public const string CryovialThawedVialDestroyed = "Cryovial.ThawedVialDestroyed";
@@ -27,11 +30,13 @@ public static partial class MessageCodes
     private static Dictionary<string, string[]> CryovialParameters() => new()
     {
         [CryovialAlreadyDecided] = ["code", "status"],
+        [CryovialAlreadyDestroyed] = ["code"],
         [CryovialBatchExpired] = ["code"],
         [CryovialCannotApproveOwnBatch] = [],
         [CryovialCodeClash] = ["code"],
         [CryovialConfirmationMediaNotFound] = ["mediaId"],
         [CryovialConfirmationMediaNotUsable] = ["lotNumber"],
+        [CryovialDestroyReasonRequired] = [],
         [CryovialDestroyedCannotMove] = ["code"],
         [CryovialIdentityConfirmationRequired] = [],
         [CryovialMaterialNotLyophilized] = ["materialName"],
@@ -40,6 +45,7 @@ public static partial class MessageCodes
         [CryovialNotApprovedCannotMove] = ["code"],
         [CryovialNotApprovedForUse] = ["code"],
         [CryovialNotFound] = ["cryovialId"],
+        [CryovialPendingCannotDestroy] = ["code"],
         [CryovialPhysicalCheckRequired] = [],
         [CryovialStorageMoveReasonRequired] = [],
         [CryovialThawedVialDestroyed] = ["code", "thawedAt"],

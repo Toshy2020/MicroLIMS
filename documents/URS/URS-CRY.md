@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-CRY |
 | Title | Cryovial batches and reference organisms user requirements |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-30 | AI coding agent | Owner decision of 2026-12-30: withdrawing a batch asks for a reason: URS-CRY-006. The electronic signature decided with it is not built yet (its meaning is open). |
 
 ## Requirements
 
@@ -52,7 +53,7 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Status:** Active
 
 ### URS-CRY-006
-**Requirement:** The system shall let a user withdraw a whole cryovial batch from use so that no more vials can be thawed from it and its thawed vials can no longer be used.
+**Requirement:** The system shall let a user withdraw a whole cryovial batch from use so that no more vials can be thawed from it and its thawed vials can no longer be used. It shall require a reason, keep the reason with the record, and refuse a batch that is waiting for approval or already withdrawn.
 **GxP:** Yes
 **Serves:** Reference strain control (reference to be confirmed by QA)
 **Status:** Active

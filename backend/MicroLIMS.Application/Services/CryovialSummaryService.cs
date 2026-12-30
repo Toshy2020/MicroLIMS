@@ -149,6 +149,10 @@ public class CryovialSummaryService
         return strain.Length == 0 ? s.ReferenceOrganismCode : $"{s.ReferenceOrganismCode} ({strain})";
     }
 
+    // The destruction event is shown on screen only; the printed record keeps its content.
+    internal static IEnumerable<SampleWorkflowEventDto> PrintedTimeline(CryovialSummaryDto s) =>
+        s.Timeline.Where(e => e.EventType != nameof(ReviewWorkflowEventType.BatchDestroyed));
+
     private static string TitleFor(CryovialSummaryDto s) => $"Cryovial Batch Record - {s.Code}";
     private static string FileStemFor(CryovialSummaryDto s) =>
         $"CryovialBatch_{new string(s.Code.Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray())}";
@@ -217,13 +221,14 @@ public class CryovialSummaryService
         }
 
         lines.Add("TIMELINE");
-        foreach (var ev in s.Timeline)
+        var printed = PrintedTimeline(s).ToList();
+        foreach (var ev in printed)
         {
             var decision = ev.Decision is null ? "" : $" ({ev.Decision})";
             var comment = string.IsNullOrWhiteSpace(ev.Comment) ? "" : $" - \"{ev.Comment}\"";
             lines.Add($"{ev.EventType}{decision} - {ev.PerformedByName} - {ReportDocumentMapper.Dt(ev.Timestamp, labZone)}{comment}");
         }
-        if (s.Timeline.Count == 0) lines.Add("(no lifecycle events)");
+        if (printed.Count == 0) lines.Add("(no lifecycle events)");
         lines.Add("");
 
         if (s.Signatures.Count > 0)

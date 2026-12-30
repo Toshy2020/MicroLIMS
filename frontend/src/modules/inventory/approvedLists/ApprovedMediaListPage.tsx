@@ -14,6 +14,7 @@ import {
   Alert,
   useTheme
 } from "@mui/material";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import RotateLeftIcon from "@mui/icons-material/RotateLeft";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
@@ -40,6 +41,7 @@ import { masterDataOptions, mediaClassLabel } from "../../../services/masterData
 import { UserService, UserRecord } from "../../users/services/UserService";
 import type { MediaLot } from "../../laboratoryConfiguration/mediaEvaluation/types/mediaEvaluationTypes";
 import { StatusTone } from "../../../theme/statusTokens";
+import { isLotExpired } from "../../laboratoryConfiguration/media/mediaLifecycle";
 
 // GET /media/released returns MediaResponse. The three extra fields are read by
 // this page but the backend does not send them (they are always undefined).
@@ -73,6 +75,17 @@ function isExpiringSoon(expiryDateStr: string | null, daysThreshold: number = 30
   const diffTime = expiry.getTime() - now.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   return diffDays <= daysThreshold;
+}
+
+// What "In Stock" and the "Released / Active" filter both count. Expired is the server's word.
+function isUsable(m: ReleasedMediaRow): boolean {
+  return m.isReleasedForUse && m.status === "Active" && !isLotExpired(m);
+}
+
+// Out of Stock comes before Expired, as on the media lots page.
+function statusOf(m: ReleasedMediaRow): "OutOfStock" | "Expired" | "Released" {
+  if (m.status === "OutOfStock") return "OutOfStock";
+  return isLotExpired(m) ? "Expired" : "Released";
 }
 
 export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean }) {
@@ -205,7 +218,7 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
 
       // 4. Status filter
       if (filters.status) {
-        if (filters.status === "Released" && (!m.isReleasedForUse || m.status !== "Active")) return false;
+        if (filters.status === "Released" && !isUsable(m)) return false;
         if (filters.status === "OutOfStock" && m.status !== "OutOfStock") return false;
       }
 
@@ -239,7 +252,7 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
   // Real KPI calculations from loaded released media dataset
   const kpiData = useMemo<SummaryTile[]>(() => {
     const totalCount = media.length;
-    const inStockCount = media.filter((m) => m.status === "Active" || m.isReleasedForUse).length;
+    const inStockCount = media.filter(isUsable).length;
     const expiringSoonCount = media.filter((m) => isExpiringSoon(m.expiryDate, 30)).length;
     const uniqueTypesCount = new Set(
       media.map((m) => m.materialId || m.material?.materialName).filter(Boolean)
@@ -260,7 +273,7 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
         value: inStockCount,
         icon: <CheckCircleOutlineIcon />,
         tone: "notDetected" as StatusTone,
-        footer: <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("media.kpi.inStockDesc")}</Typography>
+        footer: <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("media.kpi.usableDesc")}</Typography>
       },
       {
         id: "expiring",
@@ -381,14 +394,20 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
       key: "expiry",
       label: t("media.columns.expiry"),
       render: (m) => {
-        const expiring = isExpiringSoon(m.expiryDate, 30);
+        const expired = isLotExpired(m);
+        const expiring = !expired && isExpiringSoon(m.expiryDate, 30);
+        const color = expired ? theme.custom.status.detected.text : expiring ? action.text : "text.primary";
         return (
           <>
-            <Typography
-              sx={{ fontSize: 12, fontWeight: expiring ? 700 : 500, color: expiring ? action.text : "text.primary" }}
-            >
+            <Typography sx={{ fontSize: 12, fontWeight: expired || expiring ? 700 : 500, color }}>
               {formatLabCalendarDate(m.expiryDate)}
             </Typography>
+            {expired && (
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, fontSize: 12, fontWeight: 600, color }}>
+                <ErrorOutlineIcon sx={{ fontSize: 14 }} aria-hidden="true" />
+                {t("media.status.expired")}
+              </Box>
+            )}
             {expiring && (
               <Typography sx={{ fontSize: 12, color: action.text, fontWeight: 600 }}>{t("media.columns.expiringSoon")}</Typography>
             )}
@@ -399,12 +418,15 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
     {
       key: "status",
       label: t("media.columns.status"),
-      render: (m) => (
-        <StatusBadge
-          status={m.status === "OutOfStock" ? "OutOfStock" : "Released"}
-          label={m.status === "OutOfStock" ? t("media.status.outOfStock") : t("media.status.released")}
-        />
-      )
+      render: (m) => {
+        const status = statusOf(m);
+        const labels = {
+          OutOfStock: t("media.status.outOfStock"),
+          Expired: t("media.status.expired"),
+          Released: t("media.status.released")
+        };
+        return <StatusBadge status={status} label={labels[status]} />;
+      }
     }
   ];
 

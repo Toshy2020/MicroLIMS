@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import { monospaceFontFamily } from "../../../../theme/palette";
 import { serverMessage } from "../../../../utils/errorMessage";
 import { isBlocked, isConflictError, type CryovialConflict } from "../useCryovialWindows";
@@ -11,6 +12,7 @@ import {
   Alert,
   Paper,
   Stack,
+  TextField,
   useTheme
 } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
@@ -22,12 +24,18 @@ interface DestroyCryovialDialogProps {
   open: boolean;
   cryovial: CryovialItem | null;
   onCancel: () => void;
-  onConfirm: () => Promise<void>;
+  onConfirm: (reason: string) => Promise<void>;
   conflict?: CryovialConflict;
   onRetry?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
+// The server takes a reason of 5 to 500 characters.
+const REASON_MIN = 5;
+const REASON_MAX = 500;
+
 const noRetry = () => undefined;
+const noDirtyChange = () => undefined;
 
 export function DestroyCryovialDialog({
   open,
@@ -35,14 +43,24 @@ export function DestroyCryovialDialog({
   onCancel,
   onConfirm,
   conflict = "none",
-  onRetry = noRetry
+  onRetry = noRetry,
+  onDirtyChange = noDirtyChange
 }: DestroyCryovialDialogProps) {
   const { t } = useTranslation("labConfig");
   const theme = useTheme();
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [reason, setReason] = useState("");
+  const dirty = open && reason.trim().length > 0;
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
+  const guard = useDiscardGuard(dirty, onCancel);
 
   if (!cryovial) return null;
+  const reasonValid = reason.trim().length >= REASON_MIN;
+  const reasonShort = reason.length > 0 && !reasonValid;
 
   const organismName = cryovial.organism?.scientificName ?? cryovial.organismNameSnapshot;
 
@@ -50,7 +68,7 @@ export function DestroyCryovialDialog({
     setSubmitting(true);
     setError(null);
     try {
-      await onConfirm();
+      await onConfirm(reason.trim());
     } catch (e: unknown) {
       setError(isConflictError(e) ? t("cryovials.conflict.nothingSaved") : serverMessage(e) ?? t("cryovials.destroy.error"));
     } finally {
@@ -59,10 +77,12 @@ export function DestroyCryovialDialog({
   };
 
   return (
+    <>
+    {guard.confirmation}
     <FloatingDialog
       open={open}
       busy={submitting}
-      onClose={() => { if (!submitting) onCancel(); }}
+      onClose={() => { if (!submitting) guard.requestClose(); }}
       maxWidth="sm"
       paperSx={{ borderRadius: 2, p: 0.5 }}
       titleSx={{ pb: 1, display: "flex", alignItems: "center", gap: 1 }}
@@ -91,14 +111,14 @@ export function DestroyCryovialDialog({
       }
       actions={
         <>
-          <Button onClick={onCancel} disabled={submitting} sx={{ color: "text.secondary" }}>
+          <Button onClick={guard.requestClose} disabled={submitting} sx={{ color: "text.secondary" }}>
             {t("cryovials.destroy.cancel")}
           </Button>
           <Button
             variant="contained"
             color="error"
             onClick={handleConfirm}
-            disabled={submitting || isBlocked(conflict)}
+            disabled={!reasonValid || submitting || isBlocked(conflict)}
             startIcon={<DeleteOutlineIcon />}
           >
             {submitting ? t("cryovials.destroy.destroying") : t("cryovials.destroy.confirm")}
@@ -158,7 +178,22 @@ export function DestroyCryovialDialog({
               </Box>
             </Box>
           </Paper>
+
+          <TextField
+            size="small"
+            fullWidth
+            multiline
+            rows={2}
+            required
+            label={t("cryovials.destroy.reasonLabel")}
+            value={reason}
+            disabled={submitting}
+            onChange={(e) => setReason(e.target.value.slice(0, REASON_MAX))}
+            error={reasonShort}
+            helperText={t(reasonShort ? "cryovials.destroy.reasonShort" : "cryovials.destroy.reasonHelper")}
+          />
         </Stack>
     </FloatingDialog>
+    </>
   );
 }

@@ -241,7 +241,13 @@ public class CryovialService
     // never thawed - becomes eligible for biological waste destruction
     // (BiologicalWasteDestructionService), which is where the physical
     // destruction is recorded and signed.
-    public async Task DestroyAsync(int cryovialId)
+    //
+    // It asks for a reason, kept on the audit row and on a timeline event.
+    // Only a decided batch can be destroyed: a waiting one is rejected.
+    public const int DestroyReasonMinLength = 5;
+    public const int DestroyReasonMaxLength = 500;
+
+    public async Task DestroyAsync(int cryovialId, int userId, string? reason)
     {
         var cryovial = await _db.Cryovials.FirstOrDefaultAsync(c => c.Id == cryovialId)
             ?? throw new NotFoundException(
@@ -249,7 +255,33 @@ public class CryovialService
                 $"Cryovial {cryovialId} not found.",
                 new Dictionary<string, string> { ["cryovialId"] = cryovialId.ToString(CultureInfo.InvariantCulture) });
         RecordVersion.EnsureCurrent(_db, cryovial);
+
+        var codeParameter = new Dictionary<string, string> { ["code"] = cryovial.Code };
+        if (cryovial.IsDestroyed)
+            throw new BusinessRuleException(
+                MessageCodes.CryovialAlreadyDestroyed,
+                $"Cryovial batch {cryovial.Code} has already been destroyed.",
+                codeParameter);
+        if (cryovial.ApprovalStatus == ApprovalGateStatus.PendingReview)
+            throw new BusinessRuleException(
+                MessageCodes.CryovialPendingCannotDestroy,
+                $"Cryovial batch {cryovial.Code} is waiting for approval. Reject it instead of destroying it.",
+                codeParameter);
+
+        var trimmed = reason?.Trim() ?? string.Empty;
+        if (trimmed.Length is < DestroyReasonMinLength or > DestroyReasonMaxLength)
+            throw new BusinessRuleException(
+                MessageCodes.CryovialDestroyReasonRequired,
+                "A reason of 5 to 500 characters is required to destroy a cryovial batch.");
+
         cryovial.IsDestroyed = true;
+        _db.SetNextAuditReason(cryovial, trimmed);
+        await _reviewGate.LogEventAsync(
+            ReviewEntityTypes.Cryovial, cryovialId, userId,
+            ReviewWorkflowEventType.BatchDestroyed, trimmed,
+            timestamp: _time.GetUtcNow().UtcDateTime);
+
+        _db.CurrentUserId = userId;
         await _db.SaveChangesAsync();
     }
 

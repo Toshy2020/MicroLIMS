@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { ThemeProvider } from "@mui/material/styles";
 import { getTheme } from "../../../theme";
@@ -61,6 +62,70 @@ describe("ApprovedMediaListPage KPI tiles characterization", () => {
     localStorage.clear();
   });
 
+  const renderPage = async (found: string) => {
+    render(
+      <ThemeProvider theme={getTheme("light")}>
+        <AuthProvider>
+          <MemoryRouter>
+            <ApprovedMediaListPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </ThemeProvider>
+    );
+    const root = within(document.querySelector(".no-print") as HTMLElement);
+    expect(await root.findByText(found)).toBeTruthy();
+    return root;
+  };
+
+  // One usable lot among expired (by either server field), out of stock and unreleased ones. The expiry
+  // dates are in the future on purpose: only the server says what is expired.
+  const mixed = [
+    lot({ id: 1, lotNumber: "ML-USABLE" }),
+    lot({ id: 2, lotNumber: "ML-EXPIRED-FLAG", isExpired: true, expiryDate: day(10) }),
+    lot({ id: 3, lotNumber: "ML-EXPIRED-STATUS", status: "Expired" }),
+    lot({ id: 4, lotNumber: "ML-OUT", status: "OutOfStock" }),
+    lot({ id: 5, lotNumber: "ML-NOT-RELEASED", isReleasedForUse: false })
+  ];
+
+  const rowOf = (root: ReturnType<typeof within>, lotNumber: string) => root.getByText(lotNumber).closest("tr")!;
+
+  it("counts only released, unexpired lots with stock as In Stock, and marks expired lots", async () => {
+    vi.mocked(masterDataOptions.getReleasedMedia).mockResolvedValue(mixed);
+    const root = await renderPage("5 released media lots found");
+
+    const tile = root.getByText("In Stock").closest(".MuiPaper-root") as HTMLElement;
+    expect(within(tile).getByText("1")).toBeTruthy();
+
+    for (const expired of ["ML-EXPIRED-FLAG", "ML-EXPIRED-STATUS"]) {
+      const row = rowOf(root, expired);
+      // The badge and the line under the expiry date.
+      expect(within(row).getAllByText("Expired")).toHaveLength(2);
+      expect(within(row).queryByText("Released")).toBeNull();
+      expect(within(row).queryByText("Expiring soon")).toBeNull();
+    }
+    expect(within(rowOf(root, "ML-USABLE")).getByText("Released")).toBeTruthy();
+    expect(within(rowOf(root, "ML-OUT")).getByText("Out of Stock")).toBeTruthy();
+
+    // The printed register is unchanged: an expired lot still reads as before.
+    const printed = Array.from(document.querySelectorAll("tr")).filter((tr) => !tr.closest(".no-print"));
+    const printedExpired = printed.find((tr) => tr.textContent?.includes("ML-EXPIRED-FLAG"))!;
+    expect(printedExpired.textContent).toContain("Released");
+    expect(printedExpired.textContent).not.toContain("Expired");
+  });
+
+  it("the Released / Active filter lists exactly the lots the tile counts", async () => {
+    vi.mocked(masterDataOptions.getReleasedMedia).mockResolvedValue(mixed);
+    const root = await renderPage("5 released media lots found");
+    const user = userEvent.setup();
+
+    await user.click(root.getByRole("combobox", { name: "Status" }));
+    await user.click(await screen.findByRole("option", { name: "Released / Active" }));
+
+    expect(await root.findByText("1 released media lot found")).toBeTruthy();
+    expect(root.getByText("ML-USABLE")).toBeTruthy();
+    expect(root.queryByText("ML-EXPIRED-FLAG")).toBeNull();
+  });
+
   it("renders all 4 KPI tiles in order with scoped counts and descriptions", async () => {
     vi.mocked(masterDataOptions.getReleasedMedia).mockResolvedValue([
       lot({ id: 1, materialId: 10, expiryDate: day(120), status: "Active", isReleasedForUse: true }),
@@ -84,7 +149,7 @@ describe("ApprovedMediaListPage KPI tiles characterization", () => {
 
     const expected = [
       { label: "Total Media Lots", value: "4", desc: "All released lots" },
-      { label: "In Stock", value: "3", desc: "Active released lots" },
+      { label: "In Stock", value: "3", desc: "Released, not expired, not out of stock" },
       { label: "Expiring Soon", value: "1", desc: "Within 30 days" },
       { label: "Media Formulations", value: "3", desc: "Distinct types in use" }
     ];

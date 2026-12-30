@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-CRY |
 | Title | Cryovial batches and reference organisms functional specification |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-12-29 | AI coding agent, draft from code | Added `IVersionedEntity` (`Version` mapped to `xmin`) and `RecordVersion.EnsureCurrent` on cryovial approve, destroy, thaw, and move-storage; exposed `isExpired` on `CryovialResponse` and `ThawEventResponse` from the injected clock (no expiring-soon rule exists): FS-CRY-004, FS-CRY-005, FS-CRY-006, FS-CRY-007. |
+| 0.3 | 2026-12-30 | AI coding agent | Withdrawal asks for a reason, refuses a waiting or already destroyed batch, passes the acting user, and logs a timeline event that the printed record leaves out: FS-CRY-006. No signature yet. |
 
 ## Scope and reading notes
 
@@ -63,9 +64,9 @@
 
 ### FS-CRY-006
 **Satisfies:** URS-CRY-006
-**Function:** Withdraw a batch. Needs `Cryovials.Manage` and write section access. Calls `RecordVersion.EnsureCurrent` on the batch. The method sets the batch to destroyed and saves. It asks for no reason, no password and no signature. It does not check the approval status or whether the batch is already destroyed, and the user ID is not passed to the method. The only audit row is the one from the automatic capture; this method does not set the context's `CurrentUserId`, and whether the audit row names the acting user was not checked. The code comment says physical destruction is recorded and signed elsewhere (`BiologicalWasteDestructionService`, not read for this document). Once destroyed, `CryovialThaw.EnsureUsable` refuses further thaws, and `SelectThawedVialAsync` in the media evaluation refuses a vial of that batch because it calls `EnsureUsable` too. The code comment says all vials of the batch then become eligible for destruction.
-**Code:** `backend/MicroLIMS.Application/Services/CryovialService.cs` — `DestroyAsync`
-**Verified by:** `LabConfigControlsPostgresTests` (run on PostgreSQL 2026-12-29); the rest by reading (not run)
+**Function:** Withdraw a batch (`POST api/cryovials/{id}/destroy`). Needs `Cryovials.Manage` and write section access. Input: reason. Preconditions, checked in this order: the row version is current (`RecordVersion.EnsureCurrent`, when `If-Match` is sent), the batch is not already destroyed (a rejected batch already is), the batch is not pending review (it is rejected instead), and the reason has 5 to 500 characters after trimming. The batch is set to destroyed. The trimmed reason is stored on the audit row of the batch, with the acting user and the old and new values, and as the comment of a review workflow event `BatchDestroyed` with the user and the injected-clock time. Both are saved together with the change. No password is asked and no electronic signature is written: the owner decided on 2026-12-30 that a signature is required, and it is not built until the meaning of that signature is decided. The batch report on screen shows the event and its reason in the lifecycle timeline; the browser print of that page and the PDF and Word exports leave this one event out, so their content is unchanged. Once destroyed, `CryovialThaw.EnsureUsable` refuses further thaws, and `SelectThawedVialAsync` in the media evaluation refuses a vial of that batch because it calls `EnsureUsable` too. All vials of the batch then become eligible for biological waste destruction, where the physical destruction is recorded and signed (`BiologicalWasteDestructionService`). The window asks for the reason, sends nothing without it, keeps it after a refusal, asks before discarding it, and reports the batch as destroyed only after the server answered.
+**Code:** `backend/MicroLIMS.Application/Services/CryovialService.cs` — `DestroyAsync`; `backend/MicroLIMS.Application/Services/CryovialSummaryService.cs` — `PrintedTimeline`; `frontend/src/modules/laboratoryConfiguration/cryovials/components/DestroyCryovialDialog.tsx`
+**Verified by:** `CryovialDestroyPostgresTests`, `LabConfigControlsPostgresTests` (run on PostgreSQL 2026-12-30)
 
 ### FS-CRY-007
 **Satisfies:** URS-CRY-007

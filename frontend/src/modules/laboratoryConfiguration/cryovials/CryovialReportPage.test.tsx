@@ -109,6 +109,21 @@ describe("CryovialReportPage reference strain", () => {
     );
   });
 
+  it("shows the destruction and its reason on screen only; the other events are printed", async () => {
+    const event = (eventType: string, comment: string) => ({
+      eventType, comment, performedByName: "Sami Head", timestamp: "2026-11-17T09:41:07Z", decision: null
+    });
+    get.mockResolvedValue({
+      data: { data: summary({ isDestroyed: true, timeline: [event("ApprovalDecisionMade", "Released"), event("BatchDestroyed", "Contamination found")] }) }
+    });
+    renderReport();
+
+    const destroyed = (await screen.findByText(/Contamination found/)).closest(".observation-item")!;
+    expect(destroyed.textContent).toContain("Batch destroyed");
+    expect(destroyed.classList.contains("no-print")).toBe(true);
+    expect(screen.getByText(/Released/).closest(".observation-item")!.classList.contains("no-print")).toBe(false);
+  });
+
   it("renders electronic signature times in UTC under Asia/Tokyo while leaving preparedAt local", async () => {
     vi.stubEnv("TZ", "Asia/Tokyo");
     expect(formatDateTimeWithTimeZone("2026-11-17T09:41:07Z")).toBe("17 Nov 2026, 18:41 GMT+9");

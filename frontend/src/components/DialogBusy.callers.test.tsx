@@ -259,6 +259,7 @@ describe("G62 regulated FloatingDialog callers block Escape during pending write
     renderWithProviders(
       <DestroyCryovialDialog open cryovial={sampleCryovial} onCancel={onCancel} onConfirm={() => deferred.promise} />
     );
+    await user.type(screen.getByRole("textbox", { name: /Reason for destruction/ }), "Contaminated batch");
     await user.click(screen.getByRole("button", { name: /Confirm Destruction/i }));
     await assertPendingBlocksEscape(user, onCancel);
     await act(async () => {

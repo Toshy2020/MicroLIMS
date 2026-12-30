@@ -757,7 +757,7 @@ public class MediaEvaluationEngineTests
         var cryovial = await SeedApprovedCryovial(db, "E. coli");
         var engine = NewEngine(db);
         var thaw = await engine.ThawAndSelectVialAsync(evaluation.Challenges[0].Id, cryovial.Id, userId: 1);
-        await TestServiceFactory.Cryovial(db).DestroyAsync(cryovial.Id);
+        await TestServiceFactory.Cryovial(db).DestroyAsync(cryovial.Id, userId: 1, "Batch contaminated");
 
         Assert.Empty(await new MediaEvaluationService(db, engine).GetThawedVialOptionsAsync(evaluation.Challenges[1].Id));
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() => engine.SelectThawedVialAsync(evaluation.Challenges[1].Id, thaw.Id, userId: 1));

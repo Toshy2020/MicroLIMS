@@ -775,7 +775,7 @@ public class LabConfigControlsPostgresTests
             actDb.ExpectedVersion = pendingVersion; // stale (pre-approval version)
             await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => svc.ThawVialAsync(pendingId, w.UserAId, "stale"));
             await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => svc.MoveStorageAsync(pendingId, w.UserA2Id, null, "Freezer B", "stale move"));
-            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => svc.DestroyAsync(pendingId));
+            await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => svc.DestroyAsync(pendingId, w.UserAId, "Stale destroy"));
         }
 
         // Accepted thaw -> move -> destroy
@@ -800,7 +800,7 @@ public class LabConfigControlsPostgresTests
         await using (var actDb = _fixture.CreateDbContext(clock))
         {
             actDb.ExpectedVersion = vAfterMove;
-            await NewCryovial(actDb, clock).DestroyAsync(pendingId);
+            await NewCryovial(actDb, clock).DestroyAsync(pendingId, w.UserAId, "Contaminated batch");
         }
 
         await using (var assertDb = _fixture.CreateDbContext(clock))

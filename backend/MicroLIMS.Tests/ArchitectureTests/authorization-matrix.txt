@@ -130,7 +130,7 @@ ControlChartController.GetLimitReview(String, SampleCategory, Nullable`1, Nullab
 ControlChartExportsController.ExportPoints(ControlChartQuery, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 ControlChartExportsController.ExportReview(LimitReviewQuery, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 CryovialController.Approve(Int32, ApproveRequest): SectionHead
-CryovialController.Destroy(Int32): SectionHead,Reviewer,Analyst
+CryovialController.Destroy(Int32, DestroyCryovialRequest): SectionHead,Reviewer,Analyst
 CryovialController.GetAll(): SectionHead,Reviewer,Analyst
 CryovialController.GetSummary(Int32): SectionHead,Reviewer,Analyst
 CryovialController.GetSummaryPdf(Int32): SectionHead,Reviewer,Analyst

@@ -440,7 +440,7 @@ describe("FloorPlanPage & EmAnalyticsPage", () => {
     });
     const fromInput = screen.getByLabelText("From");
     await user.clear(fromInput);
-    await user.type(fromInput, "2026-12-30");
+    await user.type(fromInput, "2999-12-30"); // after every possible "today" (To date)
     expect(await screen.findByText("From date must be on or before To date.")).toBeTruthy();
 
     await user.clear(fromInput);

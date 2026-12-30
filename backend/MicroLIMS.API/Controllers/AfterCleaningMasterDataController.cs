@@ -68,7 +68,7 @@ public class AfterCleaningMasterDataController : ControllerBase
     // ---- Machine Part Test Configurations (After Cleaning) ----
     [HttpGet("machine-part-configurations")]
     public async Task<IActionResult> GetMachinePartConfigurations([FromQuery] int machinePartId) =>
-        Ok(ApiResponse<object>.Ok(await _service.GetMachinePartConfigurationsAsync(machinePartId)));
+        Ok(ApiResponse<object>.Ok(await _service.GetMachinePartConfigurationsAsync(machinePartId, HttpContext.RequestAborted)));
 
     [Authorize(Policy = PermissionConstants.MasterDataManage)]
     [HttpPost("machine-part-configurations")]

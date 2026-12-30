@@ -35,7 +35,7 @@ public class TestWorkflowStepMasterDataService
     public Task<TestDefinitionResponse> UpdateWorkflowTypeAsync(int currentUserId, int id, UpdateWorkflowTypeRequest request, CancellationToken cancellationToken = default) =>
         UnitOfWork.RunAsync(_db, async () =>
     {
-        var entity = await _db.TestDefinitions.FirstOrDefaultAsync(t => t.Id == id, cancellationToken)
+        var entity = await _db.TestDefinitions.Include(t => t.Section).FirstOrDefaultAsync(t => t.Id == id, cancellationToken)
             ?? throw new NotFoundException(
                 MessageCodes.WorkflowStepTestNotFound,
                 $"Test {id} not found.",

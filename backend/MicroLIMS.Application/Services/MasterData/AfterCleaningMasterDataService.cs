@@ -35,7 +35,7 @@ public class AfterCleaningMasterDataService
         // navigation cycle EF's relationship fixup creates when both
         // sides are tracked in the same query.
         var machines = await _db.Machines
-            .Select(m => new { m.Id, m.Version, m.Name, Parts = m.Parts.Select(p => new { p.Id, p.Version, p.Name, p.MachineId }) })
+            .Select(m => new { m.Id, m.Version, m.Name, Parts = m.Parts.Select(p => new { p.Id, p.Version, p.Name, p.MachineId, p.IsActive }) })
             .ToListAsync();
         return machines;
     }
@@ -150,8 +150,24 @@ public class AfterCleaningMasterDataService
         return new { };
     }
 
-    public async Task<List<MachinePartConfigurationResponse>> GetMachinePartConfigurationsAsync(int machinePartId) =>
-        (await _db.MachinePartConfigurations.AsNoTracking().Where(c => c.MachinePartId == machinePartId).ToListAsync()).Select(MachinePartConfigurationResponse.From).ToList();
+    public async Task<List<MachinePartConfigurationResponse>> GetMachinePartConfigurationsAsync(int machinePartId, CancellationToken ct = default) =>
+        await ToResponsesAsync(await _db.MachinePartConfigurations.AsNoTracking().Where(c => c.MachinePartId == machinePartId).ToListAsync(ct), ct);
+
+    private async Task<List<MachinePartConfigurationResponse>> ToResponsesAsync(List<MachinePartConfiguration> configs, CancellationToken ct = default)
+    {
+        var codes = configs.Select(c => c.TestCode).Distinct().ToList();
+        var defs = await _db.TestDefinitions.AsNoTracking()
+            .Where(t => codes.Contains(t.Code))
+            .Select(t => new { t.Code, t.WorkflowType, t.CleaningGroup })
+            .ToDictionaryAsync(t => t.Code, ct);
+        // A limit that is switched off, or on a part that is, cannot be prepared anyway.
+        var partIds = configs.Select(c => c.MachinePartId).Distinct().ToList();
+        var activeParts = (await _db.MachineParts.AsNoTracking()
+            .Where(p => partIds.Contains(p.Id) && p.IsActive).Select(p => p.Id).ToListAsync(ct)).ToHashSet();
+        return configs.Select(c => MachinePartConfigurationResponse.From(c,
+            c.IsActive && activeParts.Contains(c.MachinePartId)
+            && defs.TryGetValue(c.TestCode, out var def) && CleaningTechniques.StillExpectsUvScanResult(c, def.WorkflowType, def.CleaningGroup))).ToList();
+    }
 
     // A part may carry several tests (e.g. a swab count plus several
     // pathogens), but the same test type + test code only once - a
@@ -222,7 +238,7 @@ public class AfterCleaningMasterDataService
         _db.MachinePartConfigurations.Add(entity);
         await _db.SaveChangesAsync(ct);
         await _gate.RecordAppliedAsync(grant, nameof(MachinePartConfiguration), entity.Id.ToString(CultureInfo.InvariantCulture), ct, createdTargetId: entity.Id);
-        return MachinePartConfigurationResponse.From(entity);
+        return (await ToResponsesAsync([entity], ct))[0];
     }, ct);
 
     public Task<MachinePartConfigurationResponse> UpdateMachinePartConfigurationAsync(int currentUserId, int id, UpdateMachinePartConfigRequest request, CancellationToken ct = default) => UnitOfWork.RunAsync(_db, async () =>
@@ -261,7 +277,7 @@ public class AfterCleaningMasterDataService
         entity.ExpectedResultText = request.ExpectedResultText;
         await _db.SaveChangesAsync(ct);
         await _gate.RecordAppliedAsync(grant, nameof(MachinePartConfiguration), entity.Id.ToString(CultureInfo.InvariantCulture), ct);
-        return MachinePartConfigurationResponse.From(entity);
+        return (await ToResponsesAsync([entity], ct))[0];
     }, ct);
 
     // TestOrder.TestCode is a copied string, but SampleLocation keeps a

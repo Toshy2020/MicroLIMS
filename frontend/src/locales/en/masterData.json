@@ -1065,7 +1065,8 @@
       "wvCapsuleS1MaxOutside": "Capsule S1 max outside",
       "wvCapsuleS1MaxForRetest": "Capsule S1 max for retest",
       "wvCapsuleS2ExtraUnits": "Capsule S2 extra units",
-      "wvCapsuleS2MaxOutside": "Capsule S2 max outside"
+      "wvCapsuleS2MaxOutside": "Capsule S2 max outside",
+      "cleaningGroup": "Group in after cleaning"
     }
   },
   "testMasterSteps": {
@@ -1818,6 +1819,17 @@
         "requalificationMonths": "Requalification interval",
         "section": "Section",
         "workflowType": "Workflow Type"
+      },
+      "cleaningGroup": {
+        "label": "Group in after cleaning",
+        "UvScan": "UV scan",
+        "UvScanHint": "Result is 'No peaks' or 'Peaks detected'. Needs UV ticked at receipt.",
+        "OtherTest": "Other test",
+        "OtherTestHint": "A limit you set, for example pH. Needs Other tests ticked at receipt.",
+        "helper": "Used only when the test is configured for a machine part.",
+        "uvLocked": "A UV spectrophotometry test is always a UV scan.",
+        "warningTitle": "Before you save",
+        "warning": "Machine parts keep their limit. Check it in After Cleaning."
       }
     },
     "stages": {
@@ -2038,7 +2050,8 @@
       "stageReplicatesInteger": "Sample replicates must be an integer greater than or equal to 1.",
       "stepNameRequired": "Step {{index}}: Step Name is required.",
       "stepErrorPrefix": "{{stepName}}: {{error}}",
-      "onlyOneFinalStep": "Only one step can be marked as the final step."
+      "onlyOneFinalStep": "Only one step can be marked as the final step.",
+      "cleaningGroupRequired": "Choose the group of this test in after cleaning (UV scan or Other test)."
     }
   },
   "hplcMethod": {

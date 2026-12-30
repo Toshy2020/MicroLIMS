@@ -91,9 +91,9 @@ vi.mock("../../../services/laboratorySectionService", () => ({
 
 const TEST_DEFS: TestDefinitionOption[] = [
   { id: 1, code: "TAMC", displayName: "TAMC Count", isActive: true, workflowType: "CountTest", section: { id: 1, name: "Microbiology", code: "MICRO" } },
-  { id: 2, code: "HPLC-1", displayName: "HPLC Assay", isActive: true, workflowType: "Measurement", section: { id: 2, name: "Physicochemical", code: "FP" } },
-  { id: 3, code: "HPLC-2", displayName: "HPLC Residual", isActive: true, workflowType: "Measurement", section: { id: 2, name: "Physicochemical", code: "FP" } },
-  { id: 4, code: "UV-1", displayName: "UV Scan", isActive: true, workflowType: "UvSpectrophotometry", section: { id: 2, name: "Physicochemical", code: "FP" } },
+  { id: 2, code: "HPLC-1", displayName: "HPLC Assay", isActive: true, workflowType: "Measurement", cleaningTechnique: "UV", section: { id: 2, name: "Physicochemical", code: "FP" } },
+  { id: 3, code: "HPLC-2", displayName: "HPLC Residual", isActive: true, workflowType: "Measurement", cleaningTechnique: "UV", section: { id: 2, name: "Physicochemical", code: "FP" } },
+  { id: 4, code: "UV-1", displayName: "UV Scan", isActive: true, workflowType: "UvSpectrophotometry", cleaningTechnique: "UV", section: { id: 2, name: "Physicochemical", code: "FP" } },
   { id: 5, code: "PATH-A", displayName: "Pathogen A", isActive: true, workflowType: "Observation", section: { id: 1, name: "Microbiology", code: "MICRO" } }
 ];
 

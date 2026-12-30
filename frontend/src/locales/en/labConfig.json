@@ -2582,7 +2582,14 @@
       "machinePart": "Machine Part",
       "prepareError": "Could not prepare sample.",
       "loading": "Loading machine parts...",
-      "testDefsLoadError": "Could not load test definitions."
+      "testDefsLoadError": "Could not load test definitions.",
+      "tickedAtReceipt": "Ticked at receipt:",
+      "notTicked": "Cannot be chosen: \"{{group}}\" was not ticked at receipt.",
+      "notAfterCleaning": "Cannot be chosen: this test is for raw materials and packaging only.",
+      "noGroup": "Cannot be chosen: this test has no group in after cleaning.",
+      "limitExpectsUv": "Its limit still expects 'No peaks'. Correct it in After Cleaning.",
+      "partWaits": "This part must wait: correct the limit of {{tests}} in After Cleaning, then prepare. A sample can be prepared only once.",
+      "noneChoosable": "No test of this part can be chosen."
     },
     "pathogen": {
       "ownedByOther": "Owned by another laboratory",
@@ -2614,7 +2621,11 @@
       "pathogenAria_add": "Add pathogen tests for {{name}}",
       "pathogenAria_edit": "Edit pathogen tests for {{name}}",
       "addPathogens": "Add pathogen tests",
-      "editPathogens": "Edit pathogen tests"
+      "editPathogens": "Edit pathogen tests",
+      "checkLimit": "Check limit",
+      "checkLimitReason": "An other test cannot expect 'No peaks'. Its part cannot be prepared until this is corrected.",
+      "limitsToCheck_one": "{{count}} limit to check",
+      "limitsToCheck_other": "{{count}} limits to check"
     },
     "sampleTypes": {
       "Swab": "Swab",
@@ -2674,7 +2685,8 @@
       "limitFromIcp": "Limit from the ICP test",
       "unitChem": "e.g. ppm, µg/swab",
       "deletedByOther": "This test configuration was deleted by someone else.",
-      "methodCheckLocked": "Limits are locked until the test list loads to confirm whether this test uses a method limit."
+      "methodCheckLocked": "Limits are locked until the test list loads to confirm whether this test uses a method limit.",
+      "hintOther": "Nothing is filled in for you. Enter a lower limit, an upper limit, or both."
     },
     "pathogenPanel": {
       "couldNotAdd": "could not be added",
@@ -2732,6 +2744,20 @@
       "failedBanner_one": "Tests and limits could not be loaded for {{count}} part ({{names}}). This does not mean the part has no tests.",
       "failedBanner_other": "Tests and limits could not be loaded for {{count}} parts ({{names}}). This does not mean the part has no tests.",
       "historyNote": "Part tests and limits are recorded under MachinePartConfiguration."
+    },
+    "group": {
+      "label": "Group",
+      "UV": "UV scan",
+      "HPLC": "HPLC",
+      "ICP": "ICP",
+      "Other": "Other test",
+      "setInTestMaster": "Set in Test masters."
+    },
+    "receiptTick": {
+      "UV": "UV",
+      "HPLC": "HPLC",
+      "ICP": "ICP",
+      "Other": "Other tests"
     }
   },
   "signature": {

@@ -323,7 +323,7 @@ public class AfterCleaningWorkflowEngine : IAfterCleaningWorkflowEngine
             {
                 if (defsByCode.TryGetValue(config.TestCode, out var testDef))
                 {
-                    var technique = CleaningTechniques.Of(testDef.WorkflowType);
+                    var technique = CleaningTechniques.Of(testDef.WorkflowType, testDef.CleaningGroup);
                     if (!chosenTechniques.Contains(technique))
                     {
                         throw new BusinessRuleException(
@@ -348,6 +348,9 @@ public class AfterCleaningWorkflowEngine : IAfterCleaningWorkflowEngine
                     }
                 }
             }
+
+            if (chosenTechniques.Contains(CleaningTechniques.Other))
+                await EnsureNoPartLimitAwaitsCorrectionAsync(configs, labId, sample.Category, ct);
         }
 
         if (_scope is not null)
@@ -419,6 +422,35 @@ public class AfterCleaningWorkflowEngine : IAfterCleaningWorkflowEngine
         sample.PreparationStatus = SamplePreparationStatus.Ready;
         await _db.SaveChangesAsync(ct);
         return sample;
+    }
+
+    // A sample is prepared once, so leaving such a test out of a chosen part would drop it for
+    // good: the whole part waits until the limit is corrected. All tests of the part are checked,
+    // not only the submitted ones.
+    private async Task EnsureNoPartLimitAwaitsCorrectionAsync(List<MachinePartConfiguration> selected, int labId, SampleCategory category, CancellationToken ct)
+    {
+        var partIds = selected.Select(c => c.MachinePartId).Distinct().ToList();
+        var partConfigs = await _db.MachinePartConfigurations.AsNoTracking()
+            .Include(c => c.MachinePart)
+            .Where(c => partIds.Contains(c.MachinePartId) && c.IsActive)
+            .OrderBy(c => c.MachinePartId).ThenBy(c => c.TestCode)
+            .ToListAsync(ct);
+        var codes = partConfigs.Select(c => c.TestCode).Distinct().ToList();
+        var defs = (await _db.TestDefinitions.AsNoTracking()
+                .Where(t => codes.Contains(t.Code) && t.SectionId == labId)
+                .ToListAsync(ct))
+            .Where(t => PhyschemAreas.Includes(t.PhyschemArea, PhyschemAreas.OfCategory(category)))
+            .ToDictionary(t => t.Code, StringComparer.Ordinal);
+
+        var waiting = partConfigs.FirstOrDefault(c =>
+            defs.TryGetValue(c.TestCode, out var def) && CleaningTechniques.StillExpectsUvScanResult(c, def.WorkflowType, def.CleaningGroup));
+        if (waiting is null) return;
+
+        var part = waiting.MachinePart?.Name ?? string.Empty;
+        throw new BusinessRuleException(
+            MessageCodes.MonitoringPartTestLimitExpectsUvResult,
+            $"{waiting.TestCode} on part {part} is an Other test but its limit still expects 'No peaks'. Correct the limit in After Cleaning before preparing this part.",
+            new Dictionary<string, string> { ["testCode"] = waiting.TestCode, ["part"] = part });
     }
 
     public async Task<WorkflowStep> AdvanceAsync(int testOrderId, int performedByUserId, string? note = null)

@@ -46,6 +46,7 @@ import { CustomerPicker } from "../../../components/CustomerPicker";
 import { useRows } from "../../../hooks/useRows";
 import { publicApiService } from "../../../services/publicApiService";
 import { getChoiceColumnLabels, getPasteableColumns, isPasteableKey } from "./receivingPaste";
+import { CLEANING_TECHNIQUES } from "../../laboratoryConfiguration/afterCleaning/cleaningTechniques";
 
 // Unit symbols for the retained quantity (SI symbols, not translated).
 const RETAINED_QUANTITY_UNITS = ["g", "mg", "kg", "mL", "L"] as const;
@@ -883,11 +884,10 @@ export function MultiSampleEntryGrid({
                         {isPhyschem && (
                           <TableCell {...cellProps(idx, colIndexByKey.techniques)}>
                             <FormGroup
-                              row
-                              sx={{ flexWrap: "nowrap" }}
+                              sx={{ display: "grid", gridTemplateColumns: "auto auto", justifyContent: "start", columnGap: 1 }}
                               aria-describedby={errors.techniques ? cellErrorId(idx, "techniques") : undefined}
                             >
-                              {(["UV", "HPLC", "ICP"] as const).map((tech) => (
+                              {CLEANING_TECHNIQUES.map((tech) => (
                                 <FormControlLabel
                                   key={tech}
                                   control={
@@ -903,12 +903,22 @@ export function MultiSampleEntryGrid({
                                       }}
                                       slotProps={{
                                         input: {
-                                          "aria-label": t("grid.aria.technique", { number: idx + 1, tech })
+                                          "aria-label": t("grid.aria.technique", { number: idx + 1, tech: tech === "Other" ? t("grid.otherTests") : tech }),
+                                          "aria-describedby": tech === "Other" ? `other-tests-hint-${idx}` : undefined
                                         }
                                       }}
                                     />
                                   }
-                                  label={<Typography sx={{ fontSize: 12 }}>{tech}</Typography>}
+                                  label={
+                                    tech === "Other" ? (
+                                      <Box>
+                                        <Typography sx={{ fontSize: 12 }}>{t("grid.otherTests")}</Typography>
+                                        <Typography id={`other-tests-hint-${idx}`} sx={{ fontSize: 12, color: "text.secondary" }}>{t("grid.otherTestsHint")}</Typography>
+                                      </Box>
+                                    ) : (
+                                      <Typography sx={{ fontSize: 12 }}>{tech}</Typography>
+                                    )
+                                  }
                                   sx={{ mr: 1 }}
                                 />
                               ))}

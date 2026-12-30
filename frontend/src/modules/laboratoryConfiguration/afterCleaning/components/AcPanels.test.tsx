@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
 import { AcCountTestPanel } from "./AcPanels";
 import { AfterCleaningConfigService } from "../services/AfterCleaningConfigService";
@@ -22,6 +23,7 @@ const mockTestDefs: TestDefinitionOption[] = [
     displayName: "UV Clean Scan",
     isActive: true,
     workflowType: "Measurement",
+    cleaningTechnique: "UV",
     sectionId: 2,
     section: { id: 2, name: "Physicochemical", code: "FP" }
   },
@@ -31,6 +33,7 @@ const mockTestDefs: TestDefinitionOption[] = [
     displayName: "HPLC Clean Assay",
     isActive: true,
     workflowType: "HplcMethodAssay",
+    cleaningTechnique: "HPLC",
     sectionId: 2,
     section: { id: 2, name: "Physicochemical", code: "FP" }
   },
@@ -40,6 +43,17 @@ const mockTestDefs: TestDefinitionOption[] = [
     displayName: "ICP Clean Impurity",
     isActive: true,
     workflowType: "IcpMethodAssay",
+    cleaningTechnique: "ICP",
+    sectionId: 2,
+    section: { id: 2, name: "Physicochemical", code: "FP" }
+  },
+  {
+    id: 5,
+    code: "PH-Clean",
+    displayName: "pH after cleaning",
+    isActive: true,
+    workflowType: "Measurement",
+    cleaningTechnique: "Other",
     sectionId: 2,
     section: { id: 2, name: "Physicochemical", code: "FP" }
   }
@@ -58,8 +72,8 @@ vi.mock("../../../../hooks/useTestDefinitions", () => ({
 
 vi.mock("../../../../hooks/useEditableTestCodes", () => ({
   useEditableTestCodes: () => ({
-    codes: ["TAMC-Swab", "UV-Clean", "HPLC-Clean", "ICP-Clean"],
-    editableCodes: new Set(["TAMC-Swab", "UV-Clean", "HPLC-Clean", "ICP-Clean"]),
+    codes: ["TAMC-Swab", "UV-Clean", "HPLC-Clean", "ICP-Clean", "PH-Clean"],
+    editableCodes: new Set(["TAMC-Swab", "UV-Clean", "HPLC-Clean", "ICP-Clean", "PH-Clean"]),
     status: "loaded" as const,
     loading: false,
     error: false,
@@ -127,6 +141,41 @@ describe("AcCountTestPanel chemistry limits", () => {
         })
       );
       expect(onSaved).toHaveBeenCalled();
+    });
+  });
+
+  it("starts an Other test with an empty range, nothing pre-filled, and saves what was typed", async () => {
+    const user = userEvent.setup();
+    render(
+      <PinnedLightTheme>
+        <AcCountTestPanel open={true} part={part} config={null} onClose={vi.fn()} onSaved={vi.fn()} />
+      </PinnedLightTheme>
+    );
+
+    // A UV scan first, so its "No peaks" pre-fill has to be cleared away.
+    await user.type(screen.getByLabelText("Test"), "UV-Clean");
+    await user.click(await screen.findByText(/UV Clean Scan/i));
+    expect(await screen.findByDisplayValue("No peaks")).toBeTruthy();
+    await user.clear(screen.getByLabelText("Test"));
+    await user.type(screen.getByLabelText("Test"), "PH-Clean");
+    await user.click(await screen.findByText(/pH after cleaning/i));
+
+    expect(screen.getByText("Other test")).toBeTruthy();
+    expect(screen.queryByDisplayValue("No peaks")).toBeNull();
+    const lower = screen.getByLabelText<HTMLInputElement>("Lower");
+    const upper = screen.getByLabelText<HTMLInputElement>("Upper");
+    expect(lower.value).toBe("");
+    expect(upper.value).toBe("");
+
+    await user.type(lower, "5");
+    await user.type(upper, "7");
+    await user.click(screen.getByRole("button", { name: "Add test" }));
+
+    await waitFor(() => {
+      expect(AfterCleaningConfigService.createPartConfiguration).toHaveBeenCalledWith(
+        10, "Swab", "PH-Clean", "", "", "5-7", false, "",
+        { limitType: "Range", lowerLimit: 5, upperLimit: 7, lowerInclusive: true, upperInclusive: true, expectedResultText: "" }
+      );
     });
   });
 

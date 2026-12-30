@@ -13,6 +13,7 @@ import type {
   UvCalculationMode
 } from "../../../../services/masterDataOptions";
 import { PageArea, PhyschemArea, defaultAreaFor } from "../testMasterArea";
+import type { CleaningGroup } from "../../../../services/masterDataOptions";
 import {
   STEP_TYPES_SUPPORTING_PHOTO,
   StepFormState,
@@ -171,6 +172,8 @@ export interface TestFormModel {
   workflowType: string;
   equationType: string;
   physchemArea: PhyschemArea | null;
+  // Group in after cleaning; "" = not chosen yet.
+  cleaningGroup: CleaningGroup | "";
 
   // Type settings
   requiresSystemSuitability: boolean;
@@ -234,6 +237,7 @@ export const TEST_DRAFT_FIELDS: readonly (keyof TestFormModel)[] = [
   "workflowType",
   "equationType",
   "physchemArea",
+  "cleaningGroup",
   "requiresSystemSuitability",
   "methodAbbreviation",
   "hplcMethodId",
@@ -276,6 +280,11 @@ export const TEST_DRAFT_FIELDS: readonly (keyof TestFormModel)[] = [
   "steps"
 ];
 
+// Only physicochemical tests that are not HPLC or ICP method assays have a group in after cleaning.
+export function hasCleaningGroup(model: Pick<TestFormModel, "lab" | "workflowType">): boolean {
+  return model.lab === "fp" && model.workflowType !== "HplcMethodAssay" && model.workflowType !== "IcpMethodAssay";
+}
+
 export function createEmptyTestFormModel(overrides: Partial<TestFormModel> = {}): TestFormModel {
   const lab: TestMasterLab = overrides.lab ?? "fp";
   const isFp = lab === "fp";
@@ -297,6 +306,7 @@ export function createEmptyTestFormModel(overrides: Partial<TestFormModel> = {})
     workflowType: defaultWorkflowType,
     equationType: isFp ? "HplcMethodAssay" : "None",
     physchemArea: area ? defaultAreaFor(area) : null,
+    cleaningGroup: "",
     requiresSystemSuitability: false,
     methodAbbreviation: "",
     hplcMethodId: "",
@@ -475,6 +485,7 @@ export function fromTestDefinition(
     wvCapsuleS2MaxOutside:
       t.wvCapsuleS2MaxOutside != null ? String(t.wvCapsuleS2MaxOutside) : PREFILL_METHOD_FIELDS.wvCapsuleS2MaxOutside,
     physchemArea: t.physchemArea ?? (context.area ? defaultAreaFor(context.area) : null),
+    cleaningGroup: t.cleaningGroup ?? "",
     stages: [],
     steps: [],
     initialStages: [],
@@ -565,6 +576,7 @@ export function duplicateFromTestDefinition(
     displayName: "",
     coaDisplayOrder: "",
     requalificationMonths: "",
+    cleaningGroup: "", // a new test is chosen afresh
     sectionId: options.canUseSourceSection ? base.sectionId : options.mySingleSectionId,
     icp: {
       ...base.icp,
@@ -786,6 +798,9 @@ export function validateStep(
     }
     if (model.sectionId === "") {
       errors.sectionId = t("testWizard.validation.sectionRequired");
+    }
+    if (hasCleaningGroup(model) && model.workflowType !== "UvSpectrophotometry" && model.cleaningGroup === "") {
+      errors.cleaningGroup = t("testWizard.validation.cleaningGroupRequired");
     }
     const trimmedCoaOrder = model.coaDisplayOrder.trim();
     if (trimmedCoaOrder !== "" && !/^[1-9]\d{0,3}$/.test(trimmedCoaOrder)) {
@@ -1235,6 +1250,9 @@ export function toTestPayload(
     ...methodGroupFields,
     ...titrationPayloadFields(model.titration, isTitration),
     physchemArea: isFp ? model.physchemArea ?? defaultAreaFor(model.area ?? "fp") : null,
+    ...(hasCleaningGroup(model)
+      ? { cleaningGroup: isUv ? ("UvScan" as const) : model.cleaningGroup || null }
+      : {}),
     perContainer: isQualitative ? model.perContainer : false,
     moistureRole: resolvedMoistureRole,
     hplcMethodId:

@@ -157,6 +157,7 @@ export interface PlaceTestRow {
   readOnly?: boolean;
   readOnlyLabel?: ReactNode;
   typeOrFrequency: ReactNode;
+  group?: ReactNode;
   alert: ReactNode;
   action: ReactNode;
   limit: ReactNode;
@@ -173,6 +174,7 @@ interface PlaceTestsTableProps {
     test: string;
     owner?: string;
     typeOrFrequency: string;
+    group?: string;
     alert: string;
     action: string;
     limit: string;
@@ -232,6 +234,12 @@ export function PlaceTestsTable({
               <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>{columnLabels.typeOrFrequency}</Typography>
               <Box sx={{ fontSize: 13.5 }}>{row.typeOrFrequency}</Box>
             </Box>
+            {columnLabels.group && (
+              <Box sx={{ display: "grid", gridTemplateColumns: "110px minmax(0, 1fr)", gap: 1, alignItems: "center" }}>
+                <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>{columnLabels.group}</Typography>
+                <Box sx={{ fontSize: 13.5 }}>{row.group}</Box>
+              </Box>
+            )}
             <Box sx={{ display: "grid", gridTemplateColumns: "110px minmax(0, 1fr)", gap: 1, alignItems: "center" }}>
               <Typography sx={{ fontSize: 12.5, color: "text.secondary" }}>
                 {columnLabels.combinedLimit ?? columnLabels.limit}
@@ -257,6 +265,9 @@ export function PlaceTestsTable({
           <TableRow sx={{ bgcolor: "action.hover" }}>
             <TableCell sx={{ fontWeight: 600, fontSize: 12.5, color: "text.secondary" }}>{columnLabels.test}</TableCell>
             <TableCell sx={{ fontWeight: 600, fontSize: 12.5, color: "text.secondary" }}>{columnLabels.typeOrFrequency}</TableCell>
+            {columnLabels.group && (
+              <TableCell sx={{ fontWeight: 600, fontSize: 12.5, color: "text.secondary" }}>{columnLabels.group}</TableCell>
+            )}
             <TableCell sx={{ fontWeight: 600, fontSize: 12.5, color: "text.secondary" }}>{columnLabels.alert}</TableCell>
             <TableCell sx={{ fontWeight: 600, fontSize: 12.5, color: "text.secondary" }}>{columnLabels.action}</TableCell>
             <TableCell sx={{ fontWeight: 600, fontSize: 12.5, color: "text.secondary" }}>{columnLabels.limit}</TableCell>
@@ -287,6 +298,7 @@ export function PlaceTestsTable({
                 ) : null}
               </TableCell>
               <TableCell sx={{ fontSize: 13.5 }}>{row.typeOrFrequency}</TableCell>
+              {columnLabels.group && <TableCell sx={{ fontSize: 13.5 }}>{row.group}</TableCell>}
               <TableCell sx={{ fontSize: 13.5, fontVariantNumeric: "tabular-nums" }}>{row.alert}</TableCell>
               <TableCell sx={{ fontSize: 13.5, fontVariantNumeric: "tabular-nums" }}>{row.action}</TableCell>
               <TableCell sx={{ fontSize: 13.5, fontVariantNumeric: "tabular-nums" }}>{row.limit}</TableCell>

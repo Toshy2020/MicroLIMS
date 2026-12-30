@@ -92,7 +92,7 @@ const TEST_DEFS: TestDefinitionOption[] = [
   { id: 1, code: "TAMC", displayName: "TAMC Count", isActive: true, workflowType: "CountTest", section: { id: 1, name: "Microbiology", code: "MICRO" } },
   { id: 2, code: "PATH-A", displayName: "Pathogen A", isActive: true, workflowType: "Observation", section: { id: 1, name: "Microbiology", code: "MICRO" } },
   { id: 3, code: "PATH-B", displayName: "Pathogen B", isActive: true, workflowType: "Observation", section: { id: 1, name: "Microbiology", code: "MICRO" } },
-  { id: 4, code: "OTHER-CHEM", displayName: "Other Lab Chem", isActive: true, workflowType: "Measurement", section: { id: 2, name: "Physicochemical", code: "FP" } },
+  { id: 4, code: "OTHER-CHEM", displayName: "Other Lab Chem", isActive: true, workflowType: "Measurement", cleaningTechnique: "UV", section: { id: 2, name: "Physicochemical", code: "FP" } },
   { id: 5, code: "NO-SEC", displayName: "Unknown Lab Test", isActive: true, workflowType: "Measurement" }
 ];
 

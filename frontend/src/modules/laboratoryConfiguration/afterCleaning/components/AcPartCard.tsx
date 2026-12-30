@@ -1,15 +1,15 @@
-import { Button, IconButton, Stack, Tooltip, useMediaQuery, useTheme } from "@mui/material";
+import { Box, Button, Chip, IconButton, Stack, Tooltip, Typography, useMediaQuery, useTheme } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import EditIcon from "@mui/icons-material/Edit";
 import { useTranslation } from "../../../../i18n";
 import { formatChemistryLimit } from "../../../../components/configHierarchy/LimitPills";
-import { MetaBadge } from "../../../../components/StatusBadge";
+import { MetaBadge, Pill } from "../../../../components/StatusBadge";
 import type { ExternalTestDefs } from "../../../../components/TestCodePicker";
 import { useEditableTestCodes, type EditableCodesStatus } from "../../../../hooks/useEditableTestCodes";
 import { useTestDefinitions } from "../../../../hooks/useTestDefinitions";
 import { PlaceCard, PlaceTestsTable, type PlaceCardBadge, type PlaceLoadState, type PlaceTestRow } from "../../places";
-import { type MachinePart, type PartConfig, acTestTypeLabel, isPathogenConfig } from "../acConfigTypes";
+import { type MachinePart, type PartConfig, acTestTypeLabel, isPathogenConfig, limitsToCheck } from "../acConfigTypes";
 
 interface Props {
   part: MachinePart;
@@ -81,9 +81,19 @@ function AcPartCardInner(
     badge = { label: t("afterCleaning.page.loading"), tone: "info", shape: "waiting" };
   } else if (empty) {
     badge = { label: t("afterCleaning.card.noTests"), tone: "inconclusive", shape: "warning" };
+  } else if (limitsToCheck(configs) > 0) {
+    badge = { label: t("afterCleaning.card.limitsToCheck", { count: limitsToCheck(configs) }), tone: "inconclusive", shape: "warning" };
   } else {
     badge = { label: t("afterCleaning.page.complete"), tone: "notDetected", shape: "done" };
   }
+
+  const checkLimit = (limit: React.ReactNode) => (
+    <Box>
+      <Box>{limit}</Box>
+      <Pill tone="inconclusive" shape="warning">{t("afterCleaning.card.checkLimit")}</Pill>
+      <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{t("afterCleaning.card.checkLimitReason")}</Typography>
+    </Box>
+  );
 
   const rows: PlaceTestRow[] = configs.map((c) => {
     const isPath = isPathogenConfig(c);
@@ -143,11 +153,14 @@ function AcPartCardInner(
       readOnly: showOtherLabReadOnly,
       readOnlyLabel: showOtherLabReadOnly ? <MetaBadge locked label={t("water.panel.readOnly")} /> : undefined,
       typeOrFrequency: typeLabel,
+      group: !isPath && def?.cleaningTechnique
+        ? <Chip size="small" variant="outlined" label={t(`afterCleaning.group.${def.cleaningTechnique}`)} />
+        : "—",
       alert: alertCell,
       action: actionCell,
-      limit: limitCell,
+      limit: c.needsLimitCheck ? checkLimit(limitCell) : limitCell,
       unit: unitCell,
-      phoneSummaryLimit: phoneSummary,
+      phoneSummaryLimit: c.needsLimitCheck ? checkLimit(phoneSummary) : phoneSummary,
       trailingActions: !isPath && isEditable ? (
         <Stack direction="row" spacing={0.5} sx={{ justifyContent: "flex-end" }}>
           <Tooltip title={t("afterCleaning.card.editTest")}>
@@ -227,6 +240,7 @@ function AcPartCardInner(
           test: t("places.columns.test", { defaultValue: "Test" }),
           owner: t("places.columns.owner", { defaultValue: "Owner" }),
           typeOrFrequency: t("afterCleaning.count.sampleType"),
+          group: t("afterCleaning.group.label"),
           alert: t("components.limitFields.alert", { ns: "common" }),
           action: t("components.limitFields.action", { ns: "common" }),
           limit: t("places.columns.limit", { defaultValue: "Limit" }),

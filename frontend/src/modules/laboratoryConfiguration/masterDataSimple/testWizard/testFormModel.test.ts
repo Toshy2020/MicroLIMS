@@ -16,6 +16,7 @@ function buildMeasurementModel(): TestFormModel {
   return createEmptyTestFormModel({
     lab: "fp",
     area: "fp",
+    cleaningGroup: "UvScan",
     physchemArea: "FinishedProduct",
     code: "PH",
     displayName: "pH",
@@ -63,6 +64,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "APP",
         displayName: "Appearance",
@@ -83,6 +85,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "LOD",
         displayName: "Loss on Drying",
@@ -101,6 +104,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "ASH",
         displayName: "Sulfated Ash",
@@ -119,6 +123,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "DISS",
         displayName: "Dissolution",
@@ -137,6 +142,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "DISINT",
         displayName: "Disintegration",
@@ -152,6 +158,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "WV",
         displayName: "Weight Variation",
@@ -167,6 +174,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "TITR-AB",
         displayName: "Ascorbic Acid Titration",
@@ -199,6 +207,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "KF-H2O",
         displayName: "Water Determination KF",
@@ -232,6 +241,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "HPLC-IBU",
         displayName: "Ibuprofen Assay",
@@ -249,6 +259,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "ICP-FE",
         displayName: "Iron Assay by ICP",
@@ -270,6 +281,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "ICP-PB",
         displayName: "Lead Impurity by ICP",
@@ -291,6 +303,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "UV-STD",
         displayName: "UV Assay against Standard",
@@ -310,6 +323,7 @@ describe("testFormModel", () => {
       const model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "UV-A1",
         displayName: "Riboflavin A1% Assay",
@@ -326,6 +340,7 @@ describe("testFormModel", () => {
 
     it("Measurement Edit via fromTestDefinition", () => {
       const existing: TestDefinitionOption = {
+        cleaningGroup: "UvScan",
         id: 501,
         code: "PH",
         displayName: "pH",
@@ -350,6 +365,7 @@ describe("testFormModel", () => {
 
     it("Titration Edit via fromTestDefinition with changeReason", () => {
       const existing: TestDefinitionOption = {
+        cleaningGroup: "UvScan",
         id: 502,
         code: "TITR-AB",
         displayName: "Ascorbic Acid Titration",
@@ -439,6 +455,7 @@ describe("testFormModel", () => {
       let model = createEmptyTestFormModel({
         lab: "fp",
         area: "fp",
+        cleaningGroup: "UvScan",
         physchemArea: "FinishedProduct",
         code: "LOD",
         displayName: "Loss on Drying",

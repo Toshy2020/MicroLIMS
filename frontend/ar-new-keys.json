@@ -42,7 +42,10 @@
     "EquipmentConfig.ProgramReasonTooLong": "Reason cannot exceed 500 characters.",
     "EquipmentConfig.SetPointReasonTooLong": "Reason cannot exceed 500 characters.",
     "Media.RejectCommentRequired": "A comment is required when rejecting a media lot.",
-    "Media.DecisionCommentTooLong": "Comment cannot exceed 500 characters."
+    "Media.DecisionCommentTooLong": "Comment cannot exceed 500 characters.",
+    "Monitoring.PartTestLimitExpectsUvResult": "{{testCode}} on part {{part}} is an Other test but its limit still expects 'No peaks'. Correct the limit in After Cleaning before preparing this part.",
+    "TestDefinition.CleaningGroupRequired": "Choose the group of this test in after cleaning (UV scan or Other test).",
+    "TestDefinition.CleaningGroupUvLocked": "A UV spectrophotometry test is always a UV scan in after cleaning."
   },
   "stability": {
     "replacedByPull": "Sample voided, replaced by pull {{pull}}",
@@ -70,7 +73,9 @@
     "sampleSummary.replacementWaitingForQa": "A replacement identity is waiting for QA: {{isolates}}"
   },
   "receiving": {
-    "register.nextAction.waitingForQa": "Waiting for QA"
+    "register.nextAction.waitingForQa": "Waiting for QA",
+    "grid.otherTests": "Other tests",
+    "grid.otherTestsHint": "for example pH"
   },
   "signatureRequests": {
     "title": "Signature request",
@@ -836,7 +841,18 @@
     "materialMaster.lists.categories": "material categories",
     "masterTestingMaterials.organismsNote": "Species and reference strains are kept on the Organisms page.",
     "masterTestingMaterials.strainsButton": "Open reference strains",
-    "organisms.loadError": "The organisms could not be loaded."
+    "organisms.loadError": "The organisms could not be loaded.",
+    "testMasterRecord.fields.cleaningGroup": "Group in after cleaning",
+    "testWizard.basics.cleaningGroup.label": "Group in after cleaning",
+    "testWizard.basics.cleaningGroup.UvScan": "UV scan",
+    "testWizard.basics.cleaningGroup.UvScanHint": "Result is 'No peaks' or 'Peaks detected'. Needs UV ticked at receipt.",
+    "testWizard.basics.cleaningGroup.OtherTest": "Other test",
+    "testWizard.basics.cleaningGroup.OtherTestHint": "A limit you set, for example pH. Needs Other tests ticked at receipt.",
+    "testWizard.basics.cleaningGroup.helper": "Used only when the test is configured for a machine part.",
+    "testWizard.basics.cleaningGroup.uvLocked": "A UV spectrophotometry test is always a UV scan.",
+    "testWizard.basics.cleaningGroup.warningTitle": "Before you save",
+    "testWizard.basics.cleaningGroup.warning": "Machine parts keep their limit. Check it in After Cleaning.",
+    "testWizard.validation.cleaningGroupRequired": "Choose the group of this test in after cleaning (UV scan or Other test)."
   },
   "labConfig": {
     "cryovials.destroy.reasonShort": "Reason must be at least 5 characters.",
@@ -1316,7 +1332,29 @@
     "biologicalWaste.dialog.lists.autoclaves": "autoclaves",
     "biologicalWaste.dialog.lists.programs": "autoclave programs",
     "register.statusValue": "Status: {{value}}",
-    "biologicalWaste.dialog.vialGone": "A vial you chose is no longer available for destruction. It was removed from your selection."
+    "biologicalWaste.dialog.vialGone": "A vial you chose is no longer available for destruction. It was removed from your selection.",
+    "afterCleaning.prep.tickedAtReceipt": "Ticked at receipt:",
+    "afterCleaning.prep.notTicked": "Cannot be chosen: \"{{group}}\" was not ticked at receipt.",
+    "afterCleaning.prep.notAfterCleaning": "Cannot be chosen: this test is for raw materials and packaging only.",
+    "afterCleaning.prep.noGroup": "Cannot be chosen: this test has no group in after cleaning.",
+    "afterCleaning.prep.limitExpectsUv": "Its limit still expects 'No peaks'. Correct it in After Cleaning.",
+    "afterCleaning.prep.partWaits": "This part must wait: correct the limit of {{tests}} in After Cleaning, then prepare. A sample can be prepared only once.",
+    "afterCleaning.prep.noneChoosable": "No test of this part can be chosen.",
+    "afterCleaning.card.checkLimit": "Check limit",
+    "afterCleaning.card.checkLimitReason": "An other test cannot expect 'No peaks'. Its part cannot be prepared until this is corrected.",
+    "afterCleaning.card.limitsToCheck_one": "{{count}} limit to check",
+    "afterCleaning.card.limitsToCheck_other": "{{count}} limits to check",
+    "afterCleaning.count.hintOther": "Nothing is filled in for you. Enter a lower limit, an upper limit, or both.",
+    "afterCleaning.group.label": "Group",
+    "afterCleaning.group.UV": "UV scan",
+    "afterCleaning.group.HPLC": "HPLC",
+    "afterCleaning.group.ICP": "ICP",
+    "afterCleaning.group.Other": "Other test",
+    "afterCleaning.group.setInTestMaster": "Set in Test masters.",
+    "afterCleaning.receiptTick.UV": "UV",
+    "afterCleaning.receiptTick.HPLC": "HPLC",
+    "afterCleaning.receiptTick.ICP": "ICP",
+    "afterCleaning.receiptTick.Other": "Other tests"
   },
   "quality": {
     "links.targetTypes.RegisteredInstrument": "Registered instrument",

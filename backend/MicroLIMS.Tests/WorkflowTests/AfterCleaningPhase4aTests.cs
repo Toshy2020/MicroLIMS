@@ -72,11 +72,14 @@ public class AfterCleaningPhase4aTests
     [Fact]
     public void CleaningTechniques_Of_MapsWorkflowTypesCorrectly()
     {
-        Assert.Equal(CleaningTechniques.Hplc, CleaningTechniques.Of(WorkflowType.HplcMethodAssay));
-        Assert.Equal(CleaningTechniques.Icp, CleaningTechniques.Of(WorkflowType.IcpMethodAssay));
-        Assert.Equal(CleaningTechniques.Uv, CleaningTechniques.Of(WorkflowType.Measurement));
-        Assert.Equal(CleaningTechniques.Uv, CleaningTechniques.Of(WorkflowType.Qualitative));
-        Assert.Equal(CleaningTechniques.Uv, CleaningTechniques.Of(WorkflowType.UvSpectrophotometry));
+        Assert.Equal(CleaningTechniques.Hplc, CleaningTechniques.Of(WorkflowType.HplcMethodAssay, null));
+        Assert.Equal(CleaningTechniques.Icp, CleaningTechniques.Of(WorkflowType.IcpMethodAssay, null));
+        Assert.Equal(CleaningTechniques.Uv, CleaningTechniques.Of(WorkflowType.Measurement, null));
+        Assert.Equal(CleaningTechniques.Uv, CleaningTechniques.Of(WorkflowType.Qualitative, null));
+        Assert.Equal(CleaningTechniques.Uv, CleaningTechniques.Of(WorkflowType.UvSpectrophotometry, null));
+        Assert.Equal(CleaningTechniques.Uv, CleaningTechniques.Of(WorkflowType.Measurement, CleaningGroup.UvScan));
+        Assert.Equal(CleaningTechniques.Other, CleaningTechniques.Of(WorkflowType.Measurement, CleaningGroup.OtherTest));
+        Assert.Equal(CleaningTechniques.Hplc, CleaningTechniques.Of(WorkflowType.HplcMethodAssay, CleaningGroup.OtherTest));
     }
 
     [Fact]
@@ -84,6 +87,8 @@ public class AfterCleaningPhase4aTests
     {
         var norm = CleaningTechniques.Normalize(new[] { "ICP", "uv", "HPLC", "uv" });
         Assert.Equal("UV,HPLC,ICP", norm);
+
+        Assert.Equal("UV,HPLC,ICP,Other", CleaningTechniques.Normalize(new[] { "other", "ICP", "HPLC", "UV" }));
 
         var norm2 = CleaningTechniques.Normalize(new[] { "HPLC", "UV" });
         Assert.Equal("UV,HPLC", norm2);

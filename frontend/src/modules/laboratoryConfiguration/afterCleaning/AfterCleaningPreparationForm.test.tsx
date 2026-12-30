@@ -33,6 +33,7 @@ const mockTestDefs: TestDefinitionOption[] = [
     displayName: "TAMC Swab",
     isActive: true,
     workflowType: "CountTest",
+    cleaningTechnique: "UV",
     sectionId: 1,
     section: { id: 1, name: "Microbiology", code: "MICRO" }
   },
@@ -42,6 +43,7 @@ const mockTestDefs: TestDefinitionOption[] = [
     displayName: "HPLC Rinse",
     isActive: true,
     workflowType: "QuantitativeTest",
+    cleaningTechnique: "UV",
     sectionId: 2,
     section: { id: 2, name: "Physicochemical", code: "FP" }
   },
@@ -51,6 +53,7 @@ const mockTestDefs: TestDefinitionOption[] = [
     displayName: "UV Clean Scan",
     isActive: true,
     workflowType: "Measurement",
+    cleaningTechnique: "UV",
     sectionId: 2,
     section: { id: 2, name: "Physicochemical", code: "FP" }
   },
@@ -60,6 +63,7 @@ const mockTestDefs: TestDefinitionOption[] = [
     displayName: "HPLC Clean Assay",
     isActive: true,
     workflowType: "HplcMethodAssay",
+    cleaningTechnique: "HPLC",
     sectionId: 2,
     section: { id: 2, name: "Physicochemical", code: "FP" }
   },
@@ -69,6 +73,7 @@ const mockTestDefs: TestDefinitionOption[] = [
     displayName: "ICP Clean Assay",
     isActive: true,
     workflowType: "IcpMethodAssay",
+    cleaningTechnique: "ICP",
     sectionId: 2,
     section: { id: 2, name: "Physicochemical", code: "FP" }
   }
@@ -203,10 +208,10 @@ describe("AfterCleaningPreparationForm filtering", () => {
 
     await screen.findByText("Tank");
 
-    // Tank should offer UV-Clean, but not HPLC-Clean or ICP-Clean
+    // Tank offers UV-Clean; HPLC-Clean and ICP-Clean are listed with why they cannot be chosen
     expect(screen.getByText("UV-Clean")).toBeDefined();
-    expect(screen.queryByText("HPLC-Clean")).toBeNull();
-    expect(screen.queryByText("ICP-Clean")).toBeNull();
+    expect(screen.getAllByText('Cannot be chosen: "HPLC" was not ticked at receipt.').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Cannot be chosen: "ICP" was not ticked at receipt.').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByText("Tank"));
     const confirmButton = screen.getByRole("button", { name: /Start Testing/i });
@@ -235,9 +240,9 @@ describe("AfterCleaningPreparationForm filtering", () => {
 
     await screen.findByText("Tank");
 
-    expect(screen.queryByText("UV-Clean")).toBeNull();
+    expect(screen.getAllByText('Cannot be chosen: "UV" was not ticked at receipt.').length).toBeGreaterThan(0);
     expect(screen.getByText("HPLC-Clean")).toBeDefined();
-    expect(screen.queryByText("ICP-Clean")).toBeNull();
+    expect(screen.getAllByText('Cannot be chosen: "ICP" was not ticked at receipt.').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByText("Tank"));
     const confirmButton = screen.getByRole("button", { name: /Start Testing/i });
@@ -268,7 +273,7 @@ describe("AfterCleaningPreparationForm filtering", () => {
 
     expect(screen.getByText("UV-Clean")).toBeDefined();
     expect(screen.getByText("HPLC-Clean")).toBeDefined();
-    expect(screen.queryByText("ICP-Clean")).toBeNull();
+    expect(screen.getAllByText('Cannot be chosen: "ICP" was not ticked at receipt.').length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByText("Tank"));
     const confirmButton = screen.getByRole("button", { name: /Start Testing/i });
@@ -293,5 +298,136 @@ describe("AfterCleaningPreparationForm filtering", () => {
     expect(screen.queryByRole("button", { name: /Start Testing/i })).toBeNull();
     await user.click(screen.getByRole("button", { name: /Retry/i }));
     expect(testDefsMock.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AfterCleaningPreparationForm: tests that cannot be chosen", () => {
+  const phDef: TestDefinitionOption = {
+    id: 6,
+    code: "PH-Clean",
+    displayName: "pH",
+    isActive: true,
+    workflowType: "Measurement",
+    cleaningTechnique: "Other",
+    sectionId: 2,
+    section: { id: 2, name: "Physicochemical", code: "FP" }
+  };
+
+  beforeEach(() => {
+    mockTestDefs.push(phDef);
+    acServiceMock.getPartConfigurations.mockImplementation((partId: number) =>
+      Promise.resolve(
+        {
+          1: [{ id: 41, testType: "Rinse", testCode: "UV-Clean" }],
+          2: [{ id: 51, testType: "Rinse", testCode: "HPLC-Clean" }],
+          3: [
+            { id: 61, testType: "Swab", testCode: "UV-Clean" },
+            { id: 62, testType: "Rinse", testCode: "PH-Clean", isActive: true, needsLimitCheck: true }
+          ]
+        }[partId] ?? []
+      )
+    );
+  });
+
+  afterEach(() => {
+    mockTestDefs.pop();
+  });
+
+  const renderForm = (ticks: string[]) =>
+    render(
+      <PinnedLightTheme>
+        <AfterCleaningPreparationForm sampleId={200} machineId={10} labSectionId={2} cleaningTechniques={ticks} onComplete={vi.fn()} />
+      </PinnedLightTheme>
+    );
+
+  it("lists an unticked test with its reason and sends only the ticked ones", async () => {
+    const user = userEvent.setup();
+    renderForm(["UV"]);
+    await screen.findByText("Tank");
+
+    expect(screen.getByText('Cannot be chosen: "Other tests" was not ticked at receipt.')).toBeTruthy();
+    expect(screen.getAllByText('Cannot be chosen: "HPLC" was not ticked at receipt.').length).toBeGreaterThan(0);
+    expect(screen.getByText("No test of this part can be chosen.")).toBeTruthy();
+    expect(screen.queryByText(/No tests configured/i)).toBeNull();
+
+    expect(screen.getByText("Nozzle").closest("button")?.disabled).toBe(true);
+    await user.click(screen.getByText("Hopper"));
+    await user.click(screen.getByText("Tank"));
+    await user.click(screen.getByRole("button", { name: /Start Testing/i }));
+
+    await waitFor(() => expect(acServiceMock.prepare).toHaveBeenCalledWith(200, [41, 61], []));
+  });
+
+  it("holds the whole part while an Other test still expects 'No peaks', and says which", async () => {
+    const user = userEvent.setup();
+    renderForm(["UV", "Other"]);
+    await screen.findByText("Tank");
+
+    expect(screen.getByText("Its limit still expects 'No peaks'. Correct it in After Cleaning.")).toBeTruthy();
+    expect(screen.getByText(/This part must wait: correct the limit of PH-Clean/)).toBeTruthy();
+
+    expect(screen.getByText("Tank").closest("button")?.disabled).toBe(true);
+    await user.click(screen.getByText("Hopper"));
+    await user.click(screen.getByRole("button", { name: /Start Testing/i }));
+
+    await waitFor(() => expect(acServiceMock.prepare).toHaveBeenCalledWith(200, [41], []));
+  });
+
+  it("neither offers nor sends a limit or a part that is switched off", async () => {
+    const user = userEvent.setup();
+    acServiceMock.getPartsForMachine.mockResolvedValue([...mockParts.slice(0, 2), { ...mockParts[2], isActive: false }]);
+    acServiceMock.getPartConfigurations.mockImplementation((partId: number) =>
+      Promise.resolve(
+        partId === 1
+          ? [
+              { id: 41, testType: "Rinse", testCode: "UV-Clean", isActive: true },
+              { id: 63, testType: "Rinse", testCode: "PH-Clean", isActive: false, needsLimitCheck: true }
+            ]
+          : []
+      )
+    );
+    renderForm(["UV", "Other"]);
+    await screen.findByText("Hopper");
+
+    expect(screen.queryByText("Tank")).toBeNull();
+    expect(screen.queryByText("PH-Clean")).toBeNull();
+    expect(screen.queryByText(/This part must wait/)).toBeNull();
+
+    await user.click(screen.getByText("Hopper"));
+    await user.click(screen.getByRole("button", { name: /Start Testing/i }));
+
+    await waitFor(() => expect(acServiceMock.prepare).toHaveBeenCalledWith(200, [41], []));
+  });
+
+  it("shows a raw materials and packaging test with its reason and does not send it", async () => {
+    const user = userEvent.setup();
+    mockTestDefs.push({ ...phDef, id: 7, code: "RM-ONLY", inAfterCleaningArea: false });
+    acServiceMock.getPartConfigurations.mockImplementation((partId: number) =>
+      Promise.resolve(
+        partId === 1
+          ? [
+              { id: 41, testType: "Rinse", testCode: "UV-Clean" },
+              { id: 71, testType: "Rinse", testCode: "RM-ONLY", needsLimitCheck: true }
+            ]
+          : []
+      )
+    );
+    try {
+      renderForm(["UV", "Other"]);
+      await screen.findByText("Hopper");
+
+      expect(screen.getByText("RM-ONLY")).toBeTruthy();
+      expect(screen.getByText("Cannot be chosen: this test is for raw materials and packaging only.")).toBeTruthy();
+      // The reasons sit inside the card button, which may not hold a list.
+      const card = screen.getByText("Hopper").closest("button")!;
+      expect(card.querySelector("ul, ol, li")).toBeNull();
+      expect(card.textContent).toMatch(/UV-Clean.*RM-ONLY.*raw materials and packaging only/);
+
+      await user.click(screen.getByText("Hopper"));
+      await user.click(screen.getByRole("button", { name: /Start Testing/i }));
+      await waitFor(() => expect(acServiceMock.prepare).toHaveBeenCalledWith(200, [41], []));
+    } finally {
+      mockTestDefs.pop();
+    }
   });
 });

@@ -152,7 +152,7 @@ public class WeightVariationMasterDataValidationTests
             PhyschemArea: PhyschemArea.Both,
             WorkflowType: WorkflowType.WeightVariation,
             EquationType: EquationType.WeightVariation,
-            RequiresSystemSuitability: false);
+            RequiresSystemSuitability: false) { CleaningGroup = CleaningGroup.UvScan };
 
         var actionResult = await controller.TestDefinition.CreateTestDefinition(req);
         var okResult = Assert.IsType<OkObjectResult>(actionResult);

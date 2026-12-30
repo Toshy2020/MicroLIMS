@@ -152,7 +152,7 @@ public class DisintegrationMasterDataValidationTests
             PhyschemArea: PhyschemArea.Both,
             WorkflowType: WorkflowType.Disintegration,
             EquationType: EquationType.Disintegration,
-            RequiresSystemSuitability: false);
+            RequiresSystemSuitability: false) { CleaningGroup = CleaningGroup.UvScan };
 
         var actionResult = await controller.TestDefinition.CreateTestDefinition(req);
         var okResult = Assert.IsType<OkObjectResult>(actionResult);

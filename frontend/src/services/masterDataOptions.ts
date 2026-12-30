@@ -113,6 +113,8 @@ export type UvCalculationMode =
   | "SpecificAbsorbanceValue"
   | "AbsorbanceLimit";
 
+export type CleaningGroup = "UvScan" | "OtherTest";
+
 export interface CreateTestDefinitionPayload extends TitrationDefinitionFields {
   code: string;
   displayName: string;
@@ -157,6 +159,7 @@ export interface CreateTestDefinitionPayload extends TitrationDefinitionFields {
   icpSpecificGravity?: number | null;
   icpElements?: { id: number | null; symbol: string; targetPpm: number | null }[] | null;
   physchemArea?: PhyschemArea | null;
+  cleaningGroup?: CleaningGroup | null;
   perContainer?: boolean;
   moistureRole?: MoistureRole;
   coaDisplayOrder?: number | null;
@@ -212,6 +215,7 @@ export interface UpdateTestDefinitionPayload extends TitrationDefinitionFields {
   icpSpecificGravity?: number | null;
   icpElements?: { id: number | null; symbol: string; targetPpm: number | null }[] | null;
   physchemArea?: PhyschemArea | null;
+  cleaningGroup?: CleaningGroup | null;
   perContainer?: boolean;
   moistureRole?: MoistureRole;
   coaDisplayOrder?: number | null;

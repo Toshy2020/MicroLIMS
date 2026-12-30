@@ -5,6 +5,8 @@ public static partial class MessageCodes
 {
     public const string TestDefinitionAreaInUseByItems = "TestDefinition.AreaInUseByItems";
     public const string TestDefinitionAreaRequired = "TestDefinition.AreaRequired";
+    public const string TestDefinitionCleaningGroupRequired = "TestDefinition.CleaningGroupRequired";
+    public const string TestDefinitionCleaningGroupUvLocked = "TestDefinition.CleaningGroupUvLocked";
     public const string TestDefinitionCodeAlreadyExists = "TestDefinition.CodeAlreadyExists";
     public const string TestDefinitionCodeRequired = "TestDefinition.CodeRequired";
     public const string TestDefinitionConditionFieldsTooLong = "TestDefinition.ConditionFieldsTooLong";
@@ -67,6 +69,8 @@ public static partial class MessageCodes
     {
         [TestDefinitionAreaInUseByItems] = ["items", "area"],
         [TestDefinitionAreaRequired] = [],
+        [TestDefinitionCleaningGroupRequired] = [],
+        [TestDefinitionCleaningGroupUvLocked] = [],
         [TestDefinitionCodeAlreadyExists] = ["code"],
         [TestDefinitionCodeRequired] = [],
         [TestDefinitionConditionFieldsTooLong] = [],

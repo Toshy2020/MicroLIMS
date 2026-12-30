@@ -15,6 +15,7 @@ export interface Machine {
 export interface PartConfig {
   id: number;
   version?: number;
+  isActive?: boolean;
   machinePartId: number;
   testType: string;
   testCode: string;
@@ -29,7 +30,11 @@ export interface PartConfig {
   lowerInclusive?: boolean;
   upperInclusive?: boolean;
   expectedResultText?: string | null;
+  /** From the server: an "Other test" whose limit still expects the UV-scan result. */
+  needsLimitCheck?: boolean;
 }
+
+export const limitsToCheck = (configs: PartConfig[]) => configs.filter((c) => c.needsLimitCheck && c.isActive !== false).length;
 
 // Count (CFU) sample types; their unit is fixed by the backend
 // (DeriveBatchLocationUnit), the unit field here is informational.

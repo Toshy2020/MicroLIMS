@@ -14,7 +14,7 @@ import { PERMISSIONS } from "../../../routes/routes";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import { PlacesDetailHeader, PlacesLayout, PlacesMasterList, usePlacesLoader, type PlacesMasterItem } from "../places";
 import { AfterCleaningConfigService } from "./services/AfterCleaningConfigService";
-import { type Machine, type MachinePart, type PartConfig, acTestTypeLabel, isPathogenConfig } from "./acConfigTypes";
+import { type Machine, type MachinePart, type PartConfig, acTestTypeLabel, isPathogenConfig, limitsToCheck } from "./acConfigTypes";
 import { AcPartCard } from "./components/AcPartCard";
 import { AcCountTestPanel, AcMachinePanel, AcPartPanel, AcPathogenPanel } from "./components/AcPanels";
 
@@ -146,11 +146,13 @@ export function AfterCleaningConfigPage() {
       const failedCount = parts.filter((p) => getEntry(p.id).status === "failed").length;
       const pendingLoadCount = parts.filter((p) => getEntry(p.id).status === "loading").length;
       const empty = parts.filter((p) => getEntry(p.id).status === "loaded" && (entries[p.id]?.data ?? []).length === 0).length;
+      const toCheck = parts.reduce((n, p) => n + (getEntry(p.id).status === "loaded" ? limitsToCheck(entries[p.id]?.data ?? []) : 0), 0);
       const badge: PlacesMasterItem["badge"] = parts.length === 0
         ? undefined
         : failedCount > 0 ? { label: t("places.failedToLoad"), tone: "detected", shape: "attention" }
         : pendingLoadCount > 0 ? { label: t("afterCleaning.page.loading"), tone: "info", shape: "waiting" }
         : empty > 0 ? { label: t("afterCleaning.partsWithoutTests", { count: empty }), tone: "inconclusive", shape: "warning" }
+        : toCheck > 0 ? { label: t("afterCleaning.card.limitsToCheck", { count: toCheck }), tone: "inconclusive", shape: "warning" }
         : { label: t("afterCleaning.page.complete"), tone: "notDetected", shape: "done" };
       return { id: m.id, title: m.name, subtitle: parts.length === 0 ? t("afterCleaning.page.noPartsYet") : t("afterCleaning.partCount", { count: parts.length }), badge };
     });
@@ -160,7 +162,7 @@ export function AfterCleaningConfigPage() {
   const machineFailedCount = (selectedMachine?.parts ?? []).filter((p) => getEntry(p.id).status === "failed").length;
   const machineLoadingCount = (selectedMachine?.parts ?? []).filter((p) => getEntry(p.id).status === "loading").length;
   const machineAllKnown = machineFailedCount === 0 && machineLoadingCount === 0;
-  const attentionParts = machineParts.filter((p) => { const e = getEntry(p.id); return e.status === "failed" || (e.status === "loaded" && (e.data ?? []).length === 0); });
+  const attentionParts = machineParts.filter((p) => { const e = getEntry(p.id); return e.status === "failed" || (e.status === "loaded" && ((e.data ?? []).length === 0 || limitsToCheck(e.data ?? []) > 0)); });
   const shownParts = filter === "attention" ? attentionParts : machineParts;
 
   const afterMachineSaved = async (text: string, savedId?: number) => {

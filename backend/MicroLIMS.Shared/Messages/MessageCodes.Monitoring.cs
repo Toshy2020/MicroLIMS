@@ -83,6 +83,7 @@ public static partial class MessageCodes
     public const string MonitoringPlanApprovalRequiresDifferentUser = "Monitoring.PlanApprovalRequiresDifferentUser";
     public const string MonitoringOnlySectionHeadCanSkip = "Monitoring.OnlySectionHeadCanSkip";
     public const string MonitoringPartTestTechniqueNotChosen = "Monitoring.PartTestTechniqueNotChosen";
+    public const string MonitoringPartTestLimitExpectsUvResult = "Monitoring.PartTestLimitExpectsUvResult";
     public const string MonitoringPartTestWrongLab = "Monitoring.PartTestWrongLab";
     public const string MonitoringPeriodAlreadyEnded = "Monitoring.PeriodAlreadyEnded";
     public const string MonitoringPlanLinkingNotAvailable = "Monitoring.PlanLinkingNotAvailable";
@@ -225,6 +226,7 @@ public static partial class MessageCodes
         [MonitoringPlanApprovalRequiresDifferentUser] = [],
         [MonitoringOnlySectionHeadCanSkip] = [],
         [MonitoringPartTestTechniqueNotChosen] = ["testCode", "technique"],
+        [MonitoringPartTestLimitExpectsUvResult] = ["testCode", "part"],
         [MonitoringPartTestWrongLab] = ["testCode"],
         [MonitoringPeriodAlreadyEnded] = [],
         [MonitoringPlanLinkingNotAvailable] = [],

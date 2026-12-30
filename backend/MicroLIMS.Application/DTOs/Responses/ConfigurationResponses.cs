@@ -1,3 +1,4 @@
+using MicroLIMS.Application.Helpers;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 
@@ -181,6 +182,11 @@ public class TestDefinitionResponse
     public int? RequalificationMonths { get; init; }
     public int? CoaDisplayOrder { get; init; }
     public WorkflowType WorkflowType { get; init; }
+    public CleaningGroup? CleaningGroup { get; init; }
+    // The after-cleaning technique of the test, worked out here so that screens never do.
+    public string? CleaningTechnique { get; init; }
+    // False for a raw materials and packaging test: preparation in after cleaning refuses it.
+    public bool InAfterCleaningArea { get; init; }
     public bool IsActive { get; init; }
     public EquationType EquationType { get; init; }
     public bool RequiresSystemSuitability { get; init; }
@@ -257,6 +263,9 @@ public class TestDefinitionResponse
         RequalificationMonths = e.RequalificationMonths,
         CoaDisplayOrder = e.CoaDisplayOrder,
         WorkflowType = e.WorkflowType,
+        CleaningGroup = e.CleaningGroup,
+        CleaningTechnique = CleaningTechniques.Answer(e.Section?.Code, e.WorkflowType, e.CleaningGroup),
+        InAfterCleaningArea = PhyschemAreas.Includes(e.PhyschemArea, PhyschemAreas.OfCategory(SampleCategory.AfterCleaning)),
         IsActive = e.IsActive,
         EquationType = e.EquationType,
         RequiresSystemSuitability = e.RequiresSystemSuitability,

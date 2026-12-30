@@ -27,6 +27,7 @@ const mockOptions: TestDefinitionOption[] = [
     displayName: "Locked Pathogen",
     isActive: true,
     workflowType: "Observation",
+    cleaningTechnique: "UV",
     section: { id: 2, name: "Physicochemical", code: "FP" }
   }
 ];

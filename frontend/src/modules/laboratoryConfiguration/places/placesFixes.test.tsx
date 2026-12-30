@@ -92,9 +92,9 @@ vi.mock("../../../services/masterDataOptions", () => ({
 
 const TEST_DEFS: TestDefinitionOption[] = [
   { id: 1, code: "TAMC", displayName: "TAMC Count", isActive: true, workflowType: "CountTest", section: { id: 1, name: "Microbiology", code: "MICRO" } },
-  { id: 2, code: "UV-CHEM", displayName: "UV Chem", isActive: true, workflowType: "Measurement", section: { id: 2, name: "Physicochemical", code: "FP" } },
-  { id: 3, code: "COND", displayName: "Conductivity", isActive: true, workflowType: "Measurement", section: { id: 2, name: "Physicochemical", code: "FP" } },
-  { id: 4, code: "PH", displayName: "pH", isActive: true, workflowType: "Measurement", section: { id: 2, name: "Physicochemical", code: "FP" } },
+  { id: 2, code: "UV-CHEM", displayName: "UV Chem", isActive: true, workflowType: "Measurement", cleaningTechnique: "UV", section: { id: 2, name: "Physicochemical", code: "FP" } },
+  { id: 3, code: "COND", displayName: "Conductivity", isActive: true, workflowType: "Measurement", cleaningTechnique: "UV", section: { id: 2, name: "Physicochemical", code: "FP" } },
+  { id: 4, code: "PH", displayName: "pH", isActive: true, workflowType: "Measurement", cleaningTechnique: "UV", section: { id: 2, name: "Physicochemical", code: "FP" } },
   { id: 5, code: "PATH-A", displayName: "Pathogen A", isActive: true, workflowType: "Observation", section: { id: 1, name: "Microbiology", code: "MICRO" } },
   { id: 6, code: "PATH-B", displayName: "Pathogen B", isActive: true, workflowType: "Observation", section: { id: 1, name: "Microbiology", code: "MICRO" } }
 ];

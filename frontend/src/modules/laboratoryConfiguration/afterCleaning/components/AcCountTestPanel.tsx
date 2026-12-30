@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Button, MenuItem, TextField, Typography } from "@mui/material";
+import { Alert, Button, Chip, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { useTranslation } from "../../../../i18n";
 import {
   ChemistryLimitFields,
@@ -17,7 +17,6 @@ import { getErrorMessage } from "../../../../utils/errorMessage";
 import { isConflictError, PlaceConflictNote, PlaceSidePanel } from "../../places";
 import { AfterCleaningConfigService } from "../services/AfterCleaningConfigService";
 import { AC_COUNT_TYPES, type MachinePart, type PartConfig } from "../acConfigTypes";
-import { cleaningTechniqueOf } from "../cleaningTechniques";
 import { mergeAcCountConfig, validateAcPhyschemLimit } from "./acCountHelpers";
 
 interface CountProps {
@@ -71,10 +70,10 @@ function AcCountTestPanelInner(
   const isIcp = activeDef?.workflowType === "IcpMethodAssay";
   const isMethodLimit = isHplc || isIcp;
   const methodCheckUnknown = Boolean(testCode) && !activeDef && Boolean(testDefsError || testDefsLoading);
-  const isPhyschem = activeDef
-    ? activeDef.section?.code !== "MICRO" && activeDef.workflowType !== "CountTest"
-    : currentConfig?.limitType != null;
-  const technique = activeDef ? cleaningTechniqueOf(activeDef.workflowType) : (currentConfig?.limitType === "Qualitative" ? "UV" : "HPLC");
+  // Only a physicochemical test has a technique in the server's answer.
+  const isPhyschem = activeDef ? Boolean(activeDef.cleaningTechnique) : currentConfig?.limitType != null;
+  // The technique is the server's answer; only an unknown test falls back to its stored limit.
+  const technique = activeDef ? activeDef.cleaningTechnique : (currentConfig?.limitType === "Qualitative" ? "UV" : undefined);
   const isUv = technique === "UV";
 
   useEffect(() => {
@@ -89,8 +88,8 @@ function AcCountTestPanelInner(
       if (isMethod) {
         setLimits(emptyLimits);
       } else {
-        const isChem = def ? def.section?.code !== "MICRO" && def.workflowType !== "CountTest" : openedConfig.limitType != null;
-        const tech = def ? cleaningTechniqueOf(def.workflowType) : (openedConfig.limitType === "Qualitative" ? "UV" : "HPLC");
+        const isChem = def ? Boolean(def.cleaningTechnique) : openedConfig.limitType != null;
+        const tech = def ? def.cleaningTechnique : (openedConfig.limitType === "Qualitative" ? "UV" : undefined);
         setLimits({
           alertLimit: openedConfig.alertLimit ?? "",
           actionLimit: openedConfig.actionLimit ?? "",
@@ -177,10 +176,13 @@ function AcCountTestPanelInner(
       setLimits(emptyLimits);
       return;
     }
-    const isChem = def ? def.section?.code !== "MICRO" && def.workflowType !== "CountTest" : false;
+    const isChem = Boolean(def?.cleaningTechnique);
     if (isChem) {
-      const tech = cleaningTechniqueOf(def?.workflowType);
-      if (tech === "UV") {
+      const tech = def?.cleaningTechnique;
+      if (tech === "Other") {
+        // Nothing is filled in for an other test: a range with empty fields.
+        setLimits({ ...emptyLimits, limitType: "Range" });
+      } else if (tech === "UV") {
         setLimits((prev) => ({
           ...prev,
           limitType: "Qualitative",
@@ -347,6 +349,15 @@ function AcCountTestPanelInner(
           />
           {conflicts.testCode && <PlaceConflictNote label={t("water.panel.savedValue", { defaultValue: "Saved value" })} value={conflicts.testCode} />}
         </div>
+        {isPhyschem && technique && (
+          <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+            <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{t("afterCleaning.group.label")}</Typography>
+            <Chip size="small" variant="outlined" label={t(`afterCleaning.group.${technique}`)} />
+            {(technique === "UV" || technique === "Other") && (
+              <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{t("afterCleaning.group.setInTestMaster")}</Typography>
+            )}
+          </Stack>
+        )}
       </PanelSection>
       <PanelSection
         title={t("afterCleaning.count.section2")}
@@ -354,7 +365,9 @@ function AcCountTestPanelInner(
           isMethodLimit || methodCheckUnknown
             ? undefined
             : isPhyschem
-              ? (isUv ? t("afterCleaning.count.hintUv") : t("afterCleaning.count.hintChem"))
+              ? (isUv
+                ? t("afterCleaning.count.hintUv")
+                : technique === "Other" ? t("afterCleaning.count.hintOther") : t("afterCleaning.count.hintChem"))
               : t("afterCleaning.count.hintCount", { type: t(`afterCleaning.sampleTypes.${testType}`, { defaultValue: testType }).toLowerCase(), unit: unitHint })
         }
       >

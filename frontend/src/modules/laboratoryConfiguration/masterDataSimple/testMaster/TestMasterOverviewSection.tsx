@@ -103,7 +103,10 @@ export function TestMasterOverviewSection({
     { label: t("testMasterPage.columns.status"), value: test.isActive ? t("testMasterPage.statusActive") : t("testMasterPage.statusFrozen") },
     { label: t("testWizard.basics.summary.coaOrder"), value: test.coaDisplayOrder },
     { label: t("testWizard.basics.summary.requalificationMonths"), value: test.requalificationMonths },
-    ...(isFp ? [{ label: t("testWizard.typeSettings.summary.area"), value: formatAreaLabel(test.physchemArea, t) }] : [])
+    ...(isFp ? [{ label: t("testWizard.typeSettings.summary.area"), value: formatAreaLabel(test.physchemArea, t) }] : []),
+    ...(test.cleaningGroup
+      ? [{ label: t("testWizard.basics.cleaningGroup.label"), value: t(`testWizard.basics.cleaningGroup.${test.cleaningGroup}`) }]
+      : [])
   ];
 
   const wf = test.workflowType;

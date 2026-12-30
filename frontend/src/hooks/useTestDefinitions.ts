@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CleaningGroup } from "../services/masterDataOptions";
+import type { CleaningTechnique } from "../modules/laboratoryConfiguration/afterCleaning/cleaningTechniques";
 import type { TitrationDefinitionFields } from "../modules/laboratoryConfiguration/masterDataSimple/titrationConfig";
 import { reportClientError } from "../services/errorReporter";
 import type { PhyschemArea } from "../modules/laboratoryConfiguration/masterDataSimple/testMasterArea";
@@ -66,6 +68,11 @@ export interface TestDefinitionOption extends TitrationDefinitionFields {
     code: string;
   };
   physchemArea?: PhyschemArea | null;
+  cleaningGroup?: CleaningGroup | null;
+  /** After-cleaning technique, worked out by the server; empty for a test that is not physicochemical. */
+  cleaningTechnique?: CleaningTechnique | null;
+  /** False for a raw materials and packaging test: preparation in after cleaning refuses it. */
+  inAfterCleaningArea?: boolean;
   perContainer?: boolean;
   moistureRole?: MoistureRole;
   coaDisplayOrder?: number | null;

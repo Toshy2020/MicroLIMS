@@ -17727,6 +17727,9 @@ namespace MicroLIMS.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CleaningGroup")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("CoaDisplayOrder")
                         .HasColumnType("integer");
 

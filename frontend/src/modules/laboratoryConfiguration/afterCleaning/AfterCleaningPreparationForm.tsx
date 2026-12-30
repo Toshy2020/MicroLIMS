@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "../../../i18n";
-import { Box, Typography } from "@mui/material";
+import { Box, Chip, Stack, Typography } from "@mui/material";
+import { getErrorMessage } from "../../../utils/errorMessage";
 import { MonitoringChecklist } from "../../monitoringPlan/components/MonitoringChecklist";
 import { AfterCleaningPreparationService } from "./services/AfterCleaningPreparationService";
 import { SamplingPointGrid, SamplingPointGridItem } from "../../testPreparation/components/SamplingPointGrid";
 import { useTestDefinitions } from "../../../hooks/useTestDefinitions";
 import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { isTestCodeInLab } from "../water/WaterPreparationForm";
-import { cleaningTechniqueOf } from "./cleaningTechniques";
 
-interface PartConfig { id: number; testType: string; testCode: string }
-interface Part { id: number; name: string; configs?: PartConfig[] }
+interface PartConfig { id: number; testType: string; testCode: string; isActive?: boolean; needsLimitCheck?: boolean }
+interface Part { id: number; name: string; isActive?: boolean; configs?: PartConfig[] }
 
 interface Props {
   sampleId: number;
@@ -58,34 +58,66 @@ export function AfterCleaningPreparationForm({ sampleId, machineId, labSectionId
     return () => { cancelled = true; };
   }, [machineId]);
 
-  const filteredParts = useMemo(() => {
-    return parts.map((part) => ({
-      ...part,
-      configs: (part.configs ?? []).filter((c) => {
-        if (!isTestCodeInLab(c.testCode, labSectionId, testDefinitions)) {
-          return false;
-        }
-        if (cleaningTechniques !== undefined && cleaningTechniques !== null) {
-          const def = testDefinitions.find((td) => td.code === c.testCode);
-          const tech = cleaningTechniqueOf(def?.workflowType);
-          if (!cleaningTechniques.includes(tech)) {
-            return false;
-          }
-        }
-        return true;
-      })
-    }));
+  // Every test of a part that belongs to this laboratory, with why it cannot be chosen.
+  const reviewedParts = useMemo(() => {
+    // A part or limit that is switched off is refused by the server, so it is not offered.
+    return parts.filter((part) => part.isActive !== false).map((part) => {
+      const tests = (part.configs ?? [])
+        .filter((c) => c.isActive !== false && isTestCodeInLab(c.testCode, labSectionId, testDefinitions))
+        .map((config) => {
+          const def = testDefinitions.find((td) => td.code === config.testCode);
+          const technique = def?.cleaningTechnique ?? undefined;
+          const inArea = def?.inAfterCleaningArea !== false;
+          const ticked = !cleaningTechniques || (technique != null && cleaningTechniques.includes(technique));
+          const needsLimitCheck = Boolean(cleaningTechniques && inArea && ticked && config.needsLimitCheck);
+          return { config, technique, inArea, ticked, needsLimitCheck };
+        });
+      const choosable = tests.filter((test) => test.inArea && test.ticked);
+      // A sample is prepared once, so a part with a limit to correct waits as a whole.
+      const waitingFor = Array.from(new Set(choosable.filter((x) => x.needsLimitCheck).map((x) => x.config.testCode)));
+      return { ...part, tests, choosable, waitingFor };
+    });
   }, [parts, testDefinitions, labSectionId, cleaningTechniques]);
 
   const items: SamplingPointGridItem[] = useMemo(() => {
-    return filteredParts.map((part) => ({
-      id: part.id,
-      title: part.name,
-      subtitle: t("afterCleaning.prep.machinePart"),
-      assignedTests: Array.from(new Set(part.configs?.map((c) => c.testCode) ?? [])),
-      disabled: !part.configs || part.configs.length === 0
-    }));
-  }, [filteredParts, t]);
+    const groupName = (technique?: string) =>
+      technique ? t(`afterCleaning.group.${technique}`, { defaultValue: technique }) : undefined;
+    return reviewedParts.map((part) => {
+      const none = part.tests.length > 0 && part.choosable.length === 0;
+      const codes = Array.from(new Set(part.tests.map((x) => x.config.testCode)));
+      return {
+        id: part.id,
+        title: part.name,
+        subtitle: t("afterCleaning.prep.machinePart"),
+        assignedTests: codes,
+        tests: cleaningTechniques || part.tests.some((x) => !x.inArea)
+          ? codes.map((code) => {
+              const test = part.tests.find((x) => x.config.testCode === code)!;
+              const needsLimitCheck = part.waitingFor.includes(code);
+              return {
+                code,
+                group: groupName(test.technique),
+                blockedReason: !test.inArea
+                  ? t("afterCleaning.prep.notAfterCleaning")
+                  : !test.ticked
+                    ? test.technique
+                      ? t("afterCleaning.prep.notTicked", { group: t(`afterCleaning.receiptTick.${test.technique}`, { defaultValue: test.technique }) })
+                      : t("afterCleaning.prep.noGroup")
+                    : needsLimitCheck
+                    ? t("afterCleaning.prep.limitExpectsUv")
+                    : undefined
+              };
+            })
+          : undefined,
+        note: part.waitingFor.length > 0
+          ? t("afterCleaning.prep.partWaits", { tests: part.waitingFor.join(", ") })
+          : none
+            ? t("afterCleaning.prep.noneChoosable")
+            : undefined,
+        disabled: part.choosable.length === 0 || part.waitingFor.length > 0
+      };
+    });
+  }, [reviewedParts, cleaningTechniques, t]);
 
   const toggle = (partId: number) => setChecked((c) => ({ ...c, [partId]: !c[partId] }));
 
@@ -102,15 +134,15 @@ export function AfterCleaningPreparationForm({ sampleId, machineId, labSectionId
   const confirm = async () => {
     setMessage(null);
     setLoading(true);
-    const machinePartConfigurationIds = filteredParts
-      .filter((p) => checked[p.id])
-      .flatMap((p) => p.configs?.map((c) => c.id) ?? []);
+    const machinePartConfigurationIds = reviewedParts
+      .filter((p) => checked[p.id] && p.waitingFor.length === 0)
+      .flatMap((p) => p.choosable.map((x) => x.config.id));
 
     try {
       await AfterCleaningPreparationService.prepare(sampleId, machinePartConfigurationIds, monitoringIds);
       onComplete();
-    } catch (e: any) {
-      setMessage({ text: e?.response?.data?.message ?? t("afterCleaning.prep.prepareError"), ok: false });
+    } catch (e: unknown) {
+      setMessage({ text: getErrorMessage(e, t("afterCleaning.prep.prepareError")), ok: false });
     } finally {
       setLoading(false);
     }
@@ -121,6 +153,14 @@ export function AfterCleaningPreparationForm({ sampleId, machineId, labSectionId
   return (
     <Box>
       <MonitoringChecklist sampleId={sampleId} onChange={setMonitoringIds} />
+      {cleaningTechniques && (
+        <Stack direction="row" useFlexGap spacing={1} sx={{ alignItems: "center", flexWrap: "wrap", mb: 1.5 }}>
+          <Typography sx={{ fontSize: 13 }}>{t("afterCleaning.prep.tickedAtReceipt")}</Typography>
+          {cleaningTechniques.map((tick) => (
+            <Chip key={tick} size="small" variant="outlined" label={t(`afterCleaning.receiptTick.${tick}`, { defaultValue: tick })} />
+          ))}
+        </Stack>
+      )}
       {testDefsError && testDefinitions.length === 0 ? (
         <LoadErrorAlert
           message={t("afterCleaning.prep.testDefsLoadError")}

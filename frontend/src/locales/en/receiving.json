@@ -556,7 +556,9 @@
       "retentionQuantity": "Sample {{number}} retained quantity",
       "retentionSection": "Sample {{number}} retention laboratory",
       "retentionUnit": "Sample {{number}} retained quantity unit"
-    }
+    },
+    "otherTests": "Other tests",
+    "otherTestsHint": "for example pH"
   },
   "paste": {
     "title": "Paste preview",

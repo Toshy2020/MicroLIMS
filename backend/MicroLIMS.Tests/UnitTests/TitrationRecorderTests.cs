@@ -601,7 +601,7 @@ public class TitrationRecorderTests
             ReplicateCount: 3, TitrationType: TitrationType.Redox, TitrationMode: TitrationMode.Direct,
             TitrationCalculation: TitrationCalculation.UspFactor, TitrantSolutionMasterId: s.TitrantMaster.Id,
             TitrationEquivalencyFactor: 88.06m, TitrationEndpoint: TitrationEndpoint.Visual, TitrationIndicatorEntryId: s.IndicatorEntry.Id,
-            PhyschemArea: PhyschemArea.Both);
+            PhyschemArea: PhyschemArea.Both) { CleaningGroup = CleaningGroup.UvScan };
         return tweak == null ? r : tweak(r);
     }
 

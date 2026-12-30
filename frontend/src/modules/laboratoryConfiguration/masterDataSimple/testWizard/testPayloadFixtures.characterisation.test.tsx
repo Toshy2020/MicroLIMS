@@ -194,6 +194,9 @@ async function selectInDialog(
 }
 
 async function clickNextStep(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
+  // A physicochemical test needs its group in after cleaning; choose it while on Basics.
+  const uvScan = within(dialog).queryByRole<HTMLInputElement>("radio", { name: /^UV scan/ });
+  if (uvScan && !uvScan.disabled && !uvScan.checked) await user.click(uvScan);
   await user.click(within(dialog).getByRole("button", { name: /^Next$/i }));
 }
 
@@ -585,6 +588,7 @@ describe("TestMasterPage payload characterisation", () => {
       coaDisplayOrder: 4,
       sectionId: 1,
       workflowType: "Measurement",
+      cleaningGroup: "UvScan",
       equationType: "Measurement",
       replicateCount: 2,
       evaluationBasis: "Mean",
@@ -622,6 +626,7 @@ describe("TestMasterPage payload characterisation", () => {
       displayName: "Ascorbic Acid Titration",
       sectionId: 1,
       workflowType: "Titration",
+      cleaningGroup: "UvScan",
       equationType: "Titration",
       replicateCount: 3,
       titrationType: "AcidBase",

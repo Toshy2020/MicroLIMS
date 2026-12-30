@@ -106,6 +106,7 @@ const FP_TITRATION_BOTH: TestDefinitionOption = {
   sectionId: 2,
   section: { id: 2, code: "FP", name: "Physicochemical" },
   workflowType: "Titration",
+  cleaningGroup: "UvScan",
   equationType: "Titration",
   titrationType: "AcidBase",
   titrationMode: "Residual",
@@ -229,6 +230,8 @@ describe("Batch 3a review fixes — register, record, permissions, overview, foc
     dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/^Code/), "TITR-COPY");
     await user.type(within(dialog).getByLabelText(/^Display Name/), "Titration Copy");
+    // A copy is a new test: its group is chosen afresh.
+    await user.click(within(dialog).getByRole("radio", { name: /^UV scan/ }));
     await user.click(within(dialog).getByRole("button", { name: "Next" }));
     expect(await within(dialog).findByText(/Also used for FP/i)).toBeTruthy();
   });

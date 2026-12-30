@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-ACL |
 | Title | After-cleaning verification user requirements |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-30 | AI coding agent | Added the after-cleaning group Other tests (URS-ACL-002, URS-ACL-005). |
 
 ## Requirements
 
@@ -28,7 +29,7 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Status:** Active
 
 ### URS-ACL-002
-**Requirement:** The system shall record the previous product of an after-cleaning sample, either from an active finished-product item or, for microbiology, as text, and shall require the item and at least one cleaning technique (UV, HPLC or ICP) when the sample is received in the physicochemical laboratory.
+**Requirement:** The system shall record the previous product of an after-cleaning sample, either from an active finished-product item or, for microbiology, as text, and shall require the item and at least one cleaning technique (UV, HPLC, ICP or Other tests) when the sample is received in the physicochemical laboratory.
 **GxP:** Yes
 **Serves:** 21 CFR 211.67; EU GMP Chapter 5 (to be confirmed by QA)
 **Status:** Active
@@ -46,7 +47,7 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Status:** Active
 
 ### URS-ACL-005
-**Requirement:** In the physicochemical laboratory the system shall allow only tests whose technique was chosen at receipt, and shall allow an HPLC cleaning test only when a cleaning HPLC method exists for the previous product.
+**Requirement:** In the physicochemical laboratory the system shall allow only tests whose group (UV scan, HPLC, ICP or Other test) was chosen at receipt, shall not prepare an Other test whose limit on the machine part still expects the UV-scan result, and shall allow an HPLC cleaning test only when a cleaning HPLC method exists for the previous product.
 **GxP:** Yes
 **Serves:** 21 CFR 211.67 (to be confirmed by QA)
 **Status:** Active

@@ -4,7 +4,7 @@
 |---|---|
 | Document number | RA-RCV |
 | Title | Sample Receiving and Assignment Risk Assessment |
-| Version | 0.3 |
+| Version | 0.4 |
 | Status | Draft |
 | Author | AI coding agent |
 | Reviewer | To be assigned by QA |
@@ -18,6 +18,7 @@
 | 0.1 | 2026-12-14 | AI coding agent | Initial risk assessment for URS-RCV. |
 | 0.2 | 2026-12-26 | AI coding agent | URS-RCV-008 and URS-RCV-010 controls updated for the QA signature request. Scores unchanged, pending QA review. |
 | 0.3 | 2026-12-31 | AI coding agent | Added URS-RCV-016 and URS-RCV-017. |
+| 0.4 | 2026-12-31 | AI coding agent | Added URS-RCV-018. |
 
 ## Risk assessment
 
@@ -42,3 +43,4 @@ Scores proposed — pending QA review. Severity (S), probability (P) and detecta
 | URS-RCV-015 | A bulk assignment can silently assign ineligible samples or obscure which orders changed. | 3 | 2 | 3 | 18 | High | The service rechecks individual samples, reports refusals and audits changed orders, while errors can hide among many successful rows. | OQ-RCV-04 — Verify assignment gates, mixed bulk results and assignment history. |
 | URS-RCV-016 | A wrong or unchecked location choice at receipt can create tests for the wrong points, or a partial batch. | 3 | 2 | 2 | 12 | High | The preparation rules are the same code as Prepare, every row is checked before and inside one transaction, and refusals name the sample. | OQ-RCV-06 — Verify locations chosen at receipt. |
 | URS-RCV-017 | A test performed without a recorded analyst, or with the wrong one, weakens accountability and segregation of duties. | 3 | 2 | 2 | 12 | High | The analyst is set with the recording in one transaction and audited; an existing analyst is never replaced. | OQ-RCV-07 — Verify assignment of the first recorder. |
+| URS-RCV-018 | A register that hides or miscounts samples can leave work undone, and one that ignores the laboratory scope discloses another laboratory's records. | 3 | 2 | 2 | 12 | High | Scope, filters and counts are applied by the server to every matching sample and are covered by database tests; the register changes no record. | OQ-RCV-08 — Verify the receiving register. |

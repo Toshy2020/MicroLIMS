@@ -208,3 +208,38 @@ Record any failed step on the deviation form and retain the original result.
 **Reviewed by / date:**
 
 Record any failed step on the deviation form and retain the original result.
+
+---
+
+### OQ-RCV-08
+
+**ID:** OQ-RCV-08
+
+**Requirements:** URS-RCV-018
+
+**Objective:** Verify the search, filters, counts and laboratory scope of the receiving sample register.
+
+**Preconditions and test data:** More received product, raw material and packaging material samples than one page holds, in two laboratories, with at least one sample in each status, one retest, one voided sample, one user of each laboratory only and one user who may export.
+
+| Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
+|---|---|---|---|---|---|
+| 1 | Open Receive Sample as the user of the first laboratory and compare the tab counts with the known records. | The counts cover every page and only that laboratory's samples. | | | |
+| 2 | Open each status tab. | Every row shows the status of the tab, and the number of samples equals the count. | | | |
+| 3 | Search in turn for a sample on a later page by reference, batch, control, item name and laboratory name, and for a retest by its original's reference. | The expected samples are found. | | | |
+| 4 | Filter by Type and by Laboratory, then search for text that matches nothing and choose Clear filters. | Only matching samples are listed and counted; the empty result says so; Clear filters restores the list. | | | |
+| 5 | As the user of the first laboratory, choose the second laboratory and search for a reference of one of its own samples. | Nothing is listed or counted. | | | |
+| 6 | Open the retest count of an original, then open the details arrow of a row. | The retest is listed under its original; the other fields of the row are shown. | | | |
+| 7 | Find the voided sample and open its actions. | It can be read; it cannot be edited, voided again, given a laboratory or prepared. | | | |
+| 8 | As the user who may export, select all matching samples and export. | The file holds every matching sample and the export is recorded in the audit trail. | | | |
+
+**Actual result:**
+
+**Pass / Fail:**
+
+**Evidence reference:**
+
+**Executed by / date:**
+
+**Reviewed by / date:**
+
+Record any failed step on the deviation form and retain the original result.

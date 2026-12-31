@@ -29,6 +29,9 @@ interface Props {
   onPrepareSample?: (sample: SampleRecord) => void;
   // Periodic retest awaiting its tests: opens the test-selection dialog.
   onSelectTests?: (sample: SampleRecord) => void;
+  // Drawn inside the button instead of the summary chip (the receiving register's laboratory line);
+  // the click does the same.
+  trigger?: React.ReactNode;
 }
 
 // Closed samples: the summary states how the record closed, ahead of any
@@ -119,7 +122,7 @@ export function testSummaryText(t: TFunction<"receiving">, sample: SampleRecord)
   return getSummaryText(t, tests, sample.preparationStatus, sample.status, awaiting).text;
 }
 
-export function TestStatusSummaryCell({ sample, onTestClick, onViewAllTests, onPrepareSample, onSelectTests }: Props) {
+export function TestStatusSummaryCell({ sample, onTestClick, onViewAllTests, onPrepareSample, onSelectTests, trigger }: Props) {
   const { t } = useTranslation("receiving");
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const theme = useTheme();
@@ -183,7 +186,19 @@ export function TestStatusSummaryCell({ sample, onTestClick, onViewAllTests, onP
         data-no-row-click="true"
         onClick={handleClick}
         disabled={!awaiting && tests.length === 0 && sample.preparationStatus !== "NeedsPreparation"}
-        sx={{
+        aria-label={trigger ? t("register.receiving.testsAria", { summary: summary.text, reference: sample.referenceNumber }) : undefined}
+        sx={trigger ? {
+          display: "block",
+          width: "100%",
+          p: 0,
+          minHeight: 24,
+          border: 0,
+          bgcolor: "transparent",
+          color: "inherit",
+          font: "inherit",
+          textAlign: "start",
+          cursor: "pointer"
+        } : {
           display: "inline-flex",
           alignItems: "center",
           gap: 0.5,
@@ -202,8 +217,8 @@ export function TestStatusSummaryCell({ sample, onTestClick, onViewAllTests, onP
             : undefined
         }}
       >
-        <span>{summary.text}</span>
-        {showDropdownIcon && (
+        {trigger ?? <span>{summary.text}</span>}
+        {!trigger && showDropdownIcon && (
           <ExpandMoreIcon
             sx={{
               fontSize: 16,

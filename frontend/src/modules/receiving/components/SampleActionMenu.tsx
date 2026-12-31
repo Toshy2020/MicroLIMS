@@ -44,6 +44,8 @@ interface Props {
   onAddLaboratory?: (sample: SampleRecord) => void;
   // Periodic retest awaiting its tests - Section Head / Supervisor only (Samples.Correct).
   onSelectTests?: (sample: SampleRecord) => void;
+  // Phone card: no icon row, View and Edit are the first menu items.
+  menuOnly?: boolean;
 }
 
 export function SampleActionMenu({
@@ -57,7 +59,8 @@ export function SampleActionMenu({
   onVoid,
   onAddLaboratory,
   onChangeCustomer,
-  onSelectTests
+  onSelectTests,
+  menuOnly
 }: Props) {
   const theme = useTheme();
   const { t } = useTranslation(["receiving", "publicApi"]);
@@ -94,7 +97,7 @@ export function SampleActionMenu({
   return (
     <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }} onClick={(e) => e.stopPropagation()}>
       {/* View Sample Action */}
-      <Tooltip title={t("actionMenu.viewDetails")}>
+      {!menuOnly && <Tooltip title={t("actionMenu.viewDetails")}>
         <IconButton
           size="small"
           onClick={(e) => {
@@ -108,10 +111,10 @@ export function SampleActionMenu({
         >
           <VisibilityOutlinedIcon sx={{ fontSize: 18 }} />
         </IconButton>
-      </Tooltip>
+      </Tooltip>}
 
       {/* Edit Sample Action (signed correction of the sample's details) */}
-      {canEdit && (
+      {!menuOnly && canEdit && (
         <Tooltip
           title={
             isEditable
@@ -169,6 +172,20 @@ export function SampleActionMenu({
           }
         }}
       >
+        {menuOnly && (
+          <MenuItem onClick={() => { handleCloseMenu(); onViewSummary(sample); }}>
+            <ListItemIcon><VisibilityOutlinedIcon sx={{ fontSize: 18, color: "text.secondary" }} /></ListItemIcon>
+            <ListItemText primary={t("actionMenu.viewDetails")} slotProps={{ primary: { sx: { fontSize: 13 } } }} />
+          </MenuItem>
+        )}
+        {menuOnly && canEdit && (
+          <MenuItem disabled={!isEditable} onClick={() => { handleCloseMenu(); onEdit?.(sample); }}>
+            <ListItemIcon><EditOutlinedIcon sx={{ fontSize: 18, color: "text.secondary" }} /></ListItemIcon>
+            <ListItemText primary={isEditable ? t("actionMenu.editDetails") : t("actionMenu.editLocked")}
+              slotProps={{ primary: { sx: { fontSize: 13, whiteSpace: "normal" } } }} />
+          </MenuItem>
+        )}
+
         {canManageSample && onChangeCustomer && (
           <MenuItem disabled={decided && role !== "SectionHead"} onClick={() => {
             handleCloseMenu();

@@ -107,7 +107,7 @@ public sealed class LocationResultRecorder : TestWorkflowSupport
         var photoRequired = photoStep?.PhotoRequired ?? false;
         var photoStepName = photoStep?.StepName;
 
-        var limits = await LocationLimits.ForAsync(_db, sampleLocations, cancellationToken);
+        var limits = await FirstResultLimits.ForLocationsAsync(_db, sampleLocations, cancellationToken);
         var worstStatus = ResultStatus.WithinLimits;
         var conformCount = 0;
 

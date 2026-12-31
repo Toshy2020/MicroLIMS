@@ -70,4 +70,22 @@ describe("DisintegrationPanel", () => {
     expect(screen.getByText("5 min")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign and record" })).toBeTruthy();
   });
+
+  it("asks a retest for the units kept with the first result, not the ones configured today", async () => {
+    render(
+      <MemoryRouter><AuthProvider><PinnedLightTheme>
+        <DisintegrationPanel
+          testOrderId={1}
+          displayName="Disintegration"
+          testCode="DISINT"
+          itemId={5}
+          current={{ testName: "DISINT", allStepsComplete: false, firstResultSettings: { disintegrationStage1Units: 3 } }}
+          onRecorded={vi.fn()}
+        />
+      </PinnedLightTheme></AuthProvider></MemoryRouter>
+    );
+
+    expect(await screen.findByLabelText(/Unit 3/i)).toBeTruthy();
+    expect(screen.queryByLabelText(/Unit 4/i)).toBeNull();
+  });
 });

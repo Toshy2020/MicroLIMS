@@ -43,6 +43,9 @@ public sealed class IcpMethodAssayRecorder : TestWorkflowSupport
         var def = c.Definition;
         var resultProv = await InstrumentResultProvenanceHelper.ReadLatestAsync(_db, nameof(IcpRunSample), c.RunSample.Id, cancellationToken);
 
+        // After cleaning has no item specification: the ICP test's cleaning limits are the rows to keep.
+        if (c.Sample.ItemId is null) FirstResultLimits.Keep(order, c.Specs);
+
         var parameterResults = new List<ParameterResult>();
         foreach (var row in c.EvaluateRows())
         {

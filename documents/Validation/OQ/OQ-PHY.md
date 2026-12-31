@@ -199,3 +199,32 @@ Record any failed step on the deviation form and retain the original result.
 **Reviewed by / date:**
 
 Record any failed step on the deviation form and retain the original result.
+
+### OQ-PHY-08
+
+**ID:** OQ-PHY-08
+
+**Requirements:** URS-PHY-017
+
+**Objective:** Verify that a retest is judged against the limit of the first result.
+
+**Preconditions and test data:** A sample with a result out of specification against a limit of "not more than 5", a user who may change that limit, and the roles needed to reject the result and order a retest.
+
+| Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
+|---|---|---|---|---|---|
+| 1 | Enter the result 7 and have a retest ordered. Change the limit of the item specification. Open the result window of the retest. | The window of the retest shows the limit of the first result with the line "Limit of the first result". | | | |
+| 2 | Enter the result 7 for the retest, order a further retest, change the limit again and enter the result 8. | Both retests are out of specification against "not more than 5". The first result and its recorded limit are unchanged, and the audit trail shows the limit kept with each result. | | | |
+| 3 | Enter a result for a new first test. | It is judged against the limit in force. | | | |
+| 4 | Record a disintegration test with all units passing, then change the maximum stage 1 failures of the test to 0 and order a retest. Enter one failed unit. | The window shows the stage rules of the first result, and the retest asks for stage 2. | | | |
+
+**Actual result:**
+
+**Pass / Fail:**
+
+**Evidence reference:**
+
+**Executed by / date:**
+
+**Reviewed by / date:**
+
+Record any failed step on the deviation form and retain the original result.

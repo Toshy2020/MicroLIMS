@@ -253,6 +253,8 @@ export interface IcpSampleEntryDto {
   canSubmit: boolean;
   canSubmitReason?: string | null;
   weightProvenance?: ValueProvenanceDto | null;
+  /** A retest: the specification shown and applied is the one of the first result. */
+  limitOfFirstResult?: boolean;
 }
 
 export interface IcpReportSolutionDto {

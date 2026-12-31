@@ -1144,6 +1144,7 @@ public partial class PathogenSessionService
             .Where(d => matrixTestCodes.Contains(d.Code))
             .ToDictionaryAsync(d => d.Code, cancellationToken);
 
+        var limits = await FirstResultLimits.ForLocationsAsync(_db, sample.Locations.ToList(), cancellationToken);
         foreach (var cell in request.Cells)
         {
             if (!testOrdersByCode.TryGetValue(cell.TestCode, out var order) || !competency.Allowed.Contains(order.Id))
@@ -1176,9 +1177,8 @@ public partial class PathogenSessionService
                     // against a limit at all. Mirrors
                     // TestWorkflowEngine.RecordWaterBatchReadingsAsync's
                     // Compare(...) + limit-snapshot pattern.
-                    var alertLimit = loc.SamplingConfiguration?.AlertLimit;
-                    var actionLimit = loc.SamplingConfiguration?.ActionLimit;
-                    var specLimit = loc.SamplingConfiguration?.SpecLimit;
+                    var limit = limits[loc.Id];
+                    var (alertLimit, actionLimit, specLimit) = (limit.AlertLimit, limit.ActionLimit, limit.SpecText);
                     loc.AlertLimit = alertLimit;
                     loc.ActionLimit = actionLimit;
                     loc.SpecLimit = specLimit;

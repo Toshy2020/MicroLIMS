@@ -162,4 +162,26 @@ describe("HplcSampleEntryPage language change", () => {
       });
     }
   });
+
+  it("names the analytes the first result's limit does not cover on a retest", async () => {
+    auth.current = { ...auth.current, role: "Analyst", permissions: ["Hplc.Operate"] };
+    vi.mocked(HplcWorkspaceService.getSampleEntry).mockResolvedValue({
+      ...editableSample, limitOfFirstResult: true, notInFirstResult: ["Caffeine"], notInThisVersion: ["Ethanol"]
+    });
+    renderPage();
+
+    expect(await screen.findByText(/limit of this method version is used: Caffeine\./)).toBeTruthy();
+    expect(screen.getByText(/not tested here: Ethanol\./)).toBeTruthy();
+    expect(screen.getByText(/judged against the limit of the first result/)).toBeTruthy();
+  });
+
+  it("shows before any typing that a failed substance is missing from the method version", async () => {
+    auth.current = { ...auth.current, role: "Analyst", permissions: ["Hplc.Operate"] };
+    vi.mocked(HplcWorkspaceService.getSampleEntry).mockResolvedValue({
+      ...editableSample, limitOfFirstResult: true, failedNotInVersion: ["Caffeine"], canSubmit: false
+    });
+    renderPage();
+
+    expect(await screen.findByText(/Failed in the first result and not in this method version: Caffeine\./)).toBeTruthy();
+  });
 });

@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-INS |
 | Title | Instrument runs (HPLC, GC and ICP) user requirements |
-| Version | 0.1 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,9 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-30 | AI coding agent | Added the limit of a retest (URS-INS-022). |
+| 0.3 | 2026-12-30 | AI coding agent | URS-INS-022 covers the method acceptance limit of an after-cleaning HPLC test. |
+| 0.4 | 2026-12-30 | AI coding agent | URS-INS-022: a retest must test what failed (user decision). |
 
 ## Requirements
 
@@ -145,4 +148,10 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Requirement:** The system shall parse uploaded CSV and XML instrument export files (`csv-map` and `xml-map`, with XML DTD/XXE prohibited), shall quarantine unparseable, corrupt, manifest-invalid, or clock-drifted exports while retaining the original payload bytes and SHA-256 hash, shall match parsed rows against open-run samples on the server (`InjectionMatcher`) without auto-selecting ambiguous matches, shall require analyst confirmation and electronic signature to adopt rows onto an open HPLC or ICP run, and shall monitor local agent heartbeats and health status (`Online`, `Late`, `Offline`, `Never seen`, `Revoked`) on the Integrations screen.
 **GxP:** Yes
 **Serves:** 21 CFR 11.10(e); 21 CFR 11.50; 21 CFR 211.68; EU GMP Annex 11 clause 4 & clause 5 (to be confirmed by QA)
+**Status:** Active
+
+### URS-INS-022
+**Requirement:** The system shall judge a retested HPLC or ICP result against the limits that judged its first result, including the residue limit of an after-cleaning HPLC test when the method was changed since, and shall show the person entering the result that the limit of the first result is used. It shall not record a retest with a method version that lacks an analyte or impurity that failed in the first result, and shall name it before the result is entered.
+**GxP:** Yes
+**Serves:** 21 CFR 211.160, 211.194(a) (to be confirmed by QA)
 **Status:** Active

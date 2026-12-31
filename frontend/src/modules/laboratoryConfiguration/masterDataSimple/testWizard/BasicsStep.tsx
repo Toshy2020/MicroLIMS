@@ -2,17 +2,12 @@ import {
   Alert,
   AlertTitle,
   FormControl,
-  FormControlLabel,
   FormHelperText,
-  FormLabel,
   InputLabel,
   MenuItem,
-  Radio,
-  RadioGroup,
   Select,
   Stack,
-  TextField,
-  Typography
+  TextField
 } from "@mui/material";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -21,6 +16,7 @@ import type { WizardStep } from "../../../../components/config/useWizard";
 import { WORKFLOW_TYPES_BY_LAB, WORKFLOW_TYPE_LABELS } from "../testMaster/testMasterConstants";
 import { TestFormModel, hasCleaningGroup, validateStep, withWorkflowType } from "./testFormModel";
 import type { CleaningGroup } from "../../../../services/masterDataOptions";
+import { CleaningGroupField } from "./CleaningGroupField";
 import { sectionLabel, type TestWizardLookupData } from "./testHelpers";
 
 interface BasicsViewProps {
@@ -162,43 +158,7 @@ function BasicsStepView({ model, set, errors, mode, lookup }: BasicsViewProps) {
         </FormControl>
       </Stack>
 
-      {hasCleaningGroup(model) && (
-        <FormControl component="fieldset" required={!groupLocked} error={Boolean(errors.cleaningGroup)}>
-          <FormLabel component="legend" sx={{ fontSize: 14, mb: 0.75 }}>
-            {t("testWizard.basics.cleaningGroup.label")}
-          </FormLabel>
-          <RadioGroup
-            name="cleaningGroup"
-            value={groupLocked ? UV_SCAN : model.cleaningGroup}
-            onChange={(e) => set({ cleaningGroup: e.target.value as CleaningGroup })}
-            sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}
-          >
-            {CLEANING_GROUPS.map((group) => (
-              <FormControlLabel
-                key={group}
-                value={group}
-                disabled={groupLocked}
-                control={<Radio size="small" />}
-                label={
-                  <>
-                    <Typography component="span" sx={{ display: "block", fontSize: 14, fontWeight: 600 }}>
-                      {t(`testWizard.basics.cleaningGroup.${group}`)}
-                    </Typography>
-                    <Typography component="span" sx={{ display: "block", fontSize: 12, color: "text.secondary" }}>
-                      {t(`testWizard.basics.cleaningGroup.${group}Hint`)}
-                    </Typography>
-                  </>
-                }
-                sx={{ m: 0, p: 1, alignItems: "flex-start", border: "1px solid", borderColor: "divider", borderRadius: 1.5 }}
-              />
-            ))}
-          </RadioGroup>
-          <FormHelperText>
-            {errors.cleaningGroup ||
-              t(groupLocked ? "testWizard.basics.cleaningGroup.uvLocked" : "testWizard.basics.cleaningGroup.helper")}
-          </FormHelperText>
-        </FormControl>
-      )}
+      {hasCleaningGroup(model) && <CleaningGroupField model={model} set={set} error={errors.cleaningGroup} />}
 
       {hasCleaningGroup(model) && groupChanged && (
         <Alert severity="warning">
@@ -211,7 +171,6 @@ function BasicsStepView({ model, set, errors, mode, lookup }: BasicsViewProps) {
 }
 
 const UV_SCAN: CleaningGroup = "UvScan";
-const CLEANING_GROUPS: CleaningGroup[] = [UV_SCAN, "OtherTest"];
 
 export function createBasicsStep(
   getLookup: () => TestWizardLookupData,

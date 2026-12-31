@@ -230,8 +230,8 @@ describe("Batch 3a review fixes — register, record, permissions, overview, foc
     dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByLabelText(/^Code/), "TITR-COPY");
     await user.type(within(dialog).getByLabelText(/^Display Name/), "Titration Copy");
-    // A copy is a new test: its group is chosen afresh.
-    await user.click(within(dialog).getByRole("radio", { name: /^UV scan/ }));
+    // A copy made on the RM & PM page is RM & PM only: no group in after cleaning is asked.
+    expect(within(dialog).queryByRole("radio", { name: /^UV scan/ })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Next" }));
     expect(await within(dialog).findByText(/Also used for FP/i)).toBeTruthy();
   });

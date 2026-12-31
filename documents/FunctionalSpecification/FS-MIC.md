@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-MIC |
 | Title | Microbiology enumeration and incubation functional specification |
-| Version | 0.4 |
+| Version | 0.5 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -19,6 +19,7 @@
 | 0.2 | 2026-11-14 | AI coding agent, draft from code | Added server count preview, last-choice defaults with mandatory lot confirmation, and grid navigation/location paste (FS-MIC-012 to FS-MIC-014). |
 | 0.3 | 2026-11-25 | AI coding agent, draft from code | Added competency gate enforcement at microbiology assignment and recording points (FS-MIC-015). Draft — pending approval. |
 | 0.4 | 2026-12-23 | AI coding agent | A superseded or closed test is refused at incubation start, stage 2 start, result recording, batch results, closing a window and minimum-time override before anything is written, and a void committed at the same moment is seen (G79); FS-MIC-002, 004, 005, 008, 009, 010. Draft — pending approval. |
+| 0.5 | 2026-12-30 | AI coding agent | Added FS-MIC-016: a retest is judged against the limit of the first result (user decision). |
 
 ## Scope and reading notes
 
@@ -134,3 +135,9 @@
 **Code:** `backend/MicroLIMS.Application/Services/Competency/CompetencyGuard.cs`; `backend/MicroLIMS.Application/Services/AnalystAssignmentRules.cs`; `backend/MicroLIMS.Application/Workflows/TestWorkflow/IncubationStepRecorder.cs`; `backend/MicroLIMS.Application/Workflows/TestWorkflow/PathogenConfirmationRecorder.cs`; `backend/MicroLIMS.Application/Services/PathogenSessionService.cs`; `backend/MicroLIMS.Tests/ArchitectureTests/RecordingPointCoverageTests.cs`
 **Verified by:** reading (not run); covered by D4 integration and architecture tests (`CompetencyRecordingPostgresTests`, `CompetencyAssignmentPostgresTests`, `RecordingPointCoverageTests`)
 **Conflicts:** CONF-212
+
+### FS-MIC-016
+**Satisfies:** URS-MIC-017
+**Function:** Count tests judged per sample (finished product, raw material, packaging material and a sample-level water count). The specification rows a result is judged against (all rows used: parameter, grade, stage, type, limits, inclusive ends, alert, action, specification text, expected text and unit) are kept on the test order with the result. A retest of that test on a retest sample is judged against the rows of the first result, also when a row has since been changed or retired; a parameter added after the first result is not asked on the retest. A retest of a retest goes back to the first result. If no earlier sample in the chain has a kept limit (a first test, or a first result recorded before limits were kept), the limit in force at entry counts. The test window shows the kept limit as "Limit of the first result", and certificates print the specification recorded with the result. The dilution factor, medium and incubation are those configured today.
+**Code:** `backend/MicroLIMS.Application/Helpers/FirstResultLimits.cs` — `Keep`, `ForSampleTestAsync`; `backend/MicroLIMS.Application/Workflows/TestWorkflow/IncubationStepRecorder.cs`; `backend/MicroLIMS.Application/Services/SpecificationLookup.cs`; `backend/MicroLIMS.Application/Services/SampleSummary/SampleSummaryTestOrderBuilder.cs`
+**Verified by:** `RetestLimitKindsPostgresTests`, the screen by `FirstResultLimitNotice.test.tsx` (run 2026-12-30)

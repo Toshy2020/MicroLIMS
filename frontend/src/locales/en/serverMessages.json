@@ -986,6 +986,7 @@
   "Hplc.ResidualSolventsFieldsOnly": "Standard concentration and sample solution volume are only used for residual solvents.",
   "Hplc.ResidualSolventsGcOnly": "Residual solvents mode is only available for GC methods.",
   "Hplc.ResultAlreadySubmitted": "The result has already been sent for review.",
+  "Hplc.RetestFailedSubstanceMissing": "This method version no longer tests what failed in the first result: {{names}}. Use a method version that includes it.",
   "Hplc.RunClosed": "The run is closed.",
   "Hplc.RunNotFound": "HPLC run {{runId}} not found.",
   "Hplc.RunSampleAlreadyRemoved": "This sample was already removed from the run.",

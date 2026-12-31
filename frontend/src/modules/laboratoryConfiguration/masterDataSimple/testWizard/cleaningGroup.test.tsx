@@ -138,6 +138,22 @@ describe("Test Master: group in after cleaning", () => {
     expect(screen.queryByRole("radio", { name: /^UV scan/ })).toBeNull();
   });
 
+  it("asks a raw and packaging test for a group only once finished product is included", async () => {
+    const { user } = renderWizard({ area: "rmpm" });
+    await chooseWorkflow(user, /^Measurement/);
+    expect(screen.queryByRole("radio", { name: /^UV scan/ })).toBeNull();
+    await user.type(screen.getByLabelText(/^Code/), "RM-PH");
+    await user.type(screen.getByLabelText(/^Display Name/), "pH of raw material");
+    await user.click(next());
+
+    await user.click(await screen.findByRole("checkbox", { name: "Also used for FP" }));
+
+    expect(radio(/^UV scan/).checked).toBe(false);
+    expect(radio(/^Other test/).checked).toBe(false);
+    await user.click(next());
+    expect(await screen.findAllByText("Choose the group of this test in after cleaning (UV scan or Other test).")).not.toHaveLength(0);
+  });
+
   it("warns when a stored test is moved and sends the new group on update", async () => {
     const { user, onUpdateTest } = renderWizard({ editingTest: stored });
     expect(radio(/^UV scan/).checked).toBe(true);

@@ -144,6 +144,7 @@ public static partial class MessageCodes
     public const string HplcResidualSolventsFieldsOnly = "Hplc.ResidualSolventsFieldsOnly";
     public const string HplcResidualSolventsGcOnly = "Hplc.ResidualSolventsGcOnly";
     public const string HplcResultAlreadySubmitted = "Hplc.ResultAlreadySubmitted";
+    public const string HplcRetestFailedSubstanceMissing = "Hplc.RetestFailedSubstanceMissing";
     public const string HplcRunClosed = "Hplc.RunClosed";
     public const string HplcRunNotFound = "Hplc.RunNotFound";
     public const string HplcRunSampleAlreadyRemoved = "Hplc.RunSampleAlreadyRemoved";
@@ -329,6 +330,7 @@ public static partial class MessageCodes
         [HplcResidualSolventsFieldsOnly] = [],
         [HplcResidualSolventsGcOnly] = [],
         [HplcResultAlreadySubmitted] = [],
+        [HplcRetestFailedSubstanceMissing] = ["names"],
         [HplcRunClosed] = [],
         [HplcRunNotFound] = ["runId"],
         [HplcRunSampleAlreadyRemoved] = [],

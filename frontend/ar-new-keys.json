@@ -65,7 +65,8 @@
     "Monitoring.PartTestLimitExpectsUvResult": "{{testCode}} on part {{part}} is an Other test but its limit still expects 'No peaks'. Correct the limit in After Cleaning before preparing this part.",
     "TestDefinition.CleaningGroupRequired": "Choose the group of this test in after cleaning (UV scan or Other test).",
     "TestDefinition.CleaningGroupUvLocked": "A UV spectrophotometry test is always a UV scan in after cleaning.",
-    "Receiving.OwnLabOnly": "You can receive samples only for your own laboratory."
+    "Receiving.OwnLabOnly": "You can receive samples only for your own laboratory.",
+    "Hplc.RetestFailedSubstanceMissing": "This method version no longer tests what failed in the first result: {{names}}. Use a method version that includes it."
   },
   "stability": {
     "replacedByPull": "Sample voided, replaced by pull {{pull}}",
@@ -92,7 +93,9 @@
   },
   "testingWorkspace": {
     "sampleSummary.replacementWaitingForQa": "A replacement identity is waiting for QA: {{isolates}}",
-    "locationGrid.panel.firstResultLimit": "Limit of the first result"
+    "locationGrid.panel.firstResultLimit": "Limit of the first result",
+    "locationGrid.panel.firstResultAlert": "Alert {{value}}",
+    "locationGrid.panel.firstResultAction": "Action {{value}}"
   },
   "receiving": {
     "newSamples.title": "New samples",
@@ -1570,8 +1573,17 @@
     "drawer.changedInline": "Changes",
     "drawer.reason": "Reason:"
   },
-  "navigation": [
-    "item.equipmentSettings",
-    "item.testMasters"
-  ]
+  "navigation": {
+    "0": "item.equipmentSettings",
+    "1": "item.testMasters"
+  },
+  "hplcWorkspace": {
+    "entry.samplePage.failedNotInVersion": "Failed in the first result and not in this method version: {{names}}. This retest cannot be recorded with this version.",
+    "entry.samplePage.firstResultLimit": "This retest is judged against the limit of the first result.",
+    "entry.samplePage.notInFirstResult": "Not in the first result, so the limit of this method version is used: {{names}}.",
+    "entry.samplePage.notInThisVersion": "In the first result but not in this method version, so not tested here: {{names}}."
+  },
+  "icpWorkspace": {
+    "entry.samplePage.firstResultLimit": "This retest is judged against the limit of the first result."
+  }
 }

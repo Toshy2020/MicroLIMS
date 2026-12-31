@@ -374,6 +374,13 @@ export interface HplcSampleEntryDto {
   submitted: boolean;
   canSubmit: boolean;
   canSubmitReason?: string | null;
+  /** A retest: the specification shown and applied is the one of the first result. */
+  limitOfFirstResult?: boolean;
+  /** Retest on a later method version: analytes and impurities the first result did not have, and those it had that are gone. */
+  notInFirstResult?: string[] | null;
+  notInThisVersion?: string[] | null;
+  /** Failed in the first result and missing from this method version: the retest cannot be recorded. */
+  failedNotInVersion?: string[] | null;
 }
 
 export interface ReasonRequest {

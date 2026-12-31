@@ -23,6 +23,7 @@ import { PathogenLocationResultGridDialog } from "./PathogenLocationResultGridDi
 import { WaterLocationResultGridDialog } from "./WaterLocationResultGridDialog";
 import { PathogenStepDialog } from "./PathogenStepDialog";
 import { StepChainStrip } from "./components/StepChainStrip";
+import { FirstResultLimitNotice } from "./components/FirstResultLimitNotice";
 import { OpenSopAction } from "./components/OpenSopAction";
 import { PhotoRecordingContext } from "../../components/photos/PhotoRecordingContext";
 import { useReportDialogWrite } from "../../components/DialogBusyContext";
@@ -832,7 +833,8 @@ function TestWorkflowDialogBody({
     <RecordChangedNotice change={recordChange} dirty={dirty} onReload={reload} />
   );
   // Delegated forms own their edits. Ask before remounting any of them on reload.
-  const withEditablePanel = (panel: ReactNode) => <>{banner(true)}{panel}</>;
+  const limitNotice = <FirstResultLimitNotice rows={current?.firstResultLimits} />;
+  const withEditablePanel = (panel: ReactNode) => <>{banner(true)}{limitNotice}{panel}</>;
 
   const effectiveSampleRef = current?.sampleContext?.systemReferenceNumber || sampleReferenceNumber || undefined;
 
@@ -1281,6 +1283,7 @@ function TestWorkflowDialogBody({
             (phase === "transfer-stage-2" && stage2IncubatorId !== "")
       )}
       <StepChainStrip current={current} />
+      {limitNotice}
       {current?.returnInfo && (
         <Alert severity="warning" sx={{ mb: 2 }}>
           {current.returnInfo.reason

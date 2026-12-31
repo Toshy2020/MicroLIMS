@@ -280,9 +280,15 @@ export const TEST_DRAFT_FIELDS: readonly (keyof TestFormModel)[] = [
   "steps"
 ];
 
-// Only physicochemical tests that are not HPLC or ICP method assays have a group in after cleaning.
-export function hasCleaningGroup(model: Pick<TestFormModel, "lab" | "workflowType">): boolean {
-  return model.lab === "fp" && model.workflowType !== "HplcMethodAssay" && model.workflowType !== "IcpMethodAssay";
+// Only physicochemical tests that are not HPLC or ICP method assays have a group in after cleaning,
+// and only when their area includes finished product.
+export function hasCleaningGroup(model: Pick<TestFormModel, "lab" | "workflowType" | "physchemArea" | "area">): boolean {
+  return (
+    model.lab === "fp" &&
+    model.workflowType !== "HplcMethodAssay" &&
+    model.workflowType !== "IcpMethodAssay" &&
+    (model.physchemArea ?? defaultAreaFor(model.area ?? "fp")) !== "RawPackaging"
+  );
 }
 
 export function createEmptyTestFormModel(overrides: Partial<TestFormModel> = {}): TestFormModel {
@@ -824,6 +830,10 @@ export function validateStep(
     const isWeightVariation = workflowType === "WeightVariation";
     const isMeasurement = workflowType === "Measurement";
     const isGravimetric = workflowType === "Gravimetric";
+    // Ticking "Also used for FP" here is what brings an RM & PM test into after cleaning.
+    if (model.area === "rmpm" && hasCleaningGroup(model) && workflowType !== "UvSpectrophotometry" && model.cleaningGroup === "") {
+      errors.cleaningGroup = t("testWizard.validation.cleaningGroupRequired");
+    }
     const isHplcMethodAssay = workflowType === "HplcMethodAssay";
     const isIcpMethodAssay = workflowType === "IcpMethodAssay";
     const isTitration = workflowType === "Titration";

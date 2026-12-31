@@ -1263,13 +1263,16 @@ public partial class TestDefinitionMasterDataService
         return "workflowType";
     }
 
-    // The Section Head chooses the group of an eligible test; a UV spectrophotometry test is
-    // always a UV scan, and a test that is not eligible carries none.
+    // The Section Head chooses the group of an eligible test whose area includes finished product; a UV
+    // spectrophotometry test is always a UV scan, and a test that is not eligible carries none.
     private async Task ApplyCleaningGroupAsync(TestDefinition entity, CleaningGroup? requested, CancellationToken cancellationToken)
     {
         // Loaded as an entity so the answer built from this test knows its section.
         var section = await _db.DocumentSections.FirstAsync(s => s.Id == entity.SectionId, cancellationToken);
         if (!CleaningTechniques.HasGroup(section.Code, entity.WorkflowType)) { entity.CleaningGroup = null; return; }
+        // A raw and packaging material test never reaches after cleaning: no group is asked or taken,
+        // and one stored while the test included finished product stays, unused.
+        if (entity.PhyschemArea == PhyschemArea.RawPackaging) return;
         if (requested.HasValue && !Enum.IsDefined(requested.Value))
             throw new BusinessRuleException(MessageCodes.TestDefinitionCleaningGroupRequired, "Choose the group of this test in after cleaning (UV scan or Other test).");
         if (entity.WorkflowType == WorkflowType.UvSpectrophotometry)

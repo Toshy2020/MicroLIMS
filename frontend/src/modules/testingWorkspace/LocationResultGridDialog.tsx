@@ -36,6 +36,7 @@ interface LocationRow {
   rawReadings: string | null;
   status: string | null;
   enteredAt: string | null;
+  limitOfFirstResult?: boolean;
 }
 
 interface Props {
@@ -319,6 +320,9 @@ export function LocationResultGridDialog({ open, testOrderId, testCode, displayN
                     </TableCell>
                     <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>
                       <Ltr>{`${r.alertLimit ?? "—"} / ${r.actionLimit ?? "—"} / ${r.specLimit ?? "—"}`}</Ltr>
+                      {r.limitOfFirstResult && (
+                        <Typography variant="caption" sx={{ display: "block" }}>{t("locationGrid.panel.firstResultLimit")}</Typography>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Stack spacing={1}>

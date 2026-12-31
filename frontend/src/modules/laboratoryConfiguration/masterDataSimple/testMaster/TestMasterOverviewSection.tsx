@@ -104,7 +104,7 @@ export function TestMasterOverviewSection({
     { label: t("testWizard.basics.summary.coaOrder"), value: test.coaDisplayOrder },
     { label: t("testWizard.basics.summary.requalificationMonths"), value: test.requalificationMonths },
     ...(isFp ? [{ label: t("testWizard.typeSettings.summary.area"), value: formatAreaLabel(test.physchemArea, t) }] : []),
-    ...(test.cleaningGroup
+    ...(test.cleaningGroup && test.physchemArea !== "RawPackaging"
       ? [{ label: t("testWizard.basics.cleaningGroup.label"), value: t(`testWizard.basics.cleaningGroup.${test.cleaningGroup}`) }]
       : [])
   ];

@@ -163,6 +163,10 @@ export function IcpSampleEntryPage() {
         </Alert>
       )}
 
+      {sampleEntry.limitOfFirstResult && (
+        <Alert severity="info" sx={{ mb: 2.5 }}>{t("entry.samplePage.firstResultLimit")}</Alert>
+      )}
+
       {/* Header and Identity */}
       <Paper elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2, border: `1px solid ${theme.palette.divider}` }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 2 }}>

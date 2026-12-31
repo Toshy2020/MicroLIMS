@@ -2,6 +2,7 @@ using MicroLIMS.Application.DTOs.Instruments;
 using MicroLIMS.Application.Services;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Application.Helpers;
 using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.Application.DTOs.Responses;
@@ -404,8 +405,18 @@ public record TestOrderLocationResponse(
     string? ReportedResult,
     string? RawReadings,
     ResultStatus? Status,
-    DateTime? EnteredAt)
+    DateTime? EnteredAt,
+    bool LimitOfFirstResult = false)
 {
+    // A location still to be entered shows the limit it will be judged against (FirstResultLimits).
+    public static TestOrderLocationResponse From(SampleLocation l, LocationLimit limit) => From(l) with
+    {
+        AlertLimit = l.AlertLimit ?? limit.AlertLimit,
+        ActionLimit = l.ActionLimit ?? limit.ActionLimit,
+        SpecLimit = l.SpecLimit ?? limit.SpecText,
+        LimitOfFirstResult = limit.OfFirstResult
+    };
+
     public static TestOrderLocationResponse From(SampleLocation l) => new(
         l.Id,
         l.LocationType.ToString(),

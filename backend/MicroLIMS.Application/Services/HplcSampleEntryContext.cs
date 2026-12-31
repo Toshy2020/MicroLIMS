@@ -28,6 +28,13 @@ public sealed class HplcSampleEntryContext
     public required HplcMethodResponse Snapshot { get; init; }
     public required StageReplicateResolution Replicates { get; init; }
     public required List<Specification> Specs { get; init; }
+    public bool IsRetestOfKeptMethod { get; init; }
+    public IReadOnlyList<string> NotInFirstResult { get; init; } = new List<string>();
+    public IReadOnlyList<string> NotInThisVersion { get; init; } = new List<string>();
+    // Failed in the first result and gone from this run's method: the retest cannot be recorded with it.
+    public IReadOnlyList<string> FailedNotInVersion { get; init; } = new List<string>();
+    public string? RetestBlockedProblem() => FailedNotInVersion.Count == 0 ? null
+        : $"This method version no longer tests what failed in the first result: {string.Join(", ", FailedNotInVersion)}. Use a method version that includes it.";
     public required bool Submitted { get; init; }
     public required bool Returned { get; init; }
     public required bool HasCurrentSampleReport { get; init; }
@@ -68,6 +75,8 @@ public sealed class HplcSampleEntryContext
     {
         var editable = EditableProblem();
         if (editable != null) return editable;
+        var blocked = RetestBlockedProblem();
+        if (blocked != null) return blocked;
         if (Run.Sst?.Status != HplcSstStatus.Passed) return "System suitability has not passed.";
         if (!Replicates.IsConfigured) return Replicates.Message ?? "Stage replicate configuration could not be resolved.";
 
@@ -173,7 +182,7 @@ public sealed class HplcSampleEntryContext
                 analyte.Name,
                 analyte.StandardConcentrationUgPerMl!.Value,
                 Snapshot.SampleSolutionVolumeMl!.Value,
-                Snapshot.SwabAreaCm2,
+                analyte.SwabAreaCm2 ?? Snapshot.SwabAreaCm2,
                 analyte.MacoLimit!.Value,
                 analyte.MacoUnit!.Value,
                 sstRow.MeanResponse!.Value,
@@ -293,10 +302,36 @@ public sealed class HplcSampleEntryContext
         var snapshot = JsonSerializer.Deserialize<HplcMethodResponse>(run.MethodSnapshotJson, JsonOptions)
             ?? throw new BusinessRuleException(MessageCodes.HplcMethodSnapshotUnreadable, "The run's method snapshot could not be read.");
 
+        // A retest is judged with the acceptance settings of the first result, also on a later method version.
+        var first = (await FirstResultLimits.SettingsForSampleTestAsync(db, order.SampleId, order.TestCode, ct))?.Method;
+        var missingFromFirst = new List<string>();
+        var missingFromVersion = new List<string>();
+        var version = snapshot;
+        if (first != null)
+        {
+            missingFromFirst = version.Analytes.Where(a => !first.Analytes.Any(k => FirstResultLimits.SameName(k.Name, a.Name)))
+                .Select(a => a.Name)
+                .Concat(version.Impurities.Where(i => !first.Impurities.Any(k => FirstResultLimits.SameName(k.Name, i.Name))).Select(i => i.Name))
+                .ToList();
+            missingFromVersion = first.Analytes.Where(k => !version.Analytes.Any(a => FirstResultLimits.SameName(k.Name, a.Name)))
+                .Select(k => k.Name)
+                .Concat(first.Impurities.Where(k => !version.Impurities.Any(i => FirstResultLimits.SameName(k.Name, i.Name))).Select(k => k.Name))
+                .ToList();
+            snapshot = FirstResultLimits.ForMethod(version, first);
+        }
+
+        var failedMissing = first == null
+            ? new List<string>()
+            : await FirstResultLimits.FailedNotInVersionAsync(db, order.SampleId, order.TestCode, version, ct);
+
         List<Specification> specs;
         if (order.Sample?.ItemId is int itemId)
         {
-            specs = (await SpecificationLookup.ForSampleAsync(db, order.SampleId, itemId, order.TestCode, ct)).Where(s => s.HplcMethodAnalyteId != null).ToList();
+            specs = await SpecificationLookup.ForSampleAsync(db, order.SampleId, itemId, order.TestCode, ct);
+            if (first != null)
+                specs = FirstResultLimits.ForMethodRows(specs,
+                    await SpecificationLookup.InForceForSampleAsync(db, order.SampleId, itemId, order.TestCode, ct), version, first);
+            specs = specs.Where(s => s.HplcMethodAnalyteId != null).ToList();
         }
         else if (order.Sample?.Category == SampleCategory.AfterCleaning)
         {
@@ -352,6 +387,8 @@ public sealed class HplcSampleEntryContext
             Snapshot = snapshot, Replicates = replicates, Specs = specs,
             Submitted = submitted, Returned = returned, HasCurrentSampleReport = hasReport,
             MoistureRole = moistureRole, Moisture = moisture, MoistureError = moistureError,
+            IsRetestOfKeptMethod = first != null, NotInFirstResult = missingFromFirst, NotInThisVersion = missingFromVersion,
+            FailedNotInVersion = failedMissing,
         };
     }
 }

@@ -36,7 +36,11 @@ interface CapturedRequest {
   body: unknown;
 }
 
-function mountMeasurement(testOrderId: number, clockMode: "full" | "dateOnly" = "dateOnly") {
+function mountMeasurement(
+  testOrderId: number,
+  clockMode: "full" | "dateOnly" = "dateOnly",
+  firstResultSettings?: { evaluationBasis: "Mean" | "EachValue" }
+) {
   const isFullClock = clockMode === "full";
   if (isFullClock) {
     vi.useFakeTimers();
@@ -108,7 +112,7 @@ function mountMeasurement(testOrderId: number, clockMode: "full" | "dateOnly" = 
             displayName="pH & Density"
             testCode="PH"
             itemId={5}
-            current={{ workflowType: "Measurement", testName: "PH", allStepsComplete: false }}
+            current={{ workflowType: "Measurement", testName: "PH", allStepsComplete: false, firstResultSettings }}
             onRecorded={onRecorded}
           />
         </AuthProvider>
@@ -250,4 +254,13 @@ it("GMP RISK (pinned): closes signature dialog on refusal, keeps panel error vis
   await user.click(screen.getByRole("button", { name: "Sign and record result" }));
   const reopened = within(await screen.findByRole("dialog", { name: /Electronic signature/ }));
   expect((reopened.getByLabelText(/^Password/) as HTMLInputElement).value).toBe("");
+});
+
+it("shows on a retest the evaluation basis kept with the first result, not the configured one", async () => {
+  mountMeasurement(303, "dateOnly", { evaluationBasis: "EachValue" });
+
+  await screen.findByRole("textbox", { name: "Rep 1 pH" });
+  expect(screen.getAllByText(/EachValue/).length).toBeGreaterThan(0);
+  expect(screen.queryByText("Mean")).toBeNull();
+  expect(screen.queryByText("Basis: Mean")).toBeNull();
 });

@@ -1,7 +1,7 @@
 # Release 1b Operational Qualification (OQ) & User Acceptance Testing (UAT) Plan
 
 **Document ID:** ML-DC-R1B-OQ-UAT-PLAN-001  
-**Version:** 1.1  
+**Version:** 1.2  
 **Status:** Approved Qualification Plan  
 **Module:** Document Control (Release 1b)  
 **System:** MicroLIMS Enterprise Laboratory Information Management System  
@@ -207,6 +207,14 @@ The qualification plan encompasses two distinct testing perspectives:
 | OQ-1B-39 | Void a draft document, then try to edit it, cancel the draft, change its change items, upload a file, submit it and hand over one of its tasks | All refused; nothing changes |
 | OQ-1B-40 | Void a document that has a scheduled revision past its date; let the worker run twice | Not activated; no error entry |
 | OQ-1B-41 | Answer a finding, then choose the same person as the next reviewer at submission and at reassignment; resolve the finding and choose again | Refused with the reason; accepted after the finding is resolved |
+
+### Cases added in version 1.2 (31-Dec-2026, screens batch 3; not executed)
+
+| Case | Steps | Expected |
+|---|---|---|
+| OQ-1B-42 | Open the impact questions of a Draft in two sessions; save in one, then in the other | The second is refused as changed by another user; its answers stay on screen and nothing is written |
+| OQ-1B-43 | Open one periodic review in two sessions; add or resolve a note in one, then in the other | The second is refused as changed by another user; the typed note stays on screen |
+| OQ-1B-44 | Open a periodic review as the author of the revision, as a person without the permission, and as a permitted person who is not the assigned reviewer | Read only with the reason; read only with the reason; notes allowed and completion refused unless a Section Head |
 
 ---
 

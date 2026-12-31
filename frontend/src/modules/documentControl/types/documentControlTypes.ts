@@ -433,9 +433,8 @@ export interface DocumentAuditItemDto {
   action: string;
   actionCode: string;
   actionCategory: AuditActionCategory;
-  recordType: string;
   entityId: string;
-  entityName?: string | null;
+  entityName: string | null;
   documentCode?: string | null;
   revisionNumber?: string | null;
   reason: string | null;

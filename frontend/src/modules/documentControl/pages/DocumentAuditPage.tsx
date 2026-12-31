@@ -1,313 +1,165 @@
-import { monospaceFontFamily } from "../../../theme/palette";
-import { compactChipSx, documentCodeSx } from "../documentControlStyles";
-import { useState, useEffect, useCallback, useRef } from "react";
-import {
-  Box,
-  Typography,
-  Paper,
-  Button,
-  TextField,
-  MenuItem,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TablePagination,
-  Chip,
-  Alert,
-  CircularProgress,
-  useTheme
-} from "@mui/material";
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import FilterAltOutlinedIcon from "@mui/icons-material/FilterAltOutlined";
-import ClearIcon from "@mui/icons-material/Clear";
-
-import { PageHeader } from "../../../components/PageHeader";
-import { tableHeadSx } from "../../../theme";
-import { documentControlService } from "../services/documentControlService";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, Button, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import type {
-  DocumentAuditItemDto,
-  AuditActionCategory
-} from "../types/documentControlTypes";
-import { AuditChanges, AuditDetails } from "../components/AuditChanges";
-import { actionText, categoryText, recordTypeText } from "../auditWords";
 import { DateField } from "../../../components/DateField";
-import { formatUtcDateTime } from "../../../utils/formatDate";
+import { LabPage, RegisterTable } from "../../../components/lab";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { useTranslation } from "../../../i18n";
 import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
+import { formatUtcDateTime } from "../../../utils/formatDate";
+import { AuditChanges, AuditDetails } from "../components/AuditChanges";
+import { AuditRecord, auditActor, auditColumns } from "../components/auditColumns";
+import { actionText, categoryText } from "../auditWords";
+import { phoneTarget } from "../documentControlStyles";
+import { documentControlService } from "../services/documentControlService";
+import type { AuditActionCategory, DocumentAuditItemDto } from "../types/documentControlTypes";
+
+// The categories the server writes for document control events.
+const CATEGORIES: AuditActionCategory[] = ["Document", "Review", "Approval", "Training", "Configuration", "Security", "Other"];
+const PAGE_SIZES = [10, 20, 50, 100];
+// The server writes at most this many rows into one export file.
+const EXPORT_ROWS = 5000;
 
 export function DocumentAuditPage() {
   const { t } = useTranslation("documentControl");
-  const theme = useTheme();
+  // The filters are in the address: a view can be linked and survives a reload.
+  const [params, setParams] = useSearchParams();
+  const search = params.get("search") ?? "";
+  const category = CATEGORIES.find((c) => c === params.get("category")) ?? "";
+  const day = (key: string) => (/^\d{4}-\d{2}-\d{2}$/.test(params.get(key) ?? "") ? (params.get(key) as string) : "");
+  const from = day("from");
+  const to = day("to");
+  const page = Math.max(0, Number(params.get("page") ?? 1) - 1 || 0);
+  const pageSize = PAGE_SIZES.includes(Number(params.get("size"))) ? Number(params.get("size")) : 20;
+
+  // Another filter starts again on the first page.
+  const setFilter = (key: string, value: string) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      if (key !== "page") next.delete("page");
+      return next;
+    }, { replace: true });
+
   const [logs, setLogs] = useState<DocumentAuditItemDto[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [totalCount, setTotalCount] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [exportSuccessMsg, setExportSuccessMsg] = useState<string | null>(null);
+  const [exported, setExported] = useState(false);
 
-  // Filters
-  const [searchTerm, setSearchTerm] = useState("");
-  const [actionCategory, setActionCategory] = useState<AuditActionCategory | "">("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(20);
+  const filter = useCallback(() => ({
+    searchTerm: search.trim() || undefined,
+    actionCategory: category || undefined,
+    dateFrom: from || undefined,
+    // A plain day: the server includes the whole of it.
+    dateTo: to || undefined
+  }), [search, category, from, to]);
 
   const loadRef = useRef(0);
-  const fetchLogs = useCallback(async () => {
+  const load = useCallback(async () => {
     // A late answer for filters since changed must not replace the newer rows.
-    const load = ++loadRef.current;
+    const ticket = ++loadRef.current;
     setLoading(true);
     setError(null);
     try {
-      const res = await documentControlService.searchAudit({
-        searchTerm: searchTerm.trim() || undefined,
-        actionCategory: actionCategory !== "" ? actionCategory : undefined,
-        dateFrom: dateFrom ? new Date(dateFrom).toISOString() : undefined,
-        dateTo: dateTo || undefined,
-        page: page + 1,
-        pageSize
-      });
-      if (load !== loadRef.current) return;
+      const res = await documentControlService.searchAudit({ ...filter(), page: page + 1, pageSize });
+      if (ticket !== loadRef.current) return;
       setLogs(res.items);
       setTotalCount(res.totalCount);
     } catch (err: unknown) {
-      if (load === loadRef.current) setError(serverMessage(err) ?? getErrorMessage(err, t("audit.loadError")));
+      if (ticket !== loadRef.current) return;
+      setLogs([]);
+      setTotalCount(null);
+      setError(serverMessage(err) ?? getErrorMessage(err, t("audit.loadError")));
     } finally {
-      if (load === loadRef.current) setLoading(false);
+      if (ticket === loadRef.current) setLoading(false);
     }
-  }, [searchTerm, actionCategory, dateFrom, dateTo, page, pageSize, t]);
+  }, [filter, page, pageSize, t]);
 
-  useEffect(() => {
-    fetchLogs();
-  }, [fetchLogs]);
-
-  const handleClear = () => {
-    setSearchTerm("");
-    setActionCategory("");
-    setDateFrom("");
-    setDateTo("");
-    setPage(0);
-  };
+  useEffect(() => { void load(); }, [load]);
 
   const handleExport = async () => {
     setExporting(true);
-    setExportSuccessMsg(null);
+    setExported(false);
     try {
-      await documentControlService.exportAuditCsv({
-        searchTerm: searchTerm.trim() || undefined,
-        actionCategory: actionCategory !== "" ? actionCategory : undefined,
-        dateFrom: dateFrom ? new Date(dateFrom).toISOString() : undefined,
-        dateTo: dateTo || undefined
-      });
-      setExportSuccessMsg(t("audit.exportSuccess"));
-      fetchLogs(); // refresh to show the export audit event
+      await documentControlService.exportAuditCsv(filter());
+      setExported(true);
+      void load(); // the export is an audited event of its own
     } catch (err: unknown) {
-      toast.error(t("audit.exportError", { error: serverMessage(err) ?? getErrorMessage(err, t("common.unknownError")) }));
+      toast.error(t("audit.exportError", { error: serverMessage(err) ?? getErrorMessage(err, t("common.unknownError")) }), { duration: Infinity });
     } finally {
       setExporting(false);
     }
   };
 
+  const filtered = !!(search || category || from || to);
+
   return (
-    <Box sx={{ pb: 4 }}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
-        <PageHeader
-          title={t("audit.title")}
-          subtitle={t("audit.subtitle")}
-        />
-        <Button
-          variant="outlined"
-          startIcon={<FileDownloadOutlinedIcon />}
-          onClick={handleExport}
-          disabled={exporting || loading}
-        >
-          {exporting ? t("audit.exporting") : t("audit.exportCsv")}
+    <LabPage
+      title={t("audit.title")}
+      subtitle={t("audit.subtitle")}
+      actions={
+        <Button type="button" variant="contained" onClick={() => void handleExport()} disabled={exporting || loading} sx={phoneTarget}>
+          {exporting ? t("audit.exporting") : (totalCount ?? 0) > EXPORT_ROWS ? t("audit.exportFirst") : t("audit.exportCsv")}
         </Button>
-      </Box>
+      }
+    >
+      {exported && <Alert severity="success" onClose={() => setExported(false)}>{t("audit.exportSuccess")}</Alert>}
 
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-      {exportSuccessMsg && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setExportSuccessMsg(null)}>{exportSuccessMsg}</Alert>}
-
-      {/* Filter Panel */}
-      <Paper sx={{ p: 2, mb: 3 }}>
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, alignItems: "center" }}>
-          <TextField
-            size="small"
-            placeholder={t("audit.filters.searchPlaceholder")}
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-              setPage(0);
-            }}
-            sx={{ minWidth: 260, flexGrow: 1 }}
-            slotProps={{ htmlInput: { "aria-label": t("audit.filters.searchAria") } }}
-          />
-
-          <TextField
-            select
-            size="small"
-            label={t("audit.filters.actionCategory")}
-            value={actionCategory}
-            onChange={(e) => {
-              setActionCategory(e.target.value as AuditActionCategory | "");
-              setPage(0);
-            }}
-            sx={{ minWidth: 160 }}
-          >
+      <Paper variant="outlined" sx={{ p: 2 }}>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} useFlexGap sx={{ flexWrap: "wrap", alignItems: { sm: "center" } }}>
+          <TextField size="small" label={t("audit.filters.search")} value={search} onChange={(e) => setFilter("search", e.target.value)}
+            sx={{ minWidth: { sm: 260 } }} />
+          <TextField select size="small" label={t("audit.filters.category")} value={category} onChange={(e) => setFilter("category", e.target.value)}
+            sx={{ minWidth: 180 }}>
             <MenuItem value="">{t("audit.filters.allCategories")}</MenuItem>
-            <MenuItem value="Document">{t("audit.filters.categories.Document")}</MenuItem>
-            <MenuItem value="Workflow">{t("audit.filters.categories.Workflow")}</MenuItem>
-            <MenuItem value="Security">{t("audit.filters.categories.Security")}</MenuItem>
-            <MenuItem value="Configuration">{t("audit.filters.categories.Configuration")}</MenuItem>
-            <MenuItem value="System">{t("audit.filters.categories.System")}</MenuItem>
+            {CATEGORIES.map((c) => <MenuItem key={c} value={c}>{categoryText(c, t)}</MenuItem>)}
           </TextField>
-
-          <DateField
-            label={t("audit.filters.dateFrom")}
-            value={dateFrom}
-            onChange={(v) => {
-              setDateFrom(v);
-              setPage(0);
-            }}
-            max={dateTo}
-          />
-
-          <DateField
-            label={t("audit.filters.dateTo")}
-            value={dateTo}
-            onChange={(v) => {
-              setDateTo(v);
-              setPage(0);
-            }}
-            min={dateFrom}
-          />
-
-          <Button
-            size="small"
-            color="inherit"
-            startIcon={<ClearIcon />}
-            onClick={handleClear}
-            disabled={!searchTerm && actionCategory === "" && !dateFrom && !dateTo}
-          >
+          <DateField label={t("audit.filters.from")} value={from} onChange={(v) => setFilter("from", v)} max={to} />
+          <DateField label={t("audit.filters.to")} value={to} onChange={(v) => setFilter("to", v)} min={from} />
+          <Button type="button" color="inherit" disabled={!filtered} onClick={() => setParams({}, { replace: true })} sx={phoneTarget}>
             {t("audit.filters.reset")}
           </Button>
-        </Box>
+        </Stack>
       </Paper>
 
-      {/* Audit Log Table */}
-      <TableContainer component={Paper} sx={{ maxHeight: { md: "calc(100vh - 240px)" } }}>
-        <Table stickyHeader size="small">
-          <TableHead sx={tableHeadSx(theme)}>
-            <TableRow>
-              <TableCell sx={{ fontWeight: 700 }}>{t("audit.columns.timestamp")}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t("audit.columns.eventUid")}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t("audit.columns.actor")}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t("audit.columns.actionCode")}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t("audit.columns.category")}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t("audit.columns.recordType")}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t("audit.columns.reason")}</TableCell>
-              <TableCell sx={{ fontWeight: 700 }}>{t("audit.columns.fieldChanges")}</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
-                  <CircularProgress size={32} />
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: "text.secondary",
-                      mt: 1
-                    }}>
-                    {t("audit.loading")}
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            ) : logs.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
-                  <FilterAltOutlinedIcon sx={{ fontSize: 40, color: "text.disabled", mb: 1 }} />
-                  <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                    {t("audit.empty")}
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            ) : (
-              logs.map((log) => (
-                <TableRow
-                  key={log.id}
-                  hover
-                  sx={{
-                    bgcolor: log.actionCategory === "Security" ? "rgba(244, 67, 54, 0.04)" : "inherit"
-                  }}
-                >
-                  <TableCell sx={{ whiteSpace: "nowrap" }}>
-                    {formatUtcDateTime(log.timestamp)}
-                  </TableCell>
-                  <TableCell sx={documentCodeSx}>
-                    {log.eventUid ? log.eventUid.substring(0, 16) : `#${log.id}`}
-                  </TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>
-                    {log.userName || log.systemProcessName || t("common.system")}
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                      {actionText(log, t)}
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: "text.secondary", fontFamily: monospaceFontFamily }}>
-                      {log.actionCode || log.action}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={categoryText(log.actionCategory, t)}
-                      size="small"
-                      color={log.actionCategory === "Security" ? "error" : "default"}
-                      variant="outlined"
-                      sx={compactChipSx}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="caption" sx={{ fontFamily: monospaceFontFamily }}>
-                      {recordTypeText(log.recordType, t)} {log.entityId ? `(#${log.entityId})` : ""}
-                    </Typography>
-                  </TableCell>
-                  <TableCell sx={{ maxWidth: 260 }}>
-                    <Typography variant="caption" sx={{
-                      color: "text.secondary"
-                    }}>
-                      {log.reason || "—"}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <AuditChanges changes={log.changes} />
-                    <AuditDetails log={log} />
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
+      <Typography variant="caption" role="status" sx={{ color: "text.secondary" }}>
+        {totalCount === null ? "" : `${t("audit.matching", { count: totalCount })} ${t("audit.exportLimit")}`}
+      </Typography>
 
-        <TablePagination
-          component="div"
-          count={totalCount}
-          page={page}
-          onPageChange={(_, newPage) => setPage(newPage)}
-          rowsPerPage={pageSize}
-          onRowsPerPageChange={(e) => {
-            setPageSize(parseInt(e.target.value, 10));
-            setPage(0);
+      {error ? (
+        <LoadErrorAlert message={error} onRetry={() => void load()} />
+      ) : (
+        <RegisterTable
+          columns={auditColumns(t, { record: true })}
+          rows={logs}
+          getRowId={(log) => log.id}
+          loading={loading}
+          label={t("audit.title")}
+          empty={{ title: t("audit.empty") }}
+          serverPaged={{
+            totalCount: totalCount ?? 0,
+            page,
+            pageSize,
+            pageSizeOptions: PAGE_SIZES,
+            onPageChange: (next) => setFilter("page", next > 0 ? String(next + 1) : ""),
+            onPageSizeChange: (size) => setFilter("size", String(size))
           }}
-          rowsPerPageOptions={[10, 20, 50, 100]}
+          renderPhoneCard={(log) => (
+            <Stack spacing={0.25}>
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>{formatUtcDateTime(log.timestamp)} · {auditActor(log, t)}</Typography>
+              <AuditRecord log={log} />
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>{actionText(log, t)}</Typography>
+              <Typography variant="body2">{log.reason || "—"}</Typography>
+              <AuditChanges changes={log.changes} />
+              <AuditDetails log={log} />
+            </Stack>
+          )}
         />
-      </TableContainer>
-    </Box>
+      )}
+    </LabPage>
   );
 }

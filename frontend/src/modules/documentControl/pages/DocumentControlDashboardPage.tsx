@@ -189,7 +189,7 @@ export function DocumentControlDashboardPage() {
       render: (log) => (
         <Box>
           <Typography variant="body2" sx={{ fontFamily: monospaceFontFamily }}>{recordText(log) || "—"}</Typography>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>{recordTypeText(log.entityName || log.recordType, t)}</Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>{recordTypeText(log.entityName, t)}</Typography>
         </Box>
       )
     },
@@ -357,7 +357,7 @@ export function DocumentControlDashboardPage() {
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
                   {formatUtcDateTime(log.timestamp)} · {log.userName || t("common.system")}
                 </Typography>
-                <Typography variant="body2" sx={{ fontFamily: monospaceFontFamily }}>{recordText(log) || recordTypeText(log.entityName || log.recordType, t)}</Typography>
+                <Typography variant="body2" sx={{ fontFamily: monospaceFontFamily }}>{recordText(log) || recordTypeText(log.entityName, t)}</Typography>
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>{actionText(log, t)}</Typography>
               </Stack>
             )}

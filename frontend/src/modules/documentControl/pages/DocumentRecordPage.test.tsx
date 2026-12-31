@@ -355,7 +355,7 @@ describe("document page", () => {
     const first = held<unknown[]>();
     const entry = (id: number, reason: string) => ({
       id, timestamp: "2026-12-01T10:00:00Z", actorType: "User", userName: "Omar TEST", actionCode: "DraftRevisionCancelled",
-      action: "DraftRevisionCancelled", recordType: "DocumentRevision", reason, changes: []
+      action: "DraftRevisionCancelled", entityName: "DocumentRevision", reason, changes: []
     });
     const { user } = open({
       record: master([effective()]),
@@ -381,7 +381,7 @@ describe("document page", () => {
         "/document-control/documents/5/audit": [{
           id: 1, timestamp: "2026-12-01T10:00:00Z", actorType: "User", userName: "Omar TEST",
           actionCode: "RevisionChangeItemAdded", action: "RevisionChangeItemAdded", actionCategory: "Document",
-          recordType: "RevisionChangeItem", reason: null,
+          entityName: "RevisionChangeItem", reason: null,
           changes: [
             { fieldName: "DocumentMasterId", previousValue: null, newValue: "5" },
             { fieldName: "SectionNumber", previousValue: null, newValue: "5.1" }
@@ -636,6 +636,7 @@ describe("review, approval and periodic review windows over the document page", 
     const review = await openReview(user);
     expect(await review.findByRole("region", { name: "Round 2" })).toBeTruthy();
     expect(review.getByRole("region", { name: "Round 1" }).textContent).toContain("Finding 2");
+    expect(review.getByRole("region", { name: "Round 1" }).textContent).toContain("Page 3 · Section 4.2");
 
     const complete = review.getByRole("radio", { name: "Complete review" });
     expect(complete.getAttribute("aria-disabled")).toBe("true");
@@ -719,6 +720,51 @@ describe("review, approval and periodic review windows over the document page", 
     expect(review.getByRole("button", { name: "Return for correction" })).toHaveProperty("disabled", false);
   });
 
+  const dueReview = (over: Record<string, unknown> = {}) => ({
+    id: 12, version: 5, documentMasterId: 5, documentRevisionId: 101, revisionNumber: "01", status: "Pending",
+    assignedReviewerUserId: 32, assignedReviewerFullName: "Sara TEST", scheduledDueDate: "2026-11-10T00:00:00Z",
+    reviewCycleMonths: 24, isOverdue: false, totalFindingsCount: 0, createdAt: "2026-10-01T10:00:00Z", ...over
+  });
+  const HISTORY = "/document-control/periodic-reviews/masters/5/history";
+
+  it("tells the assigned reviewer that the periodic review is their next step and opens it", async () => {
+    const { user } = open({ record: master([effective()]), userId: 32, gets: {
+      [HISTORY]: [dueReview()],
+      "/document-control/periodic-reviews/tasks/12/workspace": {
+        task: dueReview(), actions: { canRecordNotes: true, canComplete: true, reason: null }, master: master([effective()]),
+        revision: effective(), controlledPdf: null, historicalReviews: [], findings: []
+      }
+    } });
+    await ready();
+    expect(await screen.findByText("Your next step: do the periodic review (due 10 Nov 2026).")).toBeTruthy();
+    expect(screen.queryByText("No step is waiting for you.")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Open periodic review" }));
+    expect(await screen.findByRole("dialog", { name: /Periodic review/ })).toBeTruthy();
+  });
+
+  it("tells anyone else whose periodic review is waited for, also below a scheduled revision", async () => {
+    const scheduled = draft({ revisionStatus: "FutureEffective", effectiveDate: "2027-02-01T00:00:00Z" });
+    open({ record: master([effective(), scheduled]), gets: { [HISTORY]: [dueReview()] } });
+    await ready();
+    expect(await screen.findByText("Waiting for the periodic review of Sara TEST, due 10 Nov 2026.")).toBeTruthy();
+    expect(screen.getByText(/becomes effective automatically on/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open periodic review" })).toBeNull();
+  });
+
+  it("says that the periodic reviews could not be loaded, never that no step is waiting", async () => {
+    open({ record: master([effective()]), gets: { [HISTORY]: () => Promise.reject(new Error("down")) } });
+    await ready();
+    expect((await screen.findAllByText("The periodic review history could not be loaded.")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("No step is waiting for you.")).toBeNull();
+  });
+
+  it("says no step is waiting when no periodic review is open", async () => {
+    open({ record: master([effective()]), userId: 32, gets: { [HISTORY]: [dueReview({ status: "Completed", outcome: "RemainsValid" })] } });
+    await ready();
+    expect(await screen.findByText("No step is waiting for you.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open periodic review" })).toBeNull();
+  });
+
   it("asks before completing a periodic review, names the effect and sends the version it loaded", async () => {
     const periodic = {
       id: 12, version: 5, documentMasterId: 5, documentRevisionId: 101, revisionNumber: "01", status: "InProgress",
@@ -739,7 +785,7 @@ describe("review, approval and periodic review windows over the document page", 
     });
     await ready();
     await user.click(screen.getByRole("tab", { name: /Workflow/ }));
-    await user.click(await screen.findByRole("button", { name: /Workspace/ }));
+    await user.click(await screen.findByRole("button", { name: "Open periodic review, due 10 Nov 2026" }));
     const review = within(await screen.findByRole("dialog", { name: /Periodic review/ }));
     await user.click(await review.findByRole("radio", { name: "Revision required" }));
     expect(review.getByRole("button", { name: "Submit and complete review" })).toHaveProperty("disabled", true);

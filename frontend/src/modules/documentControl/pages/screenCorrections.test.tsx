@@ -41,7 +41,7 @@ function open(page: React.ReactNode, answer: (url: string, params: Record<string
 
 const event = (id: number, reason: string) => ({
   id, timestamp: "2026-12-01T10:00:00Z", actorType: "User", userName: "Omar TEST", actionCode: "DocumentMasterVoided",
-  action: "DocumentMasterVoided", actionCategory: "Document", recordType: "DocumentMaster", entityId: "5", reason, changes: []
+  action: "DocumentMasterVoided", actionCategory: "Document", entityName: "DocumentMaster", entityId: "5", reason, changes: []
 });
 const list = (reason: string) => ({ items: [event(1, reason)], totalCount: 1, page: 1, pageSize: 20 });
 
@@ -52,7 +52,7 @@ describe("document control screens", () => {
       release = resolve;
     });
     const user = open(<DocumentAuditPage />, (url, params) => (params.searchTerm ? Promise.resolve(list("Filtered rows")) : first));
-    await user.type(screen.getByRole("textbox", { name: "Search Event UID, Action, Reason, Entity" }), "v");
+    await user.type(screen.getByRole("textbox", { name: "Search event UID, action, reason" }), "v");
     expect(await screen.findByText("Filtered rows")).toBeTruthy();
     await act(async () => release(list("Unfiltered rows")));
     expect(screen.getByText("Filtered rows")).toBeTruthy();

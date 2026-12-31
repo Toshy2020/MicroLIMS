@@ -68,3 +68,6 @@ export const rowActionSx = {
   minWidth: 32,
   minHeight: 32
 };
+
+/** Buttons and links: at least 44 px high on a phone. */
+export const phoneTarget = { minHeight: { xs: 44, sm: 36 } } as const;

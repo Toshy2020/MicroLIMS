@@ -120,8 +120,9 @@ export function WorkflowTab({
       key: "actions",
       label: t("detail.periodicReview.columns.actions"),
       render: (p) => (
-        <Button type="button" size="small" variant="outlined" onClick={() => onOpenPeriodic(p.id)} sx={TARGET}>
-          {t("detail.periodicReview.workspace")}
+        <Button type="button" size="small" variant="outlined" onClick={() => onOpenPeriodic(p.id)} sx={TARGET}
+          aria-label={t("detail.periodicReview.openNamed", { date: formatLabCalendarDate(p.scheduledDueDate) })}>
+          {t("detail.periodicReview.openWorkspace")}
         </Button>
       )
     }

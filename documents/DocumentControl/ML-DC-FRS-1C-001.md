@@ -5,7 +5,7 @@
 - **Release:** Release 1c (Controlled Planning Baseline)
 - **Module:** Document Control Module — Subsystem: Training & Reading Lists
 - **Effective Date:** 2026-09-04
-- **Version:** 1.1 (30-Dec-2026, user decision: FS-1c-001 cascade on immediate approval, FS-1c-001/002 department of a curriculum or group assignment, FS-1c-005 opening before acknowledging, FS-1c-008 obsolescence; version 1.0 was the planning baseline of 2026-09-04)
+- **Version:** 1.2 (31-Dec-2026, screens of the reading list, training matrix and compliance pages: FS-1c-004, FS-1c-006, FS-1c-009, FS-1c-011; version 1.1, 30-Dec-2026, user decision: FS-1c-001 cascade on immediate approval, FS-1c-001/002 department of a curriculum or group assignment, FS-1c-005 opening before acknowledging, FS-1c-008 obsolescence; version 1.0 was the planning baseline of 2026-09-04)
 - **Authoritative Baseline:** MicroLIMS Document Control URS v1.1 (`DC-URS-080`..`091`, `DC-URS-111`..`122`, `DC-URS-170`..`176`, `DC-URS-189`..`192`)
 - **Validation Standard:** GAMP 5, 21 CFR Part 11, EU GMP Annex 11, ICH Q9
 
@@ -153,6 +153,8 @@ Release 1c manages the complete personnel document qualification lifecycle:
 
 ---
 
+- **Screens (version 1.2):** the viewer shows no reading progress and records none. The only reading evidence the screens create is the server-recorded opening of the controlled PDF (FS-1c-005) and the acknowledgement. An assignment opened on screen therefore stays `Assigned` or `Overdue` until it is acknowledged.
+
 #### FS-1c-007: Revision-Specific Historical Evidence Retention
 - **Covered URS Requirements:** `DC-URS-090`, `DC-URS-173`
 - **Functional Behavior:** When a document revision is superseded by a newer revision, all completed reading and training records for the superseded revision remain completely untouched, immutable, and fully retrievable in historical queries.
@@ -219,6 +221,8 @@ Release 1c manages the complete personnel document qualification lifecycle:
 
 ---
 
+- **Screens (version 1.2):** Training matrix, filtered by department (narrows the documents) and status, both kept in the page address. The page shows the server totals and says when the grid is cut at 200 people and 100 documents. Each cell is shown in words with an icon; with a status filter the other cells read "Other state". On a phone the same data is a list by person or by document. A matrix export is not built.
+
 #### FS-1c-010: Identification of Personnel Qualified Only on Superseded Revisions
 - **Covered URS Requirements:** `DC-URS-114`, `DC-URS-174`
 - **Functional Behavior:** The system specifically computes and highlights personnel who were qualified on a prior revision of a document but have not yet completed training on the currently effective revision.
@@ -257,6 +261,7 @@ Release 1c manages the complete personnel document qualification lifecycle:
 - **Data Integrity:** Mathematical formulas validated; export file hashes recorded in audit trail.
 - **Acceptance Criteria:** Compliance percentage calculation matches manual ledger calculations to 2 decimal places.
 - **Verification Method:** Calculation Verification & UAT-1C-03.
+- **Screens (version 1.2):** the Compliance dashboard shows the server figures and each count opens the training matrix with the same filter. The CSV / PDF compliance export is not built yet.
 
 ---
 

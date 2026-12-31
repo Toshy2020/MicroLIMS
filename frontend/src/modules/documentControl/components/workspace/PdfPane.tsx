@@ -45,7 +45,10 @@ function PdfFrame({ source }: { source: PdfSource }) {
         else window.URL.revokeObjectURL(file.url);
       })
       .catch((err: unknown) => {
-        if (active) setError(serverMessage(err) ?? getErrorMessage(err, t("pdfViewer.loadError")));
+        if (!active) return;
+        const message = serverMessage(err) ?? getErrorMessage(err, t("pdfViewer.loadError"));
+        // A file that no longer matches its recorded hash is named as such, not as a passing fault.
+        setError(message.toLowerCase().includes("integrity") ? t("pdfViewer.integrityError") : message);
       });
     return () => {
       active = false;

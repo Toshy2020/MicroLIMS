@@ -295,6 +295,21 @@ export function DocumentDetailPage() {
   const date = (value: string | null | undefined) => (value ? formatLabCalendarDate(value) : "");
   const due = (name: string, value: string | null | undefined) =>
     value ? t("detail.steps.personDue", { name, date: date(value) }) : name;
+  // A periodic review that is waiting, and what this person has to do with it.
+  const periodicOpen = periodic?.find((p) => p.status === "Pending" || p.status === "InProgress") ?? null;
+  const periodicMine = !!periodicOpen && periodicOpen.assignedReviewerUserId === userId;
+  const periodicSentence = !periodicOpen
+    ? null
+    : periodicMine
+      ? t("detail.next.periodicMine", { date: date(periodicOpen.scheduledDueDate) })
+      : periodicOpen.assignedReviewerFullName
+        ? t("detail.next.waitingPeriodic", { name: periodicOpen.assignedReviewerFullName, date: date(periodicOpen.scheduledDueDate) })
+        : t("detail.next.waitingPeriodicUnassigned", { date: date(periodicOpen.scheduledDueDate) });
+  const periodicButton = periodicOpen && periodicMine
+    ? { key: "periodic", label: t("detail.periodicReview.openWorkspace"), onClick: () => setPeriodicTaskId(periodicOpen.id) }
+    : null;
+  // Without the list, the page cannot say that nothing is waiting.
+  const nothingWaiting = periodic === null ? t("detail.parts.periodic") : t("detail.next.noStep");
 
   const open = (window: OpenWindow) => () => {
     if (window === "createRevision") setOriginatingTaskId(undefined);
@@ -381,10 +396,13 @@ export function DocumentDetailPage() {
   } else if (scheduled) {
     const values = { number: scheduled.revisionNumber, date: date(scheduled.effectiveDate), inUse: effective?.revisionNumber ?? "" };
     sentence = effective ? t("detail.next.scheduled", values) : t("detail.next.scheduledFirst", values);
-    detail = t("detail.next.noStep");
+    detail = periodicSentence ?? nothingWaiting;
+    main = periodicButton;
   } else if (effective) {
-    sentence = t("detail.next.effective", { number: effective.revisionNumber });
-    detail = t("detail.next.noStep");
+    const inUse = t("detail.next.effective", { number: effective.revisionNumber });
+    sentence = periodicSentence ?? inUse;
+    detail = periodicSentence ? inUse : nothingWaiting;
+    main = periodicButton;
   } else {
     sentence = t("detail.next.noActions");
   }

@@ -19,6 +19,7 @@
 | 0.1 | 03-Sep-2026 | Validation & Architecture Team | Initial Draft FRS for Release 1b derived directly from URS v1.1. |
 | 1.0 | 03-Sep-2026 | Lead Architect & CSV Specialist | Approved Baseline v1.0 following technical baseline analysis. |
 | 1.1 | 30-Dec-2026 | AI coding agent | User decision 2026-12-30: signed obsolescence approval and Keep in use (FS-1b-052), decisions only on the matching state (FS-1b-075), findings of all rounds (FS-1b-068), periodic notes (FS-1b-050/051), one new revision at a time (FS-1b-055), reassignment scope of periodic reviews (department member or QA), findings states and independence (FS-1b-068), voided documents, QA approver rule on Keep in use and reassignment, version check. |
+| 1.2 | 31-Dec-2026 | AI coding agent | Screens batch 3: who may save impact answers and periodic notes, and the record version those writes send (FS-1b-046, FS-1b-062). |
 
 ### 1.2 Sign-off & Controlled Approvals
 | Role | Title | Verification Mandate |
@@ -89,6 +90,8 @@ The following specifications define the functional behavior, actors, preconditio
 - **Outputs:** Persisted `PeriodicReviewFinding` record.
 - **Audit Requirements:** `ActionCode = "PeriodicReviewNoteAdded"`.
 - **Acceptance Criteria:** Notes accurately store page/section anchors and are displayed in the review workspace.
+- **Who may act (version 1.2):** the server says for each person whether notes can be recorded and whether the review can be completed, with the reason when not. No one acts on a void document, a completed or cancelled task, a revision they authored, or without the periodic review permission. Completing a task assigned to someone else is for that person or a Section Head.
+- **Version (version 1.2):** adding and resolving a note send the version of the task that was read; a stale version is refused (HTTP 409), nothing is written and the typed text stays on screen.
 - **Verification Method:** Unit / Integration Test.
 
 #### FS-1b-047 & FS-1b-048: Periodic Review Outcome Determination (`DC-URS-047`, `DC-URS-048`)
@@ -216,6 +219,7 @@ The following specifications define the functional behavior, actors, preconditio
 - **Inputs:** Key-value pairs for each category: `HasImpact` (an explicit Yes or No, no default; decided 2026-12-30, CONF-255), `ImpactDetails` (string required if `HasImpact == true`). A request that leaves any of the nine unanswered is refused (`Document.ImpactAssessmentUnanswered`, naming the questions) and nothing is saved; the server never fills an answer in. The screen starts empty with two named choices per question and can be saved only when all nine are answered. Assessments already saved are unchanged.
 - **Processing Logic:** Persisted in `RevisionImpactAssessment` entity. Before submission for technical review, system verifies all impact categories have been evaluated.
 - **Acceptance Criteria:** Submitting without completed impact assessment is rejected.
+- **Who may act and version (version 1.2):** answers are saved only while the revision is Draft, on a document that is not void, by a person who may edit the draft. The save sends the version of the revision that was read; a stale version is refused (HTTP 409), nothing is written and the typed answers stay on screen.
 - **Verification Method:** OQ Automated Test.
 
 #### FS-1b-063 & FS-1b-064: Tracking and Resolving Originating Review Findings (`DC-URS-063`, `DC-URS-064`)

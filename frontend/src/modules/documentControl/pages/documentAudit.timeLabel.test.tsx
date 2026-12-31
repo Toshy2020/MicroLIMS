@@ -23,7 +23,7 @@ const event: DocumentAuditItemDto = {
   action: "Approve",
   actionCode: "DOC.APPROVE",
   actionCategory: "Workflow",
-  recordType: "DocumentRevision",
+  entityName: "DocumentRevision",
   actorType: "User",
   userId: 9,
   userName: "Sami Head",
@@ -97,8 +97,8 @@ describe("Document audit UTC timestamp columns", () => {
       </PinnedLightTheme>
     );
 
+    expect(await screen.findByRole("cell", { name: /^17 Nov 2026, 20:30 UTC/ })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Timestamp (UTC)" })).toBeTruthy();
-    expect(await screen.findByRole("cell", { name: "17 Nov 2026, 20:30 UTC" })).toBeTruthy();
   });
 
   // A plain "to" date makes the server include that whole UTC day; midnight UTC would leave the day out.
@@ -113,7 +113,7 @@ describe("Document audit UTC timestamp columns", () => {
       </PinnedLightTheme>
     );
 
-    await user.type(within(screen.getByRole("group", { name: "Date To" })).getByRole("spinbutton", { name: "Day" }), "17112026");
+    await user.type(within(screen.getByRole("group", { name: "To" })).getByRole("spinbutton", { name: "Day" }), "17112026");
 
     await waitFor(() => expect((vi.mocked(apiClient.get).mock.calls.slice(-1)[0]?.[1]?.params as { dateTo?: string } | undefined)?.dateTo).toBe("2026-11-17"));
   });

@@ -35,7 +35,7 @@ const SAMPLE_AUDIT: DocumentAuditItemDto = {
   action: "DocumentRegistered",
   actionCode: "DOC_REGISTERED",
   actionCategory: "Document",
-  recordType: "DocumentMaster",
+  entityName: "DocumentMaster",
   entityId: "1",
   reason: "Initial registration",
   sourceContext: null,

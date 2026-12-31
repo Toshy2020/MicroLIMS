@@ -1,176 +1,116 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { ThemeProvider } from "@mui/material";
-import { MemoryRouter } from "react-router-dom";
-
-const service = vi.hoisted(() => ({
-  getTypes: vi.fn(),
-  getDepartments: vi.fn(),
-  getNumberingConfig: vi.fn(),
-  getSettings: vi.fn(),
-  createType: vi.fn(),
-  updateType: vi.fn()
-}));
-vi.mock("../services/documentControlService", () => ({ documentControlService: service }));
-
-import { lightTheme } from "../../../theme";
-import { AuthProvider, type Role } from "../../../contexts/AuthContext";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 import { i18n } from "../../../i18n";
 import { DocumentConfigurationPage } from "./DocumentConfigurationPage";
+import { mount, restoreServer, server } from "./screenTestServer";
 
-function seedAuth(permissions: string[], role: Role = "SystemAdministrator") {
-  const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
-  const token = `${b64({ alg: "none" })}.${b64({ role, permission: permissions })}.x`;
-  localStorage.setItem("microlims_token", token);
-  localStorage.setItem("microlims_full_name", "Ada Admin");
-  localStorage.setItem("microlims_username", "ada");
-  localStorage.setItem("microlims_user_id", "1");
-}
+afterEach(async () => {
+  cleanup();
+  restoreServer();
+  await i18n.changeLanguage("en");
+});
 
-function renderPage() {
-  return render(
-    <ThemeProvider theme={lightTheme}>
-      <AuthProvider>
-        <MemoryRouter>
-          <DocumentConfigurationPage />
-        </MemoryRouter>
-      </AuthProvider>
-    </ThemeProvider>
-  );
-}
+const configuration = {
+  "/document-control/config/types": () => [{ id: 1, version: 4, code: "SOP", name: "Procedure", defaultReviewCycleMonths: 24, isActive: true, requiresQaApprover: false }],
+  "/document-control/config/numbering": () => ({ prefix: "DOC-", numberFormat: "0000000", isEnabled: true, sampleNextId: "DOC-0000032", modifiedByUserName: "Admin TEST", modifiedAt: "2026-02-04T09:00:00Z" }),
+  "/document-control/config/settings": () => [
+    { id: 1, settingKey: "DocumentControl.ControlledCopy.DownloadPermitted", settingValue: "true", modifiedAt: "2026-02-04T09:00:00Z" },
+    { id: 2, settingKey: "DocumentControl.ControlledCopy.PrintPermitted", settingValue: "true", modifiedAt: "2026-02-04T09:00:00Z" }
+  ]
+};
+const CONFIG = ["Documents.ConfigManage"];
+
+const TYPES = "/document-control/config/types";
 
 describe("DocumentConfigurationPage access", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    service.getTypes.mockResolvedValue([]);
-    service.getDepartments.mockResolvedValue([]);
-    service.getNumberingConfig.mockResolvedValue({ prefix: "DOC-", numberFormat: "0000000", isEnabled: true });
-    service.getSettings.mockResolvedValue([]);
-    service.createType.mockResolvedValue({
-      id: 10,
-      version: 1,
-      code: "SOP",
-      name: "Standard Operating Procedure",
-      defaultReviewCycleMonths: 24,
-      isActive: true,
-      requiresQaApprover: true
-    });
-    service.updateType.mockResolvedValue({
-      id: 1,
-      version: 2,
-      code: "SOP",
-      name: "Standard Operating Procedure",
-      defaultReviewCycleMonths: 24,
-      isActive: true,
-      requiresQaApprover: true
-    });
-  });
-
-  afterEach(async () => {
-    cleanup();
-    vi.clearAllMocks();
-    await i18n.changeLanguage("en");
-  });
-
   // The screen follows the Documents.ConfigManage permission the server checks, not the role name.
-  it("is denied to a System Administrator whose role has not been granted Documents.ConfigManage", () => {
-    seedAuth(["Users.Manage"], "SystemAdministrator");
-
-    renderPage();
-
+  it("is denied without Documents.ConfigManage, and asks the server nothing", () => {
+    const api = server(configuration);
+    mount(<DocumentConfigurationPage />, "/", ["Users.Manage"]);
     expect(screen.getByText(/Access Denied/)).toBeTruthy();
-    expect(service.getTypes).not.toHaveBeenCalled();
-  });
-
-  it("is open to any role that holds Documents.ConfigManage", async () => {
-    seedAuth(["Documents.ConfigManage"], "SectionHead");
-
-    renderPage();
-
-    await waitFor(() => expect(service.getTypes).toHaveBeenCalled());
-    expect(screen.queryByText(/Access Denied/)).toBeNull();
+    expect(api.reads.filter((r) => r.url.startsWith("/document-control/config"))).toEqual([]);
   });
 
   // One editor for the organisation: Administration > Organization (reasons, deactivation checks, memberships).
-  it("sends the Departments & Sections tab to Administration > Organization instead of editing them twice", async () => {
-    const user = userEvent.setup();
-    seedAuth(["Documents.ConfigManage"], "SystemAdministrator");
-    service.getDepartments.mockResolvedValue([{ id: 1, code: "QC", name: "Quality Control", isActive: true, sections: [] }]);
-
-    renderPage();
-    await user.click(await screen.findByRole("tab", { name: /Departments & Sections \(1\)/ }));
-
-    const link = screen.getByRole("link", { name: "Open Organization" });
-    expect(link.getAttribute("href")).toBe("/admin/organization");
+  it("sends departments and sections to Administration > Organization instead of editing them twice", async () => {
+    server(configuration);
+    mount(<DocumentConfigurationPage />, "/", CONFIG);
+    await screen.findByRole("table");
+    expect(screen.getByRole("link", { name: "Open Organization" }).getAttribute("href")).toBe("/admin/organization");
     expect(screen.queryByRole("button", { name: /add department/i })).toBeNull();
+    expect(screen.queryByRole("tab", { name: /Departments/ })).toBeNull();
   });
+});
 
-  it("saves a document type with the QA approver switch on", async () => {
-    const user = userEvent.setup();
-    seedAuth(["Documents.ConfigManage"], "SystemAdministrator");
-
-    renderPage();
-    await user.click(await screen.findByRole("button", { name: /Add Document Type/i }));
-
-    await user.type(screen.getByLabelText(/Type Code/i), "SOP");
-    await user.type(screen.getByLabelText(/Type Name/i), "Standard Operating Procedure");
-
-    expect(
-      screen.getByText("When on, a revision of this type can only be approved by a Quality Assurance user.")
-    ).toBeTruthy();
-
-    const qaSwitch = screen.getByRole("switch", { name: /Requires a Quality Assurance approver/i });
-    await user.click(qaSwitch);
-    await user.click(screen.getByRole("button", { name: /^Save$/i }));
-
-    await waitFor(() => {
-      expect(service.createType).toHaveBeenCalledWith({
-        code: "SOP",
-        name: "Standard Operating Procedure",
-        defaultReviewCycleMonths: 24,
-        requiresQaApprover: true
-      });
-    });
+describe("document control configuration", () => {
+  it("saves a new document type with the QA approver switch on", async () => {
+    const api = server(configuration);
+    const { user } = mount(<DocumentConfigurationPage />, "/", CONFIG);
+    await user.click(await screen.findByRole("button", { name: "Add document type" }));
+    const window = await screen.findByRole("dialog");
+    await user.type(within(window).getByLabelText(/Type Code/), "WI");
+    await user.type(within(window).getByLabelText(/Type Name/), "Work instruction");
+    expect(within(window).getByText("When on, a revision of this type can only be approved by a Quality Assurance user.")).toBeTruthy();
+    await user.click(within(window).getByRole("switch", { name: /Requires a Quality Assurance approver/i }));
+    await user.click(within(window).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.writes[0]).toMatchObject({
+      method: "post", url: TYPES,
+      body: { code: "WI", name: "Work instruction", defaultReviewCycleMonths: 24, requiresQaApprover: true }
+    }));
   });
 
   it("lists whether a document type requires a QA approver", async () => {
-    seedAuth(["Documents.ConfigManage"], "SystemAdministrator");
-    service.getTypes.mockResolvedValue([
-      {
-        id: 1,
-        version: 1,
-        code: "SOP",
-        name: "Standard Operating Procedure",
-        defaultReviewCycleMonths: 24,
-        isActive: true,
-        requiresQaApprover: true
-      },
-      {
-        id: 2,
-        version: 1,
-        code: "FRM",
-        name: "Blank Form",
-        defaultReviewCycleMonths: 12,
-        isActive: true,
-        requiresQaApprover: false
-      }
-    ]);
-
-    renderPage();
-
+    server({
+      ...configuration,
+      [TYPES]: () => [
+        { id: 1, version: 1, code: "SOP", name: "Procedure", defaultReviewCycleMonths: 24, isActive: true, requiresQaApprover: true },
+        { id: 2, version: 1, code: "FRM", name: "Blank Form", defaultReviewCycleMonths: 12, isActive: true, requiresQaApprover: false }
+      ]
+    });
+    mount(<DocumentConfigurationPage />, "/", CONFIG);
     expect(await screen.findByText("SOP")).toBeTruthy();
     expect(screen.getByText("Required")).toBeTruthy();
     expect(screen.getByText("Not required")).toBeTruthy();
   });
 
+  it("sends the version of the type, and a changed record keeps the typed name and offers reload", async () => {
+    const api = server(configuration);
+    api.state.write = { status: 409, message: "Saved by another user." };
+    const { user } = mount(<DocumentConfigurationPage />, "/", CONFIG);
+
+    await user.click(await screen.findByRole("button", { name: "Edit document type SOP" }));
+    const window = await screen.findByRole("dialog");
+    await user.clear(within(window).getByLabelText(/Type Name/));
+    await user.type(within(window).getByLabelText(/Type Name/), "Operating procedure");
+    await user.click(within(window).getByRole("button", { name: "Save" }));
+
+    expect(await within(window).findByRole("button", { name: "Reload" })).toBeTruthy();
+    expect(api.writes[0]).toMatchObject({ url: "/document-control/config/types/1", ifMatch: '"4"' });
+    expect((within(window).getByLabelText(/Type Name/) as HTMLInputElement).value).toBe("Operating procedure");
+  });
+
+  it("asks before leaving with an unsaved numbering change", async () => {
+    server(configuration);
+    const { user, router } = mount(<DocumentConfigurationPage />, "/?tab=numbering", CONFIG);
+    await user.type(await screen.findByLabelText(/Prefix/), "X");
+    await user.click(screen.getByRole("link", { name: "Open Organization" }));
+    expect(await screen.findByText("Discard unsaved changes?")).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/");
+  });
+
+  it("says which settings nothing uses yet", async () => {
+    server(configuration);
+    mount(<DocumentConfigurationPage />, "/?tab=settings", CONFIG);
+    const rows = within(await screen.findByRole("table")).getAllByRole("row");
+    expect(within(rows[1]).getByText("Used")).toBeTruthy();
+    expect(within(rows[2]).getByText("Not used yet")).toBeTruthy();
+  });
+
   it("renders headings and tabs in Arabic when Arabic is active", async () => {
     await i18n.changeLanguage("ar");
     await i18n.loadNamespaces(["documentControl"]);
-    seedAuth(["Documents.ConfigManage"], "SystemAdministrator");
-
-    renderPage();
-
+    server(configuration);
+    mount(<DocumentConfigurationPage />, "/", CONFIG);
     expect(await screen.findByText("إعدادات ضبط المستندات")).toBeTruthy();
     expect(screen.getByRole("tab", { name: /أنواع المستندات/ })).toBeTruthy();
   });

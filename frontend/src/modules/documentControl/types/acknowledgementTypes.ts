@@ -19,6 +19,8 @@ export interface AcknowledgementPresentationDto {
   legalStatementText: string;
   canAcknowledge: boolean;
   validationMessage?: string | null;
+  // When the assigned person first opened the controlled PDF.
+  openedAtUtc?: string | null;
 }
 
 export interface AcknowledgementSubmissionRequest {
@@ -38,18 +40,4 @@ export interface AcknowledgementResultDto {
   acknowledgedAtUtc: string;
   legalStatementFrozen: string;
   isIdempotentReplay: boolean;
-}
-
-export interface ReadingProgressUpdateRequest {
-  assignmentId: number;
-  documentRevisionId: number;
-  progressPercentage: number;
-  lastPageRead?: number | null;
-}
-
-export interface ReadingProgressResultDto {
-  assignmentId: number;
-  progressPercentage: number;
-  status: string;
-  updatedAtUtc: string;
 }

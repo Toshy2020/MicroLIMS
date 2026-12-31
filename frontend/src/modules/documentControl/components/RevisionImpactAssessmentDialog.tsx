@@ -210,7 +210,7 @@ const ImpactAssessmentWindow: React.FC<RevisionImpactAssessmentDialogProps> = ({
               const label = t(`impactAssessment.categories.${q.key}`);
               return (
                 <Box key={q.key} sx={{ px: 2, py: 1, borderTop: idx ? "1px solid" : 0, borderColor: "divider" }}>
-                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+                  <Box sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, justifyContent: "space-between", alignItems: { xs: "flex-start", sm: "center" }, gap: 1, flexWrap: "wrap" }}>
                     <Typography variant="subtitle2" component="h3" sx={{ fontWeight: 700 }}>
                       {label}
                     </Typography>

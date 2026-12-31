@@ -11,7 +11,9 @@ import type { BatchReceivedSample, BatchReceiveResult, SampleCategoryKey } from 
 import { buildBatchRequest } from "./buildRequest";
 import { saveProblems, wrongFields, type CheckContext, type Problems } from "./checks";
 import { dropGone, goneFields } from "./draftCheck";
+import { clearedBecause, locationKind } from "./locations";
 import { pasteTargets } from "./pasteColumns";
+import { recheckChoices } from "./recheckChoices";
 import {
   COMPACT_FROM_ROWS, EMPTY_SHARED, MAX_RECEIVE_ROWS, createRow, draftRow, duplicateRow, hasContent, isItemType,
   restoreRow, sharedKeys, type LabMode, type SampleRow, type SharedKey, type SharedValues
@@ -24,6 +26,8 @@ export interface SavedSample {
   referenceNumber: string;
   warnings: string[];
   rowId: string;
+  // Only for samples with locations: whether "Prepare" is still to do.
+  preparationStatus?: string;
 }
 
 export interface SavedState {
@@ -194,7 +198,8 @@ export function useNewSamples(category: SampleCategoryKey, labMode: LabMode) {
     setGoneShared(checked.goneShared);
     committed.current = checked.shared;
     writeShared(checked.shared);
-  }, [restoredToCheck, master.loading, master.failed, master.data, category, rows, writeShared]);
+    void recheckChoices(checked.rows, category, labMode, setRows);
+  }, [restoredToCheck, master.loading, master.failed, master.data, category, labMode, rows, writeShared]);
 
   const context: CheckContext = useMemo(
     () => ({ category, labMode, shared, sharedSampledAtIncomplete: sampledAtIncomplete, t }),
@@ -227,11 +232,54 @@ export function useNewSamples(category: SampleCategoryKey, labMode: LabMode) {
     setRows((prev) => prev.map((row) => (row.id === rowId ? { ...row, ...patch } : row)));
   }, []);
 
+  // What a change does to the sample's chosen locations and storage.
+  const locationEffects = (rowId: string, patch: Partial<SampleRow>): Partial<SampleRow> => {
+    const kind = locationKind(category);
+    const before = rows.find((r) => r.id === rowId);
+    if (!kind || !before) return {};
+    const effects: Partial<SampleRow> = {};
+    const because = before.choice ? clearedBecause(kind, labMode, before, patch) : null;
+    if (because) Object.assign(effects, { choice: undefined, choiceCleared: because });
+    else if (patch.choice) effects.choiceCleared = undefined;
+    if (patch.storageCondition !== undefined && patch.storageCondition !== "Refrigerator") effects.storageTimeHours = "";
+    return effects;
+  };
+
+  // "Choose later" empties the choice, the plan ticks and the storage, and offers them back.
+  const later = (row: SampleRow): Partial<SampleRow> => ({
+    chooseLater: true,
+    choice: undefined,
+    storageCondition: "",
+    storageTimeHours: "",
+    choiceCleared: undefined,
+    choiceRemoved: undefined,
+    undoChoice: row.choice || row.storageCondition
+      ? { choice: row.choice, storageCondition: row.storageCondition, storageTimeHours: row.storageTimeHours }
+      : undefined
+  });
+
+  const chooseLater = (rowId: string, checked: boolean) => {
+    const row = rows.find((r) => r.id === rowId);
+    if (row) change(rowId, checked ? later(row) : { chooseLater: false, undoChoice: undefined });
+  };
+
+  const undoChooseLater = (rowId: string) => {
+    const kept = rows.find((r) => r.id === rowId)?.undoChoice;
+    if (!kept) return;
+    update(rowId, { ...kept, chooseLater: false, undoChoice: undefined });
+  };
+
+  const openRows = locationKind(category) ? rows.filter((r) => !r.choice && !r.chooseLater) : [];
+  const chooseLaterForRemaining = () => openRows.forEach((row) => change(row.id, later(row)));
+
   // A changed field loses the server's refusal, and so does the other side of its pair; so does the
   // row's own general refusal.
-  const change = (rowId: string, patch: Partial<SampleRow>) => {
+  const change = (rowId: string, given: Partial<SampleRow>) => {
+    const patch = { ...given, ...locationEffects(rowId, given) };
     update(rowId, patch);
     const fields = Object.keys(patch);
+    if ("choice" in patch || "chooseLater" in patch)
+      fields.push("preparation", "monitoringOccurrenceIds", "storageCondition", "storageTimeHours");
     PAIRS.forEach((pair) => {
       if (pair.some((f) => f in patch)) fields.push(...pair);
     });
@@ -367,9 +415,14 @@ export function useNewSamples(category: SampleCategoryKey, labMode: LabMode) {
       if (index >= MAX_RECEIVE_ROWS) return;
       const current = next[index] ?? createRow();
       const { sampledBy, sampledAt, ...fields } = line;
+      const kind = locationKind(category);
+      const because = kind && current.choice
+        ? clearedBecause(kind, labMode, current, fields as Partial<SampleRow>)
+        : null;
       next[index] = {
         ...current,
         ...fields,
+        ...(because ? { choice: undefined, choiceCleared: because } : {}),
         ...(fields.mfgDate ? { mfgDateIncomplete: false } : {}),
         ...(fields.expDate ? { expDateIncomplete: false } : {}),
         own: { ...current.own, ...(sampledBy ? { sampledBy } : {}), ...(sampledAt ? { sampledAt } : {}) }
@@ -491,7 +544,8 @@ export function useNewSamples(category: SampleCategoryKey, labMode: LabMode) {
         sampleId: s.sampleId,
         referenceNumber: s.referenceNumber,
         warnings: s.warnings ?? [],
-        rowId: sent[s.row]?.id ?? ""
+        rowId: sent[s.row]?.id ?? "",
+        ...(locationKind(category) ? { preparationStatus: s.preparationStatus } : {})
       }));
     try {
       await draft.onSubmitted();
@@ -548,7 +602,8 @@ export function useNewSamples(category: SampleCategoryKey, labMode: LabMode) {
     density: densityChoice ?? autoDensity, setDensity: setDensityChoice,
     typed, dirty, problemsOf, lineProblems, update: change, setOwn, changeShared, commitShared, commitPending, answerQuestion,
     lastRowId: rows[rows.length - 1].id, addRow, duplicate, remove, undoRemove, applyPaste, restore, save, retryCertificates, chooseFile,
-    sharedKeys: sharedKeys(category)
+    sharedKeys: sharedKeys(category),
+    chooseLater, undoChooseLater, openRows, chooseLaterForRemaining
   };
 }
 

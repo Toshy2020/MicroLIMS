@@ -17,12 +17,23 @@ export function ReceivedBanner({ received, onClose, onPrint }: { received: Recei
   const numbers = numberList(received.samples.map((s) => s.referenceNumber), (from, to) => t("newSamples.banner.range", { from, to }));
   const warnings = received.samples.flatMap((s) => s.warnings.map((text) => ({ number: s.referenceNumber, text })));
 
+  const numbersWith = (status: string) =>
+    received.samples.filter((s) => s.preparationStatus === status).map((s) => s.referenceNumber);
+  const ready = numbersWith("Ready");
+  const toPrepare = numbersWith("NeedsPreparation");
+
   return (
     <Box sx={{ mb: 2 }}>
       <Alert severity="success" role="status" onClose={onClose}>
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {t("newSamples.banner.received", { count: received.samples.length, numbers })}
         </Typography>
+        {ready.length > 0 && (
+          <Typography variant="body2">{t("newSamples.banner.ready", { numbers: ready.join(", ") })}</Typography>
+        )}
+        {toPrepare.length > 0 && (
+          <Typography variant="body2">{t("newSamples.banner.toPrepare", { numbers: toPrepare.join(", ") })}</Typography>
+        )}
         <Button size="small" onClick={onPrint}>{t("newSamples.banner.print")}</Button>
       </Alert>
       {warnings.map((w) => (

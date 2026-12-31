@@ -1,6 +1,7 @@
 import type { BatchReceiveRequest, SampleCategoryKey } from "../types/receivingTypes";
 import { effective, type ItemDetails, type LabMode, type SampleRow, type SharedValues } from "./model";
 import { isChemistryCleaning, retentionLabChoices } from "./checks";
+import { afterCleaningPreparation, emPreparation, waterPreparation } from "./locations";
 
 // The sampling time is optional; the server checks it is not after the receipt.
 const iso = (value: string) => (value ? new Date(value).toISOString() : null);
@@ -62,7 +63,8 @@ export function buildBatchRequest(
             sampledBy: values.sampledBy,
             controlNumber: r.controlNumber ?? "",
             sampledAt: iso(values.sampledAt),
-            labSectionId: sectionId
+            labSectionId: sectionId,
+            ...(r.choice && !r.chooseLater ? { preparation: waterPreparation(r) } : {})
           };
         })
       };
@@ -76,7 +78,8 @@ export function buildBatchRequest(
             causeOfTestingId: values.causeOfTestingId as number,
             sampledBy: values.sampledBy,
             controlNumber: r.controlNumber ?? "",
-            sampledAt: iso(values.sampledAt)
+            sampledAt: iso(values.sampledAt),
+            ...(r.choice && !r.chooseLater ? { preparation: emPreparation(r) } : {})
           };
         })
       };
@@ -95,7 +98,8 @@ export function buildBatchRequest(
             sampledAt: iso(values.sampledAt),
             labSectionId: sectionId,
             previousProductItemId: r.previousProductItemId ?? null,
-            techniques: isChemistryCleaning(labMode) && r.techniques ? r.techniques : null
+            techniques: isChemistryCleaning(labMode) && r.techniques ? r.techniques : null,
+            ...(r.choice && !r.chooseLater ? { preparation: afterCleaningPreparation(r) } : {})
           };
         })
       };

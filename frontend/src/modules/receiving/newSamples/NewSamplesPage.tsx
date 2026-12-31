@@ -100,7 +100,9 @@ function Entry({ originName, backPath, categories, labMode }: {
 
   const finished = (samples: SavedSample[], next: SampleCategoryKey | null) => {
     const result: Received = {
-      samples: samples.map((s) => ({ id: s.sampleId, referenceNumber: s.referenceNumber, warnings: s.warnings }))
+      samples: samples.map((s) => ({
+        id: s.sampleId, referenceNumber: s.referenceNumber, warnings: s.warnings, preparationStatus: s.preparationStatus
+      }))
     };
     if (next) {
       setReceived(result);

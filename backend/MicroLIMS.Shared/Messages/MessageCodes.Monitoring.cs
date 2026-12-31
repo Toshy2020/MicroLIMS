@@ -143,6 +143,7 @@ public static partial class MessageCodes
     public const string MonitoringWaterPointsWrongDepartment = "Monitoring.WaterPointsWrongDepartment";
     public const string MonitoringWaterSamplingConfigNotFound = "Monitoring.WaterSamplingConfigNotFound";
     public const string MonitoringWaterStorageConditionRequired = "Monitoring.WaterStorageConditionRequired";
+    public const string MonitoringOccurrenceTickedTwiceInBatch = "Monitoring.OccurrenceTickedTwiceInBatch";
     public const string MonitoringWindowEndBeforeStart = "Monitoring.WindowEndBeforeStart";
     public const string MonitoringWindowEndNotWorkingDay = "Monitoring.WindowEndNotWorkingDay";
     public const string MonitoringWindowUnchanged = "Monitoring.WindowUnchanged";
@@ -290,6 +291,7 @@ public static partial class MessageCodes
         [MonitoringWaterPointsWrongDepartment] = ["points"],
         [MonitoringWaterSamplingConfigNotFound] = ["id"],
         [MonitoringWaterStorageConditionRequired] = [],
+        [MonitoringOccurrenceTickedTwiceInBatch] = ["row"],
         [MonitoringWindowEndBeforeStart] = [],
         [MonitoringWindowEndNotWorkingDay] = ["date"],
         [MonitoringWindowUnchanged] = [],

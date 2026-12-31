@@ -1,3 +1,4 @@
+using MicroLIMS.Domain.Entities;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Validators;
@@ -48,6 +49,14 @@ public class WaterService
         var sample = await _workflow.PrepareAsync(sampleId, waterSamplingPointIds, userId, storageCondition, storageTimeHours, monitoringOccurrenceIds, ct);
         return TestingWorkspaceService.ToDto(sample);
     }
+
+    public async Task<Sample> PrepareAtReceiptAsync(int sampleId, ReceiveWaterPreparation preparation, int userId, CancellationToken ct = default) =>
+        await _workflow.PrepareAtReceiptAsync(sampleId, preparation.WaterSamplingPointIds ?? [], userId,
+            preparation.StorageCondition, preparation.StorageTimeHours, preparation.MonitoringOccurrenceIds, ct);
+
+    public Task CheckPreparationAsync(Sample draft, ReceiveWaterPreparation preparation, int userId, CancellationToken ct = default) =>
+        _workflow.CheckPreparationAsync(draft, preparation.WaterSamplingPointIds ?? [], userId,
+            preparation.StorageCondition, preparation.StorageTimeHours, preparation.MonitoringOccurrenceIds, ct);
 
     public Task<List<WaterComparisonResult>> GetDailyAggregateAsync(DateTime date, IReadOnlyCollection<int>? sectionIds = null) =>
         _workflow.GetDailyAggregateAsync(date, sectionIds);

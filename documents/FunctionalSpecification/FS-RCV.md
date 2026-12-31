@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-RCV |
 | Title | Sample receiving functional specification |
-| Version | 0.8 |
+| Version | 0.9 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -23,6 +23,7 @@
 | 0.6 | 2026-12-23 | AI coding agent | A voided sample is read only; a sample with an open investigation cannot be voided (FS-RCV-010, G88). |
 | 0.7 | 2026-12-26 | AI coding agent | QA signs add-laboratory, void and customer change of a decided SAP-linked sample on their own screen (user decision 2026-12-26): FS-RCV-008, FS-RCV-010; FS-RCV-016 added. |
 | 0.8 | 2026-12-30 | AI coding agent | New samples page replaces the New Sample window (FS-RCV-014); server rules for cause and sampler, expiry date, expected quantity and batch warnings (FS-RCV-001, FS-RCV-013, FS-RCV-017 to FS-RCV-019). |
+| 0.9 | 2026-12-31 | AI coding agent | Locations chosen at receipt and unassigned tests (FS-RCV-020); first recorder becomes analyst (FS-RCV-021). |
 
 ## Scope and reading notes
 
@@ -155,3 +156,15 @@
 **Function:** Batch receipt returns the minimum-quantity warnings (FS-RCV-006) of each received row, and the screen shows them after saving.
 **Code:** `backend/MicroLIMS.Application/Services/SampleBatchReceiveService.cs`; `DTOs/BatchReceiveDtos.cs`
 **Verified by:** PostgreSQL test `SampleBatchReceivePostgresTests.Batch_receipt_returns_the_minimum_quantity_warning_of_each_row`
+
+### FS-RCV-020
+**Satisfies:** URS-RCV-016
+**Function:** A water, environmental monitoring or after-cleaning row of `receive-batch` may carry a `preparation` object (sampling points, or room configurations, or machine part configurations; for water also storage condition and hours; optional monitoring plan entries). No object means "Choose later": the sample stays NeedsPreparation and is prepared with Prepare as before. An object with no location is refused. Every row is checked before anything is saved, with an error per row, and checked again inside the one transaction (a location switched off meanwhile, a plan entry ticked on two rows). The preparation uses the same code as Prepare, except that no competency of the receiver is checked and the test orders have no analyst; the section check stays. The response states the preparation status of each sample. `GET api/samples/preparation-choices` (permission `Samples.ReceiveOwnLab`) returns the points, rooms or parts that can be chosen with their tests and the reasons a test or part is blocked; `GET api/monitoring-occurrences/for-receipt` (permission `MonitoringPlan.View`) returns the plan checklist before the sample exists. On the New samples page each such sample needs a choice or "Choose later" (with Undo); plan entries and storage are never copied to another sample, and an entry ticked on one unsaved sample cannot be ticked on another. A change of department, machine, techniques or previous product clears the choice and says why.
+**Code:** `backend/MicroLIMS.Application/Services/SampleBatchReceiveService.cs`, `Services/ReceiptChoicesService.cs`, `Workflows/WaterWorkflowEngine.cs`, `EMWorkflowEngine.cs`, `AfterCleaningWorkflowEngine.cs`; `frontend/src/modules/receiving/newSamples/`
+**Verified by:** PostgreSQL tests `ReceiveWithLocationsPostgresTests`; frontend tests `NewSamplesLocations.test.tsx`
+
+### FS-RCV-021
+**Satisfies:** URS-RCV-017
+**Function:** Every recording on a test order without an analyst (single and grouped recording, runs included) sets the recording user as analyst in the same transaction, after the competency check, with the same audit entry as self-assignment (`FirstRecorderAssignment`). A user who may not be assigned by `AnalystAssignmentRules` (no suitable role), and outsourced tests, leave the order unassigned; recording is not blocked. An assigned analyst is never replaced. A refused recording assigns nobody.
+**Code:** `backend/MicroLIMS.Application/Services/FirstRecorderAssignment.cs`; `Services/TestWorkflowSupport.cs`, `PathogenSessionService.cs`
+**Verified by:** PostgreSQL tests `CompetencyRecordingPostgresTests`

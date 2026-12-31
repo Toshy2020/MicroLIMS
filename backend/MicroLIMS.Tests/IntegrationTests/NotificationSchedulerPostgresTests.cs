@@ -48,6 +48,64 @@ public class NotificationSchedulerPostgresTests
             })
             .Build();
 
+    [PostgresFact]
+    public async Task ItemOverdue_WithoutAnAnalyst_TellsTheSectionHeads_Once_AndClosesWhenTaken()
+    {
+        var baseline = new DateTimeOffset(2026, 11, 20, 8, 0, 0, TimeSpan.Zero);
+        var clock = new MutableTimeProvider(baseline.AddHours(23));
+        int headId, analystId, testOrderId;
+
+        await using (var arrangeDb = _fixture.CreateDbContext())
+        {
+            var section = await CreateSectionAsync(arrangeDb, "UNA");
+            var analystRole = await arrangeDb.Roles.AsNoTracking().FirstAsync(r => r.Type == RoleType.Analyst);
+            var headRole = await arrangeDb.Roles.AsNoTracking().FirstAsync(r => r.Type == RoleType.SectionHead);
+            headId = (await CreateUserInSectionAsync(arrangeDb, headRole.Id, section.Id, "unh", "unh@lab.test")).Id;
+            analystId = (await CreateUserInSectionAsync(arrangeDb, analystRole.Id, section.Id, "una", "una@lab.test")).Id;
+            var cause = new CauseOfTesting { Name = UniqueCode("Routine ") };
+            var sample = new Sample
+            {
+                ReferenceNumber = UniqueCode("UN-"),
+                Category = SampleCategory.Water,
+                Status = SampleStatus.InTesting,
+                ReceivedAt = baseline.UtcDateTime,
+                ReceivedByUserId = _fixture.SeededUserId,
+                CauseOfTesting = cause
+            };
+            var order = new TestOrder { TestCode = "TAMC", SectionId = section.Id, Status = ApprovalStatus.Pending, CurrentStep = WorkflowStep.Waiting };
+            sample.TestOrders.Add(order);
+            arrangeDb.Samples.Add(sample);
+            await arrangeDb.SaveChangesAsync();
+            testOrderId = order.Id;
+        }
+
+        async Task<List<(int UserId, bool Open)>> RunAndReadAsync()
+        {
+            await using (var actDb = _fixture.CreateDbContext())
+            {
+                await CreateScheduler(actDb, clock).ScheduleItemOverdueAsync(clock.GetUtcNow().UtcDateTime);
+                await actDb.SaveChangesAsync();
+            }
+            await using var assertDb = _fixture.CreateDbContext();
+            var rows = await assertDb.NotificationLogs.AsNoTracking()
+                .Where(n => n.TestOrderId == testOrderId && n.Type == "ItemOverdue").OrderBy(n => n.Id)
+                .Select(n => new { n.UserId, n.ResolvedAt }).ToListAsync();
+            return rows.Select(n => (n.UserId, n.ResolvedAt == null)).ToList();
+        }
+
+        Assert.Empty(await RunAndReadAsync());          // not overdue yet
+        clock.UtcNow = clock.UtcNow.AddHours(2);
+        Assert.Equal([(headId, true)], await RunAndReadAsync());
+        Assert.Equal([(headId, true)], await RunAndReadAsync());   // no double
+
+        await using (var arrangeDb = _fixture.CreateDbContext())
+        {
+            (await arrangeDb.TestOrders.SingleAsync(o => o.Id == testOrderId)).AssignedAnalystId = analystId;
+            await arrangeDb.SaveChangesAsync();
+        }
+        Assert.Equal([(headId, false), (analystId, true)], await RunAndReadAsync());
+    }
+
     private static NotificationScheduler CreateScheduler(MicroLimsDbContext db, TimeProvider time, IConfiguration? config = null)
     {
         var cfg = config ?? DefaultConfig();

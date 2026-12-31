@@ -111,6 +111,17 @@ public class SampleController : ControllerBase
         return Ok(ApiResponse<BatchReceiveResult>.Ok(result));
     }
 
+    // The water points, rooms or machine parts that can be chosen while receiving, with why some cannot.
+    [HttpGet("preparation-choices")]
+    [Authorize(Policy = PermissionConstants.SamplesReceiveOwnLab)]
+    public async Task<IActionResult> PreparationChoices(
+        [FromServices] ReceiptChoicesService choices,
+        [FromQuery] MicroLIMS.Domain.Enums.SampleCategory category, [FromQuery] int groupId,
+        [FromQuery] int? labSectionId = null, [FromQuery] int? previousProductItemId = null,
+        [FromQuery] string? techniques = null, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await choices.GetAsync(CurrentUserId, category, groupId, labSectionId, previousProductItemId,
+            techniques?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), ct)));
+
     // Lists which laboratories the given item's assigned tests belong to,
     // so the Receiving page's lab picker only ever offers real choices.
     [HttpGet("receipt-labs")]

@@ -1,3 +1,4 @@
+import type { ServerErrorDetail } from "../../../i18n/serverMessages";
 export interface TestOrderSummary {
   testOrderId: number;
   sectionId: number;
@@ -210,6 +211,8 @@ export interface AddLaboratoryPayload {
 }
 
 export interface WaterReceiveRequest {
+  // Omitted: the sample is prepared later with "Prepare".
+  preparation?: WaterPreparationRequest;
   waterDepartmentId: number;
   causeOfTestingId: number;
   sampleQuantity: string;
@@ -220,6 +223,8 @@ export interface WaterReceiveRequest {
 }
 
 export interface EMReceiveRequest {
+  // Omitted: the sample is prepared later with "Prepare".
+  preparation?: EMPreparationRequest;
   departmentId: number;
   causeOfTestingId: number;
   sampledBy: string;
@@ -228,6 +233,8 @@ export interface EMReceiveRequest {
 }
 
 export interface AfterCleaningReceiveRequest {
+  // Omitted: the sample is prepared later with "Prepare".
+  preparation?: AfterCleaningPreparationRequest;
   machineId: number;
   causeOfTestingId: number;
   sampledBy: string;
@@ -238,6 +245,44 @@ export interface AfterCleaningReceiveRequest {
   labSectionId?: number;
   previousProductItemId?: number | null;
   techniques?: string[] | null;
+}
+
+// Mirrors backend ReceiveWaterPreparation / ReceiveEMPreparation / ReceiveAfterCleaningPreparation.
+export interface WaterPreparationRequest {
+  waterSamplingPointIds: number[];
+  storageCondition: string | null;
+  storageTimeHours: number | null;
+  monitoringOccurrenceIds: number[];
+}
+
+export interface EMPreparationRequest {
+  roomTestConfigurationIds: number[];
+  monitoringOccurrenceIds: number[];
+}
+
+export interface AfterCleaningPreparationRequest {
+  machinePartConfigurationIds: number[];
+  monitoringOccurrenceIds: number[];
+}
+
+// Mirrors backend PreparationChoice (GET /samples/preparation-choices): one water point, room or machine part.
+export interface PreparationChoice {
+  id: number;
+  title: string;
+  subtitle: string | null;
+  // What receipt sends when it is chosen; empty when it cannot be chosen.
+  choiceIds: number[];
+  tests: { testCode: string; technique: string | null; blocked: ServerErrorDetail | null }[];
+  blocked: ServerErrorDetail | null;
+}
+
+export interface PreparationChoiceQuery {
+  category: "Water" | "EnvironmentalMonitoring" | "AfterCleaning";
+  groupId: number;
+  labSectionId?: number;
+  previousProductItemId?: number;
+  // Comma separated.
+  techniques?: string;
 }
 
 export type BatchReceiveCategory = "Product" | "Water" | "EM" | "AfterCleaning";
@@ -256,6 +301,8 @@ export interface BatchReceivedSample {
   row: number;
   sampleId: number;
   referenceNumber: string;
+  // "Ready": locations chosen; "NeedsPreparation": "Prepare" is still to do.
+  preparationStatus: string;
 }
 
 export interface BatchReceiveResult {

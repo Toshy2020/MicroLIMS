@@ -149,7 +149,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         // Completing a shared enrichment step also starts the siblings' rows (PropagateSharedTsbToSiblingOrdersAsync).
         await LockForStartAsync(testOrderId, stepName, cancellationToken);
         using var recording = await RequireCompetentAsync(userId, testOrderId, cancellationToken);
-        await CaptureSopRevisionAsync(testOrderId, cancellationToken);
+        await CaptureSopRevisionAsync(testOrderId, userId, cancellationToken);
         var step = await LoadStepAsync(testOrderId, stepName);
         if (step.StepType is not (StepType.BrothEnrichment or StepType.SelectiveBroth))
             throw new BusinessRuleException(
@@ -270,7 +270,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         await LockForStartAsync(testOrderId, stepName, cancellationToken);
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
-        await CaptureSopRevisionAsync(order, cancellationToken);
+        await CaptureSopRevisionAsync(order, userId, cancellationToken);
         var definition = await LoadTemplateAsync(order, cancellationToken);
         RequireOrderNotFinalized(order);
         WorkflowStateMachine.EnsureOpen(order);
@@ -358,7 +358,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         // with the reset waits for it instead of interleaving with its deletes.
         await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], cancellationToken);
         using var recording = await RequireCompetentAsync(userId, testOrderId, cancellationToken);
-        await CaptureSopRevisionAsync(testOrderId, cancellationToken);
+        await CaptureSopRevisionAsync(testOrderId, userId, cancellationToken);
         var step = await LoadStepAsync(testOrderId, stepName);
         if (step.StepType != StepType.SelectivePlating)
             throw new BusinessRuleException(
@@ -460,7 +460,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
     {
         await LockForStartAsync(testOrderId, stepName, cancellationToken);
         using var recording = await RequireCompetentAsync(userId, testOrderId, cancellationToken);
-        await CaptureSopRevisionAsync(testOrderId, cancellationToken);
+        await CaptureSopRevisionAsync(testOrderId, userId, cancellationToken);
         // A second setup for a step that already has a result row mints a
         // fresh Incubation and WorkflowStepResult, and every downstream
         // reader takes the newest row - so the earlier run is silently
@@ -612,7 +612,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         // with the reset waits for it instead of interleaving with its deletes.
         await TestOrderLocks.LockOrdersAsync(_db, [testOrderId], cancellationToken);
         using var recording = await RequireCompetentAsync(userId, testOrderId, cancellationToken);
-        await CaptureSopRevisionAsync(testOrderId, cancellationToken);
+        await CaptureSopRevisionAsync(testOrderId, userId, cancellationToken);
         var step = await LoadStepAsync(testOrderId, stepName);
         if (step.StepType != StepType.ConfirmatoryPlating)
             throw new BusinessRuleException(
@@ -712,7 +712,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
                 $"Test order {testOrderId} not found.",
                 new Dictionary<string, string> { ["testOrderId"] = testOrderId.ToString(CultureInfo.InvariantCulture) });
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
-        await CaptureSopRevisionAsync(order, cancellationToken);
+        await CaptureSopRevisionAsync(order, userId, cancellationToken);
         RequireOrderNotFinalized(order);
         WorkflowStateMachine.EnsureOpen(order);
 
@@ -845,7 +845,7 @@ public sealed class PathogenConfirmationRecorder : TestWorkflowSupport
         var pendingPhotos = await _photoRequirement.LoadAndVerifyForStepResultAsync(
             testOrderId, step.StepName, existingWorkflowStepResultId: null, step.PhotoRequired, cancellationToken);
 
-        await CaptureSopRevisionAsync(testOrderId, cancellationToken);
+        await CaptureSopRevisionAsync(testOrderId, userId, cancellationToken);
         using var identificationAudit = AuditReasonScope.Append(_db, identification.Reason);
         var result = new WorkflowStepResult
         {

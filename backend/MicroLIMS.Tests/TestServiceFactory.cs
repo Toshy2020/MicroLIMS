@@ -232,7 +232,7 @@ public static class TestServiceFactory
         new SopRevisionCapture(db, new ItemSopResolver(db), time ?? TimeProvider.System);
 
     public static PathogenSessionService PathogenSession(MicroLimsDbContext db, TimeProvider? timeProvider = null) =>
-        new(db, Competency(db), SopCapture(db, timeProvider), timeProvider: timeProvider);
+        new(db, Competency(db), SopCapture(db, timeProvider), new UserSectionScopeService(db), timeProvider: timeProvider);
 
     public static TestWorkflowEngine TestWorkflow(MicroLimsDbContext db, IElectronicSignatureService? signatures = null, IUserSectionScopeService? scope = null, ILabClock? clock = null, ICompetencyGuard? competency = null, ISopRevisionCapture? sopCapture = null)
     {

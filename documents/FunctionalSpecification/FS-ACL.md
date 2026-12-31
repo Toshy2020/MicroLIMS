@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-ACL |
 | Title | After-cleaning verification functional specification |
-| Version | 0.5 |
+| Version | 0.6 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -20,6 +20,7 @@
 | 0.3 | 2026-12-30 | AI coding agent | A retest is judged against the limit of the first result (user decision): FS-ACL-003 corrected, FS-ACL-008 added. |
 | 0.4 | 2026-12-30 | AI coding agent | FS-ACL-001: cause of testing and sampled by are checked by the server (FS-RCV-017). |
 | 0.5 | 2026-12-30 | AI coding agent | The limit of the first result also applies to the plate counts of a retest (FS-ACL-008). |
+| 0.6 | 2026-12-31 | AI coding agent | FS-ACL-002: the choice may also be made at receipt (FS-RCV-020). |
 
 ## Scope and reading notes
 
@@ -41,7 +42,7 @@
 
 ### FS-ACL-002
 **Satisfies:** URS-ACL-004
-**Function:** Prepare an after-cleaning sample (`POST api/aftercleaning/prepare`). Permission: `Samples.ReceiveOwnLab`. Inputs: sample ID, machine part configuration IDs, optional monitoring occurrence IDs. Wrapped in a transaction only when occurrence IDs are sent. Rules in order: the sample must exist and have preparation status NeedsPreparation; at least one part configuration must be selected; each must exist, be active and have an active machine part; each part must belong to the sample's machine. The laboratory is the sample's lab section, or the Microbiology section when empty. Only tests whose definition belongs to that laboratory are allowed (for the physicochemical section also the area for the AfterCleaning category); a configuration whose test is not allowed makes the method refuse ("belongs to another laboratory"). Then `EnsureSectionsAccessAsync` is called for the laboratory. For each configuration one `SampleLocation` of type MachinePart is created. Test orders: in the physicochemical section a test of HPLC or ICP method type gets its own `TestOrder` per configuration (so one order per part); every other test gets one order per distinct test code shared by all its parts. Orders are Pending, Waiting, in the laboratory section, with the preparing user as assigned analyst without applying `AnalystAssignmentRules`. If occurrence IDs are sent, `MonitoringLinkService.LinkAsync` is called (FS-MON-004). The preparation status becomes Ready. The controller makes no sample-scope call.
+**Function:** Prepare an after-cleaning sample (`POST api/aftercleaning/prepare`). Permission: `Samples.ReceiveOwnLab`. Inputs: sample ID, machine part configuration IDs, optional monitoring occurrence IDs. Wrapped in a transaction only when occurrence IDs are sent. Rules in order: the sample must exist and have preparation status NeedsPreparation; at least one part configuration must be selected; each must exist, be active and have an active machine part; each part must belong to the sample's machine. The laboratory is the sample's lab section, or the Microbiology section when empty. Only tests whose definition belongs to that laboratory are allowed (for the physicochemical section also the area for the AfterCleaning category); a configuration whose test is not allowed makes the method refuse ("belongs to another laboratory"). Then `EnsureSectionsAccessAsync` is called for the laboratory. For each configuration one `SampleLocation` of type MachinePart is created. Test orders: in the physicochemical section a test of HPLC or ICP method type gets its own `TestOrder` per configuration (so one order per part); every other test gets one order per distinct test code shared by all its parts. Orders are Pending, Waiting, in the laboratory section, with the preparing user as assigned analyst without applying `AnalystAssignmentRules`. If occurrence IDs are sent, `MonitoringLinkService.LinkAsync` is called (FS-MON-004). The preparation status becomes Ready. The controller makes no sample-scope call. The points, rooms or parts may also be chosen while the sample is received (FS-RCV-020); Prepare is then already done.
 **Code:** `backend/MicroLIMS.Application/Workflows/AfterCleaningWorkflowEngine.cs` — `PrepareAsync`, `PrepareCoreAsync`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-061, CONF-068

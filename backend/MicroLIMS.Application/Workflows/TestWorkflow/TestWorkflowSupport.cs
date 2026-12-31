@@ -107,16 +107,20 @@ public class TestWorkflowSupport
     // The first recorded step of a test order stores the SOP revision in force (Rule 3.1). Called at every recording
     // point right after the competency guard and before the step's first write, on the tracked order the recorder
     // loaded, so the values land in the same SaveChanges and transaction as the step. It never refuses a recording:
-    // an SOP that cannot be resolved is stored as a status.
-    protected Task CaptureSopRevisionAsync(TestOrder order, CancellationToken ct) =>
-        _sopCapture.CaptureIfNeededAsync(order, ct);
+    // an SOP that cannot be resolved is stored as a status. Being the point every recording passes, it also makes
+    // the recorder the analyst of a test nobody holds.
+    protected async Task CaptureSopRevisionAsync(TestOrder order, int userId, CancellationToken ct)
+    {
+        await _sopCapture.CaptureIfNeededAsync(order, ct);
+        await FirstRecorderAssignment.ApplyAsync(_db, _sectionScope, order, userId, _clock.UtcNow.UtcDateTime, ct);
+    }
 
     // The same for a recorder that has only the order id; the order is the tracked instance when already loaded.
-    protected async Task CaptureSopRevisionAsync(int testOrderId, CancellationToken ct)
+    protected async Task CaptureSopRevisionAsync(int testOrderId, int userId, CancellationToken ct)
     {
         var order = await _db.TestOrders.FirstOrDefaultAsync(o => o.Id == testOrderId, ct);
         if (order is not null)
-            await _sopCapture.CaptureIfNeededAsync(order, ct);
+            await CaptureSopRevisionAsync(order, userId, ct);
     }
 
     // G45: the first thing a step start does in its transaction, before it loads anything its "already started" check
@@ -548,7 +552,7 @@ public class TestWorkflowSupport
                     || !await _incubatorEligibility.IsWithinRangeAsync(sibling.Medium.Id, incubatorId, ct))
                     continue;
 
-                await CaptureSopRevisionAsync(sibling.Order, ct);
+                await CaptureSopRevisionAsync(sibling.Order, userId, ct);
 
                 var newInc = new Incubation
                 {
@@ -576,7 +580,7 @@ public class TestWorkflowSupport
             {
                 // A test that started its own TSB on another lot is not part of this one.
                 if (sibling.ExistingIncubation.MediaId != incubation.MediaId) continue;
-                await CaptureSopRevisionAsync(sibling.Order, ct);
+                await CaptureSopRevisionAsync(sibling.Order, userId, ct);
                 if (window is not null)
                     CopyCompletionOnceOwnMinimumElapsed(incubation, sibling.ExistingIncubation, window);
                 siblingIncId = sibling.ExistingIncubation.Id;

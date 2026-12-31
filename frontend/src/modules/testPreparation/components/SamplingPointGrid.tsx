@@ -33,7 +33,10 @@ interface Props {
   selectedIds: Record<number, boolean>;
   onToggle: (id: number) => void;
   onSelectAll: (select: boolean) => void;
-  onConfirm: () => void;
+  // Omitted where a surrounding window has its own buttons.
+  onConfirm?: () => void;
+  // Everything ticked, when only part of the items is shown (a search).
+  selectedTotal?: number;
   confirmLabel?: string;
   loading?: boolean;
   errorMessage?: string | null;
@@ -51,7 +54,8 @@ export function SamplingPointGrid({
   confirmLabel,
   loading = false,
   errorMessage = null,
-  confirmDisabled = false
+  confirmDisabled = false,
+  selectedTotal
 }: Props) {
   const { t } = useTranslation("testPreparation");
   const theme = useTheme();
@@ -112,7 +116,7 @@ export function SamplingPointGrid({
             <Trans
               i18nKey="samplingPointGrid.selectedCount"
               ns="testPreparation"
-              values={{ count: selectedCount }}
+              values={{ count: selectedTotal ?? selectedCount }}
               components={{ ltr: <Ltr>{null}</Ltr> }}
             />
           }
@@ -137,8 +141,8 @@ export function SamplingPointGrid({
             md: "repeat(3, 1fr)"
           },
           gap: 1.5,
-          maxHeight: "52vh",
-          overflowY: "auto",
+          // Inside a window the window scrolls.
+          ...(onConfirm ? { maxHeight: "52vh", overflowY: "auto" } : {}),
           p: 0.5
         }}
       >
@@ -288,6 +292,7 @@ export function SamplingPointGrid({
       </Box>
 
       {/* Bottom Actions: Start Testing Button */}
+      {onConfirm && (
       <Box sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center", pt: 1 }}>
         <Button
           variant="contained"
@@ -307,6 +312,7 @@ export function SamplingPointGrid({
           {loading ? t("actions.starting") : (confirmLabel ?? t("actions.startTesting"))}
         </Button>
       </Box>
+      )}
     </Box>
   );
 }

@@ -557,8 +557,8 @@ MaterialCategoryController.SetActive(Int32, Boolean): SectionHead
 MaterialCategoryController.Update(Int32, SaveMaterialCategoryRequest): SectionHead
 MaterialController.Create(SaveMaterialHttpRequest): SectionHead,Analyst
 MaterialController.GetAll(Nullable`1): SectionHead,Analyst
-MaterialController.GetDefaultUnit(MaterialType): SectionHead,Analyst
 MaterialController.GetById(Int32): SectionHead,Analyst
+MaterialController.GetDefaultUnit(MaterialType): SectionHead,Analyst
 MaterialController.GetForPrint(Boolean): SectionHead,Analyst
 MaterialController.GetTypeOptions(Nullable`1): SectionHead,Analyst
 MaterialController.GetUsableReferenceStandards(): SectionHead,Analyst
@@ -638,6 +638,7 @@ MonitoringOccurrencesController.CreateManual(CreateManualOccurrenceRequest): Sec
 MonitoringOccurrencesController.GetCalendar(DateOnly, DateOnly, Nullable`1, Boolean, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 MonitoringOccurrencesController.GetDetail(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 MonitoringOccurrencesController.GetDue(Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
+MonitoringOccurrencesController.GetForReceipt(SampleCategory, Int32, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 MonitoringOccurrencesController.GetForSession(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 MonitoringOccurrencesController.GetYearSummary(Int32, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa
 MonitoringOccurrencesController.Skip(Int32, SkipOccurrenceRequest): SectionHead
@@ -878,6 +879,7 @@ SampleController.BulkAssign(BulkAssignRequest, CancellationToken): SectionHead
 SampleController.Correct(Int32, CorrectSampleRequest, CancellationToken): SectionHead,Reviewer
 SampleController.GetChangeApproval(Int32, PostDecisionChangeKind, PermissionService, SignatureRequestService, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleController.GetTestSelection(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+SampleController.PreparationChoices(ReceiptChoicesService, SampleCategory, Int32, Nullable`1, Nullable`1, String, CancellationToken): SectionHead,Reviewer,Analyst
 SampleController.ReceiptLabs(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 SampleController.Receive(ReceiveItemBasedSampleRequest, CancellationToken): SectionHead,Reviewer,Analyst
 SampleController.ReceiveBatch(BatchReceiveRequest, CancellationToken): SectionHead,Reviewer,Analyst

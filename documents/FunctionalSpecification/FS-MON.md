@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-MON |
 | Title | Annual monitoring plan and deviations functional specification |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-12-26 | AI coding agent | Second signature on the signer's own screen (user decision 2026-12-26): FS-MON-010 rewritten, FS-MON-012 (window change) added, FS-MON-009 and scope notes updated. |
+| 0.3 | 2026-12-31 | AI coding agent | FS-MON-004: the plan checklist is also offered while samples are received. |
 
 ## Scope and reading notes
 
@@ -51,7 +52,7 @@
 
 ### FS-MON-004
 **Satisfies:** URS-MON-006, URS-MON-007
-**Function:** Checklist and linking while a sample is prepared. `GET` of the session checklist (`MonitoringOccurrencesController`, `for-session`, permission `MonitoringPlan.View`) calls `MonitoringLinkService.GetChecklistAsync`: only Water, EM and After Cleaning samples are accepted. It lists occurrences of the sample's group (rooms of its department; water sampling points of its water department and same laboratory section; the machine) that are not retired, have no exception, are in a non-draft revision, whose window ended no earlier than 1 January of last year and started no later than the end of this month, and that still have at least one expected item with no linked test. They are grouped as Overdue, Due now and Also due this month; one occurrence per target is pre-ticked. `LinkAsync` is called by the water, EM and After Cleaning engines inside `PrepareCoreAsync` (FS-WAT-003, FS-ENV-002, FS-ACL-002) before the sample is saved; it saves nothing itself. It takes a row lock on the chosen occurrences (`SELECT ... FOR UPDATE`) on a relational database so two sessions cannot fulfil one item twice. It refuses when an occurrence does not exist, is of another category or not in the sample's group, is skipped or retired, or belongs to a draft revision. For each occurrence, in window order, each expected item takes one new location of the sample that matches it (room test configuration; machine part, where an item with no part takes every part sampled; or water sampling point and test code). If the item is already fulfilled by another sample the method refuses and names that sample. If no location matches any item of a ticked occurrence the method refuses. A `Linked` event with the sample reference and user is added for each occurrence. The check of the group for water uses the sample's laboratory section.
+**Function:** Checklist and linking while a sample is prepared. `GET` of the session checklist (`MonitoringOccurrencesController`, `for-session`, permission `MonitoringPlan.View`) calls `MonitoringLinkService.GetChecklistAsync`: only Water, EM and After Cleaning samples are accepted. It lists occurrences of the sample's group (rooms of its department; water sampling points of its water department and same laboratory section; the machine) that are not retired, have no exception, are in a non-draft revision, whose window ended no earlier than 1 January of last year and started no later than the end of this month, and that still have at least one expected item with no linked test. They are grouped as Overdue, Due now and Also due this month; one occurrence per target is pre-ticked. `LinkAsync` is called by the water, EM and After Cleaning engines inside `PrepareCoreAsync` (FS-WAT-003, FS-ENV-002, FS-ACL-002) before the sample is saved; it saves nothing itself. It takes a row lock on the chosen occurrences (`SELECT ... FOR UPDATE`) on a relational database so two sessions cannot fulfil one item twice. It refuses when an occurrence does not exist, is of another category or not in the sample's group, is skipped or retired, or belongs to a draft revision. For each occurrence, in window order, each expected item takes one new location of the sample that matches it (room test configuration; machine part, where an item with no part takes every part sampled; or water sampling point and test code). If the item is already fulfilled by another sample the method refuses and names that sample. If no location matches any item of a ticked occurrence the method refuses. A `Linked` event with the sample reference and user is added for each occurrence. The check of the group for water uses the sample's laboratory section. While samples are received, `GET api/monitoring-occurrences/for-receipt` returns the same checklist from the sample type, group and laboratory (FS-RCV-020); one plan entry cannot be ticked on two samples of one batch.
 **Code:** `backend/MicroLIMS.Application/Services/Monitoring/MonitoringLinkService.cs` — `GetChecklistAsync`, `LinkAsync`
 **Verified by:** reading (not run)
 

@@ -70,7 +70,7 @@ export function sampleLayout(
   }
 
   const single = category === "water"
-    ? ["departmentId", "sampleQuantity", "controlNumber"]
+    ? ["departmentId", "sampleQuantity", "controlNumber", "storageCondition", "storageTimeHours"]
     : category === "em"
       ? ["departmentId", "controlNumber"]
       : ["previousProduct", "machineId", "previousProductBatchNumber", "controlNumber"];

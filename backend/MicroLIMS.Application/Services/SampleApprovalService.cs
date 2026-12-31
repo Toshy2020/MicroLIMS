@@ -263,9 +263,12 @@ public class SampleApprovalService
                 newAnalysts.Add(await AnalystAssignmentRules.EnsureAssignableAsync(_db, _scope, analystId, sectionHeadUserId, retestSectionIds, now,
                     testOrderIds: selectedOrders.Select(order => order.Id).ToArray(), competency: _competency, ct: ct));
 
-            foreach (var order in selectedOrders)
+            // The assigned analyst, and anyone who recorded anything on a selected test (an assigned analyst is
+            // only one of the people who may have worked on it).
+            var selectedOrderIds = selectedOrders.Select(order => order.Id).ToArray();
+            foreach (var analystId in new[] { newSampleAnalystOneId.Value, newSampleAnalystTwoId.Value })
             {
-                if (order.AssignedAnalystId == newSampleAnalystOneId || order.AssignedAnalystId == newSampleAnalystTwoId)
+                if ((await _segregationOfDuties.GetTestOrderIdsPerformedByAsync(analystId, selectedOrderIds, ct)).Count > 0)
                     throw new BusinessRuleException(
                         MessageCodes.SampleNewSampleAnalystCannotBeOriginal,
                         "Neither new sample's analyst may be the analyst who tested the original sample.");

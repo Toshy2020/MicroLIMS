@@ -3,6 +3,7 @@ import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../../util
 import { effective, type SampleRow, type SharedKey, type SharedValues } from "./model";
 import { fieldLabel } from "./fieldNames";
 import { retentionLabChoices } from "./checks";
+import { locationKind } from "./locations";
 import type { NewSamples } from "./useNewSamples";
 
 // The words for what a sample will record.
@@ -22,6 +23,26 @@ export function useSharedText(state: NewSamples) {
 
   const sharedLine = (keys: SharedKey[]) =>
     keys.length ? t("newSamples.sameForAllLine", { values: pairs(keys, state.shared) }) : t("newSamples.ownValuesLine");
+
+  const locationParts = (row: SampleRow) => {
+    const kind = locationKind(state.category);
+    if (!kind) return [];
+    if (row.chooseLater) return [t("newSamples.locations.savedLater")];
+    const { choice } = row;
+    return [
+      choice ? t(`newSamples.locations.${kind}.chosen`, { count: choice.ids.length, offered: choice.offered }) : null,
+      choice?.names.join(", "),
+      choice?.tests.join(", "),
+      choice?.occurrences.length
+        ? t("newSamples.locations.plannedNames", { names: choice.occurrences.map((o) => o.label).join(", ") })
+        : null,
+      row.storageCondition === "Refrigerator"
+        ? row.storageTimeHours?.trim()
+          ? t("newSamples.locations.refrigeratorHours", { count: Number(row.storageTimeHours) })
+          : t("newSamples.locations.refrigerator")
+        : row.storageCondition === "RoomTemperature" ? t("newSamples.locations.roomTemperature") : null
+    ];
+  };
 
   // Everything a sample will record, in one sentence.
   const sampleSummary = (row: SampleRow) => {
@@ -57,6 +78,7 @@ export function useSharedText(state: NewSamples) {
       named("expDate", row.expDate ? formatLabCalendarDate(row.expDate) : ""),
       named("retentionQuantity", row.retentionQuantity ? `${row.retentionQuantity} ${row.retentionQuantityUnit ?? ""}` : ""),
       retentionLab ? t("newSamples.retentionLabIs", { name: retentionLab }) : null,
+      ...locationParts(row),
       pairs(state.sharedKeys, effective(row, state.shared))
     ];
     return parts.filter(Boolean).join(" · ");

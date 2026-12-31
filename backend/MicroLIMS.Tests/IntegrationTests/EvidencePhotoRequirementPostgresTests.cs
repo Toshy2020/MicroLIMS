@@ -820,6 +820,7 @@ public sealed class EvidencePhotoRequirementPostgresTests(PostgresTestFixture fi
             db,
             TestServiceFactory.Competency(db, FixedClock),
             TestServiceFactory.SopCapture(db, FixedTime),
+            new UserSectionScopeService(db),
             TestServiceFactory.AppearanceSnapshot(db),
             new ConfirmationAgreementEvaluator(),
             new IncubatorEligibilityService(db),

@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-ENV |
 | Title | Environmental monitoring functional specification |
-| Version | 0.3 |
+| Version | 0.4 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -18,6 +18,7 @@
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-12-30 | AI coding agent | FS-ENV-001: cause of testing and sampled by are checked by the server (FS-RCV-017). |
 | 0.3 | 2026-12-30 | AI coding agent | Added FS-ENV-005: a retest is judged against the limit of the first result (user decision). |
+| 0.4 | 2026-12-31 | AI coding agent | FS-ENV-002: the choice may also be made at receipt (FS-RCV-020). |
 
 ## Scope and reading notes
 
@@ -39,7 +40,7 @@
 
 ### FS-ENV-002
 **Satisfies:** URS-ENV-003
-**Function:** Prepare an environmental monitoring sample (`POST api/em/prepare`; checklist screen). Permission: `Samples.ReceiveOwnLab`. Inputs: sample ID, room test configuration IDs, optional monitoring occurrence IDs. The call is wrapped in a transaction (`UnitOfWork.RunAsync`) only when occurrence IDs are sent. Rules in order: the sample must exist; its preparation status must be NeedsPreparation; at least one configuration must be selected; every ID must exist; each configuration and its room must be active; each room must belong to the sample's department. The test sections of the configured test codes are looked up (`TestSectionLookup.ResolveAsync`) and `EnsureSectionsAccessAsync` is called for the caller. That method passes when the caller is a member of at least one of the sections in the list, so a caller who belongs to only one of several sections involved is not refused. One `TestOrder` is created per distinct test code (Pending, Waiting, section from the lookup, assigned analyst set to the preparing user without applying `AnalystAssignmentRules`) and one `SampleLocation` (type Room) per chosen configuration, linked to its test order. If occurrence IDs are sent, `MonitoringLinkService.LinkAsync` is called (FS-MON-004). The preparation status becomes Ready and the sample is saved. The controller makes no sample-scope call.
+**Function:** Prepare an environmental monitoring sample (`POST api/em/prepare`; checklist screen). Permission: `Samples.ReceiveOwnLab`. Inputs: sample ID, room test configuration IDs, optional monitoring occurrence IDs. The call is wrapped in a transaction (`UnitOfWork.RunAsync`) only when occurrence IDs are sent. Rules in order: the sample must exist; its preparation status must be NeedsPreparation; at least one configuration must be selected; every ID must exist; each configuration and its room must be active; each room must belong to the sample's department. The test sections of the configured test codes are looked up (`TestSectionLookup.ResolveAsync`) and `EnsureSectionsAccessAsync` is called for the caller. That method passes when the caller is a member of at least one of the sections in the list, so a caller who belongs to only one of several sections involved is not refused. One `TestOrder` is created per distinct test code (Pending, Waiting, section from the lookup, assigned analyst set to the preparing user without applying `AnalystAssignmentRules`) and one `SampleLocation` (type Room) per chosen configuration, linked to its test order. If occurrence IDs are sent, `MonitoringLinkService.LinkAsync` is called (FS-MON-004). The preparation status becomes Ready and the sample is saved. The controller makes no sample-scope call. The points, rooms or parts may also be chosen while the sample is received (FS-RCV-020); Prepare is then already done.
 **Code:** `backend/MicroLIMS.Application/Workflows/EMWorkflowEngine.cs` — `PrepareAsync`, `PrepareCoreAsync`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-061, CONF-067

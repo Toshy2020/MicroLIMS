@@ -18,6 +18,7 @@ import type { SampleCategoryKey } from "../types/receivingTypes";
 import { missingFields } from "./checks";
 import { controlOf, fieldLabel } from "./fieldNames";
 import { MAX_RECEIVE_ROWS, type LabMode } from "./model";
+import { locationKind } from "./locations";
 import { cellTemplate, gridColumn, sampleLayout } from "./layout";
 import { CheckAndSaveDialog, ResendDialog, SharedChangeDialog, TypeChangeDialog } from "./Dialogs";
 import { ErrorSummary } from "./ErrorSummary";
@@ -177,6 +178,11 @@ export function NewSamplesForm({ category, allowedCategories, labMode, originNam
   const listsFailed = state.lists.failed || state.items.failed;
   const reason = listsFailed ? t("newSamples.lists.saveOff") : state.items.pending ? t("newSamples.lists.itemsLoading") : undefined;
   const count = t("newSamples.sampleCount", { count: state.rows.length });
+  const laterCount = state.rows.filter((r) => r.chooseLater && !todo.includes(r)).length;
+  // Samples with locations: how many will be ready for testing, left for "Prepare", or still to complete.
+  const footerCount = locationKind(category)
+    ? `${count} · ${t("newSamples.locations.counts", { ready: state.rows.length - todo.length - laterCount, later: laterCount, open: todo.length })}`
+    : count;
   const foldShared = phone && !sharedOpen && Boolean(state.shared.causeOfTestingId && state.shared.sampledBy) && !state.attempted
     // A half typed time stays in front of the user.
     && !state.sampledAtIncomplete;
@@ -323,6 +329,11 @@ export function NewSamplesForm({ category, allowedCategories, labMode, originNam
                 }}>
                 {t("newSamples.duplicate", { number: (state.rows.findIndex((r) => r.id === keys.activeRow) + 1) || state.rows.length })}
               </Button>
+              {state.openRows.length > 1 && (
+                <Button size="small" disabled={state.saving} onClick={state.chooseLaterForRemaining}>
+                  {t("newSamples.locations.laterForAll")}
+                </Button>
+              )}
               {state.rows.length >= MAX_RECEIVE_ROWS && (
                 <Typography variant="caption">{t("grid.maxRows", { max: MAX_RECEIVE_ROWS })}</Typography>
               )}
@@ -334,9 +345,10 @@ export function NewSamplesForm({ category, allowedCategories, labMode, originNam
           <Box component="footer" sx={{
             position: "sticky", bottom: { xs: "-16px", sm: "-24px" }, zIndex: 3, bgcolor: "background.paper",
             borderTop: "1px solid", borderColor: "divider", mx: { xs: -2, sm: -3 }, mb: { xs: -2, sm: -3 }, px: { xs: 2, sm: 3 },
-            py: 1, display: "flex", columnGap: 1.5, rowGap: 0.5, alignItems: "center", flexWrap: "wrap"
+            py: 1, display: "flex", columnGap: 1.5, rowGap: 0.5, alignItems: "center", flexWrap: { xs: "wrap", lg: "nowrap" },
+            "& .MuiButton-root, & .MuiToggleButtonGroup-root": { flexShrink: 0 }
           }}>
-            <Typography variant="body2" sx={{ fontWeight: 700 }}>{count}</Typography>
+            <Typography variant="body2" sx={{ fontWeight: 700 }}>{footerCount}</Typography>
             {showFilter && (
               <>
                 <ToggleButtonGroup size="small" exclusive value={onlyTodo ? "todo" : "all"} sx={chosen} aria-label={t("newSamples.filter.label")}

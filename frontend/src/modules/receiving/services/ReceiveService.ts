@@ -1,3 +1,5 @@
+import type { MonitoringChecklist } from "../../monitoringPlan/types";
+import type { PreparationChoice, PreparationChoiceQuery } from "../types/receivingTypes";
 import { toOutcome, type SignatureRequestOutcome } from "../../../services/signatureRequestService";
 import { apiClient, ifMatch } from "../../../services/apiClient";
 import {
@@ -62,6 +64,15 @@ export interface WorkspaceTileCounts {
 
 // One receiving endpoint per category, matching the distinct backend receive shapes.
 export const ReceiveService = {
+  getPreparationChoices: (query: PreparationChoiceQuery, signal?: AbortSignal): Promise<PreparationChoice[]> =>
+    apiClient.get("/samples/preparation-choices", { params: query, signal }).then((res) => res.data.data),
+
+  // What the monitoring plan expects of this group, before the sample exists.
+  getReceiptPlan: (
+    query: Pick<PreparationChoiceQuery, "category" | "groupId" | "labSectionId">, signal?: AbortSignal
+  ): Promise<MonitoringChecklist> =>
+    apiClient.get("/monitoring-occurrences/for-receipt", { params: query, signal }).then((res) => res.data.data),
+
   receiveBatch: (r: BatchReceiveRequest): Promise<BatchReceiveResult> =>
     apiClient.post("/samples/receive-batch", r).then((res) => res.data.data),
 

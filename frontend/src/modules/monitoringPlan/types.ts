@@ -82,7 +82,12 @@ export interface DueResult {
   items: OccurrenceSummary[];
 }
 
-export interface ChecklistItem { itemId: number; label: string }
+export interface ChecklistItem {
+  itemId: number;
+  label: string;
+  // Only before the sample exists (receipt): the chosen ids that would fulfil it; empty means any machine part.
+  choiceIds?: number[] | null;
+}
 
 export interface ChecklistOccurrence {
   occurrenceId: number;

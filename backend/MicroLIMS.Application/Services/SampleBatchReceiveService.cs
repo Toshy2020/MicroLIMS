@@ -1,4 +1,5 @@
 using MicroLIMS.Shared.Constants;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
@@ -102,8 +103,14 @@ public class SampleBatchReceiveService
                     var row = rows[i];
                     errors.AddRange(_waterService.Validate(ToWaterRequest(row, userId), i));
                     await AddMonitoringErrorsAsync(row.CauseOfTestingId, row.SampledBy, i, errors, coded, ct);
-                    await TryValidateSectionScopeAsync(userId, row.LabSectionId, i, errors, coded, ct);
+                    var (inScope, labId) = await TryValidateSectionScopeAsync(userId, row.LabSectionId, i, errors, coded, ct);
+                    if (inScope && row.Preparation is { } preparation && row.WaterDepartmentId > 0)
+                    {
+                        var draft = new Sample { Category = SampleCategory.Water, WaterDepartmentId = row.WaterDepartmentId, LabSectionId = labId };
+                        await CheckPreparationAsync(() => _waterService.CheckPreparationAsync(draft, preparation, userId, ct), i, errors, coded);
+                    }
                 }
+                AddOccurrencesTickedTwice(rows.Select(r => r.Preparation?.MonitoringOccurrenceIds).ToList(), errors, coded);
                 break;
             }
             case "EM":
@@ -118,8 +125,14 @@ public class SampleBatchReceiveService
                     ct.ThrowIfCancellationRequested();
                     errors.AddRange(_emService.Validate(ToEMRequest(rows[i], userId), i));
                     await AddMonitoringErrorsAsync(rows[i].CauseOfTestingId, rows[i].SampledBy, i, errors, coded, ct);
-                    await TryValidateSectionScopeAsync(userId, microId, i, errors, coded, ct);
+                    var (inScope, _) = await TryValidateSectionScopeAsync(userId, microId, i, errors, coded, ct);
+                    if (inScope && rows[i].Preparation is { } preparation && rows[i].DepartmentId > 0)
+                    {
+                        var draft = new Sample { Category = SampleCategory.EnvironmentalMonitoring, DepartmentId = rows[i].DepartmentId, LabSectionId = microId };
+                        await CheckPreparationAsync(() => _emService.CheckPreparationAsync(draft, preparation, userId, ct), i, errors, coded);
+                    }
                 }
+                AddOccurrencesTickedTwice(rows.Select(r => r.Preparation?.MonitoringOccurrenceIds).ToList(), errors, coded);
                 break;
             }
             case "AfterCleaning":
@@ -131,8 +144,22 @@ public class SampleBatchReceiveService
                     var row = rows[i];
                     errors.AddRange(_afterCleaningService.Validate(ToAfterCleaningRequest(row, userId), i));
                     await AddMonitoringErrorsAsync(row.CauseOfTestingId, row.SampledBy, i, errors, coded, ct);
-                    await TryValidateSectionScopeAsync(userId, row.LabSectionId, i, errors, coded, ct);
+                    var (inScope, labId) = await TryValidateSectionScopeAsync(userId, row.LabSectionId, i, errors, coded, ct);
+                    if (inScope && row.Preparation is { } preparation && row.MachineId > 0)
+                        await CheckPreparationAsync(async () =>
+                        {
+                            var draft = new Sample
+                            {
+                                Category = SampleCategory.AfterCleaning,
+                                MachineId = row.MachineId,
+                                LabSectionId = labId,
+                                PreviousProductItemId = row.PreviousProductItemId,
+                                CleaningTechniques = row.Techniques is { Count: > 0 } ? CleaningTechniques.Normalize(row.Techniques) : null
+                            };
+                            await _afterCleaningService.CheckPreparationAsync(draft, preparation, userId, ct);
+                        }, i, errors, coded);
                 }
+                AddOccurrencesTickedTwice(rows.Select(r => r.Preparation?.MonitoringOccurrenceIds).ToList(), errors, coded);
                 break;
             }
         }
@@ -143,12 +170,17 @@ public class SampleBatchReceiveService
                 ErrorDetails = coded.Count > 0 ? coded.DistinctBy(d => d.Message).ToList() : null
             };
 
+        // Nothing is pending: the checks above only read. They are forgotten so the transaction reads each point,
+        // room and part again and refuses one switched off in between.
+        _db.ChangeTracker.Clear();
+
         return await UnitOfWork.RunAsync(_db, async () =>
         {
             var samples = new List<BatchReceivedSample>(rowCount);
             for (var i = 0; i < rowCount; i++)
             {
                 ct.ThrowIfCancellationRequested();
+                var preparing = false;
                 try
                 {
                     var dto = category switch
@@ -164,7 +196,10 @@ public class SampleBatchReceiveService
                             $"Unsupported category '{category}'.",
                             new Dictionary<string, string> { ["category"] = category })
                     };
-                    samples.Add(new BatchReceivedSample(i, dto.Id, dto.ReferenceNumber, dto.Warnings));
+                    preparing = true;
+                    var prepared = await PrepareRowAsync(request, category, i, dto.Id, userId, ct);
+                    samples.Add(new BatchReceivedSample(i, dto.Id, dto.ReferenceNumber, dto.Warnings,
+                        prepared?.PreparationStatus.ToString() ?? dto.PreparationStatus));
                 }
                 catch (FieldValidationException ex)
                 {
@@ -176,13 +211,82 @@ public class SampleBatchReceiveService
                 }
                 catch (BusinessRuleException ex)
                 {
-                    throw new FieldValidationException(ex.Message, new[] { new FieldError(string.Empty, ex.Message, i) })
+                    throw new FieldValidationException(ex.Message, new[] { new FieldError(preparing ? PreparationFieldOf(ex.Code) : string.Empty, ex.Message, i) })
                     { ErrorDetails = CodedDetailsOf(ex) };
                 }
             }
 
             return new BatchReceiveResult(samples);
         }, ct);
+    }
+
+    // The row's chosen locations, if any, prepared inside the batch's transaction.
+    private async Task<Sample?> PrepareRowAsync(BatchReceiveRequest request, string category, int row, int sampleId, int userId, CancellationToken ct) =>
+        category switch
+        {
+            "Water" when request.Water![row].Preparation is { } water =>
+                await _waterService.PrepareAtReceiptAsync(sampleId, water, userId, ct),
+            "EM" when request.Em![row].Preparation is { } em =>
+                await _emService.PrepareAtReceiptAsync(sampleId, em, userId, ct),
+            "AfterCleaning" when request.AfterCleaning![row].Preparation is { } cleaning =>
+                await _afterCleaningService.PrepareAtReceiptAsync(sampleId, cleaning, userId, ct),
+            _ => null
+        };
+
+    // Runs the preparation check of one row and reports its refusal against that row.
+    private static async Task CheckPreparationAsync(Func<Task> check, int row, List<FieldError> errors, List<ApiError> coded)
+    {
+        try
+        {
+            await check();
+        }
+        catch (BusinessRuleException ex)
+        {
+            errors.Add(new FieldError(PreparationFieldOf(ex.Code), ex.Message, row));
+            coded.AddRange(CodedDetailsOf(ex) ?? new List<ApiError>());
+        }
+        catch (NotFoundException ex)
+        {
+            errors.Add(new FieldError("monitoringOccurrenceIds", ex.Message, row));
+            if (ex.Code is not null) coded.Add(new ApiError(ex.Code, ex.Parameters, ex.Message));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            errors.Add(new FieldError("preparation", ex.Message, row));
+        }
+    }
+
+    // Which part of the row a refusal of its preparation is about.
+    private static string PreparationFieldOf(string? code) => code switch
+    {
+        MessageCodes.MonitoringWaterStorageConditionRequired => "storageCondition",
+        MessageCodes.SampleStorageTimeRequired or MessageCodes.SampleStorageTimeNegative => "storageTimeHours",
+        MessageCodes.MonitoringOccurrenceWrongDepartment or MessageCodes.MonitoringOccurrenceWrongWaterDepartment
+            or MessageCodes.MonitoringOccurrenceWrongMachine or MessageCodes.MonitoringOccurrenceSkippedCannotFulfil
+            or MessageCodes.MonitoringOccurrenceRetiredCannotFulfil or MessageCodes.MonitoringOccurrenceInDraftRevision
+            or MessageCodes.MonitoringOccurrenceTestAlreadyFulfilled or MessageCodes.MonitoringNoLocationsFulfilOccurrence
+            or MessageCodes.MonitoringPlanLinkingNotAvailable => "monitoringOccurrenceIds",
+        _ => "preparation"
+    };
+
+    // One plan occurrence is ticked for one sample of a batch only.
+    private static void AddOccurrencesTickedTwice(
+        IReadOnlyList<List<int>?> ticks, List<FieldError> errors, List<ApiError> coded)
+    {
+        var first = new Dictionary<int, int>();
+        for (var row = 0; row < ticks.Count; row++)
+        {
+            foreach (var id in (ticks[row] ?? []).Distinct())
+            {
+                if (first.TryAdd(id, row)) continue;
+                var number = (first[id] + 1).ToString(CultureInfo.InvariantCulture);
+                var message = $"A monitoring plan entry is already ticked for sample {number}.";
+                errors.Add(new FieldError("monitoringOccurrenceIds", message, row));
+                coded.Add(new ApiError(MessageCodes.MonitoringOccurrenceTickedTwiceInBatch,
+                    new Dictionary<string, string> { ["row"] = number }, message));
+                break;
+            }
+        }
     }
 
     // The message codes of a refusal, kept when it is re-reported against its row.
@@ -268,7 +372,7 @@ public class SampleBatchReceiveService
         }
     }
 
-    private async Task TryValidateSectionScopeAsync(
+    private async Task<(bool InScope, int? LabId)> TryValidateSectionScopeAsync(
         int userId,
         int? labSectionId,
         int row,
@@ -279,12 +383,13 @@ public class SampleBatchReceiveService
         // The service's own ReceiveAsync checks scope again inside the transaction; this reports it per row up front.
         try
         {
-            await _scope.ResolveSectionForCreateAsync(userId, labSectionId, ct);
+            return (true, await _scope.ResolveSectionForCreateAsync(userId, labSectionId, ct));
         }
         catch (BusinessRuleException ex)
         {
             errors.Add(new FieldError("labSectionId", ex.Message, row));
             coded.AddRange(CodedDetailsOf(ex) ?? new List<ApiError>());
+            return (false, null);
         }
     }
 

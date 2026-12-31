@@ -1547,6 +1547,7 @@
   "Monitoring.OccurrenceBelongsToDraftRevision": "This occurrence belongs to a plan revision that is not approved yet.",
   "Monitoring.OccurrenceInDraftRevision": "{{label}} is in a plan revision that is not approved yet.",
   "Monitoring.OccurrenceNoLongerInPlan": "This occurrence is no longer in the plan.",
+  "Monitoring.OccurrenceTickedTwiceInBatch": "A monitoring plan entry is already ticked for sample {{row}}.",
   "Monitoring.OccurrenceNotFound": "Monitoring occurrence {{occurrenceId}} not found.",
   "Monitoring.OccurrenceRetiredCannotFulfil": "{{label}} is no longer in the plan and cannot be fulfilled.",
   "Monitoring.OccurrenceSkippedCannotFulfil": "{{label}} is skipped and cannot be fulfilled.",

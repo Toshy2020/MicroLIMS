@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-NTF |
 | Title | Dashboards, notifications and messaging user requirements |
-| Version | 0.6 |
+| Version | 0.7 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -21,6 +21,7 @@
 | 0.4 | 2026-11-16 | AI coding agent, draft from code | Added notification centre, notification generation, preferences and mandatory types, e-mail outbox, working hours and escalation rules, live updates and record-changed banner requirements (URS-NTF-012 to URS-NTF-018). |
 | 0.5 | 2026-11-17 | AI coding agent, draft from code | Added favourites, recently opened records, remembered laboratory and tab, breadcrumbs and action availability requirements (URS-NTF-019 to URS-NTF-023). |
 | 0.6 | 2026-11-17 | AI coding agent, draft from code | Added bench mode, local drafts, connection status, installable shell, help panel, field hints, tour and release notes, interface settings, table column and view state, saved views and virtual scrolling requirements (URS-NTF-024 to URS-NTF-036). |
+| 0.7 | 2026-12-31 | AI coding agent | URS-NTF-013: overdue tests without an analyst. |
 
 ## Requirements
 
@@ -99,7 +100,7 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Status:** Active
 
 ### URS-NTF-013
-**Requirement:** The system shall create a notification for the people concerned when a sample waits for review or approval, a test is returned or assigned, an incubation is ready to read, media, solutions or reference strains approach or pass expiry, equipment calibration falls due, an item is overdue, a document or training task is assigned, or a message or discussion needs attention. It shall create a notification that a change causes in the same database transaction as that change, so that a change that is rolled back leaves no notification; shall not create a second open notification for the same condition and recipient; shall mark a notification done when its condition ends; and shall not put analytical result values, specification limits, passwords or tokens into notification or e-mail text.
+**Requirement:** The system shall create a notification for the people concerned when a sample waits for review or approval, a test is returned or assigned, an incubation is ready to read, media, solutions or reference strains approach or pass expiry, equipment calibration falls due, an item is overdue, a document or training task is assigned, or a message or discussion needs attention. It shall create a notification that a change causes in the same database transaction as that change, so that a change that is rolled back leaves no notification; shall not create a second open notification for the same condition and recipient; shall mark a notification done when its condition ends; and shall not put analytical result values, specification limits, passwords or tokens into notification or e-mail text. An overdue test with no analyst shall be notified to the Section Heads of its laboratory.
 **GxP:** No
 **Serves:** Not applicable
 **Status:** Active

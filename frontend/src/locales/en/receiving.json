@@ -478,9 +478,6 @@
     }
   },
   "grid": {
-    "prepNoticeEm": "Rooms, test locations, and test types are configured in the Preparation step after receiving.",
-    "prepNoticeAc": "Machine parts, test locations, and test types are configured in the Preparation step after receiving.",
-    "prepNoticeWater": "Sampling points and test types are configured in the Preparation step after receiving.",
     "headers": {
       "rowNumber": "#",
       "item": "Item",
@@ -1070,12 +1067,116 @@
       "received_one": "{{count}} sample received: {{numbers}}",
       "received_other": "{{count}} samples received: {{numbers}}",
       "range": "{{from}} to {{to}}",
-      "print": "Print labels"
+      "print": "Print labels",
+      "ready": "Ready for testing: {{numbers}}",
+      "toPrepare": "Still to prepare: {{numbers}}. Use \"Prepare\" in the list."
     },
     "origin": {
       "micro": "Microbiology workspace",
       "fp": "FP workspace",
       "rmpm": "RM & PM workspace"
+    },
+    "locations": {
+      "label": "Locations",
+      "storageCondition": "Storage condition",
+      "storageHours": "Storage (hours)",
+      "selectStorage": "Select",
+      "refrigerator": "Refrigerator",
+      "roomTemperature": "Room temperature",
+      "atPrepare": "Asked at Prepare",
+      "required": "Choose the locations, or tick \"Choose later\"",
+      "storageRequired": "Storage condition is required",
+      "hoursRequired": "Storage time is required for a refrigerated sample",
+      "hoursWrong": "Whole hours, zero or more",
+      "later": "Choose later",
+      "laterFor": "Choose later, sample {{number}}",
+      "laterForAll": "Choose later for all remaining",
+      "undoFor": "Undo \"Choose later\" for sample {{number}}",
+      "savedLater": "Saved as \"Needs preparation\". Use \"Prepare\" in the list.",
+      "savedReady": "Ready for testing after saving",
+      "chooseOrLater": "Choose now, or tick \"Choose later\".",
+      "planned_one": "{{count}} planned monitoring point ticked",
+      "planned_other": "{{count}} planned monitoring points ticked",
+      "plannedNames": "Planned: {{names}}",
+      "removed": "No longer offered and removed: {{names}}",
+      "cleared": {
+        "department": "Choice cleared because the department changed.",
+        "machine": "Choice cleared because the machine changed.",
+        "techniques": "Choice cleared because the techniques changed.",
+        "previousProduct": "Choice cleared because the previous product changed."
+      },
+      "counts": "{{ready}} ready, {{later}} later, {{open}} to complete",
+      "nothingRecorded": "Nothing is recorded until you save the samples.",
+      "ticked": "Ticked at receipt:",
+      "search": "Search",
+      "noMatch": "Nothing matches the search.",
+      "failed": "The list could not be loaded.",
+      "planFailed": "The monitoring plan could not be loaded, so no plan entry is ticked.",
+      "planSection": {
+        "overdue": "Overdue",
+        "dueNow": "Due now",
+        "laterThisMonth": "Also due this month"
+      },
+      "takenBy": "Already ticked for sample {{number}}",
+      "unfulfilled": "Nothing chosen fulfils: {{names}}. Choose its locations or untick it, or saving is refused.",
+      "partWaits": "This part must wait: {{reason}}",
+      "technique": {
+        "Other": "Other tests"
+      },
+      "water": {
+        "chosen_one": "Water points: {{count}} of {{offered}} chosen",
+        "chosen_other": "Water points: {{count}} of {{offered}} chosen",
+        "none": "Water points: none chosen",
+        "choose": "Choose water points",
+        "change": "Change points",
+        "chooseFor": "Choose water points, sample {{number}}",
+        "changeFor": "Change water points, sample {{number}}",
+        "title": "Choose water points · sample {{number}}",
+        "use_one": "Use {{count}} point",
+        "use_other": "Use {{count}} points",
+        "first": "Choose the water department first.",
+        "empty": "No active sampling point of this department has tests for this laboratory.",
+        "sameFor_one": "Use the same points for the {{count}} other sample of this department",
+        "sameFor_other": "Use the same points for the {{count}} other samples of this department",
+        "notice": "Choose the water points of each sample below, or tick \"Choose later\" and use \"Prepare\" in the list."
+      },
+      "em": {
+        "chosen_one": "Rooms: {{count}} of {{offered}} chosen",
+        "chosen_other": "Rooms: {{count}} of {{offered}} chosen",
+        "none": "Rooms: none chosen",
+        "choose": "Choose rooms",
+        "change": "Change rooms",
+        "chooseFor": "Choose rooms, sample {{number}}",
+        "changeFor": "Change rooms, sample {{number}}",
+        "title": "Choose rooms · sample {{number}}",
+        "use_one": "Use {{count}} room",
+        "use_other": "Use {{count}} rooms",
+        "first": "Choose the department first.",
+        "empty": "This department has no active room.",
+        "sameFor_one": "Use the same rooms for the {{count}} other sample of this department",
+        "sameFor_other": "Use the same rooms for the {{count}} other samples of this department",
+        "notice": "Choose the rooms of each sample below, or tick \"Choose later\" and use \"Prepare\" in the list."
+      },
+      "ac": {
+        "chosen_one": "Machine parts: {{count}} of {{offered}} chosen",
+        "chosen_other": "Machine parts: {{count}} of {{offered}} chosen",
+        "none": "Machine parts: none chosen",
+        "choose": "Choose machine parts",
+        "change": "Change parts",
+        "chooseFor": "Choose machine parts, sample {{number}}",
+        "changeFor": "Change machine parts, sample {{number}}",
+        "title": "Choose machine parts · sample {{number}}",
+        "use_one": "Use {{count}} part",
+        "use_other": "Use {{count}} parts",
+        "first": "Choose the machine first; chemistry also needs the previous product and the techniques.",
+        "empty": "This machine has no active part with tests for this laboratory.",
+        "sameFor_one": "Use the same parts for the {{count}} other matching sample",
+        "sameFor_other": "Use the same parts for the {{count}} other matching samples",
+        "notice": "Choose the machine parts of each sample below, or tick \"Choose later\" and use \"Prepare\" in the list."
+      },
+      "refrigeratorHours_one": "Refrigerator, {{count}} hour",
+      "refrigeratorHours_other": "Refrigerator, {{count}} hours",
+      "notTicked": "\"{{technique}}\" is not ticked for this sample."
     }
   }
 }

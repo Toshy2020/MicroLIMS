@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import type { LabelTarget } from "../../../services/labelService";
 
 export interface Received {
-  samples: Array<{ id: number; referenceNumber: string; warnings: string[] }>;
+  samples: Array<{ id: number; referenceNumber: string; warnings: string[]; preparationStatus?: string }>;
 }
 
 export const labelTargets = (received: Received): LabelTarget[] =>

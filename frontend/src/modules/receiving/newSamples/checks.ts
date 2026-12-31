@@ -49,6 +49,14 @@ export function missingFields(row: SampleRow, { category, labMode, shared, t }: 
   } else {
     need("departmentId", !row.departmentId, t("newSample.validation.departmentRequired"));
   }
+  if (!isItemType(category) && !row.chooseLater) {
+    need("preparation", !row.choice, t("newSamples.locations.required"));
+    if (category === "water") {
+      need("storageCondition", !row.storageCondition, t("newSamples.locations.storageRequired"));
+      need("storageTimeHours", row.storageCondition === "Refrigerator" && !row.storageTimeHours?.trim(),
+        t("newSamples.locations.hoursRequired"));
+    }
+  }
   need("causeOfTestingId", !values.causeOfTestingId, t("newSample.validation.causeRequired"));
   need("sampledBy", !values.sampledBy.trim(), t("newSample.validation.sampledByRequired"));
   return missing;
@@ -57,6 +65,9 @@ export function missingFields(row: SampleRow, { category, labMode, shared, t }: 
 // Values that are wrong as they stand, shown at once.
 export function wrongFields(row: SampleRow, { category, t }: CheckContext): Problems {
   const wrong: Problems = {};
+  const hours = row.storageTimeHours?.trim();
+  if (category === "water" && !row.chooseLater && row.storageCondition === "Refrigerator" && hours && !/^\d{1,6}$/.test(hours))
+    wrong.storageTimeHours = t("newSamples.locations.hoursWrong");
   if (!isItemType(category)) return wrong;
   if (row.mfgDate && row.expDate && row.expDate <= row.mfgDate) wrong.expDate = t("newSample.validation.expAfterMfg");
   return wrong;

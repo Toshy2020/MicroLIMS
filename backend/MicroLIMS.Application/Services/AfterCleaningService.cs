@@ -1,3 +1,4 @@
+using MicroLIMS.Domain.Entities;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Validators;
@@ -55,4 +56,10 @@ public class AfterCleaningService
         var sample = await _workflow.PrepareAsync(sampleId, machinePartConfigurationIds, userId, monitoringOccurrenceIds, ct);
         return TestingWorkspaceService.ToDto(sample);
     }
+
+    public async Task<Sample> PrepareAtReceiptAsync(int sampleId, ReceiveAfterCleaningPreparation preparation, int userId, CancellationToken ct = default) =>
+        await _workflow.PrepareAtReceiptAsync(sampleId, preparation.MachinePartConfigurationIds ?? [], userId, preparation.MonitoringOccurrenceIds, ct);
+
+    public Task CheckPreparationAsync(Sample draft, ReceiveAfterCleaningPreparation preparation, int userId, CancellationToken ct = default) =>
+        _workflow.CheckPreparationAsync(draft, preparation.MachinePartConfigurationIds ?? [], userId, preparation.MonitoringOccurrenceIds, ct);
 }

@@ -6,6 +6,7 @@ export function controlOf(field: string): string {
   if (field === "waterDepartmentId") return "departmentId";
   if (field === "mfgDateIncomplete") return "mfgDate";
   if (field === "expDateIncomplete") return "expDate";
+  if (field === "monitoringOccurrenceIds") return "preparation";
   return field;
 }
 
@@ -21,6 +22,9 @@ export function fieldLabel(control: string, t: TFunction<"receiving">): string {
     case "previousProductBatchNumber": return t("paste.columns.previousProductBatchNumber");
     case "productionStage": return t("grid.headers.productionStage");
     case "departmentId": return t("grid.headers.department");
+    case "preparation": return t("newSamples.locations.label");
+    case "storageCondition": return t("newSamples.locations.storageCondition");
+    case "storageTimeHours": return t("newSamples.locations.storageHours");
     case "machineId": return t("grid.headers.machine");
     case "causeOfTestingId": return t("paste.choiceColumns.causeOfTestingId");
     case "sampleQuantity": return t("paste.columns.sampleQuantity");

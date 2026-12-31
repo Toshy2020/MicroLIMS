@@ -70,7 +70,7 @@ beforeEach(async () => {
   ]);
   vi.mocked(ReceiveService.itemGrades).mockResolvedValue([]);
   vi.mocked(ReceiveService.receiveBatch).mockResolvedValue({
-    samples: [{ row: 0, sampleId: 101, referenceNumber: "FP-2612-001" }]
+    samples: [{ row: 0, sampleId: 101, referenceNumber: "FP-2612-001", preparationStatus: "NeedsPreparation" }]
   });
   vi.mocked(ReceiveService.uploadSampleDocument).mockResolvedValue({} as never);
 });
@@ -157,6 +157,7 @@ describe("New samples - payloads", () => {
     await ready();
     await shared(user);
     await choose(user, control, value);
+    await user.click(screen.getByRole("checkbox", { name: "Choose later, sample 1" }));
     await user.click(save());
 
     await waitFor(() => expect(ReceiveService.receiveBatch).toHaveBeenCalledWith(payload));
@@ -175,6 +176,7 @@ describe("New samples - payloads", () => {
     await user.click(within(techniques).getByRole("checkbox", { name: "Other tests" }));
     await user.type(field("Previous batch number"), "PB-1");
     await choose(user, "Machine, sample 1", "Blender 01");
+    await user.click(screen.getByRole("checkbox", { name: "Choose later, sample 1" }));
     await user.click(save());
 
     await waitFor(() =>
@@ -392,7 +394,7 @@ describe("New samples - certificates, defaults and draft", () => {
   it("keeps the saved samples locked and sends only the certificate again", async () => {
     const user = userEvent.setup();
     vi.mocked(ReceiveService.receiveBatch).mockResolvedValue({
-      samples: [{ row: 0, sampleId: 301, referenceNumber: "RM-2612-001", warnings: ["Quantity is below the minimum."] }]
+      samples: [{ row: 0, sampleId: 301, referenceNumber: "RM-2612-001", preparationStatus: "NeedsPreparation", warnings: ["Quantity is below the minimum."] }]
     });
     vi.mocked(ReceiveService.uploadSampleDocument).mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce({} as never);
     const { router } = renderPage();
@@ -601,7 +603,7 @@ describe("New samples - after the server answered", () => {
 
   it("closes the certificate button while uploading and leaves by the breadcrumb as Done does", async () => {
     const user = userEvent.setup();
-    vi.mocked(ReceiveService.receiveBatch).mockResolvedValue({ samples: [{ row: 0, sampleId: 301, referenceNumber: "RM-2612-001" }] });
+    vi.mocked(ReceiveService.receiveBatch).mockResolvedValue({ samples: [{ row: 0, sampleId: 301, referenceNumber: "RM-2612-001", preparationStatus: "NeedsPreparation" }] });
     let fail: (reason: Error) => void = () => {};
     vi.mocked(ReceiveService.uploadSampleDocument)
       .mockRejectedValueOnce(new Error("timeout"))
@@ -973,6 +975,7 @@ describe("New samples - phone", () => {
     await choose(user, "Department, sample 1", "Purified Water Loop");
     await user.type(field("Quantity"), "500 mL");
     await user.type(field("Control number"), "W-1");
+    await user.click(screen.getByRole("checkbox", { name: "Choose later, sample 1" }));
     await user.click(check());
 
     expect((await screen.findByRole("dialog")).textContent).toContain("Microbiology");

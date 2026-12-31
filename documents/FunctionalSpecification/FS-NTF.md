@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-NTF |
 | Title | Dashboards, notifications and messaging functional specification |
-| Version | 0.12 |
+| Version | 0.13 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -27,6 +27,7 @@
 | 0.10 | 2026-12-25 | AI coding agent, draft from code | FS-NTF-010: laboratory tabs, last update time, warning after a failed refresh, note about loaded rows, SAP tasks below the groups, focus rule (W5-3.4c). |
 | 0.11 | 2026-12-26 | AI coding agent | My Work group "Signature requests" (user decision 2026-12-26): FS-NTF-043. |
 | 0.12 | 2026-12-29 | AI coding agent, draft from code | Added stable content-based schedule version (FNV-1a 32-bit, `0` when empty) and transactional `pg_advisory_xact_lock` on `LabWorkingHours`, and `IVersionedEntity` (`Version` mapped to `xmin`) with `RecordVersion.EnsureCurrent` on `EscalationRule` (replace and retire): FS-NTF-017, FS-NTF-018. |
+| 0.13 | 2026-12-31 | AI coding agent | FS-NTF-013: overdue tests without an analyst are sent to the Section Heads of the laboratory. |
 
 ## Scope and reading notes
 
@@ -116,7 +117,7 @@
 
 ### FS-NTF-013
 **Satisfies:** URS-NTF-012, URS-NTF-013
-**Function:** Scheduled notifications, retention and digest (`NotificationWorker`, `NotificationScheduler`). `NotificationWorker` runs every 5 minutes. A cycle is skipped when the previous one is still running. Each cycle runs `NotificationScheduler.RunAsync` and then `EmailOutboxSender.SendDueAsync` (FS-NTF-016). `RunAsync` runs in one transaction and takes a PostgreSQL advisory transaction lock, so two processes cannot run it at the same time. In order it: evaluates escalation rules (FS-NTF-018); creates or resolves notifications for incubations ready to read, media, solution and reference-strain expiry inside the look-ahead window, equipment calibration due, overdue items, preparation configurations awaiting approval, and monitoring reminders (each condition has its own dedupe key prefix, and a notification whose condition no longer holds is resolved); saves; deletes notifications created before the retention cut-off; and queues the daily digest. Three system settings control it: `notifications.retentionDays` (default 90, allowed 30 to 365), `notifications.digestHourLocal` (default 7, allowed 0 to 23, laboratory local time) and `notifications.lookAheadDays` (default 7, allowed 1 to 30). The digest e-mails each active user who has an e-mail address and chose Digest for at least one e-mailable type one summary of that user's unread, unresolved notifications of those types, at most once per laboratory day and only at or after the digest hour. The purge removes notification rows only; it does not touch `AuditLogs`. The incubation-ready pass also queues `mywork` and `counters` live signals.
+**Function:** Scheduled notifications, retention and digest (`NotificationWorker`, `NotificationScheduler`). `NotificationWorker` runs every 5 minutes. A cycle is skipped when the previous one is still running. Each cycle runs `NotificationScheduler.RunAsync` and then `EmailOutboxSender.SendDueAsync` (FS-NTF-016). `RunAsync` runs in one transaction and takes a PostgreSQL advisory transaction lock, so two processes cannot run it at the same time. In order it: evaluates escalation rules (FS-NTF-018); creates or resolves notifications for incubations ready to read, media, solution and reference-strain expiry inside the look-ahead window, equipment calibration due, overdue items, preparation configurations awaiting approval, and monitoring reminders (each condition has its own dedupe key prefix, and a notification whose condition no longer holds is resolved); saves; deletes notifications created before the retention cut-off; and queues the daily digest. Three system settings control it: `notifications.retentionDays` (default 90, allowed 30 to 365), `notifications.digestHourLocal` (default 7, allowed 0 to 23, laboratory local time) and `notifications.lookAheadDays` (default 7, allowed 1 to 30). The digest e-mails each active user who has an e-mail address and chose Digest for at least one e-mailable type one summary of that user's unread, unresolved notifications of those types, at most once per laboratory day and only at or after the digest hour. The purge removes notification rows only; it does not touch `AuditLogs`. The incubation-ready pass also queues `mywork` and `counters` live signals. An overdue test with no analyst is sent to the Section Heads of its laboratory, with the same deadline and dedupe key; the notification is resolved as before.
 **Code:** `backend/MicroLIMS.API/BackgroundServices/NotificationWorker.cs` - `RunCycleAsync`; `backend/MicroLIMS.Application/Services/Notifications/NotificationScheduler.cs` - `RunAsync`, `PurgeExpiredNotificationsAsync`, `ScheduleDigestsAsync`; `backend/MicroLIMS.Application/Services/SystemSettings/SystemSettingDefinitions.cs`
 **Verified by:** reading (not run); tests present: `NotificationSchedulerPostgresTests`
 **Conflicts:** CONF-206

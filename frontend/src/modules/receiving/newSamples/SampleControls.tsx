@@ -141,6 +141,24 @@ export function SampleControl({ state, row, number, control, problems, hideCapti
     case "departmentId":
       return select(row.departmentId ?? "", named(category === "water" ? master.waterDepartments : master.departments),
         t("grid.selectDepartment"), (v) => set({ departmentId: v ? Number(v) : "" }), true);
+    case "storageCondition":
+      // With "Choose later" both are asked by "Prepare".
+      if (row.chooseLater)
+        return hideCaption ? wrap(<Typography variant="body2" sx={{ color: "text.secondary" }}>{t("newSamples.locations.atPrepare")}</Typography>) : null;
+      return select(row.storageCondition ?? "", [
+        { value: "Refrigerator", label: t("newSamples.locations.refrigerator") },
+        { value: "RoomTemperature", label: t("newSamples.locations.roomTemperature") }
+      ], t("newSamples.locations.selectStorage"), (v) => set({ storageCondition: v }), true);
+    case "storageTimeHours":
+      if (row.chooseLater)
+        return hideCaption ? wrap(<Typography variant="body2" sx={{ color: "text.secondary" }}>{t("newSamples.locations.atPrepare")}</Typography>) : null;
+      if (row.storageCondition !== "Refrigerator") return null;
+      return wrap(
+        <TextField size="small" fullWidth value={row.storageTimeHours ?? ""} error={!!error} disabled={saving}
+          onChange={(e) => set({ storageTimeHours: e.target.value })}
+          slotProps={{ htmlInput: { ...aria, dir: "ltr", inputMode: "numeric" } }} />,
+        true
+      );
     case "machineId":
       return select(row.machineId ?? "", named(master.machines), t("grid.selectMachine"),
         (v) => set({ machineId: v ? Number(v) : "" }), true);

@@ -4,6 +4,8 @@ import CloseIcon from "@mui/icons-material/Close";
 import { useTranslation } from "../../../i18n";
 import { effective, type SampleRow, type SharedKey } from "./model";
 import { missingFields, type Problems } from "./checks";
+import { locationKind } from "./locations";
+import { LocationLine } from "./LocationLine";
 import { controlOf, fieldLabel } from "./fieldNames";
 import { errorId, SampleField } from "./SampleField";
 import { SampleControl } from "./SampleControls";
@@ -66,6 +68,7 @@ export function SampleCard({ state, row, number, layout, compact, phone }: Props
   const showOwn = openOwn || Boolean(row.sampledAtIncomplete) || own.some((key) => problems[key]);
   const sharedErrors = state.sharedKeys.filter((key) => problems[key]);
   const values = effective(row, state.shared);
+  const kind = locationKind(state.category);
 
   const chips = own.map((key) => (
     <Chip key={key} size="small" label={t("newSamples.ownValue", { field: fieldLabel(key, t), value: sharedText.valueText(key, values[key]) })} />
@@ -162,6 +165,11 @@ export function SampleCard({ state, row, number, layout, compact, phone }: Props
               )}
             </Box>
 
+            {kind && (
+              <LocationLine state={state} row={row} number={number} kind={kind} compact={compact}
+                error={problems.preparation ?? problems.monitoringOccurrenceIds} />
+            )}
+
             {!compact && (
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", borderTop: "1px dashed", borderColor: "divider", pt: 0.5 }}>
                 <Typography variant="body2" sx={{ color: "text.secondary" }}>
@@ -206,7 +214,6 @@ export function SampleCard({ state, row, number, layout, compact, phone }: Props
               .map(([field, message]) => (
                 <Typography key={field} variant="caption" sx={{ color: "error.main" }}>{message}</Typography>
               ))}
-            {/* Water, environmental monitoring and after cleaning: a "choose locations" line belongs here later. */}
           </>
         )}
       </Box>

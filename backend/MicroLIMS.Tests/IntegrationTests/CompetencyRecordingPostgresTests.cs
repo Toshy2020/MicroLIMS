@@ -532,6 +532,119 @@ public class CompetencyRecordingPostgresTests(PostgresTestFixture fixture)
         Assert.False(await check.WorkflowStepResults.AsNoTracking().AnyAsync(r => r.TestOrderId == setup.B.Id));
     }
 
+    // The first person to record on a test nobody holds becomes its analyst (receipt with chosen locations
+    // leaves tests unassigned).
+    [PostgresFact]
+    public async Task The_first_recorder_of_an_unassigned_test_becomes_its_analyst_in_session_and_grouped_recording()
+    {
+        var session = await SeedAsync();
+        var grouped = await SeedAsync();
+        var (mediaId, incubatorId) = await ArrangeSharedEnrichmentAsync(grouped);
+        await UnassignAsync(session);
+        await UnassignAsync(grouped);
+
+        await using (var act = fixture.CreateDbContext())
+        {
+            act.CurrentUserId = session.QualifiedId;
+            await TestServiceFactory.PathogenSession(act).SaveResultMatrixAsync(session.SampleId,
+                new([Cell(session.A), Cell(session.B)]), session.QualifiedId);
+        }
+        await using (var act = fixture.CreateDbContext())
+        {
+            act.CurrentUserId = grouped.QualifiedId;
+            var response = await TestServiceFactory.GroupedTestAction(act).ExecuteBatchSelectMediaAsync(
+                new([grouped.A.Id, grouped.B.Id], "Broth Enrichment", mediaId, incubatorId), grouped.QualifiedId, RoleType.Analyst);
+            Assert.Equal(1, response.SucceededCount);
+        }
+
+        await using var check = fixture.CreateDbContext();
+        foreach (var setup in new[] { session, grouped })
+        {
+            Assert.Equal(setup.QualifiedId, await AnalystOfAsync(check, setup.A.Id));
+            // The refused test recorded nothing, so nobody holds it.
+            Assert.Null(await AnalystOfAsync(check, setup.B.Id));
+            var id = setup.A.Id.ToString();
+            var taken = await check.AuditLogs.AsNoTracking().SingleAsync(a =>
+                a.EntityName == nameof(TestOrder) && a.EntityId == id && a.Action == TestReleaseRules.TakenAction);
+            Assert.Equal(setup.QualifiedId, taken.UserId);
+            Assert.Equal($"{setup.A.TestCode}: Unassigned", taken.PreviousValue);
+            Assert.Equal($"{setup.A.TestCode}: Qualified", taken.NewValue);
+        }
+    }
+
+    [PostgresFact]
+    public async Task Recording_never_replaces_an_analyst_and_leaves_outsourced_and_unassignable_cases_unassigned()
+    {
+        var held = await SeedAsync(gateEnabled: false);
+        var outsourced = await SeedAsync(gateEnabled: false);
+        var notAssignable = await SeedAsync(gateEnabled: false);
+        await UnassignAsync(outsourced);
+        await UnassignAsync(notAssignable);
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            (await arrange.TestOrders.SingleAsync(o => o.Id == held.A.Id)).AssignedAnalystId = held.UnqualifiedId;
+            (await arrange.TestOrders.SingleAsync(o => o.Id == outsourced.A.Id)).OutsourcedToLab = "External lab";
+            var user = await arrange.Users.SingleAsync(u => u.Id == notAssignable.QualifiedId);
+            user.RoleId = await arrange.Roles
+                .Where(r => r.Type != RoleType.Analyst && r.Type != RoleType.Reviewer && r.Type != RoleType.SectionHead)
+                .Select(r => r.Id).FirstAsync();
+            await arrange.SaveChangesAsync();
+        }
+
+        foreach (var setup in new[] { held, outsourced, notAssignable })
+        {
+            await using var act = fixture.CreateDbContext();
+            act.CurrentUserId = setup.QualifiedId;
+            await TestServiceFactory.PathogenSession(act).SaveResultMatrixAsync(setup.SampleId,
+                new([Cell(setup.A)]), setup.QualifiedId);
+        }
+
+        await using var check = fixture.CreateDbContext();
+        Assert.Equal(held.UnqualifiedId, await AnalystOfAsync(check, held.A.Id));
+        Assert.Null(await AnalystOfAsync(check, outsourced.A.Id));
+        Assert.Null(await AnalystOfAsync(check, notAssignable.A.Id));
+        // The recording itself still happened for someone who cannot be assigned tests.
+        Assert.Equal(5m, (await check.SampleLocations.AsNoTracking().SingleAsync(l => l.Id == LocationId(notAssignable.A))).CalculatedResult);
+        var ids = new[] { held.A.Id, outsourced.A.Id, notAssignable.A.Id }.Select(i => i.ToString()).ToArray();
+        Assert.False(await check.AuditLogs.AsNoTracking().AnyAsync(a =>
+            a.EntityName == nameof(TestOrder) && ids.Contains(a.EntityId) && a.Action == TestReleaseRules.TakenAction));
+    }
+
+    [PostgresFact]
+    public async Task A_recording_refused_after_the_guard_assigns_nobody()
+    {
+        var setup = await SeedAsync();
+        await ArrangeSharedEnrichmentAsync(setup);
+        await UnassignAsync(setup);
+
+        await using (var act = fixture.CreateDbContext())
+        {
+            act.CurrentUserId = setup.QualifiedId;
+            await Assert.ThrowsAsync<NotFoundException>(() => TestServiceFactory.TestWorkflow(act)
+                .SelectMediaAsync(setup.A.Id, "Broth Enrichment", int.MaxValue, 1, setup.QualifiedId));
+            // Whatever the context saves next must not carry the assignment of the refused recording.
+            await act.SaveChangesAsync();
+        }
+
+        await using var check = fixture.CreateDbContext();
+        Assert.Null(await AnalystOfAsync(check, setup.A.Id));
+        var id = setup.A.Id.ToString();
+        Assert.False(await check.AuditLogs.AsNoTracking().AnyAsync(a =>
+            a.EntityName == nameof(TestOrder) && a.EntityId == id && a.Action == TestReleaseRules.TakenAction));
+    }
+
+    private async Task UnassignAsync(Setup setup)
+    {
+        await using var db = fixture.CreateDbContext();
+        var ids = new[] { setup.A.Id, setup.B.Id };
+        foreach (var order in await db.TestOrders.Where(o => ids.Contains(o.Id)).ToListAsync())
+            order.AssignedAnalystId = null;
+        await db.SaveChangesAsync();
+    }
+
+    private static Task<int?> AnalystOfAsync(MicroLIMS.Persistence.DbContext.MicroLimsDbContext db, int orderId) =>
+        db.TestOrders.AsNoTracking().Where(o => o.Id == orderId).Select(o => o.AssignedAnalystId).SingleAsync();
+
     private async Task<(int MediaId, int IncubatorId)> ArrangeSharedEnrichmentAsync(Setup setup)
     {
         await using var arrange = fixture.CreateDbContext();

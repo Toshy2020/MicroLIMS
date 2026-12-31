@@ -1,3 +1,4 @@
+using MicroLIMS.Domain.Entities;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Validators;
@@ -48,4 +49,10 @@ public class EMService
         var sample = await _workflow.PrepareAsync(sampleId, roomTestConfigurationIds, userId, monitoringOccurrenceIds, ct);
         return TestingWorkspaceService.ToDto(sample);
     }
+
+    public async Task<Sample> PrepareAtReceiptAsync(int sampleId, ReceiveEMPreparation preparation, int userId, CancellationToken ct = default) =>
+        await _workflow.PrepareAtReceiptAsync(sampleId, preparation.RoomTestConfigurationIds ?? [], userId, preparation.MonitoringOccurrenceIds, ct);
+
+    public Task CheckPreparationAsync(Sample draft, ReceiveEMPreparation preparation, int userId, CancellationToken ct = default) =>
+        _workflow.CheckPreparationAsync(draft, preparation.RoomTestConfigurationIds ?? [], userId, preparation.MonitoringOccurrenceIds, ct);
 }

@@ -121,7 +121,7 @@ describe("ReceivingTestingWorkspacePage label printing offer", () => {
       unassigned: 0
     });
     vi.mocked(ReceiveService.receiveBatch).mockResolvedValue({
-      samples: [{ row: 0, sampleId: 612, referenceNumber: "RM-2026-0612" }]
+      samples: [{ row: 0, sampleId: 612, referenceNumber: "RM-2026-0612", preparationStatus: "NeedsPreparation" }]
     });
     vi.mocked(ReceiveService.receiveItemBased).mockResolvedValue(createdSample);
     vi.mocked(ReceiveService.itemGrades).mockResolvedValue([]);

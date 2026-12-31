@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-WAT |
 | Title | Water monitoring user requirements |
-| Version | 0.4 |
+| Version | 0.5 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -19,6 +19,7 @@
 | 0.2 | 2026-12-30 | AI coding agent | Added the limit of a retest (URS-WAT-009). |
 | 0.3 | 2026-12-30 | AI coding agent | URS-WAT-001: cause of testing and sampled by are required at receipt. |
 | 0.4 | 2026-12-30 | AI coding agent | The limit of a retest covers plate counts as well as chemistry results. |
+| 0.5 | 2026-12-31 | AI coding agent | URS-WAT-005: storage hours must not be negative. |
 
 ## Requirements
 
@@ -49,7 +50,7 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Status:** Active
 
 ### URS-WAT-005
-**Requirement:** The system shall record, at preparation, how the water was stored and, for refrigerated water, for how many hours.
+**Requirement:** The system shall record, at preparation, how the water was stored and, for refrigerated water, for how many hours. The hours shall not be negative; zero is allowed.
 **GxP:** Yes
 **Serves:** USP <1231> (to be confirmed by QA)
 **Status:** Active

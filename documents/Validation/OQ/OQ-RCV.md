@@ -151,3 +151,60 @@ Record any failed step on the deviation form and retain the original result.
 **Reviewed by / date:**
 
 Record any failed step on the deviation form and retain the original result.
+
+### OQ-RCV-06
+
+**ID:** OQ-RCV-06
+
+**Requirements:** URS-RCV-016, URS-WAT-005
+
+**Objective:** Verify locations chosen at receipt.
+
+**Preconditions and test data:** A receiver, a water department with active points and tests, a machine with configured parts and an open monitoring plan entry.
+
+| Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
+|---|---|---|---|---|---|
+| 1 | On the New samples page receive two water samples: choose points on the first, tick "Choose later" on the second. Save. | The first is ready for testing with one order per test and no analyst; the second is shown as still to prepare and Prepare works as before. | | | |
+| 2 | Enter negative storage hours for a refrigerated sample, then send the same request to the server. | Both are refused and nothing is saved. | | | |
+| 3 | Choose a point, switch it off in another session, then save a batch of two. | The save is refused on that sample and neither sample is created. | | | |
+| 4 | Tick a monitoring plan entry on one sample and open the second sample of the same department. | The entry is disabled and says for which sample it is ticked. | | | |
+
+**Actual result:**
+
+**Pass / Fail:**
+
+**Evidence reference:**
+
+**Executed by / date:**
+
+**Reviewed by / date:**
+
+Record any failed step on the deviation form and retain the original result.
+
+### OQ-RCV-07
+
+**ID:** OQ-RCV-07
+
+**Requirements:** URS-RCV-017
+
+**Objective:** Verify assignment of the first recorder.
+
+**Preconditions and test data:** An unassigned test order, two competent analysts and one user who may not be assigned.
+
+| Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
+|---|---|---|---|---|---|
+| 1 | As the first analyst record a step on the unassigned test. | The analyst becomes the assigned analyst and the audit trail shows the assignment. | | | |
+| 2 | As the second analyst record a later step. | The assigned analyst does not change. | | | |
+| 3 | Try to record as an analyst without competency on another unassigned test. | The recording is refused and the test stays unassigned. | | | |
+
+**Actual result:**
+
+**Pass / Fail:**
+
+**Evidence reference:**
+
+**Executed by / date:**
+
+**Reviewed by / date:**
+
+Record any failed step on the deviation form and retain the original result.

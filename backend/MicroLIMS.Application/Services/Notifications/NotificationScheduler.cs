@@ -471,6 +471,48 @@ public sealed class NotificationScheduler
                 DueAtUtc: dueAt), ct);
         }
 
+        // 1b. The same tests with nobody on them: the Section Heads of the laboratory are told. The key is its own,
+        // so the message closes by itself once someone holds the test.
+        var overdueUnassignedTests = await _db.TestOrders
+            .AsNoTracking()
+            .Include(t => t.Sample)
+            .Where(t => !t.IsSuperseded
+                && t.AssignedAnalystId == null
+                && (t.Status == ApprovalStatus.Pending || t.Status == ApprovalStatus.InProgress)
+                && t.Sample != null
+                && !SampleWorkflowQueues.ClosedSampleStatuses.Contains(t.Sample.Status)
+                && t.Sample.Status != SampleStatus.UnderReview
+                && t.Sample.Status != SampleStatus.UnderApproval
+                && t.Sample.ReceivedAt < cutoff)
+            .ToListAsync(ct);
+
+        var headsOfSection = new Dictionary<int, IReadOnlyCollection<int>>();
+        foreach (var test in overdueUnassignedTests)
+        {
+            if (!headsOfSection.TryGetValue(test.SectionId, out var heads))
+            {
+                heads = await _recipients.RoleInSectionAsync(RoleType.SectionHead, test.SectionId, ct);
+                headsOfSection[test.SectionId] = heads;
+            }
+
+            var dedupeKey = $"{ItemOverduePrefix}test:{test.Id}:unassigned";
+            activeKeys.Add(dedupeKey);
+
+            var sample = test.Sample!;
+            await _publisher.PublishAsync(new NotificationRequest(
+                Type: "ItemOverdue",
+                UserIds: heads,
+                Message: $"Test {test.TestCode} for sample {sample.ReferenceNumber} is overdue and has no analyst.",
+                TargetType: "TestOrder",
+                TargetId: test.Id,
+                SectionId: test.SectionId,
+                DedupeKey: dedupeKey,
+                SampleId: test.SampleId,
+                TestOrderId: test.Id,
+                Severity: "warning",
+                DueAtUtc: SampleWorkflowQueues.DueAt(sample.Status, sample.ReceivedAt)), ct);
+        }
+
         // 2. UnderReview sections past 24h since review clock start (per section, SoD-filtered reviewers).
         var reviewSamples = await SectionReviewQueues.Candidates(
                 _db.Samples.AsNoTracking(),

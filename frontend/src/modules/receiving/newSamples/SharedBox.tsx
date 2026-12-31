@@ -51,7 +51,7 @@ export function SharedBox({ state }: { state: NewSamples }) {
       </Box>
       {(category === "water" || category === "em" || category === "ac") && (
         <Typography variant="body2" sx={{ mt: 1, color: "text.secondary" }}>
-          {category === "em" ? t("grid.prepNoticeEm") : category === "ac" ? t("grid.prepNoticeAc") : t("grid.prepNoticeWater")}
+          {t(`newSamples.locations.${category}.notice`)}
         </Typography>
       )}
     </Paper>

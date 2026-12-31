@@ -341,6 +341,7 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()));
 
         services.AddScoped<PathogenSessionService>();
+        services.AddScoped<ReceiptChoicesService>();
         services.AddScoped<LocationPathogenObservationService>();
         services.AddScoped<ConfirmationAgreementEvaluator>();
         // Material & Equipment document subsystems

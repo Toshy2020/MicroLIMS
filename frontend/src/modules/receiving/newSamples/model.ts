@@ -1,4 +1,5 @@
 import type { ReceiptLabOption, ReceiveRowItem, SampleCategoryKey } from "../types/receivingTypes";
+import type { ClearedBecause, LocationChoice } from "./locations";
 
 export const MAX_RECEIVE_ROWS = 100;
 export const RETAINED_QUANTITY_UNITS = ["g", "mg", "kg", "mL", "L"];
@@ -28,6 +29,16 @@ export interface SampleRow extends RowFields {
   cleared?: string[];
   // The sample's own "Sampled at" is only partly typed.
   sampledAtIncomplete?: boolean;
+  // Water, environmental monitoring and after cleaning: chosen here, or left for "Prepare". Neither: still to do.
+  choice?: LocationChoice;
+  chooseLater?: boolean;
+  storageCondition?: string;
+  storageTimeHours?: string;
+  // What ticking "Choose later" removed, offered back.
+  undoChoice?: { choice?: LocationChoice; storageCondition?: string; storageTimeHours?: string };
+  // Why the chosen locations were emptied, and what a restored draft no longer offers.
+  choiceCleared?: ClearedBecause;
+  choiceRemoved?: string[];
 }
 
 export interface ItemDetails {
@@ -100,7 +111,8 @@ export function hasContent(row: SampleRow): boolean {
     row.itemId || row.previousProductItemId || row.previousProductName || row.previousProductBatchNumber ||
     row.techniques?.length || row.productionStage || row.departmentId || row.machineId || row.sampleQuantity ||
     row.batchNumber || row.controlNumber || row.mfgDate || row.expDate || row.retentionQuantity ||
-    row.retentionQuantityUnit || row.coaFile || Object.keys(row.own).length
+    row.retentionQuantityUnit || row.coaFile || Object.keys(row.own).length ||
+    row.choice || row.chooseLater || row.storageCondition || row.storageTimeHours
   );
 }
 
@@ -126,7 +138,11 @@ export function draftRow(r: SampleRow): SampleRow {
     grade: r.grade,
     retentionQuantity: r.retentionQuantity,
     retentionSectionId: r.retentionSectionId,
-    retentionQuantityUnit: r.retentionQuantityUnit
+    retentionQuantityUnit: r.retentionQuantityUnit,
+    choice: r.choice,
+    chooseLater: r.chooseLater,
+    storageCondition: r.storageCondition,
+    storageTimeHours: r.storageTimeHours
   };
 }
 

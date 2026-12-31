@@ -39,13 +39,13 @@ export function dropGone(category: SampleCategoryKey, rows: SampleRow[], shared:
       !master.productionStages.some((s) => s.name === row.productionStage))
       clear("productionStage", { productionStage: "" });
     if (category === "water" && row.departmentId && !offered(master.waterDepartments, row.departmentId))
-      clear("departmentId", { departmentId: "" });
+      clear("departmentId", { departmentId: "", choice: undefined });
     if (category === "em" && row.departmentId && !offered(master.departments, row.departmentId))
-      clear("departmentId", { departmentId: "" });
+      clear("departmentId", { departmentId: "", choice: undefined });
     if (category === "ac" && row.machineId && !offered(master.machines, row.machineId))
-      clear("machineId", { machineId: "" });
+      clear("machineId", { machineId: "", choice: undefined });
     if (category === "ac" && row.previousProductItemId && !offered(master.items, row.previousProductItemId))
-      clear("previousProductItemId", { previousProductItemId: null, previousProductName: "" });
+      clear("previousProductItemId", { previousProductItemId: null, previousProductName: "", choice: undefined });
     if (causeGone(next.own.causeOfTestingId)) {
       next.own.causeOfTestingId = "";
       cleared.push("causeOfTestingId");

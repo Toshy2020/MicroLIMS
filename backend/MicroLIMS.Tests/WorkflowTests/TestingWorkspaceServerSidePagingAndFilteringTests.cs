@@ -497,7 +497,7 @@ public class TestingWorkspaceServerSidePagingAndFilteringTests
 
         var actionResult = await controller.GetActivePaged(new TestingWorkspaceFilterDto());
         var okResult = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(actionResult);
-        var apiRes = Assert.IsType<ApiResponse<PagedResult<SampleDto>>>(okResult.Value);
+        var apiRes = Assert.IsType<ApiResponse<SamplePageDto>>(okResult.Value);
         Assert.True(apiRes.Success);
         Assert.NotNull(apiRes.Data);
         Assert.Equal(1, apiRes.Data.TotalCount);

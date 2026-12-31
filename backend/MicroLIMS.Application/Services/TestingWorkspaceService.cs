@@ -62,7 +62,7 @@ public class TestingWorkspaceService : ITestWorkspaceService
                 s => s.Id),
         };
 
-    public async Task<PagedResult<SampleDto>> GetActiveSamplesAsync(TestingWorkspaceFilterDto filter, int? currentUserId = null, CancellationToken cancellationToken = default)
+    public async Task<SamplePageDto> GetActiveSamplesAsync(TestingWorkspaceFilterDto filter, int? currentUserId = null, CancellationToken cancellationToken = default)
     {
         var (page, pageSize) = Paging.Normalize(filter.Page, filter.PageSize, defaultPageSize: 50);
 
@@ -94,6 +94,18 @@ public class TestingWorkspaceService : ITestWorkspaceService
             {
                 query = query.Where(inScope);
             }
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Categories))
+        {
+            var wanted = filter.Categories.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => Enum.TryParse<SampleCategory>(x, true, out var c) ? c : (SampleCategory?)null)
+                .Where(c => c != null).Select(c => c!.Value).ToList();
+            query = query.Where(s => wanted.Contains(s.Category));
+        }
+        if (filter.LaboratoryId is int laboratoryId)
+        {
+            query = await InLaboratoryAsync(query, laboratoryId, scope);
         }
 
         var now = _time.GetUtcNow().UtcDateTime;
@@ -151,7 +163,17 @@ public class TestingWorkspaceService : ITestWorkspaceService
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             var q = filter.Search.Trim().ToLower();
+            var register = filter.Register;
+            var namedLabs = register
+                ? await _db.DocumentSections.AsNoTracking()
+                    .Where(d => d.Name.ToLower().Contains(q) && (scope == null || scope.Contains(d.Id)))
+                    .Select(d => d.Id).ToListAsync(cancellationToken)
+                : new List<int>();
             query = query.Where(s =>
+                (register && s.OriginSample != null && s.OriginSample.ReferenceNumber.ToLower().Contains(q)) ||
+                (register && s.OosGroupCode != null && s.OosGroupCode.ToLower().Contains(q)) ||
+                (register && (s.TestOrders.Any(t => !t.IsSuperseded && namedLabs.Contains(t.SectionId))
+                    || (s.LabSectionId != null && namedLabs.Contains(s.LabSectionId.Value)))) ||
                 s.Id.ToString().Contains(q) ||
                 (s.ReferenceNumber != null && s.ReferenceNumber.ToLower().Contains(q)) ||
                 (s.BatchNumber != null && s.BatchNumber.ToLower().Contains(q)) ||
@@ -284,13 +306,53 @@ public class TestingWorkspaceService : ITestWorkspaceService
             query = query.Where(s => s.ReceivedAt < toUtcInclusiveEnd);
         }
 
+        // The laboratories whose tests a row shows: those in scope, or every one.
+        var shownLabs = scope?.ToList()
+            ?? await _db.DocumentSections.AsNoTracking().Select(d => d.Id).ToListAsync(cancellationToken);
+
+        RegisterStatusCountsDto? statusCounts = null;
+        if (filter.Register)
+        {
+            statusCounts = new RegisterStatusCountsDto
+            {
+                All = await query.CountAsync(cancellationToken),
+                Received = await query.CountAsync(Shows(shownLabs, SampleStatus.Received), cancellationToken),
+                InTesting = await query.CountAsync(Shows(shownLabs, SampleStatus.InTesting), cancellationToken),
+                UnderReview = await query.CountAsync(Shows(shownLabs, SampleStatus.UnderReview), cancellationToken),
+                UnderApproval = await query.CountAsync(Shows(shownLabs, SampleStatus.UnderApproval), cancellationToken),
+                Approved = await query.CountAsync(Shows(shownLabs, SampleStatus.Approved), cancellationToken)
+            };
+        }
+        if (!string.IsNullOrWhiteSpace(filter.StatusGroup) && Enum.TryParse<SampleStatus>(filter.StatusGroup, true, out var shown))
+        {
+            query = query.Where(Shows(shownLabs, shown));
+        }
+
+        // In the register a retest whose original also matches travels with it and takes no place on the page.
+        var rows = query;
+        if (filter.Register)
+        {
+            var matchingIds = query.Select(s => s.Id);
+            rows = query.Where(s => s.OriginSampleId == null || !matchingIds.Contains(s.OriginSampleId.Value));
+        }
+
         // Validate sort inputs before executing CountAsync so invalid queries fail fast.
         IOrderedQueryable<Sample> orderedQuery;
         if (string.IsNullOrWhiteSpace(filter.SortBy))
         {
             if (!string.IsNullOrWhiteSpace(filter.SortDir))
                 ServerSort.ParseAscending(filter.SortDir);
-            orderedQuery = query.OrderByDescending(s => s.ReceivedAt).ThenBy(s => s.Id);
+            orderedQuery = rows.OrderByDescending(s => s.ReceivedAt).ThenBy(s => s.Id);
+        }
+        else if (filter.Register && string.Equals(filter.SortBy.Trim(), "assignedTo", StringComparison.OrdinalIgnoreCase))
+        {
+            // By the name the row shows first: the earliest test in view that has an analyst.
+            orderedQuery = ServerSort.ApplyOrder(rows, s => s.TestOrders
+                    .Where(t => t.AssignedAnalystId != null && shownLabs.Contains(t.SectionId))
+                    .OrderBy(t => t.Id)
+                    .Select(t => _db.Users.Where(u => u.Id == t.AssignedAnalystId).Select(u => u.FullName).FirstOrDefault())
+                    .FirstOrDefault(),
+                ServerSort.ParseAscending(filter.SortDir), s => s.Id);
         }
         else
         {
@@ -302,14 +364,35 @@ public class TestingWorkspaceService : ITestWorkspaceService
                     new Dictionary<string, string> { ["column"] = filter.SortBy });
 
             var ascending = ServerSort.ParseAscending(filter.SortDir);
-            orderedQuery = applySort(query, ascending);
+            orderedQuery = applySort(rows, ascending);
         }
 
-        var totalCount = await query.CountAsync(cancellationToken);
+        var totalCount = await rows.CountAsync(cancellationToken);
+        var matchingCount = filter.Register ? await query.CountAsync(cancellationToken) : totalCount;
 
-        var pagedSamples = await orderedQuery
+        var pageIds = await orderedQuery
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
+            .Select(s => s.Id)
+            .ToListAsync(cancellationToken);
+
+        if (filter.Register)
+        {
+            var parents = pageIds.ToList();
+            while (parents.Count > 0)
+            {
+                var known = pageIds.ToList();
+                parents = await query
+                    .Where(s => s.OriginSampleId != null && parents.Contains(s.OriginSampleId.Value) && !known.Contains(s.Id))
+                    .OrderBy(s => s.ReceivedAt).ThenBy(s => s.Id)
+                    .Select(s => s.Id)
+                    .ToListAsync(cancellationToken);
+                pageIds.AddRange(parents);
+            }
+        }
+
+        var loaded = await _db.Samples.AsNoTracking()
+            .Where(s => pageIds.Contains(s.Id))
             .Include(s => s.OriginSample)
             .Include(s => s.Item)
             .Include(s => s.WaterSamplingPoint)
@@ -319,17 +402,53 @@ public class TestingWorkspaceService : ITestWorkspaceService
             .Include(s => s.CauseOfTesting)
             .Include(s => s.TestOrders)
             .Include(s => s.SectionSignoffs)
-            .ToListAsync(cancellationToken);
+            .ToDictionaryAsync(s => s.Id, cancellationToken);
+        var pagedSamples = pageIds.Select(id => loaded[id]).ToList();
 
         var dtos = await MapSamplesToDtosAsync(pagedSamples, scope, cancellationToken);
 
-        return new PagedResult<SampleDto>
+        return new SamplePageDto
         {
             Items = dtos,
             TotalCount = totalCount,
+            MatchingCount = matchingCount,
+            StatusCounts = statusCounts,
             Page = page,
             PageSize = pageSize
         };
+    }
+
+    // The samples whose row shows this status: LabStatus, written for the database.
+    private static Expression<Func<Sample, bool>> Shows(List<int> labs, SampleStatus status)
+    {
+        SectionSignoffStatus? signoff = status switch
+        {
+            SampleStatus.UnderReview => SectionSignoffStatus.UnderReview,
+            SampleStatus.UnderApproval => SectionSignoffStatus.UnderApproval,
+            SampleStatus.Approved => SectionSignoffStatus.Approved,
+            _ => null
+        };
+        return s =>
+            (signoff != null
+                && s.TestOrders.Where(t => labs.Contains(t.SectionId)).Select(t => t.SectionId).Distinct().Count() == 1
+                && s.SectionSignoffs.Any(x => x.Status == signoff
+                    && s.TestOrders.Any(t => labs.Contains(t.SectionId) && t.SectionId == x.SectionId)))
+            || (s.Status == status
+                && !(s.TestOrders.Where(t => labs.Contains(t.SectionId)).Select(t => t.SectionId).Distinct().Count() == 1
+                    && s.SectionSignoffs.Any(x => x.Status != SectionSignoffStatus.InTesting
+                        && s.TestOrders.Any(t => labs.Contains(t.SectionId) && t.SectionId == x.SectionId))));
+    }
+
+    // Samples of one laboratory, the same way the register decides what a laboratory's member sees.
+    private async Task<IQueryable<Sample>> InLaboratoryAsync(IQueryable<Sample> query, int laboratoryId, IReadOnlyCollection<int>? scope)
+    {
+        if (scope != null && !scope.Contains(laboratoryId)) return query.Where(s => false);
+        int[] one = [laboratoryId];
+        var awaiting = await AwaitingSampleIdsInAsync(one);
+        var visible = _db.Samples.AsNoTracking()
+            .Where(SampleWorkflowQueues.VisibleInSections(one, await IncludesPreparingLabAsync(one)))
+            .Select(x => x.Id);
+        return query.Where(s => awaiting.Contains(s.Id) || visible.Contains(s.Id));
     }
 
     // Periodic retests with no tests yet that were received for at least one of the laboratories in scope.

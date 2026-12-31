@@ -31,7 +31,7 @@ public class TestingWorkspaceController : ControllerBase
     public async Task<IActionResult> GetActivePaged([FromQuery] TestingWorkspaceFilterDto filter)
     {
         var result = await _workspaceService.GetActiveSamplesAsync(filter, CurrentUserId, HttpContext?.RequestAborted ?? CancellationToken.None);
-        return Ok(ApiResponse<PagedResult<SampleDto>>.Ok(result));
+        return Ok(ApiResponse<SamplePageDto>.Ok(result));
     }
 
     [HttpGet("counts")]

@@ -573,7 +573,7 @@
       { "key": "tests", "label": "Tests", "defaultVisible": true },
       { "key": "nextAction", "label": "Next Action", "defaultVisible": true }
     ],
-    "filters": []
+    "filters": ["type", "laboratory", "status"]
   },
   {
     "key": "testing.gravimetricWeights",

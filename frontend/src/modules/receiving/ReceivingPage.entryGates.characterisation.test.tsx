@@ -92,7 +92,8 @@ function mount({
     "/items": [{ id: 18, name: "Receiving gate specimen", category: "RawMaterial" }],
     "/items/18/stm": {},
     "/items/18/documents": [],
-    "/items/18/grades": []
+    "/items/18/grades": [],
+    "/org/sections": []
   };
 
   signInForTest(521);
@@ -127,8 +128,10 @@ function mount({
     }
     if (url === "/testorders/page") {
       registerReads.push(config.params as unknown);
-      const items = surface === "receiving" && config.params?.category !== "RawMaterial" ? [] : [sample];
-      return reply({ items, totalCount: items.length, page: 1, pageSize: 25, totalPages: 1 });
+      return reply({
+        items: [sample], totalCount: 1, matchingCount: 1, page: 1, pageSize: 25, totalPages: 1,
+        statusCounts: { all: 1, received: 1, inTesting: 0, underReview: 0, underApproval: 0, approved: 0 }
+      });
     }
     if (url === `/testorders/${id}`) return reply(sample);
     if (Object.prototype.hasOwnProperty.call(fixtures, url)) return reply(fixtures[url]);

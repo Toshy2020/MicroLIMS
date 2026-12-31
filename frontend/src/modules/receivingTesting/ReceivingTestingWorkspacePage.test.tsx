@@ -146,11 +146,11 @@ describe("ReceivingTestingWorkspacePage label printing offer", () => {
   it("opens the New samples page for this laboratory", async () => {
     const user = userEvent.setup();
     renderWorkspace();
-    await user.click(await screen.findByRole("button", { name: /\+ New Sample/i }));
+    await user.click(await screen.findByRole("button", { name: /New Sample/i }));
     expect(screen.getByTestId("path").textContent).toBe("/receiving/new?from=rmpm");
   });
 
-  it("hides + New Sample without the own-laboratory receiving permission", async () => {
+  it("hides New Sample without the own-laboratory receiving permission", async () => {
     localStorage.clear();
     seedPermissions([PERMISSIONS.SAMPLES_RECEIVE]);
     renderWorkspace();

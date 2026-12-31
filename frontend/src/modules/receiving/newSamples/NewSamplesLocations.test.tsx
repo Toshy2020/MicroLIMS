@@ -239,3 +239,86 @@ describe("New samples - locations chosen at receipt", () => {
     expect(screen.getByText(/Water points: 1 of 1 chosen/)).toBeTruthy();
   }, 40000);
 });
+
+describe("New samples - locations on the other screens", () => {
+  it("says where the points are chosen", async () => {
+    const user = userEvent.setup();
+    await openWater(user);
+
+    expect(screen.getByText(
+      "Choose the water points of each sample below, or tick \"Choose later\" and use \"Prepare\" in the list."
+    )).toBeTruthy();
+    expect(screen.queryByText(/configured in the Preparation step/)).toBeNull();
+  }, 40000);
+
+  it("chooses machine parts in a chemistry laboratory and says which technique is not ticked", async () => {
+    const user = userEvent.setup();
+    const chemistry = [{ sectionId: 2, sectionCode: "FP", sectionName: "Physicochemical Laboratory", physchemAreas: ["fp", "rmpm"] }];
+    vi.mocked(laboratorySectionService.getMySections).mockResolvedValue(chemistry as never);
+    vi.mocked(laboratorySectionService.getSections).mockResolvedValue(chemistry as never);
+    vi.mocked(masterDataOptions.getMachines).mockResolvedValue([{ id: 50, name: "Blender 01" }] as never);
+    vi.mocked(masterDataOptions.getItems).mockResolvedValue([{ id: 10, name: "Paracetamol 500mg" }] as never);
+    vi.mocked(ReceiveService.getReceiptPlan).mockResolvedValue({ sampleId: 0, category: "AfterCleaning", sections: [] });
+    vi.mocked(ReceiveService.getPreparationChoices).mockResolvedValue([{
+      id: 80, title: "Blade", subtitle: "Product contact", choiceIds: [81], blocked: null,
+      tests: [
+        { testCode: "ASSAY", technique: "UV", blocked: null },
+        { testCode: "RESIDUE", technique: "HPLC", blocked: { code: "Monitoring.PartTestTechniqueNotChosen", message: "Server words." } }
+      ]
+    }]);
+    renderPage("/receiving/new?from=fp");
+    await user.click(await screen.findByRole("button", { name: "After Cleaning" }));
+    await waitFor(() => expect((save() as HTMLButtonElement).disabled).toBe(false));
+    await choose(user, "Cause of testing, all samples", "Routine");
+    await user.type(screen.getByRole("combobox", { name: "Sampled by, all samples" }), "Alice");
+    await user.tab();
+    await choose(user, "Previous Product, sample 1", "Paracetamol 500mg");
+    await user.click(within(screen.getByRole("group", { name: "Techniques, sample 1" })).getByRole("checkbox", { name: "UV" }));
+    await user.type(field("Previous batch number"), "PB-1");
+    await choose(user, "Machine, sample 1", "Blender 01");
+
+    await user.click(screen.getByRole("button", { name: "Choose machine parts, sample 1" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Ticked at receipt:")).toBeTruthy();
+    expect(await within(dialog).findByText("\"HPLC\" is not ticked for this sample.")).toBeTruthy();
+    expect(within(dialog).queryByText("Server words.")).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: /Blade/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Use 1 part" }));
+    await user.click(save());
+
+    await waitFor(() => expect(ReceiveService.receiveBatch).toHaveBeenCalled());
+    expect(vi.mocked(ReceiveService.receiveBatch).mock.calls[0][0].afterCleaning?.[0].preparation)
+      .toEqual({ machinePartConfigurationIds: [81], monitoringOccurrenceIds: [] });
+  }, 60000);
+
+  it("shows the storage hours with their unit in the phone check window", async () => {
+    // A narrow screen: every max-width query matches.
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width"), media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false
+    }));
+    try {
+      const user = userEvent.setup();
+      renderPage("/receiving/new?from=micro");
+      const check = () => screen.getByRole("button", { name: "Check and save" }) as HTMLButtonElement;
+      await waitFor(() => expect(check().disabled).toBe(false));
+      await choose(user, await screen.findByRole("combobox", { name: /Sample type/ }), "Water");
+      await waitFor(() => expect(check().disabled).toBe(false));
+      await choose(user, "Cause of testing, all samples", "Routine");
+      await user.type(screen.getByRole("combobox", { name: "Sampled by, all samples" }), "Alice");
+      await user.tab();
+      await choose(user, "Department, sample 1", "Purified Water Loop");
+      await user.click(useButton(await pick(user, 1, "WP-02")));
+      await choose(user, "Storage condition, sample 1", "Refrigerator");
+      await user.type(field("Storage (hours)"), "4");
+      await user.click(check());
+
+      const window = await screen.findByRole("dialog", { name: "Check and save 1 sample" });
+      expect(window.textContent).toContain("Refrigerator, 4 hours");
+      expect(window.textContent).toContain("WP-02");
+      expect(ReceiveService.receiveBatch).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 60000);
+});

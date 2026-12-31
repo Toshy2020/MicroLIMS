@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-RCV |
 | Title | Sample receiving user requirements |
-| Version | 0.7 |
+| Version | 0.8 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -22,6 +22,7 @@
 | 0.5 | 2026-12-26 | AI coding agent | URS-RCV-008 and URS-RCV-010: QA signs on their own screen for a decided SAP-linked sample (user decision 2026-12-26). |
 | 0.6 | 2026-12-30 | AI coding agent | URS-RCV-004: expiry must be after manufacturing date; URS-RCV-014 rewritten for the New samples page (user approval 2026-12-30). |
 | 0.7 | 2026-12-31 | AI coding agent | Added choosing locations at receipt with unassigned tests (URS-RCV-016) and the first recorder becoming the analyst (URS-RCV-017); user approval 2026-12-30. |
+| 0.8 | 2026-12-31 | AI coding agent | Receiving sample register: search, filters and status counts over every matching sample (URS-RCV-018); user approval 2026-12-30. |
 
 ## Requirements
 
@@ -127,4 +128,10 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Requirement:** When a person records on a test order that has no analyst, the system shall, in the same transaction and after the competency check, make that person the analyst and record the assignment in the audit trail, if that person may be assigned as analyst. It shall never replace an analyst already assigned.
 **GxP:** Yes
 **Serves:** 21 CFR 11.10(e), 11.10(g); ALCOA+ attributable (to be confirmed by QA)
+**Status:** Active
+
+### URS-RCV-018
+**Requirement:** The system shall let a user find received product, raw material and packaging material samples in one register by searching and filtering by status, type and laboratory, with the number of samples of each status counted over every matching sample and not only the page shown. The list, the counts and the export shall contain only the samples and tests of the laboratories the user may read.
+**GxP:** Yes
+**Serves:** 21 CFR 11.10(b), 11.10(d); ALCOA+ complete and available (to be confirmed by QA)
 **Status:** Active

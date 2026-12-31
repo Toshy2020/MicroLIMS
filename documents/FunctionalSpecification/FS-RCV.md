@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-RCV |
 | Title | Sample receiving functional specification |
-| Version | 0.9 |
+| Version | 0.10 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -24,6 +24,7 @@
 | 0.7 | 2026-12-26 | AI coding agent | QA signs add-laboratory, void and customer change of a decided SAP-linked sample on their own screen (user decision 2026-12-26): FS-RCV-008, FS-RCV-010; FS-RCV-016 added. |
 | 0.8 | 2026-12-30 | AI coding agent | New samples page replaces the New Sample window (FS-RCV-014); server rules for cause and sampler, expiry date, expected quantity and batch warnings (FS-RCV-001, FS-RCV-013, FS-RCV-017 to FS-RCV-019). |
 | 0.9 | 2026-12-31 | AI coding agent | Locations chosen at receipt and unassigned tests (FS-RCV-020); first recorder becomes analyst (FS-RCV-021). |
+| 0.10 | 2026-12-31 | AI coding agent | Receiving sample register searched, filtered, counted, sorted and paged by the server (FS-RCV-022). |
 
 ## Scope and reading notes
 
@@ -168,3 +169,9 @@
 **Function:** Every recording on a test order without an analyst (single and grouped recording, runs included) sets the recording user as analyst in the same transaction, after the competency check, with the same audit entry as self-assignment (`FirstRecorderAssignment`). A user who may not be assigned by `AnalystAssignmentRules` (no suitable role), and outsourced tests, leave the order unassigned; recording is not blocked. An assigned analyst is never replaced. A refused recording assigns nobody.
 **Code:** `backend/MicroLIMS.Application/Services/FirstRecorderAssignment.cs`; `Services/TestWorkflowSupport.cs`, `PathogenSessionService.cs`
 **Verified by:** PostgreSQL tests `CompetencyRecordingPostgresTests`
+
+### FS-RCV-022
+**Satisfies:** URS-RCV-018
+**Function:** The receiving register (`/receiving`) reads one page from `GET api/testorders/page` with `register=true` and the categories FinishedProduct, RawMaterial and PackagingMaterial (or the one chosen in Type). The server applies the laboratory scope of the signed-in user first, then the search, the Laboratory filter and the status, sorts, and pages (25 by default, at most 100). Search matches sample number, reference, the original's reference of a retest, OOS code, item name, batch, control, sampled by, cause and laboratory name. The status tabs (All, Received, Under testing, Pending review, Pending approval, Approved) are counted over every matching sample, using the status the row shows to that user; a sample in any other status is listed under All only. The Laboratory filter keeps the samples of one laboratory without changing which tests or status a row shows, and never adds a laboratory outside the user's scope. A retest whose original also matches is listed under it, opened from the retest count, and takes no place on the page; otherwise it is a row of its own. A row shows the sample and reference, batch and control, status and due time, tests with a recorded result out of all tests per laboratory, analyst, next action and actions; its arrow shows received time, sampled by, cause, grade, quantity, manufacturing and expiry date, controlled documents, sample number and, for a user holding `Samples.Correct`, the customer. Actions, their permissions and their gates are unchanged. A voided sample is read only (FS-RCV-010). Rows can be selected and exported only with `Data.Export`; a new search or filter clears the selection. Saved views keep the status, type and laboratory filters.
+**Code:** `backend/MicroLIMS.Application/Services/TestingWorkspaceService.cs`; `DTOs/TestingWorkspaceFilterDto.cs`; `frontend/src/modules/receiving/ReceivingPage.tsx`, `useReceivingRegister.ts`, `components/ReceivingRegister.tsx`
+**Verified by:** PostgreSQL tests `ReceivingRegisterQueryPostgresTests`; frontend tests `ReceivingPage.test.tsx`

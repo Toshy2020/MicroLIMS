@@ -570,6 +570,7 @@ public class DocumentRevisionService : IDocumentRevisionService
             ?? throw new KeyNotFoundException($"Document Revision {revisionId} not found.");
 
         DocumentGuards.EnsureNotVoid(revision.DocumentMaster.RecordStatus);
+        RecordVersion.EnsureCurrent(_db, revision);
         if (revision.RevisionStatus != DocumentRevisionStatus.Draft)
             throw new BusinessRuleException(
                 MessageCodes.DocumentImpactAssessmentOnlyInDraft,
@@ -579,16 +580,33 @@ public class DocumentRevisionService : IDocumentRevisionService
         if (!canEdit)
             throw new UnauthorizedAccessException("You do not have permission to modify impact assessment for this draft.");
 
+        var answers = new (bool? Answer, string? Details, string Category)[]
+        {
+            (request.ProcedureOrMethodImpact, request.ProcedureOrMethodDetails, "Procedure / Method"),
+            (request.TrainingImpact, request.TrainingDetails, "Training"),
+            (request.FormsOrTemplatesImpact, request.FormsOrTemplatesDetails, "Forms / Templates"),
+            (request.SpecificationsImpact, request.SpecificationsDetails, "Specifications"),
+            (request.EquipmentImpact, request.EquipmentDetails, "Equipment"),
+            (request.MaterialsOrMediaImpact, request.MaterialsOrMediaDetails, "Materials / Media"),
+            (request.ValidationImpact, request.ValidationDetails, "Validation"),
+            (request.RegulatoryCommitmentImpact, request.RegulatoryCommitmentDetails, "Regulatory Commitment"),
+            (request.RelatedDocumentsImpact, request.RelatedDocumentsDetails, "Related Documents")
+        };
+
+        // Every question is answered Yes or No by a person; the server never fills one in.
+        var unanswered = answers.Where(a => a.Answer == null).Select(a => a.Category).ToList();
+        if (unanswered.Count > 0)
+        {
+            var names = string.Join(", ", unanswered);
+            throw new BusinessRuleException(
+                MessageCodes.DocumentImpactAssessmentUnanswered,
+                $"Every impact assessment question needs a Yes or No answer. Not answered: {names}.",
+                new Dictionary<string, string> { ["questions"] = names });
+        }
+
         // Validation: For every category marked true, details must be provided (>= 5 chars)
-        ValidateImpactDetails(request.ProcedureOrMethodImpact, request.ProcedureOrMethodDetails, "Procedure / Method");
-        ValidateImpactDetails(request.TrainingImpact, request.TrainingDetails, "Training");
-        ValidateImpactDetails(request.FormsOrTemplatesImpact, request.FormsOrTemplatesDetails, "Forms / Templates");
-        ValidateImpactDetails(request.SpecificationsImpact, request.SpecificationsDetails, "Specifications");
-        ValidateImpactDetails(request.EquipmentImpact, request.EquipmentDetails, "Equipment");
-        ValidateImpactDetails(request.MaterialsOrMediaImpact, request.MaterialsOrMediaDetails, "Materials / Media");
-        ValidateImpactDetails(request.ValidationImpact, request.ValidationDetails, "Validation");
-        ValidateImpactDetails(request.RegulatoryCommitmentImpact, request.RegulatoryCommitmentDetails, "Regulatory Commitment");
-        ValidateImpactDetails(request.RelatedDocumentsImpact, request.RelatedDocumentsDetails, "Related Documents");
+        foreach (var (answer, details, category) in answers)
+            ValidateImpactDetails(answer!.Value, details, category);
 
         var assessment = revision.ImpactAssessment;
         bool isNew = false;
@@ -602,36 +620,39 @@ public class DocumentRevisionService : IDocumentRevisionService
             isNew = true;
         }
 
-        assessment.ProcedureOrMethodImpact = request.ProcedureOrMethodImpact;
+        assessment.ProcedureOrMethodImpact = request.ProcedureOrMethodImpact!.Value;
         assessment.ProcedureOrMethodDetails = request.ProcedureOrMethodDetails?.Trim();
 
-        assessment.TrainingImpact = request.TrainingImpact;
+        assessment.TrainingImpact = request.TrainingImpact!.Value;
         assessment.TrainingDetails = request.TrainingDetails?.Trim();
 
-        assessment.FormsOrTemplatesImpact = request.FormsOrTemplatesImpact;
+        assessment.FormsOrTemplatesImpact = request.FormsOrTemplatesImpact!.Value;
         assessment.FormsOrTemplatesDetails = request.FormsOrTemplatesDetails?.Trim();
 
-        assessment.SpecificationsImpact = request.SpecificationsImpact;
+        assessment.SpecificationsImpact = request.SpecificationsImpact!.Value;
         assessment.SpecificationsDetails = request.SpecificationsDetails?.Trim();
 
-        assessment.EquipmentImpact = request.EquipmentImpact;
+        assessment.EquipmentImpact = request.EquipmentImpact!.Value;
         assessment.EquipmentDetails = request.EquipmentDetails?.Trim();
 
-        assessment.MaterialsOrMediaImpact = request.MaterialsOrMediaImpact;
+        assessment.MaterialsOrMediaImpact = request.MaterialsOrMediaImpact!.Value;
         assessment.MaterialsOrMediaDetails = request.MaterialsOrMediaDetails?.Trim();
 
-        assessment.ValidationImpact = request.ValidationImpact;
+        assessment.ValidationImpact = request.ValidationImpact!.Value;
         assessment.ValidationDetails = request.ValidationDetails?.Trim();
 
-        assessment.RegulatoryCommitmentImpact = request.RegulatoryCommitmentImpact;
+        assessment.RegulatoryCommitmentImpact = request.RegulatoryCommitmentImpact!.Value;
         assessment.RegulatoryCommitmentDetails = request.RegulatoryCommitmentDetails?.Trim();
 
-        assessment.RelatedDocumentsImpact = request.RelatedDocumentsImpact;
+        assessment.RelatedDocumentsImpact = request.RelatedDocumentsImpact!.Value;
         assessment.RelatedDocumentsDetails = request.RelatedDocumentsDetails?.Trim();
 
         assessment.IsComplete = true;
         assessment.CompletedByUserId = userId;
         assessment.CompletedAt = _time.GetUtcNow().UtcDateTime;
+
+        // The answers are part of the revision: its row version moves, so a window loaded before this save is stale.
+        _db.Entry(revision).Property(r => r.RevisionStatus).IsModified = true;
 
         _db.CurrentUserId = userId;
         await _db.SaveChangesAsync(cancellationToken: cancellationToken);

@@ -488,8 +488,15 @@ export type ReviewFindingStatus =
   | "Resolved";
 
 export interface DocumentReviewFindingDto {
+  // What the reader may do with this finding now (the server's answer).
+  canRespond?: boolean;
+  canVerify?: boolean;
+  canReopen?: boolean;
+  canResolve?: boolean;
   id: number;
   documentReviewTaskId: number;
+  // The review round the finding was raised in.
+  reviewCycleNumber?: number;
   createdByUserId: number;
   createdByUsername: string;
   createdByFullName: string;
@@ -510,6 +517,9 @@ export interface DocumentReviewFindingDto {
 }
 
 export interface DocumentReviewTaskDto {
+  // What the reader may do: add findings and decide; answer findings.
+  canDecide?: boolean;
+  canAnswer?: boolean;
   id: number;
   documentMasterId: number;
   microLimsDocumentId: string;
@@ -533,7 +543,10 @@ export interface DocumentReviewTaskDto {
   submissionNotes?: string | null;
   totalFindingsCount: number;
   openMandatoryFindingsCount: number;
+  // The findings of every round of the revision.
   findings: DocumentReviewFindingDto[];
+  reviewCycleNumber?: number;
+  version?: number;
 }
 
 export interface SubmitForReviewRequest {
@@ -737,6 +750,9 @@ export interface ApprovalReadinessDto {
   isReady: boolean;
   validationErrors: string[];
   requiresElectronicSignature: boolean;
+  isNotAuthor?: boolean;
+  isNotTechnicalReviewer?: boolean;
+  isNotRecommender?: boolean;
   targetStatusOnApproval: DocumentRevisionStatus;
   hasActiveControlledPdf: boolean;
   isTechnicalReviewCompleted: boolean;
@@ -810,6 +826,7 @@ export interface PeriodicReviewFindingDto {
 
 export interface PeriodicReviewTaskDto {
   id: number;
+  version?: number;
   documentMasterId: number;
   microLimsDocumentId: string;
   companyDocumentCode: string;
@@ -850,7 +867,15 @@ export interface AssignPeriodicReviewerRequest {
   reviewerUserId: number;
 }
 
+export interface PeriodicReviewActionsDto {
+  canRecordNotes: boolean;
+  canComplete: boolean;
+  // Why completion is not open to this person.
+  reason?: "Void" | "Closed" | "Author" | "Permission" | "NotAssigned" | null;
+}
+
 export interface PeriodicReviewWorkspaceDto {
+  actions?: PeriodicReviewActionsDto | null;
   task: PeriodicReviewTaskDto;
   master: DocumentMasterSummaryDto;
   revision: DocumentRevisionDto;

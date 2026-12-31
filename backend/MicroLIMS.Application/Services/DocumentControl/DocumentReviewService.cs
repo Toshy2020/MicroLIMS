@@ -77,19 +77,15 @@ public class DocumentReviewService : IDocumentReviewService
                 $"Cannot submit revision for technical review in status {revision.RevisionStatus}. Status must be Draft.",
                 new Dictionary<string, string> { ["status"] = revision.RevisionStatus.ToString() });
 
-        // Release 1d (DC-URS-1D-001, DC-FRS-1D-001): Working source must be an editable Word document (.docx or .doc)
+        // The reviewers and the approver work on the controlled PDF, and files can only be added while the
+        // revision is a draft; the Word working source stays optional.
+        if (!revision.Files.Any(f => f.FileRole == FileRole.ControlledPdf && f.IsActive))
+            throw new BusinessRuleException(
+                MessageCodes.DocumentReviewSubmitRequiresControlledPdf,
+                "Cannot submit revision for technical review without an active controlled PDF.");
+
+        // Release 1d: the Word source, when there is one, is pinned to the review round.
         var activeSourceFile = revision.Files.FirstOrDefault(f => f.FileRole == FileRole.SourceFile && f.IsActive);
-        if (activeSourceFile == null)
-        {
-            // Backward-compatibility fallback for Release 1c baseline test fixtures that attached ControlledPdf during Draft
-            var hasActivePdf = revision.Files.Any(f => f.FileRole == FileRole.ControlledPdf && f.IsActive);
-            if (!hasActivePdf)
-            {
-                throw new BusinessRuleException(
-                    MessageCodes.DocumentReviewSubmitRequiresSourceFile,
-                    "Cannot submit revision for technical review without an active editable Word source file (.docx or .doc).");
-            }
-        }
 
         // WP2 Gate: Multi-category Revision Impact Assessment (DC-URS-062)
         var impact = await _db.RevisionImpactAssessments.FirstOrDefaultAsync(a => a.DocumentRevisionId == revisionId, cancellationToken: cancellationToken);
@@ -236,7 +232,43 @@ public class DocumentReviewService : IDocumentReviewService
         if (!await _auth.CanReadRevisionAsync(task.DocumentRevisionId, userId, cancellationToken: cancellationToken))
             throw new UnauthorizedAccessException("User is not authorized to view this document review task.");
 
-        return (await MapWithRevisionFindingsAsync(new[] { task }, cancellationToken: cancellationToken))[0];
+        var findings = new List<DocumentReviewFinding>();
+        var dto = (await MapWithRevisionFindingsAsync(new[] { task }, findings, cancellationToken))[0];
+        await FillRightsAsync(dto, task, findings, userId, cancellationToken);
+        return dto;
+    }
+
+    // The answers to "may this person", by the rules the writes apply (FS-1b-068 and the segregation of duties).
+    private async Task FillRightsAsync(DocumentReviewTaskDto dto, DocumentReviewTask task, IReadOnlyList<DocumentReviewFinding> loaded,
+        int userId, CancellationToken cancellationToken)
+    {
+        var (isActive, role) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
+        var revision = task.DocumentRevision;
+        if (!isActive || role == null || revision.DocumentMaster.RecordStatus == DocumentRecordStatus.Void) return;
+
+        var isAuthor = userId == revision.CreatedByUserId;
+        var open = task.Status is ReviewTaskStatus.Pending or ReviewTaskStatus.InProgress;
+        var isOpenRoundReviewer = await IsOpenRoundReviewerAsync(task.DocumentRevisionId, userId, cancellationToken);
+        var reviews = !isAuthor && await _auth.CanPerformTechnicalReviewAsync(userId);
+
+        dto.CanDecide = reviews && open && (userId == task.AssignedReviewerUserId || role == RoleType.SectionHead);
+        dto.CanAnswer = revision.RevisionStatus is DocumentRevisionStatus.Draft or DocumentRevisionStatus.InReview
+                        && !isOpenRoundReviewer
+                        && await _auth.CanEditDraftMetadataAsync(revision.DocumentMasterId, userId);
+        var checks = reviews && revision.RevisionStatus == DocumentRevisionStatus.InReview
+                     && (isOpenRoundReviewer || role == RoleType.SectionHead);
+
+        var answeredByReader = loaded.Where(f => f.AuthorResponseByUserId == userId).Select(f => f.Id).ToHashSet();
+
+        foreach (var finding in dto.Findings)
+        {
+            var verifies = checks && !answeredByReader.Contains(finding.Id);
+            finding.CanRespond = dto.CanAnswer && finding.CreatedByUserId != userId
+                                 && finding.Status is ReviewFindingStatus.Open or ReviewFindingStatus.AuthorResponded;
+            finding.CanVerify = verifies && finding.Status == ReviewFindingStatus.AuthorResponded;
+            finding.CanReopen = verifies && finding.Status is ReviewFindingStatus.AuthorResponded or ReviewFindingStatus.ReviewerVerified;
+            finding.CanResolve = verifies && finding.Status == ReviewFindingStatus.ReviewerVerified;
+        }
     }
 
     public async Task<List<DocumentReviewTaskDto>> GetReviewTasksByRevisionIdAsync(int revisionId, int userId, CancellationToken cancellationToken = default)
@@ -834,7 +866,8 @@ public class DocumentReviewService : IDocumentReviewService
 
     // A review answer carries the findings of every round of its revision, so a finding raised before a return
     // can still be answered, verified and resolved.
-    private async Task<List<DocumentReviewTaskDto>> MapWithRevisionFindingsAsync(IReadOnlyList<DocumentReviewTask> tasks, CancellationToken cancellationToken = default)
+    private async Task<List<DocumentReviewTaskDto>> MapWithRevisionFindingsAsync(IReadOnlyList<DocumentReviewTask> tasks,
+        List<DocumentReviewFinding>? loaded = null, CancellationToken cancellationToken = default)
     {
         var revisionIds = tasks.Select(t => t.DocumentRevisionId).Distinct().ToList();
         var findings = await _db.DocumentReviewFindings
@@ -847,6 +880,7 @@ public class DocumentReviewService : IDocumentReviewService
             .OrderBy(f => f.DocumentReviewTask.ReviewCycleNumber).ThenBy(f => f.PageNumber).ThenBy(f => f.SectionNumber).ThenBy(f => f.Id)
             .AsNoTracking()
             .ToListAsync(cancellationToken: cancellationToken);
+        loaded?.AddRange(findings);
         var byRevision = findings.ToLookup(f => f.DocumentReviewTask.DocumentRevisionId);
         return tasks.Select(t => MapToTaskDto(t, byRevision[t.DocumentRevisionId].ToList())).ToList();
     }

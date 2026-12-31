@@ -400,7 +400,22 @@ public class PeriodicReviewService : IPeriodicReviewService
             pdfDto,
             task.Findings.Select(MapToFindingDto).ToList(),
             historicalTasks.Where(t => readable.Contains(t.DocumentRevisionId)).Select(MapToTaskDto).ToList()
-        );
+        ) { Actions = await ActionsForAsync(task, userId, cancellationToken) };
+    }
+
+    // What this person may do with the task, and why not: the rules of AddFinding, ResolveFinding and Complete.
+    private async Task<PeriodicReviewActionsDto> ActionsForAsync(PeriodicReviewTask task, int userId, CancellationToken cancellationToken)
+    {
+        var (isActive, role) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
+        string? block =
+            task.DocumentMaster.RecordStatus == DocumentRecordStatus.Void ? "Void"
+            : task.Status is PeriodicReviewTaskStatus.Completed or PeriodicReviewTaskStatus.Cancelled ? "Closed"
+            : task.DocumentRevision.CreatedByUserId == userId ? "Author"
+            : !isActive || role == null || !await _auth.CanPerformPeriodicReviewAsync(userId) ? "Permission"
+            : null;
+        var assignedElsewhere = task.AssignedReviewerUserId.HasValue && task.AssignedReviewerUserId.Value != userId && role != RoleType.SectionHead;
+        return new PeriodicReviewActionsDto(block == null, block == null && !assignedElsewhere,
+            block ?? (assignedElsewhere ? "NotAssigned" : null));
     }
 
     public Task<PeriodicReviewFindingDto> AddFindingAsync(int taskId, CreatePeriodicReviewFindingRequest request, int userId, CancellationToken cancellationToken = default) =>
@@ -418,6 +433,7 @@ public class PeriodicReviewService : IPeriodicReviewService
             throw new KeyNotFoundException($"Periodic review task {taskId} not found.");
 
         DocumentGuards.EnsureNotVoid(task.DocumentMaster.RecordStatus);
+        RecordVersion.EnsureCurrent(_db, task);
 
         if (task.Status == PeriodicReviewTaskStatus.Completed || task.Status == PeriodicReviewTaskStatus.Cancelled)
             throw new BusinessRuleException(
@@ -451,6 +467,8 @@ public class PeriodicReviewService : IPeriodicReviewService
             task.Status = PeriodicReviewTaskStatus.InProgress;
         }
 
+        // A note is part of the review: the task's row version moves, so a window loaded before it is stale.
+        _db.Entry(task).Property(t => t.Status).IsModified = true;
         _db.PeriodicReviewFindings.Add(finding);
         _db.CurrentUserId = userId;
         await _db.SaveChangesAsync(cancellationToken);
@@ -497,6 +515,7 @@ public class PeriodicReviewService : IPeriodicReviewService
             throw new KeyNotFoundException($"Finding {findingId} not found on task {taskId}.");
 
         DocumentGuards.EnsureNotVoid(finding.PeriodicReviewTask.DocumentMaster.RecordStatus);
+        RecordVersion.EnsureCurrent(_db, finding.PeriodicReviewTask);
 
         if (finding.PeriodicReviewTask.Status == PeriodicReviewTaskStatus.Completed)
             throw new BusinessRuleException(
@@ -511,6 +530,7 @@ public class PeriodicReviewService : IPeriodicReviewService
             throw new UnauthorizedAccessException("Your role does not hold the Documents.PeriodicReview permission required to perform a periodic review.");
 
         finding.Status = PeriodicReviewFindingStatus.Resolved;
+        _db.Entry(finding.PeriodicReviewTask).Property(t => t.Status).IsModified = true;
         _db.CurrentUserId = userId;
         await _db.SaveChangesAsync(cancellationToken);
 

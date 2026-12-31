@@ -41,4 +41,8 @@ public class DocumentReviewTaskDto
     public int OpenMandatoryFindingsCount { get; set; }
 
     public List<DocumentReviewFindingDto> Findings { get; set; } = new();
+
+    // What the reader may do, filled when one task is read: add findings and decide; answer findings.
+    public bool CanDecide { get; set; }
+    public bool CanAnswer { get; set; }
 }

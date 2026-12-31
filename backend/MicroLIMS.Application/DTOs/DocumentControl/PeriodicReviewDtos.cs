@@ -68,7 +68,14 @@ public record PeriodicReviewWorkspaceDto(
     RevisionFileDto? ControlledPdf,
     List<PeriodicReviewFindingDto> Findings,
     List<PeriodicReviewTaskDto> HistoricalReviews
-);
+)
+{
+    // What the reader may do with the task.
+    public PeriodicReviewActionsDto? Actions { get; init; }
+}
+
+// Reason: why completion is not open to this person (Void, Closed, Author, Permission, NotAssigned).
+public record PeriodicReviewActionsDto(bool CanRecordNotes, bool CanComplete, string? Reason);
 
 public record PeriodicReviewGenerationResultDto(
     int EvaluatedMastersCount,

@@ -340,15 +340,15 @@ describe("document page", () => {
     expect(screen.getByText(/Voided by Mona TEST, .*Reason: Registered twice/)).toBeTruthy();
   });
 
-  it("lets a draft with only a Word source file be submitted, and says what is not attached", async () => {
+  it("does not offer the submission of a draft with only a Word source file: the controlled PDF is required", async () => {
     const { user } = open({ record: master([draft({ revisionSequence: 1, files: [file(3, "SourceFile", "rev02.docx")] })]) });
     await ready();
-    expect(screen.getByText("Your next step: submit the revision for technical review.")).toBeTruthy();
-    expect(screen.getByText("A Word source file is attached, but no controlled PDF. Approval needs the PDF, and files can only be added while the revision is a draft.")).toBeTruthy();
+    expect(screen.queryByText("Your next step: submit the revision for technical review.")).toBeNull();
     expect(within(screen.getByRole("region", { name: "Before you can submit for review" })).getAllByRole("listitem")[0].textContent)
-      .toContain("Source or controlled fileDone");
-    await user.click(screen.getByRole("button", { name: "Submit for technical review" }));
-    expect(screen.getByRole("dialog", { name: /Submit for Technical Review/ })).toBeTruthy();
+      .toContain("Controlled PDFNot done");
+    expect(screen.queryByRole("button", { name: "Submit for technical review" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Upload controlled file" }));
+    expect(screen.getByRole("dialog", { name: /Upload/ })).toBeTruthy();
   });
 
   it("keeps the history of the document on screen when the one left behind answers late", async () => {
@@ -566,18 +566,18 @@ describe("document page", () => {
       userId: 90,
       gets: {
         "/signature-meanings": { "Approved:DocumentRevision": "I approve this document revision." },
+        "/actions/document-revision/102": [{ action: "document.approve", allowed: true, reason: null }],
         "/document-control/approvals": () => Promise.resolve([task()]),
         "/document-control/approvals/9/dossier": () => Promise.resolve(dossier())
       }
     });
     await ready();
     await user.click(await screen.findByRole("button", { name: /^Open approval workspace/ }));
-    await user.click(await screen.findByRole("tab", { name: /Decision Controls/ }));
-    await user.click(screen.getByRole("button", { name: "Approve Revision" }));
+    await user.click(await screen.findByRole("radio", { name: "Approve revision" }));
     const day = () => within(screen.getByRole("group", { name: /Effective Date/i })).getByRole("spinbutton", { name: "Day" });
     await user.type(day(), "15032027");
     expect(screen.getByText(/15 Mar 2027/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /Sign & Approve/ }));
+    await user.click(screen.getByRole("button", { name: /Sign and approve/ }));
     const signature = within(await screen.findByRole("dialog", { name: /Electronic Signature/i }));
     await user.type(signature.getByLabelText(/^password/i), "Test-only-1");
     state.writeAnswer = { status: 409, message: "The approval task was saved by someone else." };
@@ -585,11 +585,245 @@ describe("document page", () => {
     expect(await signature.findByText(/saved by someone else/)).toBeTruthy();
     taskVersion = 4;
     await user.click(signature.getByRole("button", { name: "Reload" }));
+    // The signer sees the new state first, then signs again from an empty password.
+    expect(await screen.findByText(/The signature window was closed/)).toBeTruthy();
     state.writeAnswer = { status: 200, message: "" };
-    await user.type(signature.getByLabelText(/^password/i), "Test-only-1");
-    await user.click(signature.getByRole("button", { name: /Sign/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Electronic Signature/i })).toBeNull());
+    await user.click(await screen.findByRole("button", { name: /Sign and approve/ }));
+    const again = within(await screen.findByRole("dialog", { name: /Electronic Signature/i }));
+    expect(again.getByLabelText(/^password/i)).toHaveProperty("value", "");
+    await user.type(again.getByLabelText(/^password/i), "Test-only-1");
+    await user.click(again.getByRole("button", { name: /Sign/ }));
     await waitFor(() => expect(writes).toHaveLength(2));
     expect(writes.map((w) => w.ifMatch)).toEqual(['"3"', '"4"']);
     expect((writes[1].body as { effectiveDate: string }).effectiveDate).toBe("2027-03-15T00:00:00.000Z");
+  });
+});
+
+describe("review, approval and periodic review windows over the document page", () => {
+  const finding = (id: number, round: number, status: string, over: Record<string, unknown> = {}) => ({
+    id, documentReviewTaskId: round === 2 ? 7 : 6, reviewCycleNumber: round, pageNumber: 3, sectionNumber: "4.2",
+    commentText: `Finding ${id}`, isMandatory: true, status, createdByUserId: 32, createdByUsername: "sara.test",
+    createdByFullName: "Sara TEST", createdAt: "2026-12-28T09:14:00Z", authorResponse: null,
+    canVerify: status === "AuthorResponded", canReopen: status === "AuthorResponded", canRespond: false, ...over
+  });
+  const reviewTask = (over: Record<string, unknown> = {}) => ({
+    id: 7, documentMasterId: 5, documentRevisionId: 102, revisionNumber: "02", assignedReviewerUserId: 32,
+    assignedReviewerFullName: "Sara TEST", assignedReviewerUsername: "sara.test", assignedByUserId: 31,
+    status: "InProgress", dueDate: "2027-01-12T00:00:00Z", assignedAt: "2026-12-22T10:00:00Z", reviewCycleNumber: 2,
+    submissionNotes: "Section 4.2 changed", reviewNotes: null, totalFindingsCount: 2, openMandatoryFindingsCount: 1,
+    findings: [finding(1, 2, "AuthorResponded", { authorResponse: "Corrected.", authorResponseUsername: "omar" }), finding(2, 1, "Resolved")],
+    version: 3, canDecide: true, canAnswer: false, ...over
+  });
+  const reviewGets = (task: () => unknown) => ({
+    "/document-control/revisions/102/review-tasks": () => Promise.resolve([task()]),
+    "/document-control/reviews/7": () => Promise.resolve(task()),
+    "/document-control/revisions/102/change-items": []
+  });
+  const openReview = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole("button", { name: /^Open technical review/ }));
+    return within(await screen.findByRole("dialog", { name: /Technical review/ }));
+  };
+
+  it("shows the findings of every round, refuses completion with the reason, and keeps the return notes through a 409", async () => {
+    let version = 3;
+    const { user, writes, state } = open({
+      record: master([effective(), draft({ revisionStatus: "InReview" })]),
+      userId: 32,
+      gets: reviewGets(() => reviewTask({ version }))
+    });
+    await ready();
+    const review = await openReview(user);
+    expect(await review.findByRole("region", { name: "Round 2" })).toBeTruthy();
+    expect(review.getByRole("region", { name: "Round 1" }).textContent).toContain("Finding 2");
+
+    const complete = review.getByRole("radio", { name: "Complete review" });
+    expect(complete.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(complete.getAttribute("aria-describedby") ?? "")?.textContent)
+      .toBe("Complete review is not possible yet: 1 mandatory finding is not resolved.");
+    await user.click(complete);
+    expect(review.getByRole("button", { name: "Choose a decision" })).toHaveProperty("disabled", true);
+
+    await user.click(review.getByRole("radio", { name: "Return for correction" }));
+    await user.type(review.getByRole("textbox", { name: "Summary Review Notes" }), "Section 4.2 again");
+    state.writeAnswer = { status: 409, message: "The review task was saved by someone else." };
+    await user.click(review.getByRole("button", { name: "Return for correction" }));
+    expect(await review.findByText(/review task was saved by someone else/)).toBeTruthy();
+    version = 4;
+    await user.click(review.getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(review.queryByText(/review task was saved by someone else/)).toBeNull());
+    expect(review.getByRole("textbox", { name: "Summary Review Notes" })).toHaveProperty("value", "Section 4.2 again");
+
+    // Leaving with typed text asks first.
+    await user.click(review.getByRole("button", { name: "Close" }));
+    await user.click(within(await screen.findByRole("alertdialog", { name: /Discard/ })).getByRole("button", { name: "Cancel" }));
+
+    state.writeAnswer = { status: 200, message: "" };
+    await user.click(await review.findByRole("button", { name: "Return for correction" }));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes.map((w) => [w.url, w.ifMatch])).toEqual([
+      ["/document-control/reviews/7/decide", '"3"'],
+      ["/document-control/reviews/7/decide", '"4"']
+    ]);
+    expect(writes[1].body).toEqual({ decision: "ReturnForCorrection", reviewNotes: "Section 4.2 again" });
+  });
+
+  it("lets the reviewer verify an answered finding or return it to open with a reason", async () => {
+    const { user, writes } = open({
+      record: master([effective(), draft({ revisionStatus: "InReview" })]),
+      userId: 32,
+      gets: reviewGets(() => reviewTask())
+    });
+    await ready();
+    const review = await openReview(user);
+    await user.click(await review.findByRole("button", { name: "Return to open: Finding 1" }));
+    const window = within(await screen.findByRole("dialog", { name: /Return finding to open/ }));
+    expect(window.getByRole("button", { name: "Return to open" })).toHaveProperty("disabled", true);
+    await user.type(window.getByRole("textbox", { name: /Why the finding is open again/ }), "Step 3 is still wrong");
+    await user.click(window.getByRole("button", { name: "Return to open" }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toMatchObject({ url: "/document-control/findings/1/reopen", body: { note: "Step 3 is still wrong" } });
+  });
+
+  it("lets the author answer a finding after a return", async () => {
+    const task = reviewTask({ status: "ReturnedForCorrection", decisionAt: "2026-12-29T09:00:00Z", findings: [finding(1, 2, "Open", { canRespond: true })],
+      canDecide: false, canAnswer: true });
+    const { user, writes, state } = open({ record: master([effective(), draft()]), gets: reviewGets(() => task) });
+    await ready();
+    await openMore(user);
+    await user.click(screen.getByRole("menuitem", { name: /^Open technical review/ }));
+    const review = within(await screen.findByRole("dialog", { name: /Technical review: returned/ }));
+    state.writeAnswer = { status: 400, message: "The response was refused." };
+    await user.type(await review.findByRole("textbox", { name: /Author Response Notes/ }), "Corrected in 4.2");
+    await user.click(review.getByRole("button", { name: "Respond: Finding 1" }));
+    expect(await review.findByText("The response was refused.")).toBeTruthy();
+    expect(review.getByRole("textbox", { name: /Author Response Notes/ })).toHaveProperty("value", "Corrected in 4.2");
+    expect(review.queryByRole("radio")).toBeNull();
+    expect(writes[0]).toMatchObject({ url: "/document-control/findings/1/respond", body: { response: "Corrected in 4.2" } });
+  });
+
+  it("keeps the decision open when the PDF cannot be loaded", async () => {
+    const { user } = open({
+      record: master([effective(), draft({ revisionStatus: "InReview" })]),
+      userId: 32,
+      gets: {
+        ...reviewGets(() => reviewTask()),
+        "/document-control/files/2/view": () => Promise.reject(new Error("Storage is not reachable"))
+      }
+    });
+    await ready();
+    const review = await openReview(user);
+    expect(await review.findByText(/The PDF of revision 02 could not be loaded/)).toBeTruthy();
+    expect(review.getByRole("button", { name: "Retry" })).toBeTruthy();
+    await user.click(review.getByRole("radio", { name: "Return for correction" }));
+    expect(review.getByRole("button", { name: "Return for correction" })).toHaveProperty("disabled", false);
+  });
+
+  it("asks before completing a periodic review, names the effect and sends the version it loaded", async () => {
+    const periodic = {
+      id: 12, version: 5, documentMasterId: 5, documentRevisionId: 101, revisionNumber: "01", status: "InProgress",
+      outcome: null, assignedReviewerUserId: 32, assignedReviewerFullName: "Sara TEST", scheduledDueDate: "2026-11-10T00:00:00Z",
+      reviewCycleMonths: 24, isOverdue: true, totalFindingsCount: 1, createdAt: "2026-10-01T10:00:00Z"
+    };
+    const { user, writes, state } = open({
+      record: master([effective()]),
+      userId: 32,
+      gets: {
+        "/document-control/periodic-reviews/masters/5/history": [periodic],
+        "/document-control/periodic-reviews/tasks/12/workspace": {
+          actions: { canRecordNotes: true, canComplete: true, reason: null },
+          task: periodic, master: master([effective()]), revision: effective(), controlledPdf: null, historicalReviews: [],
+          findings: [{ id: 4, periodicReviewTaskId: 12, noteText: "Contact time is out of date", status: "Open", createdByFullName: "Sara TEST", createdAt: "2026-12-28T09:14:00Z" }]
+        }
+      }
+    });
+    await ready();
+    await user.click(screen.getByRole("tab", { name: /Workflow/ }));
+    await user.click(await screen.findByRole("button", { name: /Workspace/ }));
+    const review = within(await screen.findByRole("dialog", { name: /Periodic review/ }));
+    await user.click(await review.findByRole("radio", { name: "Revision required" }));
+    expect(review.getByRole("button", { name: "Submit and complete review" })).toHaveProperty("disabled", true);
+    await user.type(review.getByRole("textbox", { name: /Review summary and conclusion/ }), "Update the contact time");
+    await user.click(review.getByRole("button", { name: "Submit and complete review" }));
+
+    const confirm = () => within(screen.getByRole("dialog", { name: /Complete the periodic review/ }));
+    expect(confirm().getByRole("alert").textContent).toContain("the 1 open note is copied into its change items. Rev 01 stays in use.");
+    expect(writes).toEqual([]);
+    state.writeAnswer = { status: 409, message: "The review was saved by someone else." };
+    await user.click(confirm().getByRole("button", { name: "Complete review" }));
+    expect(await review.findByText(/review was saved by someone else/)).toBeTruthy();
+    expect(await review.findByRole("textbox", { name: /Review summary and conclusion/ })).toHaveProperty("value", "Update the contact time");
+    expect(writes).toEqual([{
+      method: "post", url: "/document-control/periodic-reviews/tasks/12/complete", ifMatch: '"5"',
+      body: { outcome: "RevisionRequired", reviewSummary: "Update the contact time" }
+    }]);
+  });
+
+  it("starts the impact assessment empty and saves only when all nine questions are answered", async () => {
+    const { user, writes } = open({ record: master([effective(), draft()]) });
+    await ready();
+    await openMore(user);
+    await user.click(screen.getByRole("menuitem", { name: /impact assessment/i }));
+    const window = within(await screen.findByRole("dialog", { name: /Revision impact assessment/ }));
+    const groups = await window.findAllByRole("radiogroup");
+    expect(groups).toHaveLength(9);
+    expect(window.queryAllByRole("radio", { checked: true })).toEqual([]);
+    const save = () => window.getByRole("button", { name: "Save & complete assessment" });
+    for (const group of groups.slice(0, 8)) await user.click(within(group).getByRole("radio", { name: "No" }));
+    expect(save()).toHaveProperty("disabled", true);
+    expect(window.getByRole("status").textContent).toContain("8 of 9 questions answered");
+    await user.click(within(groups[8]).getByRole("radio", { name: "Yes" }));
+    await user.type(window.getByRole("textbox", { name: /Impact details/ }), "SOP-QC-015 refers to it");
+    await user.click(save());
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0].body).toMatchObject({
+      procedureOrMethodImpact: false, trainingImpact: false, relatedDocumentsImpact: true,
+      relatedDocumentsDetails: "SOP-QC-015 refers to it"
+    });
+  });
+  it("offers the Word source beside the PDF, and Escape leaves full screen without closing the review", async () => {
+    const { user } = open({
+      record: master([effective(), draft({ revisionStatus: "InReview" })]),
+      userId: 32,
+      gets: reviewGets(() => reviewTask())
+    });
+    await ready();
+    const review = await openReview(user);
+    expect(await review.findByRole("button", { name: "Download Word source" })).toBeTruthy();
+    await user.click(review.getByRole("button", { name: "Full screen" }));
+    expect(review.getByRole("button", { name: "Exit full screen" })).toBeTruthy();
+    expect(review.queryByRole("radio")).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(review.queryByRole("button", { name: "Exit full screen" })).toBeNull();
+    expect(review.getByRole("radio", { name: "Return for correction" })).toBeTruthy();
+  });
+
+  it("on a phone shows the document and the findings as tabs and takes the decision from Decide", async () => {
+    const before = window.matchMedia;
+    window.matchMedia = (query: string) => ({
+      matches: query.includes("max-width"), media: query, onchange: null,
+      addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {},
+      dispatchEvent: () => false
+    });
+    try {
+      const { user, writes } = open({
+        record: master([effective(), draft({ revisionStatus: "InReview" })]),
+        userId: 32,
+        gets: reviewGets(() => reviewTask())
+      });
+      await ready();
+      const review = await openReview(user);
+      expect(review.queryByRole("radio")).toBeNull();
+      await user.click(review.getByRole("tab", { name: "Findings (2)" }));
+      expect(await review.findByRole("region", { name: "Round 2" })).toBeTruthy();
+      await user.click(review.getByRole("button", { name: "Decide" }));
+      const sheet = within(await screen.findByRole("dialog", { name: /^Decide/ }));
+      await user.click(sheet.getByRole("radio", { name: "Return for correction" }));
+      await user.click(sheet.getByRole("button", { name: "Return for correction" }));
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0].url).toBe("/document-control/reviews/7/decide");
+    } finally {
+      window.matchMedia = before;
+    }
   });
 });

@@ -160,7 +160,7 @@ function mount(id: number, options: { role?: Role; userId?: number } = {}) {
   return { network, user, connection, reads, writes, pendingWrites, refetches, renderPage };
 }
 
-const workspace = () => within(screen.getByRole("dialog", { name: /Approval Workspace: WI-018 Rev 02/ }));
+const workspace = () => within(screen.getByRole("dialog", { name: /Approval: WI-018 Rev 02/ }));
 const signature = () => within(screen.getByRole("dialog", { name: signedTitle }));
 const password = () => signature().getByLabelText(/^Password/);
 // Approved design: the step strip replaces the old lifecycle chips; its caption names the revision.
@@ -177,13 +177,13 @@ async function openControls(user: ReturnType<typeof userEvent.setup>) {
   // Approved design: the one button is only for the assigned approver; others find it under More.
   await user.click(await screen.findByRole("button", { name: "More" }));
   await user.click(screen.getByRole("menuitem", { name: "Open approval workspace (Pending)" }));
-  await user.click(await screen.findByRole("tab", { name: "Decision Controls" }));
+  await screen.findByRole("radio", { name: "Approve revision" });
 }
 
 async function openSignature(user: ReturnType<typeof userEvent.setup>, notes?: string) {
-  await user.click(workspace().getByRole("button", { name: "Approve Revision" }));
+  await user.click(workspace().getByRole("radio", { name: "Approve revision" }));
   if (notes) await user.type(workspace().getByRole("textbox", { name: "Approval Notes (Optional)" }), notes);
-  await user.click(workspace().getByRole("button", { name: "Sign & Approve..." }));
+  await user.click(workspace().getByRole("button", { name: "Sign and approve..." }));
   await screen.findByRole("dialog", { name: signedTitle });
 }
 
@@ -254,7 +254,7 @@ it.each([
   await act(async () => pendingWrites[0](200, network.task));
   await waitFor(() => expect(refetches).toHaveLength(1));
   expect(screen.queryByRole("dialog", { name: signedTitle })).toBeNull();
-  expect(screen.queryByRole("dialog", { name: /Approval Workspace/ })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Approval: WI-018/ })).toBeNull();
   expect(screen.queryByText("Server-confirmed document title")).toBeNull();
   await act(async () => refetches[0](200, network.master));
   await screen.findByRole("heading", { name: /Server-confirmed document title/ });
@@ -272,7 +272,7 @@ it.each([
   renderPage(true);
   const applied = await screen.findByText("21 CFR Part 11 Electronic Signature Applied");
   expect(applied.closest('[role="alert"]')?.textContent).toContain(
-    "Signed by Acting Controller (acting.controller), Role: Document Controller, Meaning: I approve this document revision., Timestamp: Fri, 05 Jun 2026 13:20:30 GMT"
+    "Signed by Acting Controller (acting.controller), Role: Document Controller, Meaning: I approve this document revision., Timestamp: 05 Jun 2026, 13:20 UTC"
   );
   await waitFor(() => expect(reads.filter(request =>
     request.url?.includes("/dossier") || request.url?.startsWith("/actions/")
@@ -295,16 +295,16 @@ it("uses the loaded document-revision availability to deny Approve by keyboard w
     { method: "get", url: "/document-control/approvals/1012/dossier", headers: readHeaders },
     { method: "get", url: "/actions/document-revision/912", headers: readHeaders }
   ]);
-  const approve = workspace().getByRole("button", { name: "Approve Revision" });
+  const approve = workspace().getByRole("radio", { name: "Approve revision" });
   expect(approve.getAttribute("aria-disabled")).toBe("true");
   expect(approve).toHaveProperty("disabled", false);
   expect(document.getElementById(approve.getAttribute("aria-describedby") ?? "")?.textContent).toBe(authorRefusal);
-  await user.tab();
+  for (let step = 0; step < 40 && document.activeElement !== approve; step++) await user.tab();
   expect(document.activeElement).toBe(approve);
   await user.keyboard("{Enter}[Space]");
-  expect(workspace().queryByRole("button", { name: "Sign & Approve..." })).toBeNull();
-  expect(workspace().getByRole("button", { name: "Return for Correction" }).getAttribute("aria-disabled")).toBeNull();
-  expect(workspace().getByRole("button", { name: "Decline / Cancel" }).getAttribute("aria-disabled")).toBeNull();
+  expect(workspace().queryByRole("button", { name: "Sign and approve..." })).toBeNull();
+  expect(workspace().getByRole("radio", { name: "Return for correction" }).getAttribute("aria-disabled")).toBeNull();
+  expect(workspace().getByRole("radio", { name: "Decline and cancel" }).getAttribute("aria-disabled")).toBeNull();
   expect(screen.queryByRole("dialog", { name: signedTitle })).toBeNull();
   expect(writes).toEqual([]);
 });
@@ -349,7 +349,7 @@ it.each([
   // Retaining approval notes is the expected behavior after refusal.
   expect(workspace().getByRole("textbox", { name: "Approval Notes (Optional)" })).toHaveProperty("value", " Retain this note ");
   if (row.status === 403) {
-    const approve = workspace().getByRole("button", { name: "Approve Revision" });
+    const approve = workspace().getByRole("radio", { name: "Approve revision" });
     expect(approve.getAttribute("aria-disabled")).toBe("true");
     expect(document.getElementById(approve.getAttribute("aria-describedby") ?? "")?.textContent).toBe(row.message);
   }
@@ -359,11 +359,11 @@ it.each([
 });
 
 it.each([
-  { id: 817, picker: "Return for Correction", label: /Mandatory Reason for Return/, decision: "ReturnForCorrection",
+  { id: 817, picker: "Return for correction", label: /Mandatory Reason for Return/, decision: "ReturnForCorrection",
     url: "/document-control/approvals/1017/decide", availabilityUrl: "/actions/document-revision/917",
     result: "Draft", taskStatus: "ReturnedForCorrection", target: "2091-03-04T18:00:00Z",
     body: { decision: "ReturnForCorrection", decisionNotes: "1234567890", effectiveDate: "2091-03-04T00:00:00.000Z" } },
-  { id: 818, picker: "Decline / Cancel", label: /Mandatory Reason for Rejection/, decision: "Decline",
+  { id: 818, picker: "Decline and cancel", label: /Mandatory Reason for Rejection/, decision: "Decline",
     url: "/document-control/approvals/1018/decide", availabilityUrl: "/actions/document-revision/918",
     result: "Cancelled", taskStatus: "Declined", target: "2092-05-06T17:00:00Z",
     body: { decision: "Decline", decisionNotes: "1234567890", effectiveDate: "2092-05-06T00:00:00.000Z" } }
@@ -372,9 +372,9 @@ it.each([
   network.task.targetEffectiveDate = row.target;
   renderPage();
   await openControls(user);
-  await user.click(workspace().getByRole("button", { name: row.picker }));
+  await user.click(workspace().getByRole("radio", { name: row.picker }));
   const reason = () => workspace().getByRole("textbox", { name: row.label });
-  const confirm = () => workspace().getByRole("button", { name: `Confirm ${row.decision}` });
+  const confirm = () => workspace().getByRole("button", { name: row.picker });
   await user.type(reason(), "            ");
   expect(confirm()).toHaveProperty("disabled", true);
   await user.clear(reason());
@@ -389,7 +389,7 @@ it.each([
   expect(writes).toStrictEqual([expected]);
   expect(workspace().getByRole("button", { name: "Processing..." })).toHaveProperty("disabled", true);
   expect(workspace().getByRole("button", { name: "Close" })).toHaveProperty("disabled", true);
-  expect(workspace().getByText("Pending").textContent).toBe("Pending");
+  expect(workspace().getByText("Awaiting Approval")).toBeInstanceOf(HTMLElement);
   expect(currentStep().getByText("Approval").textContent).toBe("Approval");
   expect(badge().textContent).toBe("Rev 02 awaiting approval");
   expect(screen.queryByRole("dialog", { name: signedTitle })).toBeNull();
@@ -409,7 +409,7 @@ it.each([
   expect(refetches).toHaveLength(0);
   expect(confirm()).toHaveProperty("disabled", false);
   // Refresh now denies Approve. The other controls still permit a deliberate retry, subject to the server.
-  expect(workspace().getByRole("button", { name: "Approve Revision" }).getAttribute("aria-disabled")).toBe("true");
+  expect(workspace().getByRole("radio", { name: "Approve revision" }).getAttribute("aria-disabled")).toBe("true");
   await user.click(confirm());
   await waitFor(() => expect(writes).toHaveLength(2));
   expect(writes).toStrictEqual([expected, expected]);
@@ -423,7 +423,7 @@ it.each([
     revisions: [{ ...network.revision, revisionStatus: row.result }] };
   await act(async () => pendingWrites[1](200, network.task));
   await waitFor(() => expect(refetches).toHaveLength(1));
-  expect(screen.queryByRole("dialog", { name: /Approval Workspace/ })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Approval: WI-018/ })).toBeNull();
   expect(screen.queryByRole("heading", { name: /Refetched decision record/ })).toBeNull();
   await act(async () => refetches[0](200, network.master));
   await screen.findByRole("heading", { name: /Refetched decision record/ });

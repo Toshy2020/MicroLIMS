@@ -1220,7 +1220,12 @@ public class DocumentApprovalService : IDocumentApprovalService
             IsImpactAssessmentCompleted: isImpactComplete,
             AreChangeItemsAddressed: areChangeItemsAddressed,
             IsSegregationOfDutiesSatisfied: isSodSatisfied
-        );
+        )
+        {
+            IsNotAuthor = userId != revision.CreatedByUserId,
+            IsNotTechnicalReviewer = !reviewerUserIds.Contains(userId),
+            IsNotRecommender = true
+        };
     }
 
     private static ApprovalReadinessDto EvaluateObsolescenceReadiness(DocumentApprovalTask task, int userId)
@@ -1252,7 +1257,12 @@ public class DocumentApprovalService : IDocumentApprovalService
             IsImpactAssessmentCompleted: true,
             AreChangeItemsAddressed: true,
             IsSegregationOfDutiesSatisfied: isSodSatisfied
-        );
+        )
+        {
+            IsNotAuthor = userId != revision.CreatedByUserId,
+            IsNotTechnicalReviewer = !revision.ReviewTasks.Any(t => t.AssignedReviewerUserId == userId || t.DecisionByUserId == userId),
+            IsNotRecommender = userId != task.AssignedByUserId
+        };
     }
 
     private static DocumentApprovalTaskDto MapApprovalTaskDto(

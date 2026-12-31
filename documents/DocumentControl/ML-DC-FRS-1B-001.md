@@ -213,7 +213,7 @@ The following specifications define the functional behavior, actors, preconditio
 
 #### FS-1b-062: Multi-Category Revision Impact Assessment (`DC-URS-062`)
 - **Functional Behavior:** The author shall complete a structured impact assessment across defined categories: Procedure/Method, Training, Forms/Templates, Specifications, Equipment, Materials/Media, Validation, Regulatory Commitment, and Related Documents.
-- **Inputs:** Key-value pairs for each category: `HasImpact` (boolean), `ImpactDetails` (string required if `HasImpact == true`).
+- **Inputs:** Key-value pairs for each category: `HasImpact` (an explicit Yes or No, no default; decided 2026-12-30, CONF-255), `ImpactDetails` (string required if `HasImpact == true`). A request that leaves any of the nine unanswered is refused (`Document.ImpactAssessmentUnanswered`, naming the questions) and nothing is saved; the server never fills an answer in. The screen starts empty with two named choices per question and can be saved only when all nine are answered. Assessments already saved are unchanged.
 - **Processing Logic:** Persisted in `RevisionImpactAssessment` entity. Before submission for technical review, system verifies all impact categories have been evaluated.
 - **Acceptance Criteria:** Submitting without completed impact assessment is rejected.
 - **Verification Method:** OQ Automated Test.
@@ -237,7 +237,7 @@ The following specifications define the functional behavior, actors, preconditio
 #### FS-1b-066: Submission to Technical Review (`DC-URS-066`)
 - **Functional Behavior:** The author shall submit a completed draft revision into the controlled Technical Review workflow.
 - **Actors / Roles:** Document Owner; Assigned Author.
-- **Preconditions:** Revision status is `Draft`; active `ControlledPdf` file is attached; impact assessment is complete; all originating findings addressed.
+- **Preconditions:** Revision status is `Draft`; active `ControlledPdf` file is attached (the Word source is optional; refused with `Document.ReviewSubmitRequiresControlledPdf` otherwise; decided 2026-12-30, CONF-256); impact assessment is complete; all originating findings addressed.
 - **Inputs:** `RevisionId`, designated `TechnicalReviewerUserId`, `SubmissionNotes`.
 - **Processing Logic:**
   1. Enforces SoD: `TechnicalReviewerUserId != CurrentUserId` and `TechnicalReviewerUserId != DocumentRevision.CreatedByUserId`.

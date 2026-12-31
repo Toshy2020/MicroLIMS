@@ -1,63 +1,35 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Trans } from "react-i18next";
-import { i18n, useTranslation } from "../../../i18n";
+import { useTranslation } from "../../../i18n";
 import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
 import { useAuth } from "../../../contexts/AuthContext";
-import { formatRoleName } from "../../../utils/userDisplay";
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  TextField,
-  Alert,
-  Box,
-  Typography,
-  CircularProgress,
-  Tabs,
-  Tab,
-  Chip,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Grid,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
-  useTheme
-} from "@mui/material";
-import { tableHeadSx } from "../../../theme";
+import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, CircularProgress, TextField, Typography } from "@mui/material";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import CancelIcon from "@mui/icons-material/Cancel";
-import LockIcon from "@mui/icons-material/Lock";
-import DescriptionIcon from "@mui/icons-material/Description";
-import HistoryEduIcon from "@mui/icons-material/HistoryEdu";
-import AssignmentTurnedInIcon from "@mui/icons-material/AssignmentTurnedIn";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlined";
-import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
-import CompareArrowsIcon from "@mui/icons-material/CompareArrows";
-import SecurityIcon from "@mui/icons-material/Security";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import { GatedAction } from "../../../components/GatedAction";
 import { useActionAvailability } from "../../../hooks/useActionAvailability";
+import { AvailabilityFailedNotice } from "../../../components/GatedAction";
 import { documentApprovalService } from "../services/documentApprovalService";
 import { ElectronicSignatureDialog } from "./ElectronicSignatureDialog";
 import type {
   ApprovalDossierDto,
   DocumentApprovalDecision,
-  DocumentApprovalTaskDto
+  DocumentApprovalTaskDto,
+  DocumentRevisionDto,
+  PeriodicReviewTaskDto
 } from "../types/documentControlTypes";
 import { ActionErrorAlert } from "./ActionErrorAlert";
 import { toActionError } from "../documentActionError";
-import { StatusBadge } from "../../../components/StatusBadge";
+import { StatusBadge, ToneBadge } from "../../../components/StatusBadge";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { statusLabel } from "../../../theme/statusTokens";
 import { DateField } from "../../../components/DateField";
-import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../../utils/formatDate";
+import { formatUtcDateTime, formatLabCalendarDate } from "../../../utils/formatDate";
+import { formatRoleName } from "../../../utils/userDisplay";
+import { activeFile } from "../record/recordModel";
+import { FactList, type Fact } from "./FactList";
+import { PdfPane, pdfSource } from "./workspace/PdfPane";
+import { WorkspaceWindow } from "./workspace/WorkspaceWindow";
+import { DecisionChoices, type Choice } from "./workspace/DecisionChoices";
+import { ChangeItemList, ImpactSummary } from "./workspace/RevisionEvidence";
 
 interface ApprovalWorkspaceDialogProps {
   open: boolean;
@@ -65,28 +37,70 @@ interface ApprovalWorkspaceDialogProps {
   approvalTaskId: number;
   currentUserId: number;
   onDecisionExecuted: (updatedTask: DocumentApprovalTaskDto) => void;
-  onOpenComparison?: () => void;
-  hasEffectiveRevision?: boolean;
+  // The periodic review that recommended the obsolescence, when this task decides one.
+  recommendation?: PeriodicReviewTaskDto | null;
+  // The revision in use, to read beside the one awaiting approval.
+  effective?: DocumentRevisionDto | null;
 }
 
-export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = ({
+const target = { minHeight: { xs: 44, sm: 36 } } as const;
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <Accordion defaultExpanded variant="outlined" disableGutters>
+      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+        <Typography component="span" variant="subtitle2" sx={{ fontWeight: 700 }}>{title}</Typography>
+      </AccordionSummary>
+      <AccordionDetails>{children}</AccordionDetails>
+    </Accordion>
+  );
+}
+
+// satisfied undefined: the server did not say, so it is never shown as fulfilled.
+function Checks({ lines }: { lines: { title: string; satisfied: boolean | undefined }[] }) {
+  const { t } = useTranslation("documentControl");
+  return (
+    <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
+      {lines.map((line) => (
+        <Box component="li" key={line.title} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, py: 0.75, borderBottom: 1, borderColor: "divider" }}>
+          <Typography variant="body2">{line.title}</Typography>
+          <ToneBadge
+            tone={line.satisfied === undefined ? "inconclusive" : line.satisfied ? "notDetected" : "detected"}
+            label={line.satisfied === undefined
+              ? t("approval.readiness.unchecked")
+              : line.satisfied ? t("approval.readiness.verified") : t("approval.readiness.failed")}
+          />
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+// One window per task: nothing typed, chosen or loaded for one task is ever carried to another.
+export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (props) => (
+  <ApprovalWorkspace key={props.approvalTaskId} {...props} />
+);
+
+const ApprovalWorkspace: React.FC<ApprovalWorkspaceDialogProps> = ({
   open,
   onClose,
   approvalTaskId,
   currentUserId,
   onDecisionExecuted,
-  onOpenComparison,
-  hasEffectiveRevision = false
+  recommendation,
+  effective
 }) => {
   const { t } = useTranslation("documentControl");
   // The server signs as the authenticated user (DocumentApprovalController -> SignAsync(userId)), so the
   // signature dialog names that user, never the task's assigned approver.
   const actor = useAuth();
-  const theme = useTheme();
-  const [activeTab, setActiveTab] = useState(0);
   const [dossier, setDossier] = useState<ApprovalDossierDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // The newest load failed: what is on screen may be out of date, so nothing is decided on it.
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Why the signature window was closed under the signer.
+  const [signatureClosed, setSignatureClosed] = useState(false);
 
   // Decision state
   const [decisionMode, setDecisionMode] = useState<DocumentApprovalDecision | null>(null);
@@ -114,20 +128,28 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
     }
   }, [open, approvalTaskId]);
 
+  // Only the answer to the newest load is shown.
+  const loadRef = useRef(0);
   const loadDossier = async () => {
+    const load = ++loadRef.current;
     try {
       setLoading(true);
       setError(null);
+      setLoadFailed(false);
       setConflict(false);
       const data = await documentApprovalService.getApprovalDossier(approvalTaskId);
+      if (load !== loadRef.current) return;
       setDossier(data);
       if (data.task.targetEffectiveDate && !dateTyped.current) {
         setEffectiveDateOverride(data.task.targetEffectiveDate.split("T")[0]);
       }
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("approval.loadError")));
+      if (load === loadRef.current) {
+        setLoadFailed(true);
+        setError(serverMessage(err) ?? getErrorMessage(err, t("approval.loadError")));
+      }
     } finally {
-      setLoading(false);
+      if (load === loadRef.current) setLoading(false);
     }
   };
 
@@ -143,6 +165,7 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
     }
 
     if (decisionMode === "Approve") {
+      setSignatureClosed(false);
       setShowSignatureDialog(true);
       return;
     }
@@ -196,823 +219,360 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
     onClose();
   };
 
+  // What may be decided now: a whole, current answer about a pending task.
+  const current = !loading && !loadFailed && dossier?.task.status === "Pending";
+  const approveEntry = availability.get("document.approve");
+  // Approving needs the server's yes: not while it is loading, and not when it could not be asked.
+  const approvable = approveEntry?.allowed === true;
+  // The signature window keeps a refusal on screen, but signs nothing once approving is no longer open.
+  const canSign = current && approvable;
+
   if (!open) return null;
 
-  return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ pb: 1, borderBottom: "1px solid", borderColor: "divider" }}>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <Box>
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>
-              {t("approval.title", { code: dossier?.master.companyDocumentCode, rev: dossier?.revision.revisionNumber })}
-            </Typography>
-            <Typography variant="caption" sx={{
-              color: "text.secondary"
-            }}>
-              {dossier?.master.title}
-            </Typography>
+  const revision = dossier?.revision;
+  const master = dossier?.master;
+  const task = dossier?.task;
+  const readiness = dossier?.readiness;
+  const pending = task?.status === "Pending";
+  const actorId = actor.userId ?? currentUserId;
+
+  const approveRefused = approveEntry !== null && !approveEntry.allowed;
+  const unsendable = !decisionMode || submitting || (decisionMode === "Approve" && !approvable)
+    || (needsReason && decisionNotes.trim().length < 10);
+  const choices: Choice<DocumentApprovalDecision>[] = isObsolescence
+    ? [
+        { value: "Approve", label: t("approval.decision.approveObsolescence"), refused: approveRefused, refusal: approveEntry?.reason },
+        { value: "KeepInUse", label: t("approval.decision.keepInUse") }
+      ]
+    : [
+        { value: "Approve", label: t("approval.decision.approveRevision"), refused: approveRefused, refusal: approveEntry?.reason },
+        { value: "ReturnForCorrection", label: t("approval.decision.returnForCorrection") },
+        { value: "Decline", label: t("approval.decision.declineCancel") }
+      ];
+
+  const reasonLabel = decisionMode === "KeepInUse"
+    ? t("approval.decision.keepInUseReasonLabel")
+    : decisionMode === "Decline" ? t("approval.decision.declineReasonLabel") : t("approval.decision.returnReasonLabel");
+
+  const fields = (
+    <>
+      <DecisionChoices<DocumentApprovalDecision>
+        label={t("workspace.decision")}
+        choices={choices}
+        value={decisionMode}
+        onChange={setDecisionMode}
+        disabled={submitting}
+      />
+      <AvailabilityFailedNotice availability={availability} />
+      {decisionMode === "Approve" && revision && (
+        <>
+          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+            {!isObsolescence && (
+              <DateField
+                label={t("approval.decision.effectiveDateLabel")}
+                value={effectiveDateOverride}
+                onChange={(v) => {
+                  dateTyped.current = true;
+                  setEffectiveDateOverride(v);
+                }}
+                size="small"
+                sx={{ width: { xs: "100%", sm: 190 } }}
+              />
+            )}
+            <TextField
+              label={t("approval.decision.approvalNotesLabel")}
+              multiline
+              maxRows={3}
+              size="small"
+              value={decisionNotes}
+              onChange={(e) => setDecisionNotes(e.target.value)}
+              placeholder={t("approval.decision.approvalNotesPlaceholder")}
+              sx={{ flex: 1, minWidth: 220 }}
+            />
           </Box>
-          {dossier && (
-            <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
-                {t("approval.taskStatus")}
-              </Typography>
-              <StatusBadge status={dossier.task.status} />
-            </Box>
-          )}
-        </Box>
-      </DialogTitle>
-
-      <DialogContent sx={{ p: 0 }}>
-        {loading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
-            <CircularProgress />
-          </Box>
-        ) : error && !dossier ? (
-          <Box sx={{ p: 3 }}>
-            <Alert severity="error">{error}</Alert>
-          </Box>
-        ) : dossier ? (
-          <Box>
-            {error && (
-              <Box sx={{ px: 3, pt: 2 }}>
-                <ActionErrorAlert failure={{ message: error, conflict }} onReload={() => void loadDossier()} />
-              </Box>
-            )}
-
-            {/* Electronic Signature Notice or Active Signature Attribution */}
-            {dossier.activeSignature ? (
-              <Box sx={{ px: 3, pt: 2 }}>
-                <Alert
-                  severity="success"
-                  icon={<VerifiedUserIcon fontSize="inherit" />}
-                  sx={{
-                    bgcolor: (theme) => theme.custom.status.notDetected.bg,
-                    border: "1px solid",
-                    borderColor: (theme) => theme.custom.status.notDetected.border}}
-                >
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {t("approval.signedBannerTitle")}
-                  </Typography>
-                  <Typography variant="caption" sx={{ display: "block" }}>
-                    <Trans
-                      i18nKey="approval.signedBannerDetails"
-                      ns="documentControl"
-                      values={{
-                        name: dossier.activeSignature.userFullNameSnapshot,
-                        username: dossier.activeSignature.usernameSnapshot,
-                        role: dossier.activeSignature.roleNameSnapshot ?? dossier.activeSignature.roleSnapshot,
-                        meaning: dossier.activeSignature.meaningText,
-                        timestamp: new Date(dossier.activeSignature.signedAt).toUTCString()
-                      }}
-                      components={{ strong: <strong /> }}
-                    />
-                  </Typography>
-                </Alert>
-              </Box>
-            ) : (
-              <Box sx={{ px: 3, pt: 2 }}>
-                <Alert
-                  severity="info"
-                  icon={<LockIcon fontSize="inherit" />}
-                  sx={{
-                    bgcolor: (theme) => theme.custom.status.info.bg,
-                    border: "1px solid",
-                    borderColor: (theme) => theme.custom.status.info.border}}
-                >
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {t("approval.signatureNoticeTitle")}
-                  </Typography>
-                  <Typography variant="caption">
-                    {t("approval.signatureNoticeBody")}
-                  </Typography>
-                </Alert>
-              </Box>
-            )}
-
-            {/* Obsolescence Recommendation Warning (DC-URS-052) */}
-            {isObsolescence && (
-              <Box sx={{ px: 3, pt: 2 }}>
-                <Alert
-                  severity="warning"
-                  icon={<WarningAmberIcon fontSize="inherit" />}
-                  sx={{
-                    bgcolor: (theme) => theme.custom.status.inconclusive.bg,
-                    border: "1px solid",
-                    borderColor: (theme) => theme.custom.status.inconclusive.border}}
-                >
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "warning.dark" }}>
-                    {t("approval.obsolescenceTitle")}
-                  </Typography>
-                  <Typography variant="caption" sx={{ display: "block" }}>
-                    {t("approval.obsolescenceBody")}
-                  </Typography>
-                </Alert>
-              </Box>
-            )}
-
-            {/* Segregation of Duties Notice (DC-URS-078) */}
-            {!dossier.readiness.isSegregationOfDutiesSatisfied && (
-              <Box sx={{ px: 3, pt: 2 }}>
-                <Alert severity="error" icon={<SecurityIcon fontSize="inherit" />}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                    {t("approval.sodTitle")}
-                  </Typography>
-                  <Typography variant="caption">
-                    {t("approval.sodBody")}
-                  </Typography>
-                </Alert>
-              </Box>
-            )}
-
-            {/* Navigation Tabs */}
-            <Box sx={{ borderBottom: 1, borderColor: "divider", px: 3, mt: 1 }}>
-              <Tabs value={activeTab} onChange={(_, val) => setActiveTab(val)}>
-                <Tab label={t("approval.tabs.inspectionDossier")} icon={<DescriptionIcon />} iconPosition="start" />
-                <Tab
-                  label={
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                      <span>{t("approval.tabs.readinessChecklist")}</span>
-                      {dossier.readiness.isReady ? (
-                        <CheckCircleIcon color="success" sx={{ fontSize: 16 }} />
-                      ) : (
-                        <ErrorOutlineIcon color="error" sx={{ fontSize: 16 }} />
-                      )}
-                    </Box>
-                  }
-                  icon={<AssignmentTurnedInIcon />}
-                  iconPosition="start"
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {isObsolescence
+              ? t("approval.decision.obsoletingNote")
+              : effectiveDateOverride && effectiveDateOverride > new Date().toISOString().slice(0, 10)
+                // Calendar days in UTC, as the server compares them.
+                ? t("approval.decision.futureEffectiveNote", { date: formatLabCalendarDate(effectiveDateOverride) })
+                : t("approval.decision.immediateEffectiveNote")}
+          </Typography>
+        </>
+      )}
+      {needsReason && revision && (
+        <>
+          <Typography variant="body2">
+            {decisionMode === "KeepInUse"
+              ? t("approval.decision.keepInUseBody", { rev: revision.revisionNumber })
+              : (
+                <Trans
+                  i18nKey={decisionMode === "Decline" ? "approval.decision.declineBody" : "approval.decision.returnBody"}
+                  ns="documentControl"
+                  components={{ strong: <strong /> }}
                 />
-                <Tab label={t("approval.tabs.decisionControls")} icon={<HistoryEduIcon />} iconPosition="start" />
-              </Tabs>
-            </Box>
+              )}
+          </Typography>
+          <TextField
+            label={reasonLabel}
+            multiline
+            maxRows={4}
+            required
+            size="small"
+            fullWidth
+            value={decisionNotes}
+            onChange={(e) => setDecisionNotes(e.target.value)}
+            helperText={t("approval.decision.charsRequired", { count: decisionNotes.trim().length })}
+            error={decisionNotes.length > 0 && decisionNotes.trim().length < 10}
+          />
+        </>
+      )}
+    </>
+  );
 
-            {/* Tab 0: Dossier Inspection */}
-            {activeTab === 0 && (
-              <Box sx={{ p: 3, display: "flex", flexDirection: "column", gap: 2.5 }}>
-                {/* Revision & Change Metadata */}
-                <Paper variant="outlined" sx={{ p: 2 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                    {t("approval.dossier.metadataTitle")}
-                  </Typography>
-                  <Grid container spacing={2}>
-                    <Grid size={6}>
-                      <Typography variant="caption" sx={{
-                        color: "text.secondary"
-                      }}>
-                        {t("approval.dossier.codeAndTitle")}
-                      </Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {dossier.master.companyDocumentCode}: {dossier.master.title}
-                      </Typography>
-                    </Grid>
-                    <Grid size={3}>
-                      <Typography variant="caption" sx={{
-                        color: "text.secondary"
-                      }}>
-                        {t("approval.dossier.revSeqNumber")}
-                      </Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {t("approval.dossier.revSeqValue", { rev: dossier.revision.revisionNumber, seq: dossier.revision.revisionSequence })}
-                      </Typography>
-                    </Grid>
-                    <Grid size={3}>
-                      <Typography variant="caption" sx={{
-                        color: "text.secondary"
-                      }}>
-                        {t("approval.dossier.classification")}
-                      </Typography>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {t(`revisionType.${dossier.revision.revisionType}`, { defaultValue: dossier.revision.revisionType })}
-                      </Typography>
-                    </Grid>
-                    <Grid size={12}>
-                      <Typography variant="caption" sx={{
-                        color: "text.secondary"
-                      }}>
-                        {t("approval.dossier.reasonForRevision")}
-                      </Typography>
-                      <Typography variant="body2">{dossier.revision.reasonForRevision}</Typography>
-                    </Grid>
+  const submit = (
+    <Button
+      type="button"
+      variant="contained"
+      color={decisionMode === "Decline" ? "error" : "primary"}
+      onClick={() => void handleExecuteDecision()}
+      disabled={unsendable}
+      sx={target}
+    >
+      {submitting
+        ? t("approval.decision.processing")
+        : decisionMode === "Approve" ? t("approval.decision.signAndApprove")
+          : decisionMode === "KeepInUse" ? t("approval.decision.keepInUse")
+            : decisionMode === "Decline" ? t("approval.decision.confirmDecline")
+              : decisionMode === "ReturnForCorrection" ? t("approval.decision.confirmReturn")
+                : t("workspace.chooseDecision")}
+    </Button>
+  );
 
-                    {dossier.revision.changeReference && (
-                      <Grid size={6}>
-                        <Typography variant="caption" sx={{
-                          color: "text.secondary"
-                        }}>
-                          {t("approval.dossier.changeReference")}
-                        </Typography>
-                        <Typography variant="body2">{dossier.revision.changeReference}</Typography>
-                      </Grid>
-                    )}
-                  </Grid>
-                </Paper>
+  const signature = dossier?.activeSignature;
+  const sodBroken = readiness && !readiness.isSegregationOfDutiesSatisfied;
 
-                {/* Controlled PDF File Preview */}
-                <Paper variant="outlined" sx={{ p: 2 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                    {t("approval.dossier.pdfEvidenceTitle")}
-                  </Typography>
-                  {dossier.controlledPdf ? (
-                    <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <Box>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                          {dossier.controlledPdf.fileName}
-                        </Typography>
-                        <Typography variant="caption" sx={{
-                          color: "text.secondary"
-                        }}>
-                          {t("approval.dossier.pdfMeta", { sha: dossier.controlledPdf.contentSha256, size: (dossier.controlledPdf.sizeBytes / 1024).toFixed(1) })}
-                        </Typography>
-                      </Box>
-                      <Box sx={{ display: "flex", gap: 1 }}>
-                        {onOpenComparison && (
-                          <Button
-                            variant="outlined"
-                            color="secondary"
-                            size="small"
-                            startIcon={<CompareArrowsIcon />}
-                            onClick={onOpenComparison}
-                          >
-                            {hasEffectiveRevision ? t("approval.dossier.compareDualPdf") : t("approval.dossier.inspectRevisionPdf")}
-                          </Button>
-                        )}
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          href={`/api/document-control/files/${dossier.controlledPdf.id}/content`}
-                          target="_blank"
-                        >
-                          {t("approval.dossier.inspectPdf")}
-                        </Button>
-                      </Box>
-                    </Box>
-                  ) : (
-                    <Alert severity="error">
-                      {t("approval.dossier.noPdfBlocked")}
-                    </Alert>
-                  )}
-                </Paper>
+  const revisionFacts: Fact[] = revision && master
+    ? [
+        { label: t("approval.dossier.codeAndTitle"), value: `${master.companyDocumentCode} · ${master.title}` },
+        { label: t("approval.dossier.revSeqNumber"), value: t("approval.dossier.revSeqValue", { rev: revision.revisionNumber, seq: revision.revisionSequence }) },
+        { label: t("approval.dossier.classification"), value: t(`revisionType.${revision.revisionType}`, { defaultValue: revision.revisionType }) },
+        { label: t("approval.dossier.reasonForRevision"), value: revision.reasonForRevision },
+        ...(revision.changeReference ? [{ label: t("approval.dossier.changeReference"), value: revision.changeReference }] : [])
+      ]
+    : [];
 
-                {/* Electronic Signature Record (if already approved) */}
-                {dossier.activeSignature && (
-                  <Paper
-                    variant="outlined"
-                    sx={{
-                      p: 2,
-                      bgcolor: (theme) => theme.custom.status.notDetected.bg,
-                      borderColor: (theme) => theme.custom.status.notDetected.border}}
-                  >
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
-                      <VerifiedUserIcon color="success" />
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "success.main" }}>
-                        {t("approval.dossier.signatureRecordTitle")}
-                      </Typography>
-                    </Box>
-                    <Grid container spacing={1.5}>
-                      <Grid
-                        size={{
-                          xs: 6,
-                          sm: 3
-                        }}>
-                        <Typography variant="caption" sx={{
-                          color: "text.secondary"
-                        }}>{t("approval.dossier.signerName")}</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{dossier.activeSignature.userFullNameSnapshot}</Typography>
-                      </Grid>
-                      <Grid
-                        size={{
-                          xs: 6,
-                          sm: 3
-                        }}>
-                        <Typography variant="caption" sx={{
-                          color: "text.secondary"
-                        }}>{t("approval.dossier.username")}</Typography>
-                        <Typography variant="body2">{dossier.activeSignature.usernameSnapshot}</Typography>
-                      </Grid>
-                      <Grid
-                        size={{
-                          xs: 6,
-                          sm: 3
-                        }}>
-                        <Typography variant="caption" sx={{
-                          color: "text.secondary"
-                        }}>{t("approval.dossier.signerRole")}</Typography>
-                        <Typography variant="body2">{dossier.activeSignature.roleNameSnapshot ?? dossier.activeSignature.roleSnapshot}</Typography>
-                      </Grid>
-                      <Grid
-                        size={{
-                          xs: 6,
-                          sm: 3
-                        }}>
-                        <Typography variant="caption" sx={{
-                          color: "text.secondary"
-                        }}>{t("approval.dossier.meaningOfSignature")}</Typography>
-                        <Typography variant="body2" sx={{ fontWeight: 700, color: "success.main" }}>{dossier.activeSignature.meaningText}</Typography>
-                      </Grid>
-                      <Grid
-                        size={{
-                          xs: 12,
-                          sm: 6
-                        }}>
-                        <Typography variant="caption" sx={{
-                          color: "text.secondary"
-                        }}>{t("approval.dossier.signedTimestamp")}</Typography>
-                        <Typography variant="body2">{new Date(dossier.activeSignature.signedAt).toUTCString()}</Typography>
-                      </Grid>
-                      {dossier.activeSignature.ipAddress && (
-                        <Grid
-                          size={{
-                            xs: 12,
-                            sm: 6
-                          }}>
-                          <Typography variant="caption" sx={{
-                            color: "text.secondary"
-                          }}>{t("approval.dossier.signerIp")}</Typography>
-                          <Typography variant="body2">{dossier.activeSignature.ipAddress}</Typography>
-                        </Grid>
-                      )}
-                      {dossier.activeSignature.comment && (
-                        <Grid size={12}>
-                          <Typography variant="caption" sx={{
-                            color: "text.secondary"
-                          }}>{t("approval.dossier.signatureNote")}</Typography>
-                          <Typography variant="body2">{dossier.activeSignature.comment}</Typography>
-                        </Grid>
-                      )}
-                    </Grid>
-                  </Paper>
-                )}
+  const notices = (
+    <>
+      {signatureClosed && <Alert severity="warning">{t("approval.signatureClosed")}</Alert>}
+      {error && !loadFailed && <ActionErrorAlert failure={{ message: error, conflict }} onReload={() => void loadDossier()} />}
+    </>
+  );
 
-                {/* Section Change Items */}
-                <Accordion defaultExpanded variant="outlined">
-                  <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                      {t("approval.dossier.sectionChangesTitle", { count: dossier.changeItems.length })}
-                    </Typography>
-                  </AccordionSummary>
-                  <AccordionDetails sx={{ p: 0 }}>
-                    {dossier.changeItems.length === 0 ? (
-                      <Box sx={{ p: 2 }}>
-                        <Typography variant="caption" sx={{
-                          color: "text.secondary"
-                        }}>
-                          {t("approval.dossier.noChangeItems")}
-                        </Typography>
-                      </Box>
-                    ) : (
-                      <TableContainer>
-                        <Table size="small">
-                          <TableHead sx={tableHeadSx(theme)}>
-                            <TableRow>
-                              <TableCell sx={{ fontWeight: 700 }}>{t("approval.dossier.changeColumns.section")}</TableCell>
-                              <TableCell sx={{ fontWeight: 700 }}>{t("approval.dossier.changeColumns.title")}</TableCell>
-                              <TableCell sx={{ fontWeight: 700 }}>{t("approval.dossier.changeColumns.description")}</TableCell>
-                              <TableCell sx={{ fontWeight: 700 }}>{t("approval.dossier.changeColumns.rationale")}</TableCell>
-                              <TableCell sx={{ fontWeight: 700 }}>{t("approval.dossier.changeColumns.status")}</TableCell>
-                            </TableRow>
-                          </TableHead>
-                          <TableBody>
-                            {dossier.changeItems.map((item) => (
-                              <TableRow key={item.id}>
-                                <TableCell sx={{ fontWeight: 600 }}>{item.sectionNumber}</TableCell>
-                                <TableCell>{item.sectionTitle}</TableCell>
-                                <TableCell>{item.descriptionOfChange}</TableCell>
-                                <TableCell>{item.changeRationale}</TableCell>
-                                <TableCell>
-                                  <Chip
-                                    size="small"
-                                    label={item.status}
-                                    color={item.status === "Addressed" ? "success" : "default"}
-                                  />
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </TableContainer>
-                    )}
-                  </AccordionDetails>
-                </Accordion>
+  const panel = loading ? (
+    <Box role="status" sx={{ textAlign: "center", py: 4 }}>
+      <CircularProgress size={32} aria-hidden="true" />
+      <Typography variant="body2">{t("workspace.loading")}</Typography>
+    </Box>
+  ) : loadFailed || !dossier || !revision || !master || !task || !readiness ? (
+    <>
+      {signatureClosed && <Alert severity="warning">{t("approval.signatureClosed")}</Alert>}
+      <LoadErrorAlert message={error ?? t("approval.loadError")} onRetry={() => void loadDossier()} />
+    </>
+  ) : (
+    <>
+      {notices}
 
-                {/* 9-Category Impact Assessment */}
-                <Accordion defaultExpanded variant="outlined">
-                  <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                      {t("approval.dossier.impactTitle")}
-                    </Typography>
-                  </AccordionSummary>
-                  <AccordionDetails>
-                    {dossier.impactAssessment ? (
-                      <Grid container spacing={1.5}>
-                        {[
-                          { label: t("approval.dossier.impactCategories.procedureOrMethod"), flag: dossier.impactAssessment.procedureOrMethodImpact, details: dossier.impactAssessment.procedureOrMethodDetails },
-                          { label: t("approval.dossier.impactCategories.training"), flag: dossier.impactAssessment.trainingImpact, details: dossier.impactAssessment.trainingDetails },
-                          { label: t("approval.dossier.impactCategories.formsOrTemplates"), flag: dossier.impactAssessment.formsOrTemplatesImpact, details: dossier.impactAssessment.formsOrTemplatesDetails },
-                          { label: t("approval.dossier.impactCategories.specifications"), flag: dossier.impactAssessment.specificationsImpact, details: dossier.impactAssessment.specificationsDetails },
-                          { label: t("approval.dossier.impactCategories.equipment"), flag: dossier.impactAssessment.equipmentImpact, details: dossier.impactAssessment.equipmentDetails },
-                          { label: t("approval.dossier.impactCategories.materialsOrMedia"), flag: dossier.impactAssessment.materialsOrMediaImpact, details: dossier.impactAssessment.materialsOrMediaDetails },
-                          { label: t("approval.dossier.impactCategories.validation"), flag: dossier.impactAssessment.validationImpact, details: dossier.impactAssessment.validationDetails },
-                          { label: t("approval.dossier.impactCategories.regulatoryCommitment"), flag: dossier.impactAssessment.regulatoryCommitmentImpact, details: dossier.impactAssessment.regulatoryCommitmentDetails },
-                          { label: t("approval.dossier.impactCategories.relatedDocuments"), flag: dossier.impactAssessment.relatedDocumentsImpact, details: dossier.impactAssessment.relatedDocumentsDetails }
-                        ].map((cat, idx) => (
-                          <Grid
-                            key={idx}
-                            size={{
-                              xs: 12,
-                              sm: 6
-                            }}>
-                            <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
-                              <Chip
-                                size="small"
-                                label={cat.flag ? t("approval.dossier.impact") : t("approval.dossier.noImpact")}
-                                color={cat.flag ? "warning" : "default"}
-                                sx={{ minWidth: 80 }}
-                              />
-                              <Box>
-                                <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                                  {cat.label}
-                                </Typography>
-                                {cat.flag && cat.details && (
-                                  <Typography
-                                    variant="body2"
-                                    sx={{
-                                      color: "text.secondary",
-                                      fontSize: 12
-                                    }}>
-                                    {cat.details}
-                                  </Typography>
-                                )}
-                              </Box>
-                            </Box>
-                          </Grid>
-                        ))}
-                      </Grid>
-                    ) : (
-                      <Typography variant="caption" sx={{
-                        color: "text.secondary"
-                      }}>
-                        {t("approval.dossier.noImpactInitial")}
-                      </Typography>
-                    )}
-                  </AccordionDetails>
-                </Accordion>
+      {signature ? (
+        <Alert severity="success">
+          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t("approval.signedBannerTitle")}</Typography>
+          <Typography variant="caption" sx={{ display: "block" }}>
+            <Trans
+              i18nKey="approval.signedBannerDetails"
+              ns="documentControl"
+              values={{
+                name: signature.userFullNameSnapshot,
+                username: signature.usernameSnapshot,
+                role: signature.roleNameSnapshot ?? formatRoleName(signature.roleSnapshot),
+                meaning: signature.meaningText,
+                timestamp: formatUtcDateTime(signature.signedAt)
+              }}
+              components={{ strong: <strong /> }}
+            />
+          </Typography>
+        </Alert>
+      ) : isObsolescence ? (
+        <Alert severity="warning">
+          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t("approval.obsolescenceTitle")}</Typography>
+          <Typography variant="body2">{t("approval.obsolescenceBody", { rev: revision.revisionNumber })}</Typography>
+        </Alert>
+      ) : (
+        <Alert severity="info">
+          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t("approval.signatureNoticeTitle")}</Typography>
+          <Typography variant="body2">{t("approval.signatureNoticeBody")}</Typography>
+        </Alert>
+      )}
 
-                {/* Technical Review History */}
-                <Accordion defaultExpanded variant="outlined">
-                  <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                      {t("approval.dossier.reviewHistoryTitle")}
-                    </Typography>
-                  </AccordionSummary>
-                  <AccordionDetails>
-                    {dossier.reviewHistory.map((rt) => (
-                      <Box key={rt.id} sx={{ mb: 2, pb: 1, borderBottom: "1px dashed", borderColor: "divider" }}>
-                        <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                            {t("approval.dossier.reviewerLine", { name: rt.assignedReviewerFullName, username: rt.assignedReviewerUsername })}
-                          </Typography>
-                          <Typography variant="caption" sx={{
-                            color: "text.secondary"
-                          }}>
-                            {t("approval.dossier.decisionLine", { decision: rt.decision, date: rt.decisionAt ? formatDateTimeWithTimeZone(rt.decisionAt) : t("common.na") })}
-                          </Typography>
-                        </Box>
-                        {rt.reviewNotes && (
-                          <Typography variant="caption" sx={{
-                            color: "text.secondary"
-                          }}>
-                            {t("approval.dossier.notesLine", { notes: rt.reviewNotes })}
-                          </Typography>
-                        )}
-                        <Box sx={{ mt: 1 }}>
-                          <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                            {t("approval.dossier.findingsSummary", { total: rt.findings.length, openMandatory: rt.openMandatoryFindingsCount })}
-                          </Typography>
-                        </Box>
-                      </Box>
-                    ))}
-                  </AccordionDetails>
-                </Accordion>
-              </Box>
-            )}
-
-            {/* Tab 1: Readiness Checklist */}
-            {activeTab === 1 && (
-              <Box sx={{ p: 3 }}>
-                <Box sx={{ mb: 3 }}>
-                  {dossier.readiness.isReady ? (
-                    <Alert severity="success" icon={<CheckCircleIcon fontSize="inherit" />}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                        {t("approval.readiness.readyTitle")}
-                      </Typography>
-                      <Typography variant="caption">
-                        {t("approval.readiness.readyBody")}
-                      </Typography>
-                    </Alert>
-                  ) : (
-                    <Alert severity="error" icon={<CancelIcon fontSize="inherit" />}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                        {t("approval.readiness.blockedTitle")}
-                      </Typography>
-                      <Typography variant="caption">
-                        {t("approval.readiness.blockedBody")}
-                      </Typography>
-                      <Box component="ul" sx={{ pl: 2, mt: 1, mb: 0 }}>
-                        {dossier.readiness.validationErrors.map((err, i) => (
-                          <li key={i}>
-                            <Typography variant="caption">{err}</Typography>
-                          </li>
-                        ))}
-                      </Box>
-                    </Alert>
-                  )}
-                </Box>
-
-                <Paper variant="outlined" sx={{ p: 2.5 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 2 }}>
-                    {t("approval.readiness.checklistTitle")}
-                  </Typography>
-
-                  <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
-                    {[
-                      { title: t("approval.readiness.checks.pdfAttached"), satisfied: dossier.readiness.hasActiveControlledPdf },
-                      { title: t("approval.readiness.checks.reviewCompleted"), satisfied: dossier.readiness.isTechnicalReviewCompleted },
-                      { title: t("approval.readiness.checks.findingsResolved"), satisfied: dossier.readiness.areMandatoryFindingsResolved },
-                      { title: t("approval.readiness.checks.impactCompleted"), satisfied: dossier.readiness.isImpactAssessmentCompleted },
-                      { title: t("approval.readiness.checks.changeItemsAddressed"), satisfied: dossier.readiness.areChangeItemsAddressed },
-                      { title: t("approval.readiness.checks.sodVerified"), satisfied: dossier.readiness.isSegregationOfDutiesSatisfied }
-                    ].map((chk, i) => (
-                      <Box
-                        key={i}
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          py: 1,
-                          borderBottom: "1px solid",
-                          borderColor: "divider"
-                        }}
-                      >
-                        <Typography variant="body2">{chk.title}</Typography>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-                          {chk.satisfied ? (
-                            <Chip size="small" color="success" icon={<CheckCircleIcon />} label={t("approval.readiness.verified")} />
-                          ) : (
-                            <Chip size="small" color="error" icon={<CancelIcon />} label={t("approval.readiness.failed")} />
-                          )}
-                        </Box>
-                      </Box>
-                    ))}
-                  </Box>
-                </Paper>
-              </Box>
-            )}
-
-            {/* Tab 2: Decision Controls */}
-            {activeTab === 2 && (
-              <Box sx={{ p: 3 }}>
-                <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                  {t("approval.decision.selectTitle")}
-                </Typography>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    display: "block",
-                    mb: 2.5
-                  }}>
-                  {t("approval.decision.designatedApprover", { name: dossier.task.assignedApproverFullName, username: dossier.task.assignedApproverUsername })}
-                </Typography>
-
-                <Grid container spacing={2} sx={{ mb: 3 }}>
-                  <Grid size={{ xs: 12, sm: isObsolescence ? 6 : 4 }}>
-                    <GatedAction action="document.approve" availability={availability}>
-                      <Button
-                        fullWidth
-                        variant={decisionMode === "Approve" ? "contained" : "outlined"}
-                        color={isObsolescence ? "warning" : "success"}
-                        onClick={() => setDecisionMode("Approve")}
-                        sx={{ py: 1.5, fontWeight: 700 }}
-                      >
-                        {isObsolescence
-                          ? t("approval.decision.approveObsolescence")
-                          : t("approval.decision.approveRevision")}
-                      </Button>
-                    </GatedAction>
-                  </Grid>
-                  {isObsolescence ? (
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                      <Button
-                        fullWidth
-                        variant={decisionMode === "KeepInUse" ? "contained" : "outlined"}
-                        onClick={() => setDecisionMode("KeepInUse")}
-                        sx={{ py: 1.5, fontWeight: 700 }}
-                      >
-                        {t("approval.decision.keepInUse")}
-                      </Button>
-                    </Grid>
-                  ) : (
-                    <>
-                      <Grid size={{ xs: 12, sm: 4 }}>
-                        <Button
-                          fullWidth
-                          variant={decisionMode === "ReturnForCorrection" ? "contained" : "outlined"}
-                          color="warning"
-                          onClick={() => setDecisionMode("ReturnForCorrection")}
-                          sx={{ py: 1.5, fontWeight: 700 }}
-                        >
-                          {t("approval.decision.returnForCorrection")}
-                        </Button>
-                      </Grid>
-                      <Grid size={{ xs: 12, sm: 4 }}>
-                        <Button
-                          fullWidth
-                          variant={decisionMode === "Decline" ? "contained" : "outlined"}
-                          color="error"
-                          onClick={() => setDecisionMode("Decline")}
-                          sx={{ py: 1.5, fontWeight: 700 }}
-                        >
-                          {t("approval.decision.declineCancel")}
-                        </Button>
-                      </Grid>
-                    </>
-                  )}
-                </Grid>
-
-                {decisionMode === "Approve" && (
-                  <Paper variant="outlined" sx={{ p: 2.5, bgcolor: (t) => t.custom.status.notDetected.bg}}>
-                    <Typography
-                      variant="subtitle2"
-                      sx={{
-                        color: "success.main",
-                        fontWeight: 700,
-                        mb: 1
-                      }}>
-                      {isObsolescence
-                        ? t("approval.decision.obsoletingTitle", { rev: dossier.revision.revisionNumber })
-                        : t("approval.decision.approvingTitle", { rev: dossier.revision.revisionNumber })}
-                    </Typography>
-                    <Typography variant="body2" sx={{ mb: 2 }}>
-                      {isObsolescence
-                        ? t("approval.decision.obsoletingNote")
-                        : effectiveDateOverride && effectiveDateOverride > new Date().toISOString().slice(0, 10)
-                        // Calendar days in UTC, as the server compares them.
-                        ? t("approval.decision.futureEffectiveNote", { date: formatLabCalendarDate(effectiveDateOverride) })
-                        : t("approval.decision.immediateEffectiveNote")}
-                    </Typography>
-
-                    {!isObsolescence && (
-                      <DateField
-                        label={t("approval.decision.effectiveDateLabel")}
-                        value={effectiveDateOverride}
-                        onChange={(v) => {
-                          dateTyped.current = true;
-                          setEffectiveDateOverride(v);
-                        }}
-                        helperText={t("approval.decision.effectiveDateHelper")}
-                        fullWidth
-                        sx={{ mb: 2 }}
-                      />
-                    )}
-
-                    <TextField
-                      label={t("approval.decision.approvalNotesLabel")}
-                      multiline
-                      rows={3}
-                      size="small"
-                      value={decisionNotes}
-                      onChange={(e) => setDecisionNotes(e.target.value)}
-                      placeholder={t("approval.decision.approvalNotesPlaceholder")}
-                      fullWidth
-                    />
-                  </Paper>
-                )}
-
-                {decisionMode === "KeepInUse" && (
-                  <Paper variant="outlined" sx={{ p: 2.5 }}>
-                    <Typography variant="body2" sx={{ mb: 2 }}>
-                      {t("approval.decision.keepInUseBody", { rev: dossier.revision.revisionNumber })}
-                    </Typography>
-                    <TextField
-                      label={t("approval.decision.keepInUseReasonLabel")}
-                      multiline
-                      rows={3}
-                      required
-                      size="small"
-                      value={decisionNotes}
-                      onChange={(e) => setDecisionNotes(e.target.value)}
-                      fullWidth
-                      helperText={t("approval.decision.charsRequired", { count: decisionNotes.trim().length })}
-                      error={decisionNotes.length > 0 && decisionNotes.trim().length < 10}
-                    />
-                  </Paper>
-                )}
-
-                {decisionMode === "ReturnForCorrection" && (
-                  <Paper variant="outlined" sx={{ p: 2.5, bgcolor: (t) => t.custom.status.inconclusive.bg}}>
-                    <Typography
-                      variant="subtitle2"
-                      sx={{
-                        color: "warning.main",
-                        fontWeight: 700,
-                        mb: 1
-                      }}>
-                      {t("approval.decision.returnTitle")}
-                    </Typography>
-                    <Typography variant="body2" sx={{ mb: 2 }}>
-                      <Trans
-                        i18nKey="approval.decision.returnBody"
-                        ns="documentControl"
-                        components={{ strong: <strong /> }}
-                      />
-                    </Typography>
-
-                    <TextField
-                      label={t("approval.decision.returnReasonLabel")}
-                      multiline
-                      rows={3}
-                      required
-                      size="small"
-                      value={decisionNotes}
-                      onChange={(e) => setDecisionNotes(e.target.value)}
-                      placeholder={t("approval.decision.returnReasonPlaceholder")}
-                      fullWidth
-                      helperText={t("approval.decision.charsRequired", { count: decisionNotes.trim().length })}
-                      error={decisionNotes.length > 0 && decisionNotes.trim().length < 10}
-                    />
-                  </Paper>
-                )}
-
-                {decisionMode === "Decline" && (
-                  <Paper variant="outlined" sx={{ p: 2.5, bgcolor: (t) => t.custom.status.detected.bg}}>
-                    <Typography
-                      variant="subtitle2"
-                      sx={{
-                        color: "error.main",
-                        fontWeight: 700,
-                        mb: 1
-                      }}>
-                      {t("approval.decision.declineTitle")}
-                    </Typography>
-                    <Typography variant="body2" sx={{ mb: 2 }}>
-                      <Trans
-                        i18nKey="approval.decision.declineBody"
-                        ns="documentControl"
-                        components={{ strong: <strong /> }}
-                      />
-                    </Typography>
-
-                    <TextField
-                      label={t("approval.decision.declineReasonLabel")}
-                      multiline
-                      rows={3}
-                      required
-                      size="small"
-                      value={decisionNotes}
-                      onChange={(e) => setDecisionNotes(e.target.value)}
-                      placeholder={t("approval.decision.declineReasonPlaceholder")}
-                      fullWidth
-                      helperText={t("approval.decision.charsRequired", { count: decisionNotes.trim().length })}
-                      error={decisionNotes.length > 0 && decisionNotes.trim().length < 10}
-                    />
-                  </Paper>
-                )}
-              </Box>
-            )}
+      {sodBroken && (
+        <Alert severity="error">
+          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t("approval.sodTitle")}</Typography>
+          <Typography variant="caption">{isObsolescence ? t("approval.sodBodyObsolescence") : t("approval.sodBody")}</Typography>
+        </Alert>
+      )}
+      {!readiness.isReady && readiness.validationErrors.length > 0 && (
+        <Alert severity="error">
+          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{t("approval.readiness.blockedTitle")}</Typography>
+          <Box component="ul" sx={{ pl: 2, m: 0 }}>
+            {readiness.validationErrors.map((message) => <li key={message}><Typography variant="caption">{message}</Typography></li>)}
           </Box>
-        ) : null}
-      </DialogContent>
+        </Alert>
+      )}
 
-      <DialogActions sx={{ px: 3, py: 2, borderTop: "1px solid", borderColor: "divider" }}>
-        <Button onClick={onClose} disabled={submitting}>
-          {t("approval.decision.close")}
-        </Button>
-        {activeTab === 2 && decisionMode && (
-          <Button
-            variant="contained"
-            color={decisionMode === "Approve" ? "success" : decisionMode === "ReturnForCorrection" ? "warning" : decisionMode === "KeepInUse" ? "primary" : "error"}
-            onClick={handleExecuteDecision}
-            disabled={submitting || (needsReason && decisionNotes.trim().length < 10)}
-          >
-            {submitting ? t("approval.decision.processing") : decisionMode === "Approve" ? t("approval.decision.signAndApprove") : decisionMode === "KeepInUse" ? t("approval.decision.keepInUse") : t("approval.decision.confirmDecision", { decision: decisionMode })}
-          </Button>
+      {isObsolescence ? (
+        <>
+          <Section title={t("approval.sodSectionTitle")}>
+            <Checks lines={[
+              { title: t("approval.sodLines.notAuthor"), satisfied: readiness.isNotAuthor },
+              { title: t("approval.sodLines.notTechnicalReviewer"), satisfied: readiness.isNotTechnicalReviewer },
+              { title: t("approval.sodLines.notRecommender", { name: task.assignedByFullName }), satisfied: readiness.isNotRecommender }
+            ]} />
+          </Section>
+          <Section title={t("approval.recommendedTitle")}>
+            {recommendation && recommendation.completedByUserId === task.assignedByUserId ? (
+              <FactList facts={[
+                { label: t("approval.recommendedFacts.outcome"), value: t("approval.recommendedFacts.recommended") },
+                { label: t("approval.recommendedFacts.by"), value: recommendation.completedByFullName },
+                { label: t("approval.recommendedFacts.completed"), value: recommendation.completedAt ? formatUtcDateTime(recommendation.completedAt) : t("common.na") },
+                { label: t("approval.recommendedFacts.summary"), value: recommendation.reviewSummary }
+              ]} />
+            ) : (
+              <>
+                <Alert severity="warning" sx={{ mb: 1 }}>{t("approval.recommendedUnavailable")}</Alert>
+                <FactList facts={[{ label: t("approval.recommendedFacts.by"), value: task.assignedByFullName }]} />
+              </>
+            )}
+          </Section>
+          <Section title={t("approval.documentTitle")}>
+            <FactList facts={[{ label: t("periodicReview.meta.microLimsId"), value: master.microLimsDocumentId }, ...revisionFacts]} />
+          </Section>
+        </>
+      ) : (
+        <>
+          <Section title={t("approval.readiness.checklistTitle")}>
+            <Checks lines={[
+              { title: t("approval.readiness.checks.pdfAttached"), satisfied: readiness.hasActiveControlledPdf },
+              { title: t("approval.readiness.checks.reviewCompleted"), satisfied: readiness.isTechnicalReviewCompleted },
+              { title: t("approval.readiness.checks.findingsResolved"), satisfied: readiness.areMandatoryFindingsResolved },
+              { title: t("approval.readiness.checks.impactCompleted"), satisfied: readiness.isImpactAssessmentCompleted },
+              { title: t("approval.readiness.checks.changeItemsAddressed"), satisfied: readiness.areChangeItemsAddressed },
+              { title: t("approval.readiness.checks.sodVerified"), satisfied: readiness.isSegregationOfDutiesSatisfied }
+            ]} />
+          </Section>
+          <Section title={t("approval.dossier.metadataTitle")}>
+            <FactList facts={revisionFacts} />
+          </Section>
+          <Section title={t("approval.dossier.sectionChangesTitle", { count: dossier.changeItems.length })}>
+            <ChangeItemList items={dossier.changeItems} />
+          </Section>
+          <Section title={t("approval.dossier.impactTitle")}>
+            <ImpactSummary assessment={dossier.impactAssessment} />
+          </Section>
+          <Section title={t("approval.dossier.reviewHistoryTitle")}>
+            {dossier.reviewHistory.map((round) => (
+              <Box key={round.id} sx={{ mb: 1 }}>
+                <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                  {t("approval.dossier.reviewerLine", { name: round.assignedReviewerFullName, username: round.assignedReviewerUsername })}
+                </Typography>
+                <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+                  {t("approval.dossier.decisionLine", {
+                    decision: round.decision === "CompleteReview"
+                      ? statusLabel("Completed", t)
+                      : round.decision === "ReturnForCorrection" ? statusLabel("ReturnedForCorrection", t) : round.decision ?? statusLabel(round.status, t),
+                    date: round.decisionAt ? formatUtcDateTime(round.decisionAt) : t("common.na")
+                  })}
+                </Typography>
+                <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+                  {t("approval.dossier.findingsSummary", { total: round.totalFindingsCount, openMandatory: round.openMandatoryFindingsCount })}
+                </Typography>
+                {round.reviewNotes && <Typography variant="caption" sx={{ display: "block" }}>{t("approval.dossier.notesLine", { notes: round.reviewNotes })}</Typography>}
+              </Box>
+            ))}
+          </Section>
+        </>
+      )}
+
+      {signature && (
+        <Section title={t("approval.dossier.signatureRecordTitle")}>
+          <FactList facts={[
+            { label: t("approval.dossier.signerName"), value: signature.userFullNameSnapshot },
+            { label: t("approval.dossier.username"), value: signature.usernameSnapshot },
+            { label: t("approval.dossier.signerRole"), value: signature.roleNameSnapshot ?? formatRoleName(signature.roleSnapshot) },
+            { label: t("approval.dossier.meaningOfSignature"), value: signature.meaningText },
+            { label: t("approval.dossier.signedTimestamp"), value: formatUtcDateTime(signature.signedAt) },
+            ...(signature.ipAddress ? [{ label: t("approval.dossier.signerIp"), value: signature.ipAddress }] : []),
+            ...(signature.comment ? [{ label: t("approval.dossier.signatureNote"), value: signature.comment }] : [])
+          ]} />
+        </Section>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <WorkspaceWindow
+        open={open}
+        title={master && revision
+          ? t(isObsolescence ? "approval.titleObsolescence" : "approval.title", { code: master.companyDocumentCode, rev: revision.revisionNumber })
+          : t("approval.titleLoading")}
+        shortTitle={master?.companyDocumentCode ?? ""}
+        badges={task && readiness && (
+          <>
+            <StatusBadge status={task.status === "Pending" ? "AwaitingApproval" : task.status} />
+            {isObsolescence
+              ? revision?.revisionStatus && <StatusBadge status={revision.revisionStatus} label={t("detail.header.badge", { number: revision.revisionNumber, status: statusLabel(revision.revisionStatus, t).toLowerCase() })} />
+              : pending && <ToneBadge tone={readiness.isReady ? "notDetected" : "inconclusive"} label={readiness.isReady ? t("approval.readiness.readyTitle") : t("approval.readiness.blockedTitle")} />}
+          </>
         )}
-      </DialogActions>
+        subtitle={task && master && [
+          master.title,
+          t(task.assignedApproverUserId === actorId ? "approval.approverYou" : "approval.approver", { name: task.assignedApproverFullName }),
+          pending && task.dueDate ? t("workspace.due", { date: formatLabCalendarDate(task.dueDate) }) : ""
+        ].filter(Boolean).join(" · ")}
+        onClose={onClose}
+        dirty={!!decisionNotes.trim() || dateTyped.current}
+        busy={submitting}
+        closeLabel={t("approval.decision.close")}
+        pdf={(onFullScreen) => (
+          <PdfPane
+            current={pdfSource(revision, dossier?.controlledPdf)}
+            previous={isObsolescence ? null : pdfSource(effective, activeFile(effective, "ControlledPdf"))}
+            label={revision
+              ? t(isObsolescence ? "approval.inUsePdf" : pending ? "approval.awaitingPdf" : "approval.decidedPdf", { number: revision.revisionNumber })
+              : ""}
+            wordSource={isObsolescence ? null : activeFile(revision, "SourceFile")}
+            onFullScreen={onFullScreen}
+          />
+        )}
+        panel={panel}
+        panelLabel={t("approval.details")}
+        decision={current && pending ? { fields, submit } : null}
+        alert={signatureClosed || (error && !loadFailed) ? notices : null}
+      />
 
-      {/* 21 CFR Part 11 Electronic Signature Ceremony Modal */}
       {dossier && (
         <ElectronicSignatureDialog
           open={showSignatureDialog}
+          blockedReason={canSign ? undefined : t("approval.signBlocked")}
           onClose={() => setShowSignatureDialog(false)}
           onConfirm={handleConfirmSignature}
           onReload={() => {
+            setShowSignatureDialog(false);
+            setSignatureClosed(true);
             refreshAvailability();
             void loadDossier();
           }}
           meaningKey={isObsolescence ? "ObsolescenceApproved" : "Approved:DocumentRevision"}
+          stepName={isObsolescence ? t("signatureDialog.stepNameObsolescence") : undefined}
           documentCode={dossier.master.companyDocumentCode}
           documentTitle={dossier.master.title}
           revisionNumber={dossier.revision.revisionNumber}
@@ -1022,6 +582,6 @@ export const ApprovalWorkspaceDialog: React.FC<ApprovalWorkspaceDialogProps> = (
           }}
         />
       )}
-    </Dialog>
+    </>
   );
 };

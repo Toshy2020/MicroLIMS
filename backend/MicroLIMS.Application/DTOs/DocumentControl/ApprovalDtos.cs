@@ -53,7 +53,13 @@ public record ApprovalReadinessDto(
     bool IsImpactAssessmentCompleted,
     bool AreChangeItemsAddressed,
     bool IsSegregationOfDutiesSatisfied
-);
+)
+{
+    // The segregation rules one by one, for the reader of the dossier.
+    public bool IsNotAuthor { get; init; }
+    public bool IsNotTechnicalReviewer { get; init; }
+    public bool IsNotRecommender { get; init; }
+}
 
 public record ElectronicSignatureDto(
     int Id,

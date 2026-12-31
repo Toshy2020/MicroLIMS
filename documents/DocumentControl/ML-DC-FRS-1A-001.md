@@ -168,3 +168,7 @@ WP2 is complete and verified when:
 1. Every requirement marked **TO BE IMPLEMENTED IN WP2** has corresponding domain/application logic, DTOs, validation, and API endpoints.
 2. All business invariants (code uniqueness, sequence permanence, SHA-256 retrieval verification, draft file replacement, cancellation reasons, and RBAC authorization) are proven by focused unit and integration tests.
 3. Full test regression suite passes with 0 failures and 0 warnings.
+
+## Submission for technical review (change of 2026-12-30)
+
+The controlled PDF of FS-1a-129 stays optional while a draft is written, but an active controlled PDF is required to submit the revision for technical review (CONF-256). The source file stays optional.

@@ -35,4 +35,10 @@ public class DocumentReviewFindingDto
 
     public DateTime? ResolvedAt { get; set; }
     public string? ResolvedByUsername { get; set; }
+
+    // What the reader may do with this finding now.
+    public bool CanRespond { get; set; }
+    public bool CanVerify { get; set; }
+    public bool CanReopen { get; set; }
+    public bool CanResolve { get; set; }
 }

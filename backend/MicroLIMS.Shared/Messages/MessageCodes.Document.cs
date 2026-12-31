@@ -54,6 +54,7 @@ public static partial class MessageCodes
     public const string DocumentFileUploadRequiresDraft = "Document.FileUploadRequiresDraft";
     public const string DocumentFindingsOnlyTransferInDraft = "Document.FindingsOnlyTransferInDraft";
     public const string DocumentImpactAssessmentOnlyInDraft = "Document.ImpactAssessmentOnlyInDraft";
+    public const string DocumentImpactAssessmentUnanswered = "Document.ImpactAssessmentUnanswered";
     public const string DocumentIntegrityCheckFailed = "Document.IntegrityCheckFailed";
     public const string DocumentInvalidReviewDecision = "Document.InvalidReviewDecision";
     public const string DocumentMasterAlreadyVoided = "Document.MasterAlreadyVoided";
@@ -89,6 +90,7 @@ public static partial class MessageCodes
     public const string DocumentReviewSubmitHasUnaddressedFindings = "Document.ReviewSubmitHasUnaddressedFindings";
     public const string DocumentReviewSubmitRequiresDraft = "Document.ReviewSubmitRequiresDraft";
     public const string DocumentReviewSubmitRequiresImpactAssessment = "Document.ReviewSubmitRequiresImpactAssessment";
+    public const string DocumentReviewSubmitRequiresControlledPdf = "Document.ReviewSubmitRequiresControlledPdf";
     public const string DocumentReviewSubmitRequiresSourceFile = "Document.ReviewSubmitRequiresSourceFile";
     public const string DocumentReviewTaskAlreadyActive = "Document.ReviewTaskAlreadyActive";
     public const string DocumentReviewTaskCannotDecideInStatus = "Document.ReviewTaskCannotDecideInStatus";
@@ -201,6 +203,7 @@ public static partial class MessageCodes
         [DocumentFileUploadRequiresDraft] = ["status"],
         [DocumentFindingsOnlyTransferInDraft] = [],
         [DocumentImpactAssessmentOnlyInDraft] = [],
+        [DocumentImpactAssessmentUnanswered] = ["questions"],
         [DocumentIntegrityCheckFailed] = [],
         [DocumentInvalidReviewDecision] = [],
         [DocumentMasterAlreadyVoided] = [],
@@ -236,6 +239,7 @@ public static partial class MessageCodes
         [DocumentReviewSubmitHasUnaddressedFindings] = ["count"],
         [DocumentReviewSubmitRequiresDraft] = ["status"],
         [DocumentReviewSubmitRequiresImpactAssessment] = [],
+        [DocumentReviewSubmitRequiresControlledPdf] = [],
         [DocumentReviewSubmitRequiresSourceFile] = [],
         [DocumentReviewTaskAlreadyActive] = [],
         [DocumentReviewTaskCannotDecideInStatus] = ["status"],

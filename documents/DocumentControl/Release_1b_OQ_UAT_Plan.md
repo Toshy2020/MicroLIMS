@@ -96,6 +96,7 @@ The qualification plan encompasses two distinct testing perspectives:
 - **Objective:** Verify that draft submission requires a completed impact assessment across all required categories.
 - **Execution Steps:** Attempt submission with missing "Equipment" impact assessment; complete checklist and re-submit.
 - **Expected Results:** Initial submission blocked with validation error; submission succeeds once all categories are evaluated.
+- **Added 2026-12-30:** (1) The assessment window opens with no answer selected and cannot be saved until all nine questions have a Yes or a No; a request with an unanswered question is refused and names it, and nothing is saved. (2) A revision with only a Word source file cannot be submitted for technical review; after the controlled PDF is uploaded it can.
 
 ### OQ-1B-13: Originating Review Findings Resolution Gate (`DC-URS-064`)
 - **Objective:** Verify that any required-change finding originating from a periodic review must be marked `Addressed` before submission to review.

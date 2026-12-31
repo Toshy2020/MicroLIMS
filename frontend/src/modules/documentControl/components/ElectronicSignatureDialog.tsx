@@ -14,10 +14,14 @@ interface ElectronicSignatureDialogProps {
   revisionNumber: string;
   // Which decision is being signed; the server words and records the meaning.
   meaningKey?: "Approved:DocumentRevision" | "ObsolescenceApproved";
+  // Names the step under the title; the revision approval when left out.
+  stepName?: string;
   // Set only when the task was assigned to someone other than the person signing.
   assignedApprover?: { fullName: string; username: string };
   // Offered when the task was saved by someone else after this window loaded it.
   onReload?: () => void;
+  // Why nothing can be signed now.
+  blockedReason?: string;
 }
 
 // Document approval on the common signature window: the legal notice, the assigned-approver
@@ -31,7 +35,9 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
   revisionNumber,
   meaningKey = "Approved:DocumentRevision",
   assignedApprover,
-  onReload
+  onReload,
+  stepName,
+  blockedReason
 }) => {
   const { t } = useTranslation("documentControl");
   const { fullName, username } = useAuth();
@@ -45,7 +51,7 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
   return (
     <SignatureDialog
       open={open}
-      stepName={t("signatureDialog.stepName")}
+      stepName={stepName ?? t("signatureDialog.stepName")}
       confirmLabel={t("signatureDialog.submit")}
       meaningStatement={meaning.text ?? ""}
       meaningStatus={{ loading: meaning.loading || retrying, onRetry: () => setRetrying(true) }}
@@ -66,6 +72,7 @@ export const ElectronicSignatureDialog: React.FC<ElectronicSignatureDialogProps>
       }}
       errorMessage={(error) => serverMessage(error) ?? getErrorMessage(error, t("signatureDialog.authFailed"))}
       onReload={onReload}
+      blockedReason={blockedReason}
       onCancel={onClose}
       onConfirm={async (password) => {
         await onConfirm(password);

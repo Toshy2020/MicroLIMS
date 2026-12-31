@@ -82,13 +82,20 @@ export const documentReviewService = {
     return res.data.data;
   },
 
+  reopenFinding: async (findingId: number, note: string): Promise<DocumentReviewFindingDto> => {
+    const res = await apiClient.post(`/document-control/findings/${findingId}/reopen`, { note });
+    return res.data.data;
+  },
+
   decideReview: async (
     taskId: number,
-    request: ReviewDecisionRequest
+    request: ReviewDecisionRequest,
+    version?: number
   ): Promise<DocumentReviewTaskDto> => {
     const res = await apiClient.post(
       `/document-control/reviews/${taskId}/decide`,
-      request
+      request,
+      ifMatch(version)
     );
     return res.data.data;
   }

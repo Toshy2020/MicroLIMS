@@ -97,23 +97,24 @@ public record RevisionImpactAssessmentDto(
     DateTime CompletedAt
 );
 
+// Each answer is nullable so that a missing one is refused rather than read as "No impact".
 public record SaveImpactAssessmentRequest(
-    bool ProcedureOrMethodImpact,
+    bool? ProcedureOrMethodImpact,
     string? ProcedureOrMethodDetails,
-    bool TrainingImpact,
+    bool? TrainingImpact,
     string? TrainingDetails,
-    bool FormsOrTemplatesImpact,
+    bool? FormsOrTemplatesImpact,
     string? FormsOrTemplatesDetails,
-    bool SpecificationsImpact,
+    bool? SpecificationsImpact,
     string? SpecificationsDetails,
-    bool EquipmentImpact,
+    bool? EquipmentImpact,
     string? EquipmentDetails,
-    bool MaterialsOrMediaImpact,
+    bool? MaterialsOrMediaImpact,
     string? MaterialsOrMediaDetails,
-    bool ValidationImpact,
+    bool? ValidationImpact,
     string? ValidationDetails,
-    bool RegulatoryCommitmentImpact,
+    bool? RegulatoryCommitmentImpact,
     string? RegulatoryCommitmentDetails,
-    bool RelatedDocumentsImpact,
+    bool? RelatedDocumentsImpact,
     string? RelatedDocumentsDetails
 );

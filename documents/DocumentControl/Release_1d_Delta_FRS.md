@@ -108,6 +108,7 @@ This Functional Requirements Specification defines the precise system behavior, 
 
 #### FS-1d-003: Review Submission Gate
 - **Derived URS:** `DC-URS-1D-001`, `DC-URS-1D-024`
+- **Changed 2026-12-30 (CONF-256):** the submission requires an active controlled PDF; the Word source is optional. This replaces the statements below that a Word source is required and a controlled PDF is not.
 - **Business Behavior:**  
   Author submits a draft revision for technical review via `POST /api/document-control/revisions/{id}/submit-review`. The system validates that an active Word source file exists on the revision. The system no longer requires a Controlled PDF file.
 - **Preconditions:**  

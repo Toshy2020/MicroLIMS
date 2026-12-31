@@ -29,6 +29,7 @@ Requirements defined herein carry the prefix **`DC-URS-1D-xxx`**. Where a Releas
   - **Requirement:** The system shall enforce that the editable Word document (.docx/.doc) is the mandatory working source file for any document revision throughout the `Draft`, `InReview`, and `AwaitingApproval` workflow states. The system shall strictly prohibit requiring a Controlled PDF file during these authoring and review phases.
   - **Rationale:** Technical authoring and collaborative review occur in native word-processing tools. Off-system conversion to PDF prior to review completion creates unverified, premature document artifacts.
   - **Verification Method:** Automated Unit Test / Integration Test (`SubmitForReview_SucceedsWithOnlyWordSource_ThrowsWithoutWordSource`).
+  - **Changed 2026-12-30 (CONF-256):** an active controlled PDF is required to submit a revision for technical review; the Word source is optional. Verified by `SubmitForReview_Throws_WhenOnlyWordSourceIsAttached`.
 
 - **DC-URS-1D-002: DOC/DOCX Format Validation & Extension Enforcement**
   - **Category:** Data Ingestion & Security

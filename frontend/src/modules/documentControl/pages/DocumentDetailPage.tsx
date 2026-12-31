@@ -34,7 +34,7 @@ import { VoidDocumentDialog } from "../components/VoidDocumentDialog";
 import { CancelDraftDialog } from "../components/CancelDraftDialog";
 import { AssignmentDialog } from "../components/AssignmentDialog";
 import { SubmitForReviewDialog } from "../components/SubmitForReviewDialog";
-import { TechnicalReviewDrawer } from "../components/TechnicalReviewDrawer";
+import { TechnicalReviewDialog } from "../components/TechnicalReviewDialog";
 import { CreateRevisionDialog } from "../components/CreateRevisionDialog";
 import { RevisionImpactAssessmentDialog } from "../components/RevisionImpactAssessmentDialog";
 import { RevisionChangeItemsDialog } from "../components/RevisionChangeItemsDialog";
@@ -278,8 +278,8 @@ export function DocumentDetailPage() {
   const approvals = parts.approvals ?? [];
   const periodic = parts.periodic;
   const activePdf = activeFile(current, "ControlledPdf");
-  // The server takes the Word source file (preferred) or the controlled PDF for submission.
-  const canBeSubmitted = !!activePdf || !!activeFile(current, "SourceFile");
+  // The server takes a submission only with the controlled PDF; the Word source is optional.
+  const canBeSubmitted = !!activePdf;
   const effectivePdf = activeFile(effective, "ControlledPdf");
   const scheduled = preparation?.revisionStatus === "FutureEffective" ? preparation : null;
   const review = openReviewTask(reviews);
@@ -341,7 +341,6 @@ export function DocumentDetailPage() {
       });
     } else {
       sentence = canBeSubmitted ? t("detail.next.submit") : t("detail.next.upload");
-      if (canBeSubmitted && !activePdf) detail = t("detail.next.sourceOnly");
     }
     if (canEditDraft) {
       main = canBeSubmitted
@@ -710,15 +709,18 @@ export function DocumentDetailPage() {
         companyDocumentCode={document.companyDocumentCode}
       />
 
-      <TechnicalReviewDrawer
-        open={reviewTask !== null}
-        onClose={() => setReviewTask(null)}
-        reviewTask={reviewTask}
-        onTaskUpdated={afterOwnAction}
-        currentUserId={userId || 0}
-        onOpenComparison={() => setCompareOpen(true)}
-        hasEffectiveRevision={!!effectivePdf}
-      />
+      {reviewTask && (
+        <TechnicalReviewDialog
+          taskId={reviewTask.id}
+          code={document.companyDocumentCode}
+          documentTitle={document.title}
+          revision={revisions.newestFirst.find((r) => r.id === reviewTask.documentRevisionId) ?? null}
+          effective={effective ?? null}
+          currentUserId={userId || 0}
+          onClose={() => setReviewTask(null)}
+          onTaskUpdated={afterOwnAction}
+        />
+      )}
 
       <DualPdfComparisonViewer
         open={compareOpen}
@@ -756,6 +758,7 @@ export function DocumentDetailPage() {
             onClose={close}
             revisionId={current.id}
             revisionNumber={current.revisionNumber}
+            revisionVersion={current.version}
             documentLabel={`${document.companyDocumentCode} · ${document.title}`}
             isEditable={canEditDraft}
             onSaved={afterOwnAction}
@@ -791,8 +794,8 @@ export function DocumentDetailPage() {
           approvalTaskId={approvalTaskId}
           currentUserId={userId || 0}
           onDecisionExecuted={afterOwnAction}
-          onOpenComparison={() => setCompareOpen(true)}
-          hasEffectiveRevision={!!effectivePdf}
+          recommendation={recommendation}
+          effective={effective ?? null}
         />
       )}
 

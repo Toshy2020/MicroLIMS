@@ -156,7 +156,8 @@ export const SubmitForReviewDialog: React.FC<SubmitForReviewDialogProps> = ({
     }
   };
 
-  const hasFile = files.some((file) => file.isActive && (file.fileRole === "ControlledPdf" || file.fileRole === "SourceFile"));
+  // The server refuses a submission without the controlled PDF; the Word source is optional.
+  const hasFile = files.some((file) => file.isActive && file.fileRole === "ControlledPdf");
   const checks = [
     { key: "file", label: t("submitForReview.checks.file"), done: hasFile, action: t("submitForReview.checks.attach"), open: onAttachFile },
     { key: "impact", label: t("submitForReview.checks.impact"), done: impactDone, action: t("submitForReview.checks.openImpact"), open: onOpenImpact },

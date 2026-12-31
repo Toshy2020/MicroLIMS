@@ -180,7 +180,7 @@ describe("BiochemicalTestPanel", () => {
     expect((screen.getByLabelText(/Biochemical result/) as HTMLInputElement).value).toBe("IMViC ++--");
 
     await user.click(screen.getByRole("button", { name: "Submit Result" }));
-    expect(await screen.findByText(/kept on this tablet/i)).toBeTruthy();
+    expect(await screen.findByText(/kept on this device/i)).toBeTruthy();
     expect(service.submitBiochemical).toHaveBeenCalledWith(
       7,
       {

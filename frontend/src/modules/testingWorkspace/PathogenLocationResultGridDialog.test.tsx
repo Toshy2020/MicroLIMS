@@ -208,7 +208,7 @@ describe("PathogenLocationResultGridDialog", () => {
 
     expect(await within(dialog).findByRole("button", { name: "Keep draft" })).toBeTruthy();
     expect(within(within(dialog).getByRole("group", { name: "Growth observed for Isolator Port 1" })).getByRole("button", { name: "Yes (Detected)" }).getAttribute("aria-pressed")).toBe("true");
-    expect(within(dialog).getByRole("alert").textContent).toContain("not saved to MicroLIMS");
+    expect(within(dialog).getByRole("alert").textContent).toContain("recorded only when MicroLIMS confirms it");
     expect(toast.success).not.toHaveBeenCalled();
     await waitFor(async () => expect((await rawStoredDrafts()).length).toBe(1));
 

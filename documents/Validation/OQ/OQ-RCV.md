@@ -20,9 +20,10 @@ Confirm scope of Add Laboratory and the approval needed for a void after review 
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | In Receive Sample, open New Sample as a user without receiving permission and as an own-lab receiver with a foreign laboratory target. | The first user cannot receive and the own-lab receiver cannot register for the foreign laboratory. No sample is created. | | | |
+| 1 | In Receive Sample, press Receive (the New samples page) as a user without receiving permission and as an own-lab receiver with a foreign laboratory target. | The first user cannot receive and the own-lab receiver cannot register for the foreign laboratory. No sample is created. | | | |
 | 2 | As a permitted receiver, try the unconfigured item and the graded item with a missing or unknown grade. Receive the graded item with a valid grade for a laboratory with eligible tests. | The invalid receipts are refused. The valid receipt creates exactly the configured applicable orders for the selected laboratory and stores the grade. | | | |
-| 3 | Receive another eligible sample in the same category and laboratory month. Compare the two saved references and the receipt dates. | Both references are unique, with the expected category code and laboratory receipt month and year. | | | |
+| 3 | Switch off a cause of testing, then try to receive an item-based sample with it (single and in a batch of two). | The receipt is refused, the message names the cause and, in a batch, the sample row. No sample is created. | | | |
+| 4 | Receive another eligible sample in the same category and laboratory month. Compare the two saved references and the receipt dates. | Both references are unique, with the expected category code and laboratory receipt month and year. | | | |
 
 **Actual result:**
 
@@ -77,8 +78,10 @@ Record any failed step on the deviation form and retain the original result.
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
 | 1 | In Edit Sample Details, challenge missing reason and wrong password on an editable record and try editing the submitted record. Then sign a valid correction on the editable record. | Invalid attempts leave the records unchanged. The valid correction records old and new values, actor, reason and signature. | | | |
-| 2 | Use Void Sample on the second editable receipt. Try an unauthorized actor or invalid password, then sign as a permitted actor with a reason. | Invalid attempts leave the receipt active. The signed operation produces a Voided record with its original reference and separate void evidence. | | | |
-| 3 | On a decided SAP-linked sample, void a sample with a reason and own password. Then, in a separate session, sign the request as independent QA. | The sample is unchanged until QA signs, no window asks for a QA user name or password, and the change is then applied with both signatures. | | | |
+| 2 | Correct an editable record so that the expiry date equals the manufacturing date. | The correction is refused and the record keeps its values. | | | |
+| 2a | Correct an editable record to a cause of testing that is switched off. Then switch off the cause the record already has and correct another field. | The first correction is refused. The second is accepted and the cause stays. | | | |
+| 3 | Use Void Sample on the second editable receipt. Try an unauthorized actor or invalid password, then sign as a permitted actor with a reason. | Invalid attempts leave the receipt active. The signed operation produces a Voided record with its original reference and separate void evidence. | | | |
+| 4 | On a decided SAP-linked sample, void a sample with a reason and own password. Then, in a separate session, sign the request as independent QA. | The sample is unchanged until QA signs, no window asks for a QA user name or password, and the change is then applied with both signatures. | | | |
 
 **Actual result:**
 
@@ -123,7 +126,7 @@ Record any failed step on the deviation form and retain the original result.
 
 **ID:** OQ-RCV-05
 
-**Requirements:** URS-RCV-013
+**Requirements:** URS-RCV-004, URS-RCV-006, URS-RCV-013
 
 **Objective:** Verify atomic batch receipt and useful validation errors.
 
@@ -131,8 +134,11 @@ Record any failed step on the deviation form and retain the original result.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | On Receive Sample, enter multiple rows in New Sample including a missing required field, an in-batch duplicate and a pair already on the active record. Submit and inspect the register. | The submission identifies affected rows and fields and creates no receipt or orders for any row. | | | |
-| 2 | Remove the duplicates, complete required fields, and submit the valid rows together. | All rows are saved once with distinct references and their configured eligible orders. | | | |
+| 1 | On the New samples page, enter multiple samples including a missing required field, an in-batch duplicate and a pair already on the active record. Submit and inspect the register. | The submission identifies affected rows and fields and creates no receipt or orders for any row. | | | |
+| 2 | Remove the duplicates, complete required fields, and submit the valid rows together, one with a quantity below the item minimum. | All rows are saved once with distinct references and their configured eligible orders, and the minimum-quantity warning names its sample. | | | |
+| 3 | Enter an expiry date equal to the manufacturing date, then a water sample without cause of testing or sampled by (screen, and the same request sent to the server). Receive an expected SAP sample with a blank quantity. | Each is refused with a message and nothing is saved; the expected sample stays waiting. | | | |
+| 4 | As a receiver who is not a member of Microbiology, record an environmental monitoring sample. | The receipt is refused on its row and nothing is created. | | | |
+| 5 | Disconnect the network and save a completed sample. Reconnect and save again. | The page says that it is not known whether the sample was recorded and keeps the values. A second save needs the confirmation that the register was checked. | | | |
 
 **Actual result:**
 

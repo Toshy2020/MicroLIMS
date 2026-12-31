@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-WAT |
 | Title | Water monitoring functional specification |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-12-30 | AI coding agent | A retest of a water chemistry result is judged against the limit of the first result (FS-WAT-009). |
+| 0.3 | 2026-12-30 | AI coding agent | FS-WAT-001: cause of testing and sampled by are checked by the server (FS-RCV-017). |
 
 ## Scope and reading notes
 
@@ -30,7 +31,7 @@
 
 ### FS-WAT-001
 **Satisfies:** URS-WAT-001, URS-WAT-002
-**Function:** Receive a water sample (`POST api/water/receive`). Permission: `Samples.ReceiveOwnLab`. Inputs: water department ID, cause of testing ID, sample quantity, sampled by, control number, optional sampled-at time, optional laboratory section ID. The received-by user is the caller. `WaterWorkflowEngine.ReceiveAsync` refuses when the department does not exist or is inactive. The laboratory section is resolved with `IUserSectionScopeService.ResolveSectionForCreateAsync` (write access) when the scope service is present; otherwise the requested section, or the section with the code `LaboratoryCodes.Microbiology`. When the resolved section is the section whose code is `PhyschemAreas.SectionCode`, the caller must hold the physicochemical area for the Water category, otherwise `UnauthorizedAccessException` ("Water samples are received by the RM & PM area."). The sample is created with status Received and preparation status NeedsPreparation. If the sampling time is after the receipt time, the method refuses; this check is made after the sample object is created and before it is added, so nothing is saved. The method does not check the cause of testing ID, the sample quantity text or the control number (no blank check and no existence check in this method; no validator class is used for water receipt). No test orders are created at receipt (see FS-WAT-003).
+**Function:** Receive a water sample (`POST api/water/receive`). Permission: `Samples.ReceiveOwnLab`. Inputs: water department ID, cause of testing ID, sample quantity, sampled by, control number, optional sampled-at time, optional laboratory section ID. The received-by user is the caller. `WaterWorkflowEngine.ReceiveAsync` refuses when the department does not exist or is inactive. The laboratory section is resolved with `IUserSectionScopeService.ResolveSectionForCreateAsync` (write access) when the scope service is present; otherwise the requested section, or the section with the code `LaboratoryCodes.Microbiology`. When the resolved section is the section whose code is `PhyschemAreas.SectionCode`, the caller must hold the physicochemical area for the Water category, otherwise `UnauthorizedAccessException` ("Water samples are received by the RM & PM area."). The sample is created with status Received and preparation status NeedsPreparation. If the sampling time is after the receipt time, the method refuses; this check is made after the sample object is created and before it is added, so nothing is saved. The engine does not check the sample quantity text or the control number. No test orders are created at receipt (see FS-WAT-003). Before the engine is called, `WaterService` refuses a missing, unknown or inactive cause of testing and a blank sampled by (FS-RCV-017).
 **Code:** `backend/MicroLIMS.Application/Workflows/WaterWorkflowEngine.cs` — `ReceiveAsync`
 **Verified by:** reading (not run)
 

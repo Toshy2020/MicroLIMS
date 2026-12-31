@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
@@ -16,7 +17,9 @@ namespace MicroLIMS.Application.Services.Erp;
 
 public sealed record ReceiveFromExpectedRequest(
     string SampleQuantity, string SampledBy, int CauseOfTestingId, IReadOnlyCollection<int>? TargetSectionIds = null,
-    string? ProductionStage = null, string? Grade = null, string? ControlNumber = null, int? CustomerId = null);
+    string? ProductionStage = null, string? Grade = null, string? ControlNumber = null, int? CustomerId = null,
+    // Corrections of the dates SAP sent; a date that differs needs the reason.
+    DateTime? MfgDate = null, DateTime? ExpDate = null, string? DateCorrectionReason = null);
 
 public sealed record ExpectedSampleDto(
     int Id, string InspectionLotNumber, int ItemId, string ItemCode, string ItemName, string BatchNumber,
@@ -24,8 +27,11 @@ public sealed record ExpectedSampleDto(
     string? Supplier, string? SupplierBatch, IReadOnlyList<int> SectionIds, int? CustomerId = null);
 
 public sealed class ExpectedSampleService(
-    IMicroLimsDbContext db, IReceivingService receiving, IUserSectionScopeService scope, TimeProvider clock)
+    IMicroLimsDbContext db, IReceivingService receiving, IUserSectionScopeService scope, TimeProvider clock,
+    IAuditEventService audit)
 {
+    public const string DatesCorrectedActionCode = "SampleDatesCorrectedAtReceipt";
+
     public async Task<PagedResult<ExpectedSampleDto>> ListAsync(
         int userId, int page = 1, int pageSize = 25, CancellationToken ct = default)
     {
@@ -86,7 +92,21 @@ public sealed class ExpectedSampleService(
             throw new BusinessRuleException(MessageCodes.ErpExpectedSampleOutsideScope, "The expected sample or a target laboratory is outside your assigned sections.");
 
         EnsureExpected(expected.Status);
+        if (string.IsNullOrWhiteSpace(request.SampleQuantity))
+            throw new BusinessRuleException(MessageCodes.ErpExpectedSampleQuantityRequired, "Quantity is required.");
         var controlNumber = ResolveControlNumber(expected.ControlNumber, request.ControlNumber);
+        // The expected sample keeps what SAP sent; the sample gets what the receiver states, with the reason.
+        var mfgDate = Corrected(expected.MfgDate, request.MfgDate);
+        var expDate = Corrected(expected.ExpDate, request.ExpDate);
+        var corrections = new List<AuditFieldChange>();
+        if (mfgDate.Changed)
+            corrections.Add(new AuditFieldChange("Mfg Date", Day(expected.MfgDate), Day(mfgDate.Value)));
+        if (expDate.Changed)
+            corrections.Add(new AuditFieldChange("Exp Date", Day(expected.ExpDate), Day(expDate.Value)));
+        var reason = request.DateCorrectionReason?.Trim();
+        if (corrections.Count > 0 && string.IsNullOrEmpty(reason))
+            throw new BusinessRuleException(MessageCodes.ErpExpectedSampleDateReasonRequired,
+                "A reason is required when a date differs from the one SAP sent.");
         var resolvedTargets = await ReceiptLabGuard.ResolveTargetsAsync(db, scope, userId, false, targets, ct);
         var customerId = request.CustomerId ?? expected.CustomerId;
         await CustomerService.EnsureActiveAsync(db, customerId, ct);
@@ -111,15 +131,26 @@ public sealed class ExpectedSampleService(
 
         var sampleDto = await receiving.ReceiveSampleAsync(new ItemBasedReceiveRequest(
             expected.ItemId, request.CauseOfTestingId, request.SampleQuantity, request.SampledBy,
-            expected.BatchNumber, controlNumber, expected.MfgDate, expected.ExpDate,
+            expected.BatchNumber, controlNumber, mfgDate.Value, expDate.Value,
             request.ProductionStage, userId, resolvedTargets, request.Grade, expected.CustomerId), ct);
         var sample = await db.Samples.SingleAsync(s => s.Id == sampleDto.Id, ct);
         sample.ExpectedSampleId = expected.Id;
         sample.InspectionLotNumber = expected.InspectionLotNumber;
         expected.SampleId = sample.Id;
         await db.SaveChangesAsync(ct);
+        if (corrections.Count > 0)
+            await audit.RecordUserEventAsync(DatesCorrectedActionCode, AuditActionCategory.Other, ReviewEntityTypes.Sample,
+                reason: reason, changes: corrections, entityId: sample.Id.ToString(CultureInfo.InvariantCulture),
+                cancellationToken: ct, sampleId: sample.Id);
         return sampleDto;
     }
+
+    private static (DateTime? Value, bool Changed) Corrected(DateTime? sent, DateTime? stated) =>
+        stated is { } day && day.Date != sent?.Date
+            ? (DateTime.SpecifyKind(day.Date, DateTimeKind.Utc), true)
+            : (sent, false);
+
+    private static string? Day(DateTime? date) => date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private static string ResolveControlNumber(string? expectedControlNumber, string? suppliedControlNumber)
     {

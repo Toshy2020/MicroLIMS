@@ -251,6 +251,8 @@ export interface BatchReceiveRequest {
 }
 
 export interface BatchReceivedSample {
+  // Quantity below the method minimum and the like; the sample was still received.
+  warnings?: string[];
   row: number;
   sampleId: number;
   referenceNumber: string;

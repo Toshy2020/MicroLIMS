@@ -131,6 +131,10 @@ interface ExpectedReceipt {
   grade?: string;
   controlNumber?: string;
   customerId?: number | null;
+  // Sent only when the receiver corrects what SAP sent, with the reason.
+  mfgDate?: string;
+  expDate?: string;
+  dateCorrectionReason?: string;
 }
 export const erpService = {
   async messages(direction: ErpDirection, params: ErpFilter, signal: AbortSignal) {

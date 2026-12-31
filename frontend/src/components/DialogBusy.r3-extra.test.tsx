@@ -16,10 +16,6 @@ import { LocationResultGridDialog } from "../modules/testingWorkspace/LocationRe
 import { PathogenLocationResultGridDialog } from "../modules/testingWorkspace/PathogenLocationResultGridDialog";
 import { WaterLocationResultGridDialog } from "../modules/testingWorkspace/WaterLocationResultGridDialog";
 import { TestWorkflowService } from "../modules/testingWorkspace/services/TestWorkflowService";
-import { NewSampleDialog } from "../modules/receiving/dialogs/NewSampleDialog";
-import { ReceiveService } from "../modules/receiving/services/ReceiveService";
-import { entryDefaultsService } from "../services/entryDefaultsService";
-import { masterDataOptions } from "../services/masterDataOptions";
 import { TitrantStandardizationDialog } from "../modules/solutionPreparation/components/TitrantStandardizationDialog";
 import { SolutionPreparationService } from "../modules/solutionPreparation/services/SolutionPreparationService";
 import type { SolutionPreparationResponse } from "../modules/solutionPreparation/types";
@@ -341,71 +337,7 @@ describe("Round 3 (point 9) — Three location grids", () => {
   });
 });
 
-describe("Round 3 (point 9) — NewSampleDialog and TitrantStandardizationDialog", () => {
-  it("NewSampleDialog blocks Escape during save and frees keeping input on refusal", async () => {
-    const user = userEvent.setup();
-    const onClose = vi.fn();
-    const pending = deferred<never>();
-
-    vi.mocked(entryDefaultsService.get).mockResolvedValue({ defaults: [] });
-    vi.mocked(masterDataOptions.getCausesOfTesting).mockResolvedValue([{ id: 1, name: "Routine" }] as never);
-    vi.mocked(masterDataOptions.getSamplers).mockResolvedValue([{ id: 1, name: "Analyst Alice" }] as never);
-    vi.mocked(masterDataOptions.getProductionStages).mockResolvedValue([{ id: 1, name: "Bulk", isActive: true, role: "Bulk" }] as never);
-    vi.mocked(masterDataOptions.getWaterSamplingPoints).mockResolvedValue([] as never);
-    vi.mocked(masterDataOptions.getWaterDepartments).mockResolvedValue([] as never);
-    vi.mocked(masterDataOptions.getDepartments).mockResolvedValue([] as never);
-    vi.mocked(masterDataOptions.getMachines).mockResolvedValue([] as never);
-    vi.mocked(masterDataOptions.getItems).mockResolvedValue([{ id: 10, name: "Paracetamol 500mg", category: "FinishedProduct" }] as never);
-    vi.mocked(ReceiveService.receiptLabs).mockResolvedValue([
-      { sectionId: 2, sectionCode: "FP", sectionName: "Physicochemical Laboratory", testCount: 2 }
-    ]);
-    vi.mocked(ReceiveService.itemGrades).mockResolvedValue([]);
-    vi.mocked(ReceiveService.receiveBatch).mockReturnValue(pending.promise);
-
-    wrap(
-      <NewSampleDialog
-        open
-        onClose={onClose}
-        onSuccess={vi.fn()}
-        allowedCategories={["product"]}
-        labMode={{ kind: "fixed", sectionId: 2, code: "FP" }}
-      />
-    );
-
-    await user.click(await screen.findByText("Product"));
-    await user.click(screen.getByRole("button", { name: /Next/i }));
-    await user.click(await screen.findByLabelText("Sample 1 item"));
-    await user.click(await screen.findByRole("option", { name: "Paracetamol 500mg" }));
-    await user.click(screen.getByLabelText("Sample 1 production stage"));
-    await user.click(await screen.findByRole("option", { name: "Bulk" }));
-    await user.click(screen.getByLabelText("Sample 1 cause of testing"));
-    await user.click(await screen.findByRole("option", { name: "Routine" }));
-    await user.type(screen.getByLabelText("Sample 1 quantity"), "50g");
-    await user.type(screen.getByPlaceholderText("Sampled By"), "Analyst Alice");
-    await user.type(screen.getByLabelText("Sample 1 batch number"), "BATCH-P1");
-    await user.type(screen.getByLabelText("Sample 1 control number"), "CTRL-P1");
-    await user.click(screen.getByRole("button", { name: /Save All Samples/i }));
-
-    await waitFor(() => {
-      expect(ReceiveService.receiveBatch).toHaveBeenCalledTimes(1);
-    });
-    expect(screen.getByRole("dialog").querySelector('[aria-busy="true"]')).not.toBeNull();
-    await user.keyboard("{Escape}");
-    expect(onClose).not.toHaveBeenCalled();
-
-    await act(async () => {
-      pending.reject(makeAxiosError(400, "Sample save refused"));
-      await pending.promise.catch(() => undefined);
-    });
-
-    await waitFor(() => {
-      expect(screen.getByRole("dialog").querySelector('[aria-busy="true"]')).toBeNull();
-    });
-    expect((screen.getByLabelText("Sample 1 batch number") as HTMLInputElement).value).toBe("BATCH-P1");
-    await user.keyboard("{Escape}");
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
+describe("Round 3 (point 9) — TitrantStandardizationDialog", () => {
   it("TitrantStandardizationDialog blocks Escape during standardize and frees keeping input on refusal", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

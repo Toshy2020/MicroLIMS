@@ -118,6 +118,10 @@ public static partial class MessageCodes
     public const string MonitoringSamplingPointInUse = "Monitoring.SamplingPointInUse";
     public const string MonitoringSamplingPointNotFound = "Monitoring.SamplingPointNotFound";
     public const string MonitoringSamplingTimeAfterReceipt = "Monitoring.SamplingTimeAfterReceipt";
+    public const string MonitoringReceiptCauseRequired = "Monitoring.ReceiptCauseRequired";
+    public const string MonitoringReceiptCauseNotFound = "Monitoring.ReceiptCauseNotFound";
+    public const string MonitoringReceiptCauseInactive = "Monitoring.ReceiptCauseInactive";
+    public const string MonitoringReceiptSampledByRequired = "Monitoring.ReceiptSampledByRequired";
     public const string MonitoringTargetDateInPast = "Monitoring.TargetDateInPast";
     public const string MonitoringTargetDateNotWorkingDay = "Monitoring.TargetDateNotWorkingDay";
     public const string MonitoringTargetDateOutsideWindow = "Monitoring.TargetDateOutsideWindow";
@@ -261,6 +265,10 @@ public static partial class MessageCodes
         [MonitoringSamplingPointInUse] = ["code", "configCount", "locationCount", "sampleCount"],
         [MonitoringSamplingPointNotFound] = ["id"],
         [MonitoringSamplingTimeAfterReceipt] = [],
+        [MonitoringReceiptCauseRequired] = [],
+        [MonitoringReceiptCauseNotFound] = ["causeId"],
+        [MonitoringReceiptCauseInactive] = ["cause"],
+        [MonitoringReceiptSampledByRequired] = [],
         [MonitoringTargetDateInPast] = [],
         [MonitoringTargetDateNotWorkingDay] = ["date"],
         [MonitoringTargetDateOutsideWindow] = [],

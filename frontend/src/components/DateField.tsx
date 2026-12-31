@@ -33,6 +33,8 @@ interface DateFieldProps {
   disabled?: boolean;
   // Shown and reachable by keyboard, but not editable.
   readOnly?: boolean;
+  /** Offers the clear button. Turned off where the field is too narrow to keep room for it. */
+  clearable?: boolean;
   /** Defaults to "small" - the size of the filter bars and most forms. */
   size?: "small" | "medium";
   /** Accessible name for a field with no visible label (a table cell). */
@@ -51,7 +53,7 @@ function parse(value: string | undefined): Dayjs | null {
 // same height as the TextFields and Selects beside it, replacing the
 // browser's own "dd----yyyy" placeholder rendering.
 export function DateField({
-  label, value, onChange, onIncompleteChange, min, max, error, helperText, fullWidth, required, disabled, readOnly, size = "small", ariaLabel, ariaDescribedBy, sx
+  label, value, onChange, onIncompleteChange, min, max, error, helperText, fullWidth, required, disabled, readOnly, size = "small", ariaLabel, ariaDescribedBy, clearable = true, sx
 }: DateFieldProps) {
   const { t, i18n } = useTranslation("common");
   const isRtl = i18n.language === "ar";
@@ -139,7 +141,7 @@ export function DateField({
         readOnly={readOnly}
         sx={sx}
         slotProps={{
-          field: { clearable: !readOnly },
+          field: { clearable: clearable && !readOnly },
           textField: {
             size,
             fullWidth,

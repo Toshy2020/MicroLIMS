@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-WAT |
 | Title | Water monitoring user requirements |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -17,13 +17,14 @@
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-12-30 | AI coding agent | Added the limit of a retest (URS-WAT-009). |
+| 0.3 | 2026-12-30 | AI coding agent | URS-WAT-001: cause of testing and sampled by are required at receipt. |
 
 ## Requirements
 
 Each requirement is a need that the code as built serves. Gaps found in the code are written in the FS entries and in `documents/_conflicts/CONF-task5.md`, not as requirements here. Count recording for water (incubation, plate counts, per-location limit comparison) is shared with other areas and is in URS-MIC; the entries below cover what is specific to water.
 
 ### URS-WAT-001
-**Requirement:** The system shall let only users who hold the own-laboratory receiving permission register a water sample, only for an active water department, and only in a laboratory section that the user is allowed to create records in.
+**Requirement:** The system shall let only users who hold the own-laboratory receiving permission register a water sample, only for an active water department, and only in a laboratory section that the user is allowed to create records in. Receipt shall also be refused without an existing, active cause of testing or without sampled by (user decision 2026-12-30).
 **GxP:** Yes
 **Serves:** 21 CFR 11.10(d); EU GMP Annex 11 clause 12 (to be confirmed by QA)
 **Status:** Active

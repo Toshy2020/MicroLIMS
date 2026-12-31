@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material/styles";
-import { MemoryRouter, useSearchParams } from "react-router-dom";
+import { MemoryRouter, useLocation, useSearchParams } from "react-router-dom";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { publicApiService } from "../../services/publicApiService";
 import { lightTheme } from "../../theme";
@@ -105,29 +105,23 @@ function renderPage() {
   );
 }
 
-async function receiveRawMaterialSample(user: ReturnType<typeof userEvent.setup>, chooseCustomer = false) {
-  const receiveButton = await screen.findByRole("button", { name: "Receive" });
-  await user.click(receiveButton);
+const received = { samples: [{ id: 501, referenceNumber: "RM-2026-0501", warnings: ["Quantity is below the minimum."] }] };
 
-  await user.click(await screen.findByText("Raw Material"));
-  await user.click(screen.getByRole("button", { name: /Next/i }));
+function WhereAmI() {
+  return <output data-testid="path">{useLocation().pathname}</output>;
+}
 
-  const itemSelect = await screen.findByLabelText("Sample 1 item");
-  await user.click(itemSelect);
-  await user.click(await screen.findByRole("option", { name: "Lactose Monohydrate" }));
-
-  const causeSelect = screen.getByLabelText("Sample 1 cause of testing");
-  await user.click(causeSelect);
-  await user.click(await screen.findByRole("option", { name: "Routine" }));
-
-  const sampledByInput = screen.getByPlaceholderText("Sampled By");
-  await user.type(sampledByInput, "Analyst Alice");
-
-  if (chooseCustomer) {
-    await user.click(await screen.findByRole("combobox", { name: "Customer for row 1" }));
-    await user.click(await screen.findByRole("option", { name: /Demo Customer/ }));
-  }
-  await user.click(screen.getByRole("button", { name: /Save All Samples/i }));
+// The register as the "New samples" page returns to it.
+function renderAfterReceipt() {
+  return render(
+    <PinnedLightTheme>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[{ pathname: "/receiving", state: { received } }]}>
+          <ReceivingPage />
+        </MemoryRouter>
+      </AuthProvider>
+    </PinnedLightTheme>
+  );
 }
 
 describe("ReceivingPage label printing offer", () => {
@@ -170,57 +164,54 @@ describe("ReceivingPage label printing offer", () => {
     localStorage.clear();
   });
 
-  it("saves the selected customer with the receipt and offers label printing", async () => {
+  it.each([[PERMISSIONS.SAMPLES_RECEIVE], [PERMISSIONS.SAMPLES_RECEIVE_OWN_LAB]])(
+    "offers no Receive button with %s alone: the free laboratory choice needs both",
+    async (permission) => {
+      localStorage.clear();
+      seedPermissions([permission]);
+      renderPage();
+      await screen.findByRole("heading", { level: 1 });
+      expect(screen.queryByRole("button", { name: "Receive" })).toBeNull();
+    }
+  );
+
+  it("opens the New samples page from Receive", async () => {
     const user = userEvent.setup();
+    seedPermissions([PERMISSIONS.SAMPLES_RECEIVE, PERMISSIONS.SAMPLES_RECEIVE_OWN_LAB]);
+    render(
+      <PinnedLightTheme>
+        <AuthProvider>
+          <MemoryRouter initialEntries={["/receiving"]}>
+            <ReceivingPage />
+            <WhereAmI />
+          </MemoryRouter>
+        </AuthProvider>
+      </PinnedLightTheme>
+    );
+    await user.click(await screen.findByRole("button", { name: "Receive" }));
+    expect(screen.getByTestId("path").textContent).toBe("/receiving/new");
+  });
+
+  it("shows what the New samples page recorded, with its warnings, and offers label printing", async () => {
     vi.mocked(labelService.getStatus).mockResolvedValue([
-      {
-        entityType: "Sample",
-        entityId: 501,
-        canPrint: true,
-        blockedReason: null,
-        printCount: 0,
-        defaultCopies: 1
-      }
+      { entityType: "Sample", entityId: 501, canPrint: true, blockedReason: null, printCount: 0, defaultCopies: 1 }
     ]);
+    renderAfterReceipt();
 
-    renderPage();
-    await receiveRawMaterialSample(user, true);
-
-    expect(await screen.findByText("Print labels")).toBeTruthy();
-    expect(ReceiveService.receiveBatch).toHaveBeenCalledWith(expect.objectContaining({
-      items: [expect.objectContaining({ customerId: 51, itemId: 11 })],
-    }));
-    expect(await screen.findByText("RM-2026-0501")).toBeTruthy();
+    expect(await screen.findByText("1 sample received: RM-2026-0501")).toBeTruthy();
+    expect(screen.getByText(/Quantity is below the minimum\./)).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: /Print labels/i })).toBeTruthy();
   }, 15000);
 
-  it("does not open the print dialog when printing is unavailable, while keeping the success flow", async () => {
-    const user = userEvent.setup();
+  it("does not open the print dialog when printing is unavailable", async () => {
     vi.mocked(labelService.getStatus).mockResolvedValue([
-      {
-        entityType: "Sample",
-        entityId: 501,
-        canPrint: false,
-        blockedReason: "Label printing is disabled.",
-        printCount: 0,
-        defaultCopies: 1
-      }
+      { entityType: "Sample", entityId: 501, canPrint: false, blockedReason: "Label printing is disabled.", printCount: 0, defaultCopies: 1 }
     ]);
+    renderAfterReceipt();
 
-    renderPage();
-    await receiveRawMaterialSample(user);
-
-    expect(
-      await screen.findByText(
-        (_c, el) =>
-          el?.classList.contains("MuiAlert-message") === true &&
-          el.textContent === "Successfully received 1 sample. Test orders generated automatically."
-      )
-    ).toBeTruthy();
-    await waitFor(() => {
-      // Initial load (3 categories) + reload after receipt (3 categories)
-      expect(vi.mocked(ReceiveService.getRecordsPaged).mock.calls.length).toBeGreaterThanOrEqual(6);
-    });
-    expect(screen.queryByText("Print labels")).toBeNull();
+    expect(await screen.findByText("1 sample received: RM-2026-0501")).toBeTruthy();
+    await waitFor(() => expect(labelService.getStatus).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).toBeNull();
   }, 15000);
 });
 

@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-ERP |
 | Title | SAP QM integration functional specification |
-| Version | 0.4 |
+| Version | 0.5 |
 | Status | Draft |
 | Author | AI coding agent, draft from code |
 | Reviewer | To be assigned by QA |
@@ -19,6 +19,7 @@
 | 0.2 | 2026-12-15 | AI coding agent, draft from code | Reconciled with the code: FS-ERP-002. |
 | 0.3 | 2026-12-25 | AI coding agent | W5-3.4d screens: FS-ERP-001 (key window), FS-ERP-002 (monitor page), FS-ERP-003 (expected samples total), FS-ERP-004 (mapping page), FS-ERP-006 and FS-ERP-007 (approval window and recorded signature sentences). |
 | 0.4 | 2026-12-26 | AI coding agent | QA signs post-decision changes on their own screen; SAP messages held while waiting (user decision 2026-12-26): FS-ERP-005, FS-ERP-006, FS-ERP-007. |
+| 0.5 | 2026-12-30 | AI coding agent | FS-ERP-003: quantity, expiry and cause rules when an expected sample is received; correction of wrong SAP dates with a reason. |
 
 ## Functions
 
@@ -37,9 +38,9 @@
 
 ### FS-ERP-003
 **Satisfies:** URS-ERP-003
-**Function:** The inbound handlers onboard unknown materials as inactive, create expected samples for active items and mapped plants, and notify on cancellation after receiving. Receiving retains the ERP lot link. The expected samples list is paged (at most 100 per page) and returns the total of waiting lots in the laboratories the reader may see.
-**Code:** `backend/MicroLIMS.Application/Services/Erp/MaterialMasterHandler.cs`, `backend/MicroLIMS.Application/Services/Erp/InspectionLotHandler.cs`, `backend/MicroLIMS.Application/Services/Erp/InspectionLotCancelledHandler.cs`, `backend/MicroLIMS.Application/Services/Erp/ExpectedSampleService.cs`
-**Verified by:** reading (not run)
+**Function:** The inbound handlers onboard unknown materials as inactive, create expected samples for active items and mapped plants, and notify on cancellation after receiving. Receiving retains the ERP lot link, requires the sample quantity, refuses an inactive or unknown cause of testing and refuses an expiry date not after the manufacturing date (FS-RCV-017, FS-RCV-018). The receiving window shows the dates SAP sent; when they break the date rule, or when the receiver presses Correct dates, the right dates can be entered with a reason. A date that differs from SAP's without a reason is refused (`Erp.ExpectedSampleDateReasonRequired`). The sample gets the corrected dates, the expected sample keeps the values SAP sent, and the audit event `SampleDatesCorrectedAtReceipt` (old value, new value, reason, user, time) is saved in the same transaction as the sample. Dates equal to SAP's need no reason. No printed document changes. The expected samples list is paged (at most 100 per page) and returns the total of waiting lots in the laboratories the reader may see.
+**Code:** `backend/MicroLIMS.Application/Services/Erp/MaterialMasterHandler.cs`, `backend/MicroLIMS.Application/Services/Erp/InspectionLotHandler.cs`, `backend/MicroLIMS.Application/Services/Erp/InspectionLotCancelledHandler.cs`, `backend/MicroLIMS.Application/Services/Erp/ExpectedSampleService.cs`; `frontend/src/modules/receiving/dialogs/ExpectedSampleRegistration.tsx`
+**Verified by:** PostgreSQL tests `ErpDecisionOutboxPostgresTests` (date correction and cause); frontend test `ExpectedSampleRegistration.test.tsx`
 
 ### FS-ERP-004
 **Satisfies:** URS-ERP-004

@@ -26,7 +26,6 @@ import { EmMarkerStateBadge } from "../modules/emAnalytics/EmMarkerStateBadge";
 import { StatusPill } from "../modules/monitoringPlan/components/StatusPill";
 import { OccurrenceStatusChip } from "../modules/monitoringPlan/components/OccurrenceStatusChip";
 import { PreparationStatusBadge } from "../modules/solutionPreparation/components/PreparationStatusBadge";
-import { PilotStatusBadge } from "../modules/receiving/pilot/PilotStatusBadge";
 import { SampleRegisterTable } from "../modules/receiving/components/SampleRegisterTable";
 import { TechnicalReviewDrawer } from "../modules/documentControl/components/TechnicalReviewDrawer";
 import { NotApplicableTestsSection } from "../modules/laboratoryConfiguration/items/components/NotApplicableTestsSection";
@@ -539,14 +538,9 @@ describe("StatusBadge unknown, Closed, label override, server display text, and 
   });
 
   it("always renders Closed as neutral pending with ended shape, never a tick", () => {
-    renderLight(
-      <>
-        <StatusBadge status="Closed" />
-        <PilotStatusBadge status="Closed" kind="section" />
-      </>
-    );
+    renderLight(<StatusBadge status="Closed" />);
     const closedPills = screen.getAllByText(statusLabel("Closed")).map((el) => el.closest("[data-status-tone]") as HTMLElement);
-    expect(closedPills).toHaveLength(2);
+    expect(closedPills).toHaveLength(1);
     for (const pill of closedPills) {
       expect(pill.getAttribute("data-status-tone")).toBe("pending");
       expect(pill.querySelector('[data-testid="CheckCircleOutlinedIcon"]')).toBeNull();
@@ -893,41 +887,6 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
     expect(getComputedStyle(unk).whiteSpace).toBe("normal");
     expect(unk.textContent).toBe("MysteryPrepState");
     expect(unk.querySelector("svg")?.getAttribute("data-testid")).toBe("HelpOutlineOutlinedIcon");
-  });
-
-  it("PilotStatusBadge keeps data-pilot-status-* attributes, known tones/shapes/words, Closed neutral ended, and unknown title + question mark", () => {
-    const { container } = renderLight(
-      <div>
-        <div data-row="Approved"><PilotStatusBadge status="Approved" kind="sample" /></div>
-        <div data-row="Voided"><PilotStatusBadge status="Voided" kind="sample" /></div>
-        <div data-row="Closed"><PilotStatusBadge status="Closed" kind="section" /></div>
-        <div data-row="Unknown"><PilotStatusBadge status="WeirdServerStatus" kind="sample" /></div>
-      </div>
-    );
-    const approved = container.querySelector('[data-row="Approved"] [data-pilot-status-kind]') as HTMLElement;
-    expect(approved.getAttribute("data-pilot-status-kind")).toBe("known");
-    expect(approved.getAttribute("data-pilot-status-tone")).toBe("notDetected");
-    expect(approved.textContent).toBe("Approved");
-    expect(approved.querySelector("svg")?.getAttribute("data-status-shape")).toBe("done");
-
-    const voided = container.querySelector('[data-row="Voided"] [data-pilot-status-kind]') as HTMLElement;
-    expect(voided.getAttribute("data-pilot-status-tone")).toBe("detected");
-    expect(voided.textContent).toBe("Voided");
-    expect(voided.querySelector("svg")?.getAttribute("data-status-shape")).toBe("ended");
-
-    const closed = container.querySelector('[data-row="Closed"] [data-pilot-status-kind]') as HTMLElement;
-    expect(closed.getAttribute("data-pilot-status-kind")).toBe("known");
-    expect(closed.getAttribute("data-pilot-status-tone")).toBe("pending");
-    expect(closed.textContent).toBe("Closed");
-    expect(closed.querySelector("svg")?.getAttribute("data-status-shape")).toBe("ended");
-
-    const unknown = container.querySelector('[data-row="Unknown"] [data-pilot-status-kind]') as HTMLElement;
-    expect(unknown.getAttribute("data-pilot-status-kind")).toBe("unknown");
-    expect(unknown.getAttribute("data-status-tone")).toBe("neutral-outline");
-    expect(getComputedStyle(unknown).whiteSpace).toBe("normal");
-    expect(unknown.textContent).toBe("WeirdServerStatus");
-    expect(unknown.getAttribute("title")).toBeTruthy();
-    expect(unknown.querySelector("svg")?.getAttribute("data-testid")).toBe("HelpOutlineOutlinedIcon");
   });
 
   it("SampleRegisterTable OverallSampleStatusBadge keeps local tones, words, shapes, and unknown wrapping outline", () => {

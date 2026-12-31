@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { Box, Button, Snackbar, Alert, Tab, Tabs } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import RefreshIcon from "@mui/icons-material/Refresh";
@@ -10,10 +11,12 @@ import { AuditHistoryDialog } from "../../components/AuditHistoryDialog";
 import { Ltr } from "../../components/Ltr";
 import { useTranslation } from "../../i18n";
 
-import { CreatedSampleRef, SampleRecord } from "./types/receivingTypes";
+import { SampleRecord } from "./types/receivingTypes";
 import { ReceiveService } from "./services/ReceiveService";
 import { SampleRegisterTable, SAMPLE_REGISTER_DEFAULTS } from "./components/SampleRegisterTable";
-import { NewSampleDialog } from "./dialogs/NewSampleDialog";
+import { ExpectedSampleRegistration } from "./dialogs/ExpectedSampleRegistration";
+import { ReceivedBanner } from "./newSamples/ReceivedBanner";
+import { labelTargets, useReceivedSamples, type Received } from "./newSamples/received";
 import { ExpectedSamples } from "../erp/ExpectedSamples";
 import type { ExpectedSample } from "../../services/erpService";
 import { EditSampleDetailsDialog } from "./dialogs/EditSampleDetailsDialog";
@@ -67,7 +70,7 @@ export function ReceivingPage() {
   const searchQuery = tableState.state.search.trim().toLowerCase();
   const [loading, setLoading] = useState(true);
   const [registerFailed, setRegisterFailed] = useState(false);
-  const [newSampleOpen, setNewSampleOpen] = useState(false);
+  const navigate = useNavigate();
   const [tab, setTab] = useState<"register" | "expected">("register");
   const [expected, setExpected] = useState<ExpectedSample>();
   const [expectedRevision, setExpectedRevision] = useState(0);
@@ -81,6 +84,9 @@ export function ReceivingPage() {
   const [auditSampleId, setAuditSampleId] = useState<number | null>(null);
   const [notification, setNotification] = useState<{ text: ReactNode; severity: "success" | "error" } | null>(null);
   const postCreatePrint = usePostCreateLabelPrint();
+  const { offerPrint } = postCreatePrint;
+  const offerReceived = useCallback((received: Received) => offerPrint(labelTargets(received)), [offerPrint]);
+  const arrived = useReceivedSamples(offerReceived);
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
@@ -146,31 +152,6 @@ export function ReceivingPage() {
     });
   }, [samples, searchQuery, sectionNameMap]);
 
-  const handleReceiveSuccess = (created: CreatedSampleRef[]) => {
-    const count = created.length;
-    setNotification({
-      text: (
-        <Trans
-          i18nKey="toast.received"
-          ns="receiving"
-          count={count}
-          values={{ count }}
-          components={{ ltr: <Ltr>{null}</Ltr> }}
-        />
-      ),
-      severity: "success"
-    });
-    loadRecords();
-    postCreatePrint.offerPrint(
-      created.map((sample) => ({
-        entityType: "Sample",
-        entityId: sample.id,
-        code: sample.referenceNumber,
-        displayName: "Sample"
-      }))
-    );
-  };
-
   return (
     <Box>
       <PageHeader
@@ -187,10 +168,10 @@ export function ReceivingPage() {
           >
             {t("actions.refresh")}
           </Button>
-          {canReceiveAny && !showExpected && (
+          {canReceive && canReceiveOwnLab && !showExpected && (
             <Button
               variant="contained"
-              onClick={() => setNewSampleOpen(true)}
+              onClick={() => navigate("/receiving/new")}
               startIcon={<AddIcon />}
               sx={{ fontWeight: 700 }}
             >
@@ -200,13 +181,18 @@ export function ReceivingPage() {
         </Box>
       </PageHeader>
 
+      {arrived.received && (
+        <ReceivedBanner received={arrived.received} onClose={arrived.clear}
+          onPrint={() => arrived.received && offerReceived(arrived.received)} />
+      )}
+
       {canReceiveOwnLab && <Tabs value={tab} onChange={(_, value: "register" | "expected") => setTab(value)}
         aria-label={t("page.title")}>
         <Tab value="register" id="receiving-register-tab" aria-controls="receiving-register-panel" label={t("admin:erp.register")} />
         <Tab value="expected" id="receiving-expected-tab" aria-controls="receiving-expected-panel" label={t("admin:erp.expected")} />
       </Tabs>}
       {showExpected ? <Box role="tabpanel" id="receiving-expected-panel" aria-labelledby="receiving-expected-tab">
-        <ExpectedSamples revision={expectedRevision} onReceive={row => { setExpected(row); setNewSampleOpen(true); }} />
+        <ExpectedSamples revision={expectedRevision} onReceive={setExpected} />
       </Box> : <Box role={canReceiveOwnLab ? "tabpanel" : undefined} id="receiving-register-panel"
         aria-labelledby={canReceiveOwnLab ? "receiving-register-tab" : undefined}>
         {registerFailed && <Alert severity="error">{t("toast.loadFailed")}</Alert>}
@@ -232,17 +218,20 @@ export function ReceivingPage() {
         )}
       </Box>}
 
-      {canReceiveAny && (
-        <NewSampleDialog
-          open={newSampleOpen}
+      {canReceiveAny && expected && (
+        <ExpectedSampleRegistration
+          key={expected.id}
           expected={expected}
-          onClose={() => { setNewSampleOpen(false); setExpected(undefined); }}
-          onSuccess={created => {
-            if (expected) setExpectedRevision(value => value + 1);
-            handleReceiveSuccess(created);
+          onClose={() => setExpected(undefined)}
+          onSuccess={(created) => {
+            setExpectedRevision((value) => value + 1);
+            void loadRecords();
+            offerPrint(created.map((sample) => ({ entityType: "Sample", entityId: sample.id, code: sample.referenceNumber, displayName: "Sample" })));
+            setNotification({
+              text: <Trans i18nKey="toast.received" ns="receiving" count={created.length} values={{ count: created.length }} components={{ ltr: <Ltr>{null}</Ltr> }} />,
+              severity: "success"
+            });
           }}
-          allowedCategories={["product", "rm", "pm"]}
-          labMode={{ kind: "choose" }}
         />
       )}
 

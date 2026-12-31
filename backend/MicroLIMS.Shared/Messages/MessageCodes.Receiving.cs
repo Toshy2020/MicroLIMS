@@ -4,7 +4,9 @@ namespace MicroLIMS.Shared.Messages;
 public static partial class MessageCodes
 {
     public const string ReceivingAllTestsNotApplicable = "Receiving.AllTestsNotApplicable";
+    public const string ReceivingOwnLabOnly = "Receiving.OwnLabOnly";
     public const string ReceivingChooseAtLeastOneLab = "Receiving.ChooseAtLeastOneLab";
+    public const string ReceivingExpiryNotAfterManufacturing = "Receiving.ExpiryNotAfterManufacturing";
     public const string ReceivingGradeAppliesToNoTests = "Receiving.GradeAppliesToNoTests";
     public const string ReceivingGradeHasNoSpecification = "Receiving.GradeHasNoSpecification";
     public const string ReceivingGradeRequired = "Receiving.GradeRequired";
@@ -30,11 +32,13 @@ public static partial class MessageCodes
         [ReceivingItemHasNoAssignedTests] = ["item"],
         [ReceivingItemHasNoTestsForSection] = ["item", "section"],
         [ReceivingItemNotConfigured] = ["itemId"],
+        [ReceivingOwnLabOnly] = [],
         [ReceivingProductionStageRequired] = [],
         [ReceivingProductionStageUnknown] = ["stage"],
         [ReceivingReferenceNumberClash] = ["referenceNumber"],
         [ReceivingSelectedLabsDoNotExist] = [],
         [ReceivingUnsupportedCategory] = ["category"],
         [ReceivingValidationFailed] = ["message"],
+        [ReceivingExpiryNotAfterManufacturing] = [],
     };
 }

@@ -260,7 +260,7 @@ describe("BrothStepPanel", () => {
     await user.click(await screen.findByRole("button", { name: "Restore entry" }));
 
     await user.click(screen.getByRole("button", { name: "Start Incubation" }));
-    expect(await screen.findByText(/kept on this tablet/i)).toBeTruthy();
+    expect(await screen.findByText(/kept on this device/i)).toBeTruthy();
     expect(service.selectMedia).toHaveBeenCalledWith(
       7,
       "Broth enrichment",

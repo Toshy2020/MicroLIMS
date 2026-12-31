@@ -1497,3 +1497,39 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Where the one status applies:** the stock register and its tiles and filters, the lot page, the stock print list, the audit traceability chain (material lot and media preparation chains), and the consumption guard agrees with it. The release window shows the facts and offers a decision whenever `ApprovalStatus` is `PendingReview`.
 - **Open:** the report dataset `StockDataset` keeps its own status and approval columns and does not use `MaterialUseStatus`.
 - **Date:** 2026-12-26
+
+### CONF-260
+- **Area:** RCV
+- **Status:** Decided
+- **What the code did:** Water, environmental and after-cleaning receipt accepted a sample with no cause of testing and no sampled by; the screen alone required them. Expiry after manufacturing date was checked only by the screen at receipt, and receiving an expected sample accepted a blank quantity.
+- **What the other source says:** CLAUDE.md Principle 2: every consequential input is re-validated on the server.
+- **Question:** Which of these should the server refuse?
+- **Decision:** Decided by the user 2026-12-30: all of them. Implemented (FS-RCV-017, FS-RCV-018). The control number stays optional for water, environmental and after-cleaning samples.
+- **Date:** 2026-12-30
+
+### CONF-261
+- **Area:** RCV
+- **Status:** Decided
+- **What the code did:** `SampleCorrectionService` refuses an expiry date before the manufacturing date but accepts equal dates. Receipt now refuses equal dates; the earlier receiving window accepted them.
+- **What the other source says:** The approved receiving rule says expiry after manufacturing date (FS-RCV-018).
+- **Question:** Should correction, and receipt, refuse or accept equal dates?
+- **Decision:** Decided by the user 2026-12-30: correction refuses equal dates too, with the same code and text as receipt. Implemented (FS-RCV-009, FS-RCV-018).
+- **Date:** 2026-12-30
+
+### CONF-262
+- **Area:** ERP
+- **Status:** Decided
+- **What the code did:** An expected sample whose SAP lot already carries an expiry date not after the manufacturing date can no longer be received, and the expected sample window cannot change those dates.
+- **What the other source says:** FS-RCV-018.
+- **Question:** How should such a lot be corrected: in SAP and sent again, or on the receiving window?
+- **Decision:** Decided by the user 2026-12-30: correct the dates on the receiving window, with a reason; the values SAP sent stay on the expected sample. Implemented (FS-ERP-003).
+- **Date:** 2026-12-30
+
+### CONF-263
+- **Area:** RCV
+- **Status:** Decided
+- **What the code did:** Item-based receipt does not check that the cause of testing is active (only that one is chosen); water, environmental and after-cleaning receipt now do.
+- **What the other source says:** No line in `documents/` was found on inactive causes at receipt.
+- **Question:** Should item-based receipt refuse an inactive cause as well?
+- **Decision:** Decided by the user 2026-12-30: every receipt refuses an inactive or unknown cause of testing. Implemented (FS-RCV-017).
+- **Date:** 2026-12-30

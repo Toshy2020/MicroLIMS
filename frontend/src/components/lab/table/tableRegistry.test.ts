@@ -74,7 +74,6 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/reports/components/ReferenceStrainResultsTable.tsx": ["reports.referenceStrains"],
   "/src/modules/reports/components/ReportResultsTable.tsx": ["reports.results"],
   "/src/modules/receiving/components/SampleRegisterTable.tsx": ["samples.workspace.micro", "samples.workspace.fp", "samples.receiving"],
-  "/src/modules/receiving/pilot/PilotRegister.tsx": ["samples.receivingPilot"],
   "/src/modules/solutionPreparation/PreparationListPage.tsx": ["solutionPrep.preparations"],
   "/src/modules/signatureRequests/SignatureRequestListPage.tsx": ["signatureRequests.list"],
   "/src/modules/testingWorkspace/GravimetricPanel.tsx": ["testing.gravimetricWeights"],

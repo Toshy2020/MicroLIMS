@@ -225,6 +225,8 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
 
         var baseRequest = new ReceiveFromExpectedRequest("10 g", "", seed.CauseId, CustomerId: customerId);
         await AssertReceiptRefusalAsync(seed.Id, analyst.Id, baseRequest, MessageCodes.ReceivingValidationFailed);
+        await AssertReceiptRefusalAsync(seed.Id, analyst.Id, baseRequest with { SampleQuantity = " " },
+            MessageCodes.ErpExpectedSampleQuantityRequired);
         baseRequest = baseRequest with { SampledBy = "Laboratory sampler" };
         await AssertReceiptRefusalAsync(seed.Id, analyst.Id, baseRequest, MessageCodes.ReceivingProductionStageRequired);
         await AssertReceiptRefusalAsync(seed.Id, analyst.Id, ReceiptWithDetails(null), MessageCodes.ReceivingGradeRequired);
@@ -274,6 +276,30 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
 
         ReceiveFromExpectedRequest ReceiptWithDetails(string? grade) =>
             baseRequest with { ProductionStage = seed.Stage, Grade = grade };
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-RCV-018")]
+    public async Task Expected_receipt_without_quantity_or_with_expiry_not_after_manufacturing_leaves_the_lot_waiting()
+    {
+        var section = await _scenarios.SectionAsync();
+        var analyst = await _scenarios.AnalystAsync(section);
+        var seed = await SeedExpectedAsync(section);
+        var request = new ReceiveFromExpectedRequest("10 g", "Laboratory sampler", seed.CauseId,
+            ProductionStage: seed.Stage, Grade: "USP");
+
+        await AssertReceiptRefusalAsync(seed.Id, analyst.Id, request with { SampleQuantity = "" },
+            MessageCodes.ErpExpectedSampleQuantityRequired);
+        await _scenarios.UpdateAsync<ExpectedSample>(seed.Id, e => e.ExpDate = e.MfgDate);
+        await AssertReceiptRefusalAsync(seed.Id, analyst.Id, request, MessageCodes.ReceivingExpiryNotAfterManufacturing);
+
+        await using var verify = fixture.CreateDbContext();
+        var lot = await verify.ExpectedSamples.AsNoTracking().SingleAsync(e => e.Id == seed.Id);
+        Assert.Equal(ExpectedSampleStatus.Expected, lot.Status);
+        Assert.Null(lot.SampleId);
+        Assert.False(await verify.Samples.AsNoTracking().AnyAsync(s => s.ExpectedSampleId == seed.Id));
+        Assert.False(await verify.AuditLogs.AsNoTracking().AnyAsync(a =>
+            a.EntityName == nameof(ExpectedSample) && a.EntityId == seed.Id.ToString() && a.UserId == analyst.Id));
     }
 
     [PostgresFact]
@@ -655,6 +681,80 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
         Assert.Contains(logger.Warnings, w => w.Contains(seed.Sample.Id.ToString()) && w.Contains(lot));
     }
 
+    [PostgresFact]
+    [Trait("Requirement", "FS-ERP-004")]
+    public async Task Corrected_dates_go_to_the_sample_with_the_reason_and_the_expected_record_keeps_sap_values()
+    {
+        var section = await _scenarios.SectionAsync();
+        var analyst = await _scenarios.AnalystAsync(section);
+        var seed = await SeedExpectedAsync(section);
+        var mfg = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        // SAP sent an expiry equal to the manufacturing date.
+        await _scenarios.UpdateAsync<ExpectedSample>(seed.Id, e => { e.MfgDate = mfg; e.ExpDate = mfg; });
+        var request = new ReceiveFromExpectedRequest("10 g", "Laboratory sampler", seed.CauseId,
+            ProductionStage: seed.Stage, Grade: "USP");
+        var corrected = mfg.AddYears(2);
+
+        await AssertReceiptRefusalAsync(seed.Id, analyst.Id, request, MessageCodes.ReceivingExpiryNotAfterManufacturing);
+        await AssertReceiptRefusalAsync(seed.Id, analyst.Id, request with { ExpDate = corrected },
+            MessageCodes.ErpExpectedSampleDateReasonRequired);
+        await AssertReceiptRefusalAsync(seed.Id, analyst.Id, request with { ExpDate = corrected, DateCorrectionReason = "  " },
+            MessageCodes.ErpExpectedSampleDateReasonRequired);
+
+        int sampleId;
+        await using (var act = fixture.CreateDbContext(Clock))
+            sampleId = (await Receiving(act).ReceiveAsync(seed.Id,
+                request with { MfgDate = mfg, ExpDate = corrected, DateCorrectionReason = " Label on the drum " }, analyst.Id)).Id;
+
+        await using var verify = fixture.CreateDbContext();
+        var sample = await verify.Samples.AsNoTracking().SingleAsync(s => s.Id == sampleId);
+        Assert.Equal((mfg, corrected), (sample.MfgDate!.Value, sample.ExpDate!.Value));
+        var lot = await verify.ExpectedSamples.AsNoTracking().SingleAsync(e => e.Id == seed.Id);
+        Assert.Equal((mfg, mfg), (lot.MfgDate!.Value, lot.ExpDate!.Value));
+        var audit = await verify.AuditLogs.AsNoTracking().Include(a => a.Changes).SingleAsync(a =>
+            a.ActionCode == ExpectedSampleService.DatesCorrectedActionCode && a.EntityId == sampleId.ToString());
+        Assert.Equal(analyst.Id, audit.UserId);
+        Assert.Equal("Label on the drum", audit.Reason);
+        // Only the date that differs is recorded, old and new.
+        var change = Assert.Single(audit.Changes);
+        Assert.Equal(("Exp Date", "2026-03-01", "2028-03-01"), (change.FieldName, change.PreviousValue, change.NewValue));
+    }
+
+    [PostgresFact]
+    public async Task Dates_equal_to_sap_need_no_reason_and_leave_no_correction_entry()
+    {
+        var section = await _scenarios.SectionAsync();
+        var analyst = await _scenarios.AnalystAsync(section);
+        var seed = await SeedExpectedAsync(section);
+
+        int sampleId;
+        await using (var act = fixture.CreateDbContext(Clock))
+            sampleId = (await Receiving(act).ReceiveAsync(seed.Id, new ReceiveFromExpectedRequest("10 g", "Laboratory sampler",
+                seed.CauseId, ProductionStage: seed.Stage, Grade: "USP",
+                MfgDate: ActionGuardScenarios.Now.AddDays(-5).Date), analyst.Id)).Id;
+
+        await using var verify = fixture.CreateDbContext();
+        Assert.False(await verify.AuditLogs.AsNoTracking().AnyAsync(a =>
+            a.ActionCode == ExpectedSampleService.DatesCorrectedActionCode && a.EntityId == sampleId.ToString()));
+    }
+
+    [PostgresFact]
+    public async Task Expected_receipt_refuses_a_switched_off_cause_and_leaves_the_lot_waiting()
+    {
+        var section = await _scenarios.SectionAsync();
+        var analyst = await _scenarios.AnalystAsync(section);
+        var seed = await SeedExpectedAsync(section);
+        await _scenarios.UpdateAsync<CauseOfTesting>(seed.CauseId, c => c.IsActive = false);
+
+        await AssertReceiptRefusalAsync(seed.Id, analyst.Id, new ReceiveFromExpectedRequest("10 g", "Laboratory sampler",
+            seed.CauseId, ProductionStage: seed.Stage, Grade: "USP"), MessageCodes.MonitoringReceiptCauseInactive);
+
+        await using var verify = fixture.CreateDbContext();
+        var lot = await verify.ExpectedSamples.AsNoTracking().SingleAsync(e => e.Id == seed.Id);
+        Assert.Equal(ExpectedSampleStatus.Expected, lot.Status);
+        Assert.Null(lot.SampleId);
+    }
+
     private async Task AssertReceiptRefusalAsync(int expectedId, int userId, ReceiveFromExpectedRequest request, string code)
     {
         await using var act = fixture.CreateDbContext(Clock);
@@ -719,7 +819,8 @@ public class ErpDecisionOutboxPostgresTests(PostgresTestFixture fixture)
 
     private static ExpectedSampleService Receiving(MicroLimsDbContext db) =>
         new(db, new ReceivingService(new ProductWorkflowEngine(db, new ReferenceNumberGenerator(db, Clock), Clock),
-            new ReceiveSampleValidator()), new UserSectionScopeService(db), Clock);
+            new ReceiveSampleValidator(), db), new UserSectionScopeService(db), Clock,
+            new AuditEventService(db, new MicroLIMS.Persistence.Helpers.DatabaseSequenceHelper(db)));
 
     private async Task AssertDecisionAsync(ApprovalDecision decision, SampleStatus status, string code)
     {

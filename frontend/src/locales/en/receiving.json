@@ -909,5 +909,173 @@
       "signatureStepClosure": "Testing closure",
       "signatureCommentLabel": "Comment"
     }
+  },
+  "newSamples": {
+    "title": "New samples",
+    "type": "Sample type",
+    "draftValueGone": "The value kept in your draft is no longer available. Choose again.",
+    "retentionLabIs": "Retention laboratory {{name}}",
+    "unconfirmed": {
+      "message": "The server did not answer, so it is not known whether the samples were recorded. Everything you typed is kept. Check the sample register before you save again.",
+      "register": "Open the sample register (new tab)",
+      "title": "Send these samples again?",
+      "body": "If the first save was recorded, sending again records the samples twice.",
+      "confirm": "I checked the register, they are not there"
+    },
+    "ownHead": "Own values",
+    "noTests": "No tests are assigned to this item, so no laboratory is ticked.",
+    "coaButton": "{{label}}, sample {{number}}",
+    "draftNotCleared": "The samples are recorded, but the draft on this computer could not be cleared. Discard it if it is offered again; do not save it a second time.",
+    "labShort": {
+      "MICRO": "Micro",
+      "FP": "Physchem"
+    },
+    "fieldName": "{{field}}, sample {{number}}",
+    "sample": "Sample",
+    "customer": "Customer",
+    "retentionUnit": "Retained quantity unit",
+    "none": "none",
+    "loading": "Loading",
+    "remove": "Remove",
+    "removeCoa": "Remove the certificate of sample {{number}}",
+    "undo": "Undo",
+    "edit": "Edit",
+    "editSample": "Edit sample {{number}}",
+    "changeShort": "Change",
+    "changeForThis": "Change for this sample",
+    "changeForSample": "Change shared values for sample {{number}}",
+    "useShared": "Use the shared value",
+    "useSharedFor": "Use the shared {{field}} for sample {{number}}",
+    "ownValue": "{{field}}: {{value}}",
+    "sameForAllLine": "Same for all: {{values}}",
+    "ownValuesLine": "This sample has its own values.",
+    "removeSample": "Remove sample {{number}}",
+    "group": "Sample {{number}} of {{total}}, {{status}}",
+    "otherTestsHint": "Other tests: for example pH",
+    "duplicate": "Duplicate sample {{number}}",
+    "nextMissing": "Next missing field",
+    "draftSaved": "Draft saved on this computer at {{time}} · not recorded",
+    "help": "Duplicate copies item, laboratories, grade, stage, quantity and dates. Batch, control number, certificate and techniques stay empty. Enter goes down to the same text or date field of the next sample. Ctrl+D copies the field from the sample above. Ctrl+Enter saves. Cells copied from a spreadsheet can be pasted into a field; you see them before anything changes.",
+    "sampleCount_one": "{{count}} sample",
+    "sampleCount_other": "{{count}} samples",
+    "status": {
+      "complete": "Complete",
+      "missing_one": "{{count}} missing",
+      "missing_other": "{{count}} missing",
+      "toFix_one": "{{count}} to fix",
+      "toFix_other": "{{count}} to fix"
+    },
+    "shared": {
+      "title": "Same for all samples below",
+      "help": "Recorded on each sample, unless the sample has its own value.",
+      "laboratory": "Laboratory: {{name}}",
+      "sampledAtHint": "Optional. Not after the time of receipt.",
+      "fieldName": "{{field}}, all samples",
+      "edit": "Edit the shared values"
+    },
+    "density": {
+      "label": "Row density",
+      "comfortable": "Comfortable",
+      "compact": "Compact"
+    },
+    "filter": {
+      "label": "Samples shown",
+      "all": "All {{count}}",
+      "todo": "To complete {{count}}"
+    },
+    "announce": {
+      "added": "Sample {{number}} added",
+      "removed": "Sample {{number}} removed",
+      "pasted_one": "{{count}} row pasted",
+      "pasted_other": "{{count}} rows pasted",
+      "uploaded": "Certificate attached"
+    },
+    "validation": {
+      "batchRequired": "Batch number is required",
+      "controlRequired": "Control number is required"
+    },
+    "summary": {
+      "title": "Nothing was saved. {{problems}} in {{samples}}.",
+      "thisSave": "This save recorded nothing.",
+      "nothing": "Nothing was saved.",
+      "showAll": "Show all {{count}}",
+      "fewer": "Show the first 5",
+      "line": "Sample {{number}} · {{field}}: {{message}}"
+    },
+    "lists": {
+      "failed": "Some lists could not be loaded. What you typed is kept.",
+      "itemsLoading": "Save waits for the laboratories and grades of the chosen items.",
+      "saveOff": "Save is off until the lists load. Choose Retry."
+    },
+    "change": {
+      "title_one": "Change {{field}} for {{count}} sample?",
+      "title_other": "Change {{field}} for {{count}} samples?",
+      "fromTo_one": "From {{from}} to {{to}}. {{count}} sample already has something typed.",
+      "fromTo_other": "From {{from}} to {{to}}. These {{count}} samples already have something typed.",
+      "ownKept_one": "{{count}} sample has its own value and is not changed.",
+      "ownKept_other": "{{count}} samples have their own value and are not changed.",
+      "newOnlyHint": "With \"Only for new samples\" the {{count}} keep {{from}} and show it on their row.",
+      "newOnly": "Only for new samples",
+      "all_one": "Change {{count}} sample",
+      "all_other": "Change {{count}} samples"
+    },
+    "typeChange": {
+      "title": "Change to {{type}}?",
+      "body": "{{count}} samples are typed and not saved. Only one type is on the screen, so nothing is left out of sight.",
+      "stay": "Stay",
+      "discard": "Discard them",
+      "saveFirst_one": "Save this sample first",
+      "saveFirst_other": "Save these {{count}} samples first"
+    },
+    "leave": {
+      "title": "Leave this page?",
+      "message": "Nothing has been recorded. What you typed stays as a draft on this computer; supplier certificates are not kept.",
+      "messageNoDraft": "Nothing has been recorded. What you typed will be lost.",
+      "confirm": "Leave"
+    },
+    "check": {
+      "button": "Check and save",
+      "title_one": "Check and save {{count}} sample",
+      "title_other": "Check and save {{count}} samples",
+      "intro": "Laboratories and values as they will be recorded.",
+      "back": "Back to samples",
+      "save_one": "Save {{count}} sample",
+      "save_other": "Save {{count}} samples"
+    },
+    "paste": {
+      "asNew": "Add as new samples",
+      "paste": "Paste",
+      "intro": "{{count}} rows from your spreadsheet. The cursor was in {{field}} of sample {{number}}.",
+      "goesInto": "Goes into",
+      "columnTarget": "Field for column {{number}}",
+      "skip": "Not pasted",
+      "sample": "Sample {{number}}",
+      "new": "new",
+      "replaces": "\"Paste\" replaces text in samples {{numbers}} (old → new). \"Add as new samples\" leaves them.",
+      "sameFieldTwice": "Two columns go into the same field.",
+      "notPasted": "Not pasted, choose by hand: {{fields}}."
+    },
+    "saved": {
+      "banner_one": "{{count}} supplier certificate could not be attached. The saved samples can no longer be changed here.",
+      "banner_other": "{{count}} supplier certificates could not be attached. The saved samples can no longer be changed here.",
+      "group": "Saved sample {{number}}",
+      "saved": "Saved",
+      "notAttached": "Certificate not attached. {{file}} · the sample itself is saved.",
+      "chooseFile": "Choose another file",
+      "chooseFileFor": "Choose another certificate file for {{number}}",
+      "received_one": "{{count}} sample received · Recorded",
+      "received_other": "{{count}} samples received · Recorded"
+    },
+    "banner": {
+      "received_one": "{{count}} sample received: {{numbers}}",
+      "received_other": "{{count}} samples received: {{numbers}}",
+      "range": "{{from}} to {{to}}",
+      "print": "Print labels"
+    },
+    "origin": {
+      "micro": "Microbiology workspace",
+      "fp": "FP workspace",
+      "rmpm": "RM & PM workspace"
+    }
   }
 }

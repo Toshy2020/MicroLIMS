@@ -1,8 +1,8 @@
 import type { SampleRecord } from "../types/receivingTypes";
 
 /**
- * Shared register search matching rule used by both /receiving (when ?q= is present)
- * and /receiving/pilot.
+ * Shared register search matching rule used by /receiving (when ?q= is present), kept apart
+ * so it can be tested on its own.
  */
 export function matchesSampleSearch(
   sample: Pick<

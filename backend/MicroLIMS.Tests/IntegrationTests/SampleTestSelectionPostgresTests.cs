@@ -487,7 +487,7 @@ public class SampleTestSelectionPostgresTests
         await using (var actDb = _fixture.CreateDbContext())
         {
             var scope = new UserSectionScopeService(actDb);
-            var receiving = new ReceivingService(new ProductWorkflowEngine(actDb, new ReferenceNumberGenerator(actDb)), new ReceiveSampleValidator());
+            var receiving = new ReceivingService(new ProductWorkflowEngine(actDb, new ReferenceNumberGenerator(actDb)), new ReceiveSampleValidator(), actDb);
             var controller = new SampleController(
                 receiving,
                 TestServiceFactory.SampleCorrection(actDb),
@@ -497,9 +497,9 @@ public class SampleTestSelectionPostgresTests
                 new ReceiptLabService(actDb, scope),
                 TestServiceFactory.SampleTestSelection(actDb),
                 new SampleBatchReceiveService(actDb, receiving, new ReceiveSampleValidator(), new ReceiptLabService(actDb, scope),
-                    new WaterService(new WaterWorkflowEngine(actDb, new ReferenceNumberGenerator(actDb), scope)),
-                    new EMService(new EMWorkflowEngine(actDb, new ReferenceNumberGenerator(actDb), scope)),
-                    new AfterCleaningService(new AfterCleaningWorkflowEngine(actDb, new ReferenceNumberGenerator(actDb), scope)),
+                    new WaterService(new WaterWorkflowEngine(actDb, new ReferenceNumberGenerator(actDb), scope), actDb),
+                    new EMService(new EMWorkflowEngine(actDb, new ReferenceNumberGenerator(actDb), scope), actDb),
+                    new AfterCleaningService(new AfterCleaningWorkflowEngine(actDb, new ReferenceNumberGenerator(actDb), scope), actDb),
                     scope));
 
             var identity = new ClaimsIdentity(new[]

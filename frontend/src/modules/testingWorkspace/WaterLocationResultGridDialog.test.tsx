@@ -244,7 +244,7 @@ describe("WaterLocationResultGridDialog", () => {
 
     expect(await within(dialog).findByRole("button", { name: "Keep draft" })).toBeTruthy();
     expect((within(dialog).getByLabelText("WFI Loop Point 1 reading 1") as HTMLInputElement).value).toBe("3");
-    expect(within(dialog).getByRole("alert").textContent).toContain("not saved to MicroLIMS");
+    expect(within(dialog).getByRole("alert").textContent).toContain("recorded only when MicroLIMS confirms it");
     expect(toast.success).not.toHaveBeenCalled();
     await waitFor(async () => expect((await rawStoredDrafts()).length).toBe(1));
 

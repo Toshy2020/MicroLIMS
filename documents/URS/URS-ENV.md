@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-ENV |
 | Title | Environmental monitoring user requirements |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,13 +16,14 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-30 | AI coding agent | URS-ENV-001: cause of testing and sampled by are required at receipt. |
 
 ## Requirements
 
 Each requirement is a need that the code as built serves. Gaps found in the code are written in the FS entries and in `documents/_conflicts/CONF-task5.md`, not as requirements here. In particular, no requirement is written for automatic out-of-trend detection, because the code does not do it (CONF-067). Count and presence/absence recording for environmental monitoring is shared with other areas and is in URS-MIC.
 
 ### URS-ENV-001
-**Requirement:** The system shall let only users who hold the own-laboratory receiving permission register an environmental monitoring sample, only for an active department, and shall refuse a sampling time that is after the time of receipt.
+**Requirement:** The system shall let only users who hold the own-laboratory receiving permission register an environmental monitoring sample, only for an active department, and shall refuse a sampling time that is after the time of receipt. Receipt shall also be refused without an existing, active cause of testing or without sampled by (user decision 2026-12-30).
 **GxP:** Yes
 **Serves:** 21 CFR 11.10(d); ALCOA+ contemporaneous (to be confirmed by QA)
 **Status:** Active

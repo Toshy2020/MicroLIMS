@@ -15,6 +15,7 @@ using MicroLIMS.Domain.Enums;
 using MicroLIMS.Persistence.DbContext;
 using MicroLIMS.Shared.Constants;
 using MicroLIMS.Shared.Exceptions;
+using MicroLIMS.Shared.Messages;
 using MicroLIMS.Tests.Fixtures;
 using Xunit;
 
@@ -65,10 +66,10 @@ public class SampleBatchReceivePostgresTests
     {
         var refGen = new ReferenceNumberGenerator(db, clock);
         var scope = new UserSectionScopeService(db);
-        var receiving = receivingOverride ?? new ReceivingService(new ProductWorkflowEngine(db, refGen, clock), new ReceiveSampleValidator());
-        var water = new WaterService(new WaterWorkflowEngine(db, refGen, scope), clock);
-        var em = new EMService(new EMWorkflowEngine(db, refGen, scope), clock);
-        var ac = new AfterCleaningService(new AfterCleaningWorkflowEngine(db, refGen, scope), clock);
+        var receiving = receivingOverride ?? new ReceivingService(new ProductWorkflowEngine(db, refGen, clock), new ReceiveSampleValidator(), db);
+        var water = new WaterService(new WaterWorkflowEngine(db, refGen, scope), db, clock);
+        var em = new EMService(new EMWorkflowEngine(db, refGen, scope), db, clock);
+        var ac = new AfterCleaningService(new AfterCleaningWorkflowEngine(db, refGen, scope), db, clock);
         return new SampleBatchReceiveService(
             db,
             receiving,
@@ -175,7 +176,7 @@ public class SampleBatchReceivePostgresTests
         await using (var rejected = _fixture.CreateDbContext(clock))
         {
             var receiving = new ReceivingService(new ProductWorkflowEngine(rejected,
-                new ReferenceNumberGenerator(rejected, clock), clock), new ReceiveSampleValidator());
+                new ReferenceNumberGenerator(rejected, clock), clock), new ReceiveSampleValidator(), rejected);
             var error = await Assert.ThrowsAsync<BusinessRuleException>(() => receiving.ReceiveSampleAsync(Request(inactiveId)));
             Assert.Equal(MicroLIMS.Shared.Messages.MessageCodes.CustomerUnavailable, error.Code);
         }
@@ -184,7 +185,7 @@ public class SampleBatchReceivePostgresTests
         await using (var act = _fixture.CreateDbContext(clock))
         {
             var receiving = new ReceivingService(new ProductWorkflowEngine(act,
-                new ReferenceNumberGenerator(act, clock), clock), new ReceiveSampleValidator());
+                new ReferenceNumberGenerator(act, clock), clock), new ReceiveSampleValidator(), act);
             received = await receiving.ReceiveSampleAsync(Request(customerId));
         }
 
@@ -580,7 +581,7 @@ public class SampleBatchReceivePostgresTests
         {
             var realReceiving = new ReceivingService(
                 new ProductWorkflowEngine(actDb, new ReferenceNumberGenerator(actDb)),
-                new ReceiveSampleValidator());
+                new ReceiveSampleValidator(), actDb);
 
             var decorator = new DeactivatingReceivingDecorator(realReceiving, targetCallIndex: 1, beforeNthCall: async () =>
             {
@@ -631,6 +632,202 @@ public class SampleBatchReceivePostgresTests
 
             Assert.Equal(expectedFirstNumber, next.Samples.Single().ReferenceNumber);
         }
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-RCV-017")]
+    public Task Monitoring_receipt_without_a_usable_cause_or_sampler_is_refused_and_saves_nothing() =>
+        PostgresCases.RunAsync(new (string Category, string Fault)[]
+        {
+            ("Water", "noCause"),
+            ("Water", "unknownCause"),
+            ("Water", "inactiveCause"),
+            ("Water", "noSampler"),
+            ("EM", "noCause"),
+            ("EM", "unknownCause"),
+            ("EM", "inactiveCause"),
+            ("EM", "noSampler"),
+            ("AfterCleaning", "noCause"),
+            ("AfterCleaning", "unknownCause"),
+            ("AfterCleaning", "inactiveCause"),
+            ("AfterCleaning", "noSampler")
+        }, c => AssertMonitoringRefusalAsync(c.Category, c.Fault));
+
+    private async Task AssertMonitoringRefusalAsync(string category, string fault)
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (userId, microId, _, causeId, _, _, waterDeptId) = await SeedProductAndWaterAsync(suffix);
+        int departmentId, machineId, inactiveCauseId;
+        await using (var arrange = _fixture.CreateDbContext())
+        {
+            var department = new Department { Name = $"Area {suffix}", IsActive = true };
+            var machine = new Machine { Name = $"Mixer {suffix}", IsActive = true };
+            var inactive = new CauseOfTesting { Name = $"Old cause {suffix}", IsActive = false };
+            arrange.Departments.Add(department);
+            arrange.Machines.Add(machine);
+            arrange.CausesOfTesting.Add(inactive);
+            await arrange.SaveChangesAsync();
+            (departmentId, machineId, inactiveCauseId) = (department.Id, machine.Id, inactive.Id);
+        }
+
+        var (badCause, badSampler, field, code) = fault switch
+        {
+            "noCause" => (0, "Sampler", "causeOfTestingId", MessageCodes.MonitoringReceiptCauseRequired),
+            "unknownCause" => (int.MaxValue, "Sampler", "causeOfTestingId", MessageCodes.MonitoringReceiptCauseNotFound),
+            "inactiveCause" => (inactiveCauseId, "Sampler", "causeOfTestingId", MessageCodes.MonitoringReceiptCauseInactive),
+            _ => (causeId, "  ", "sampledBy", MessageCodes.MonitoringReceiptSampledByRequired)
+        };
+
+        BatchReceiveRequest Batch(int secondCause, string secondSampler) => category switch
+        {
+            "Water" => new(category, null, new[]
+            {
+                new ReceiveWaterRequest(waterDeptId, causeId, "500 mL", "Sampler", $"M1-{suffix}", null, microId),
+                new ReceiveWaterRequest(waterDeptId, secondCause, "500 mL", secondSampler, $"M2-{suffix}", null, microId)
+            }, null, null),
+            "EM" => new(category, null, null, new[]
+            {
+                new ReceiveEMRequest(departmentId, causeId, "Sampler", $"M1-{suffix}", null),
+                new ReceiveEMRequest(departmentId, secondCause, secondSampler, $"M2-{suffix}", null)
+            }, null),
+            _ => new(category, null, null, null, new[]
+            {
+                new ReceiveAfterCleaningRequest(machineId, causeId, "Sampler", $"M1-{suffix}", "Previous", "PB-1", null, microId),
+                new ReceiveAfterCleaningRequest(machineId, secondCause, secondSampler, $"M2-{suffix}", "Previous", "PB-1", null, microId)
+            })
+        };
+
+        await using (var actDb = _fixture.CreateDbContext())
+        {
+            var error = await Assert.ThrowsAsync<FieldValidationException>(
+                () => BuildService(actDb).ReceiveAsync(Batch(badCause, badSampler), userId));
+            var fieldError = Assert.Single(error.FieldErrors);
+            Assert.Equal(1, fieldError.Row);
+            Assert.Equal(field, fieldError.Field);
+            var detail = Assert.Single(error.ErrorDetails!);
+            Assert.Equal(code, detail.Code);
+            Assert.Equal(detail.Message, fieldError.Message);
+        }
+
+        // The single receipt path refuses the same row.
+        await using (var singleDb = _fixture.CreateDbContext())
+        {
+            var refGen = new ReferenceNumberGenerator(singleDb);
+            var scope = new UserSectionScopeService(singleDb);
+            var error = await Assert.ThrowsAsync<BusinessRuleException>(() => category switch
+            {
+                "Water" => new WaterService(new WaterWorkflowEngine(singleDb, refGen, scope), singleDb)
+                    .ReceiveAsync(new WaterReceiveRequest(waterDeptId, badCause, "500 mL", badSampler, $"M3-{suffix}", userId, null, microId)),
+                "EM" => new EMService(new EMWorkflowEngine(singleDb, refGen, scope), singleDb)
+                    .ReceiveAsync(new EMReceiveRequest(departmentId, badCause, badSampler, $"M3-{suffix}", userId, null)),
+                _ => new AfterCleaningService(new AfterCleaningWorkflowEngine(singleDb, refGen, scope), singleDb)
+                    .ReceiveAsync(new AfterCleaningReceiveRequest(machineId, badCause, badSampler, $"M3-{suffix}", userId,
+                        "Previous", "PB-1", null, microId))
+            });
+            Assert.Equal(code, error.Code);
+        }
+
+        var controls = new[] { $"M1-{suffix}", $"M2-{suffix}", $"M3-{suffix}" };
+        await using (var refused = _fixture.CreateDbContext())
+        {
+            Assert.False(await refused.Samples.AsNoTracking().AnyAsync(s => controls.Contains(s.ControlNumber!)));
+            Assert.False(await refused.AuditLogs.AsNoTracking().AnyAsync(a => controls.Contains(a.ControlNumber!)));
+        }
+
+        // The same batch with a usable second row is saved, so the refusal above was the rule and nothing else.
+        BatchReceiveResult saved;
+        await using (var actDb = _fixture.CreateDbContext())
+            saved = await BuildService(actDb).ReceiveAsync(Batch(causeId, "Second sampler"), userId);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var ids = saved.Samples.Select(s => s.SampleId).ToList();
+        var persisted = await assertDb.Samples.AsNoTracking().Where(s => ids.Contains(s.Id)).OrderBy(s => s.Id).ToListAsync();
+        Assert.Equal(2, persisted.Count);
+        Assert.All(persisted, s => Assert.Equal(causeId, s.CauseOfTestingId));
+        Assert.Equal("Second sampler", persisted[1].SampledBy);
+        var idStrings = ids.Select(id => id.ToString()).ToList();
+        var audits = await assertDb.AuditLogs.AsNoTracking()
+            .Where(a => a.EntityName == nameof(Sample) && a.Action == "Create" && idStrings.Contains(a.EntityId))
+            .ToListAsync();
+        Assert.Equal(2, audits.Count);
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-RCV-018")]
+    public async Task Expiry_not_after_manufacturing_is_refused_for_batch_and_single_receipt_and_saves_nothing()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (userId, microId, _, causeId, itemId, _, _) = await SeedProductAndWaterAsync(suffix);
+        var stage = $"Bulk-{suffix}";
+        var mfg = new DateTime(2026, 5, 10, 0, 0, 0, DateTimeKind.Utc);
+
+        ReceiveItemBasedSampleRequest Row(string tag, DateTime exp) =>
+            new(itemId, causeId, "10 g", "Sampler", $"E{tag}-{suffix}", $"EC{tag}-{suffix}", mfg, exp, stage, new List<int> { microId });
+
+        await using (var actDb = _fixture.CreateDbContext())
+        {
+            var request = new BatchReceiveRequest("Product",
+                new[] { Row("1", mfg.AddDays(1)), Row("2", mfg), Row("3", mfg.AddDays(-1)) }, null, null, null);
+            var error = await Assert.ThrowsAsync<FieldValidationException>(() => BuildService(actDb).ReceiveAsync(request, userId));
+            Assert.Equal(new int?[] { 1, 2 }, error.FieldErrors.Select(e => e.Row).ToArray());
+            Assert.All(error.FieldErrors, e => Assert.Equal("expDate", e.Field));
+            Assert.Equal(MessageCodes.ReceivingExpiryNotAfterManufacturing, Assert.Single(error.ErrorDetails!).Code);
+        }
+
+        await using (var singleDb = _fixture.CreateDbContext())
+        {
+            var receiving = new ReceivingService(new ProductWorkflowEngine(singleDb,
+                new ReferenceNumberGenerator(singleDb)), new ReceiveSampleValidator(), singleDb);
+            var error = await Assert.ThrowsAsync<BusinessRuleException>(() => receiving.ReceiveSampleAsync(
+                new ItemBasedReceiveRequest(itemId, causeId, "10 g", "Sampler", $"E4-{suffix}", $"EC4-{suffix}", mfg, mfg, stage, userId, [microId])));
+            Assert.Equal(MessageCodes.ReceivingExpiryNotAfterManufacturing, error.Code);
+        }
+
+        await using (var refused = _fixture.CreateDbContext())
+        {
+            Assert.False(await refused.Samples.AsNoTracking().AnyAsync(s => s.BatchNumber!.EndsWith(suffix)));
+            Assert.False(await refused.AuditLogs.AsNoTracking().AnyAsync(a => a.BatchNumber!.EndsWith(suffix)));
+        }
+
+        BatchReceiveResult saved;
+        await using (var actDb = _fixture.CreateDbContext())
+            saved = await BuildService(actDb).ReceiveAsync(
+                new BatchReceiveRequest("Product", new[] { Row("5", mfg.AddDays(1)) }, null, null, null), userId);
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var sample = await assertDb.Samples.AsNoTracking().SingleAsync(s => s.Id == saved.Samples.Single().SampleId);
+        Assert.Equal(mfg.AddDays(1), sample.ExpDate);
+    }
+
+    [PostgresFact]
+    [Trait("Requirement", "FS-RCV-019")]
+    public async Task Batch_receipt_returns_the_minimum_quantity_warning_of_each_row()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (userId, microId, _, causeId, itemId, _, _) = await SeedProductAndWaterAsync(suffix);
+        var stage = $"Bulk-{suffix}";
+        await using (var arrange = _fixture.CreateDbContext())
+        {
+            var item = await arrange.Items.SingleAsync(i => i.Id == itemId);
+            item.MinSampleQuantity = 100m;
+            item.MinSampleQuantityUnit = "g";
+            await arrange.SaveChangesAsync();
+        }
+
+        ReceiveItemBasedSampleRequest Row(string tag, string quantity) =>
+            new(itemId, causeId, quantity, "Sampler", $"Q{tag}-{suffix}", $"QC{tag}-{suffix}", null, null, stage, new List<int> { microId });
+
+        BatchReceiveResult result;
+        await using (var actDb = _fixture.CreateDbContext())
+            result = await BuildService(actDb).ReceiveAsync(
+                new BatchReceiveRequest("Product", new[] { Row("1", "150 g"), Row("2", "10 g") }, null, null, null), userId);
+
+        Assert.Empty(result.Samples[0].Warnings);
+        Assert.Equal("Sample quantity 10 g is below the STM minimum of 100 g.", Assert.Single(result.Samples[1].Warnings));
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var ids = result.Samples.Select(s => s.SampleId).ToList();
+        Assert.Equal(2, await assertDb.Samples.AsNoTracking().CountAsync(s => ids.Contains(s.Id)));
     }
 
     [PostgresFact]
@@ -744,7 +941,7 @@ public class SampleBatchReceivePostgresTests
         var singleIds = new List<int>();
         await using (var singleDb = _fixture.CreateDbContext())
         {
-            var receiving = new ReceivingService(new ProductWorkflowEngine(singleDb, new ReferenceNumberGenerator(singleDb)), new ReceiveSampleValidator());
+            var receiving = new ReceivingService(new ProductWorkflowEngine(singleDb, new ReferenceNumberGenerator(singleDb)), new ReceiveSampleValidator(), singleDb);
             foreach (var r in rows)
             {
                 var dto = await receiving.ReceiveSampleAsync(new ItemBasedReceiveRequest(
@@ -816,7 +1013,7 @@ public class SampleBatchReceivePostgresTests
     private async Task<int> ReceiveSingleAsync(ItemBasedReceiveRequest req)
     {
         await using var db = _fixture.CreateDbContext();
-        var receiving = new ReceivingService(new ProductWorkflowEngine(db, new ReferenceNumberGenerator(db)), new ReceiveSampleValidator());
+        var receiving = new ReceivingService(new ProductWorkflowEngine(db, new ReferenceNumberGenerator(db)), new ReceiveSampleValidator(), db);
         return (await receiving.ReceiveSampleAsync(req)).Id;
     }
 
@@ -835,7 +1032,7 @@ public class SampleBatchReceivePostgresTests
     }
 
     private ReceivingService NewReceiving(MicroLimsDbContext db) =>
-        new(new ProductWorkflowEngine(db, new ReferenceNumberGenerator(db)), new ReceiveSampleValidator());
+        new(new ProductWorkflowEngine(db, new ReferenceNumberGenerator(db)), new ReceiveSampleValidator(), db);
 
     [PostgresFact]
     [Trait("Requirement", "FS-RCV-001")]
@@ -1027,5 +1224,260 @@ public class SampleBatchReceivePostgresTests
         Assert.False(await assertDb.Samples.AsNoTracking().AnyAsync(x => x.ControlNumber == okControl));
         Assert.Equal(1, await assertDb.Samples.AsNoTracking().CountAsync(x => x.ControlNumber == dupControl));
         Assert.False(await assertDb.AuditLogs.AsNoTracking().AnyAsync(a => a.EntityName == nameof(Sample) && a.ControlNumber == okControl));
+    }
+
+    // A refusal thrown while the rows are being saved keeps its message code, so it can be translated.
+    [PostgresFact]
+    public async Task Refusal_from_inside_the_save_keeps_its_message_code_and_row()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (userId, microId, _, causeId, itemId, _, _) = await SeedProductAndWaterAsync(suffix);
+        ReceiveItemBasedSampleRequest Row(string tag, string stage) => new(
+            itemId, causeId, "10 g", "Sampler", $"B{tag}-{suffix}", $"C{tag}-{suffix}", null, null, stage, [microId]);
+
+        await using (var actDb = _fixture.CreateDbContext())
+        {
+            var error = await Assert.ThrowsAsync<FieldValidationException>(() => BuildService(actDb).ReceiveAsync(
+                new BatchReceiveRequest("Product", new[] { Row("1", $"Bulk-{suffix}"), Row("2", "No such stage") }, null, null, null),
+                userId, canReceiveForAnyLab: false));
+            var detail = Assert.Single(error.ErrorDetails!);
+            Assert.Equal(MessageCodes.ReceivingProductionStageUnknown, detail.Code);
+            var fieldError = Assert.Single(error.FieldErrors);
+            Assert.Equal(1, fieldError.Row);
+            Assert.Equal(detail.Message, fieldError.Message);
+        }
+
+        await using var assertDb = _fixture.CreateDbContext();
+        Assert.False(await assertDb.Samples.AsNoTracking().AnyAsync(s => s.ControlNumber.EndsWith(suffix)));
+    }
+
+    // A second field error must not take the expiry refusal's own code away.
+    [PostgresFact]
+    public async Task Single_receipt_keeps_the_expiry_code_beside_another_error()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (userId, microId, _, causeId, itemId, _, _) = await SeedProductAndWaterAsync(suffix);
+        var day = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+
+        await using var actDb = _fixture.CreateDbContext();
+        var service = new ReceivingService(new ProductWorkflowEngine(actDb, new ReferenceNumberGenerator(actDb)),
+            new ReceiveSampleValidator(), actDb);
+        var error = await Assert.ThrowsAsync<BusinessRuleException>(() => service.ReceiveSampleAsync(
+            new ItemBasedReceiveRequest(itemId, causeId, "10 g", "", $"B-{suffix}", $"C-{suffix}", day, day,
+                $"Bulk-{suffix}", userId, [microId])));
+        Assert.Equal(MessageCodes.ReceivingValidationFailed, error.Code);
+        Assert.Contains(error.ErrorDetails!, d => d.Code == MessageCodes.ReceivingExpiryNotAfterManufacturing);
+        Assert.Contains("Sampled By is required.", error.Message);
+    }
+
+    // Product, raw and packaging samples are received only with an active cause of testing, like the others.
+    [PostgresFact]
+    public async Task Item_receipts_refuse_a_switched_off_or_unknown_cause_single_and_batch()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (userId, microId, _, causeId, itemId, _, _) = await SeedProductAndWaterAsync(suffix);
+        int inactiveId;
+        await using (var arrange = _fixture.CreateDbContext())
+        {
+            var inactive = new CauseOfTesting { Name = $"Old cause {suffix}", IsActive = false };
+            arrange.CausesOfTesting.Add(inactive);
+            await arrange.SaveChangesAsync();
+            inactiveId = inactive.Id;
+        }
+
+        ReceiveItemBasedSampleRequest Row(string tag, int cause) => new(
+            itemId, cause, "10 g", "Sampler", $"B{tag}-{suffix}", $"C{tag}-{suffix}", null, null, $"Bulk-{suffix}", [microId]);
+
+        foreach (var (bad, code) in new[]
+        {
+            (inactiveId, MessageCodes.MonitoringReceiptCauseInactive),
+            (int.MaxValue, MessageCodes.MonitoringReceiptCauseNotFound)
+        })
+        {
+            await using (var batchDb = _fixture.CreateDbContext())
+            {
+                var error = await Assert.ThrowsAsync<FieldValidationException>(() => BuildService(batchDb).ReceiveAsync(
+                    new BatchReceiveRequest("Product", new[] { Row("1", causeId), Row("2", bad) }, null, null, null),
+                    userId, canReceiveForAnyLab: false));
+                var fieldError = Assert.Single(error.FieldErrors);
+                Assert.Equal((1, "causeOfTestingId"), (fieldError.Row!.Value, fieldError.Field));
+                Assert.Equal(code, Assert.Single(error.ErrorDetails!).Code);
+            }
+
+            await using var singleDb = _fixture.CreateDbContext();
+            var service = new ReceivingService(new ProductWorkflowEngine(singleDb, new ReferenceNumberGenerator(singleDb)),
+                new ReceiveSampleValidator(), singleDb);
+            var refusal = await Assert.ThrowsAsync<BusinessRuleException>(() => service.ReceiveSampleAsync(
+                new ItemBasedReceiveRequest(itemId, bad, "10 g", "Sampler", $"B3-{suffix}", $"C3-{suffix}", null, null,
+                    $"Bulk-{suffix}", userId, [microId])));
+            Assert.Equal(code, refusal.Code);
+        }
+
+        await using var assertDb = _fixture.CreateDbContext();
+        Assert.False(await assertDb.Samples.AsNoTracking().AnyAsync(s => s.ControlNumber.EndsWith(suffix)));
+    }
+
+    // Correcting a received sample follows the receipt's rule: the expiry date is a later day.
+    [PostgresFact]
+    public async Task Correction_refuses_an_expiry_date_equal_to_the_manufacturing_date()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (userId, microId, _, causeId, itemId, _, _) = await SeedProductAndWaterAsync(suffix);
+        var mfg = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        int sampleId;
+        await using (var arrange = _fixture.CreateDbContext())
+            sampleId = (await NewReceiving(arrange).ReceiveSampleAsync(new ItemBasedReceiveRequest(itemId, causeId, "10 g",
+                "Sampler", $"B-{suffix}", $"C-{suffix}", mfg, mfg.AddYears(2), $"Bulk-{suffix}", userId, [microId]))).Id;
+
+        await using (var actDb = _fixture.CreateDbContext())
+        {
+            var service = new SampleCorrectionService(actDb, new ElectronicSignatureService(actDb),
+                new AuditEventService(actDb, _fixture.CreateSequenceHelper(actDb)));
+            var error = await Assert.ThrowsAsync<BusinessRuleException>(() => service.CorrectAsync(sampleId,
+                new SampleCorrectionRequest($"C-{suffix}", "Sampler", causeId, $"B-{suffix}", mfg, mfg, "10 g", $"Bulk-{suffix}"),
+                "Wrong expiry", "not reached", userId, null));
+            Assert.Equal(MessageCodes.ReceivingExpiryNotAfterManufacturing, error.Code);
+        }
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var sample = await assertDb.Samples.AsNoTracking().SingleAsync(x => x.Id == sampleId);
+        Assert.Equal(mfg.AddYears(2), sample.ExpDate);
+        Assert.False(await assertDb.AuditLogs.AsNoTracking().AnyAsync(a =>
+            a.ActionCode == SampleCorrectionService.CorrectedActionCode && a.EntityId == sampleId.ToString()));
+    }
+
+    // Environmental monitoring is microbiology work: a user outside Microbiology may not receive it.
+    [PostgresFact]
+    [Trait("Requirement", "FS-RCV-013")]
+    public async Task Monitoring_receipt_is_refused_to_a_user_outside_Microbiology_single_and_batch()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (userId, microId, otherId, causeId, _, _, _) = await SeedProductAndWaterAsync(suffix);
+        int departmentId;
+        await using (var arrange = _fixture.CreateDbContext())
+        {
+            var department = new Department { Name = $"Area {suffix}", IsActive = true };
+            arrange.Departments.Add(department);
+            var membership = await arrange.UserOrgMemberships.SingleAsync(m => m.UserId == userId);
+            var other = await arrange.DocumentSections.SingleAsync(x => x.Id == otherId);
+            (membership.DepartmentId, membership.SectionId) = (other.DepartmentId, other.Id);
+            await arrange.SaveChangesAsync();
+            departmentId = department.Id;
+        }
+
+        await using (var singleDb = _fixture.CreateDbContext())
+        {
+            var service = new EMService(new EMWorkflowEngine(singleDb, new ReferenceNumberGenerator(singleDb),
+                new UserSectionScopeService(singleDb)), singleDb);
+            var error = await Assert.ThrowsAsync<BusinessRuleException>(() => service.ReceiveAsync(
+                new EMReceiveRequest(departmentId, causeId, "Sampler", $"E1-{suffix}", userId, null)));
+            Assert.Equal(MessageCodes.UserNotMemberOfSelectedSection, error.Code);
+        }
+
+        await using (var batchDb = _fixture.CreateDbContext())
+        {
+            var error = await Assert.ThrowsAsync<FieldValidationException>(() => BuildService(batchDb).ReceiveAsync(
+                new BatchReceiveRequest("EM", null, null, new[]
+                {
+                    new ReceiveEMRequest(departmentId, causeId, "Sampler", $"E2-{suffix}", null),
+                    new ReceiveEMRequest(departmentId, causeId, "Sampler", $"E3-{suffix}", null)
+                }, null), userId));
+            Assert.Equal(new int?[] { 0, 1 }, error.FieldErrors.Select(e => e.Row).ToArray());
+            Assert.Equal(MessageCodes.UserNotMemberOfSelectedSection, Assert.Single(error.ErrorDetails!).Code);
+        }
+
+        await using var assertDb = _fixture.CreateDbContext();
+        Assert.False(await assertDb.Samples.AsNoTracking().AnyAsync(x => x.ControlNumber.EndsWith(suffix)));
+        Assert.False(await assertDb.AuditLogs.AsNoTracking().AnyAsync(a => a.ControlNumber!.EndsWith(suffix)));
+    }
+
+    // A laboratory refused before the save is reported with its message code.
+    [PostgresFact]
+    public async Task Batch_laboratory_refusals_carry_their_message_code()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (userId, microId, otherId, causeId, itemId, _, waterDeptId) = await SeedProductAndWaterAsync(suffix);
+
+        foreach (var (targets, code) in new[]
+        {
+            (Array.Empty<int>(), MessageCodes.ReceivingChooseAtLeastOneLab),
+            (new[] { otherId }, MessageCodes.ReceivingOwnLabOnly)
+        })
+        {
+            await using var actDb = _fixture.CreateDbContext();
+            var error = await Assert.ThrowsAsync<FieldValidationException>(() => BuildService(actDb).ReceiveAsync(
+                new BatchReceiveRequest("Product", new[]
+                {
+                    new ReceiveItemBasedSampleRequest(itemId, causeId, "10 g", "Sampler", $"B-{suffix}", $"L1-{suffix}",
+                        null, null, $"Bulk-{suffix}", targets.ToList())
+                }, null, null, null), userId));
+            var detail = Assert.Single(error.ErrorDetails!);
+            Assert.Equal(code, detail.Code);
+            Assert.Equal(detail.Message, Assert.Single(error.FieldErrors).Message);
+        }
+
+        await using (var actDb = _fixture.CreateDbContext())
+        {
+            var error = await Assert.ThrowsAsync<FieldValidationException>(() => BuildService(actDb).ReceiveAsync(
+                new BatchReceiveRequest("Water", null, new[]
+                {
+                    new ReceiveWaterRequest(waterDeptId, causeId, "500 mL", "Sampler", $"L2-{suffix}", null, otherId)
+                }, null, null), userId));
+            Assert.Equal(MessageCodes.UserNotMemberOfSelectedSection, Assert.Single(error.ErrorDetails!).Code);
+        }
+
+        await using var assertDb = _fixture.CreateDbContext();
+        Assert.False(await assertDb.Samples.AsNoTracking().AnyAsync(x => x.ControlNumber.EndsWith(suffix)));
+    }
+
+    // Correction: changing to a switched-off cause is refused; one switched off later may stay.
+    [PostgresFact]
+    public async Task Correction_refuses_a_change_to_a_switched_off_cause_and_keeps_an_unchanged_one()
+    {
+        const string password = "Corr3ct!Pass";
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var (userId, microId, _, causeId, itemId, _, _) = await SeedProductAndWaterAsync(suffix);
+        int sampleId, offId;
+        string username;
+        await using (var arrange = _fixture.CreateDbContext())
+        {
+            var user = await arrange.Users.SingleAsync(u => u.Id == userId);
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password, 4);
+            username = user.Username;
+            var off = new CauseOfTesting { Name = $"Off {suffix}", IsActive = false };
+            arrange.CausesOfTesting.Add(off);
+            await arrange.SaveChangesAsync();
+            offId = off.Id;
+            sampleId = (await NewReceiving(arrange).ReceiveSampleAsync(new ItemBasedReceiveRequest(itemId, causeId, "10 g",
+                "Sampler", $"B-{suffix}", $"C-{suffix}", null, null, $"Bulk-{suffix}", userId, [microId]))).Id;
+        }
+
+        async Task CorrectAsync(int cause, string sampledBy)
+        {
+            await using var actDb = _fixture.CreateDbContext();
+            var service = new SampleCorrectionService(actDb, new ElectronicSignatureService(actDb),
+                new AuditEventService(actDb, _fixture.CreateSequenceHelper(actDb)));
+            await service.CorrectAsync(sampleId,
+                new SampleCorrectionRequest($"C-{suffix}", sampledBy, cause, $"B-{suffix}", null, null, "10 g", $"Bulk-{suffix}"),
+                "Recorded wrongly", password, userId, null);
+        }
+
+        var refusal = await Assert.ThrowsAsync<BusinessRuleException>(() => CorrectAsync(offId, "Sampler"));
+        Assert.Equal(MessageCodes.MonitoringReceiptCauseInactive, refusal.Code);
+        await using (var refused = _fixture.CreateDbContext())
+            Assert.Equal(causeId, (await refused.Samples.AsNoTracking().SingleAsync(x => x.Id == sampleId)).CauseOfTestingId);
+
+        await using (var arrange = _fixture.CreateDbContext())
+        {
+            (await arrange.CausesOfTesting.SingleAsync(c => c.Id == causeId)).IsActive = false;
+            await arrange.SaveChangesAsync();
+        }
+        await CorrectAsync(causeId, "Second sampler");
+
+        await using var assertDb = _fixture.CreateDbContext();
+        var sample = await assertDb.Samples.AsNoTracking().SingleAsync(x => x.Id == sampleId);
+        Assert.Equal((causeId, "Second sampler"), (sample.CauseOfTestingId, sample.SampledBy));
+        Assert.True(await assertDb.AuditLogs.AsNoTracking().AnyAsync(a =>
+            a.ActionCode == SampleCorrectionService.CorrectedActionCode && a.EntityId == sampleId.ToString() && a.UserId == userId));
     }
 }

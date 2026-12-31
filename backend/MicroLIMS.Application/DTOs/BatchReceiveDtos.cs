@@ -53,6 +53,6 @@ public sealed record BatchReceiveRequest(
     IReadOnlyList<ReceiveEMRequest>? Em,
     IReadOnlyList<ReceiveAfterCleaningRequest>? AfterCleaning);
 
-public sealed record BatchReceivedSample(int Row, int SampleId, string ReferenceNumber);
+public sealed record BatchReceivedSample(int Row, int SampleId, string ReferenceNumber, IReadOnlyList<string> Warnings);
 
 public sealed record BatchReceiveResult(IReadOnlyList<BatchReceivedSample> Samples);

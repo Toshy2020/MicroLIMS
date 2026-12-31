@@ -189,7 +189,7 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Status:** Active
 
 ### URS-NTF-028
-**Requirement:** The system shall tell a user on a bench device when the server cannot be reached, shall say that unsaved entries are not saved to MicroLIMS and stay on the device until they can be saved, and shall announce when the connection returns, without sending anything to the server.
+**Requirement:** The system shall tell a user on a bench device when the server cannot be reached, shall say that what was typed is kept on the device and is recorded only when MicroLIMS confirms it, and shall announce when the connection returns, without sending anything to the server.
 **GxP:** No
 **Serves:** Not applicable
 **Status:** Active

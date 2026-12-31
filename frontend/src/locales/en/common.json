@@ -219,7 +219,7 @@
       "next": "Next"
     },
     "connectionBanner": {
-      "offlineMessage": "No connection. Your entries are not saved to MicroLIMS. They are kept on this tablet until you can save.",
+      "offlineMessage": "No connection. What you typed is kept on this device. It is recorded only when MicroLIMS confirms it.",
       "restoredWithUnsaved_one": "Connection restored. You have {{count}} unsaved entry.",
       "restoredWithUnsaved_other": "Connection restored. You have {{count}} unsaved entries.",
       "restored": "Connection restored.",

@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-RCV |
 | Title | Sample receiving user requirements |
-| Version | 0.5 |
+| Version | 0.6 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -20,6 +20,7 @@
 | 0.3 | 2026-11-17 | AI coding agent, draft from code | Added bulk analyst assignment requirement (URS-RCV-015). |
 | 0.4 | 2026-11-18 | AI coding agent, draft from code | Restricted analyst assignment, reassignment and unassignment to tests whose result has not yet been submitted (URS-RCV-011). |
 | 0.5 | 2026-12-26 | AI coding agent | URS-RCV-008 and URS-RCV-010: QA signs on their own screen for a decided SAP-linked sample (user decision 2026-12-26). |
+| 0.6 | 2026-12-30 | AI coding agent | URS-RCV-004: expiry must be after manufacturing date; URS-RCV-014 rewritten for the New samples page (user approval 2026-12-30). |
 
 ## Requirements
 
@@ -44,7 +45,7 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Status:** Active
 
 ### URS-RCV-004
-**Requirement:** The system shall refuse to receive a sample when the mandatory receipt data (item, cause of testing, batch number, control number, sampled by, and for a finished product the production stage) is missing or the production stage is unknown.
+**Requirement:** The system shall refuse to receive a sample when the mandatory receipt data (item, cause of testing, batch number, control number, sampled by, and for a finished product the production stage) is missing or the production stage is unknown, shall refuse a cause of testing that is inactive or unknown, and shall refuse an expiry date that is not after the manufacturing date, at receipt and at correction (user decisions 2026-12-30).
 **GxP:** Yes
 **Serves:** 21 CFR 211.188; ALCOA+ complete (to be confirmed by QA)
 **Status:** Active
@@ -104,7 +105,7 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Status:** Active
 
 ### URS-RCV-014
-**Requirement:** The multi-sample receiving grid shall support keyboard cell navigation, copy-down from the row above (`Ctrl+D`), positional spreadsheet paste with a preview that requires user acceptance before populating the grid (and nothing saved until the user saves), and pre-filling `Sampled By` and active `Cause of Testing` on the first row from the acting user's latest receipt when last-choice defaults are enabled.
+**Requirement:** The receiving entry page shall let the user type once, for all samples, the cause of testing, sampled by and customer or sampling time, and give any one sample its own value; shall ask before a changed shared value alters samples already typed; shall add, duplicate, remove and undo samples without copying batch number, control number, certificate or cleaning techniques into a new sample; shall take a spreadsheet paste only after a preview the user accepts (nothing saved until the user saves); shall support keyboard entry (`Enter`, `Ctrl+D`, `Ctrl+Enter`); shall ask before typed samples are left or discarded; shall keep the saved samples read only when a supplier certificate fails to attach; and shall pre-fill `Sampled By` and active `Cause of Testing` from the acting user's latest receipt when last-choice defaults are enabled.
 **GxP:** No
 **Serves:** Operational usability and entry-error reduction during multi-sample receiving
 **Status:** Active

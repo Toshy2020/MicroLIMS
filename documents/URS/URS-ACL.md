@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-ACL |
 | Title | After-cleaning verification user requirements |
-| Version | 0.3 |
+| Version | 0.4 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -18,13 +18,14 @@
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-12-30 | AI coding agent | Added the after-cleaning group Other tests (URS-ACL-002, URS-ACL-005). |
 | 0.3 | 2026-12-30 | AI coding agent | Added the limit of a retest (URS-ACL-009). |
+| 0.4 | 2026-12-30 | AI coding agent | URS-ACL-001: cause of testing and sampled by are required at receipt. |
 
 ## Requirements
 
 Each requirement is a need that the code as built serves. Gaps found in the code are written in the FS entries and in `documents/_conflicts/CONF-task5.md`, not as requirements here. Microbiological count recording for after-cleaning samples is shared with other areas and is in URS-MIC. The HPLC run itself is in URS-INS.
 
 ### URS-ACL-001
-**Requirement:** The system shall let only users who hold the own-laboratory receiving permission register an after-cleaning sample, only for an active machine, in a laboratory section the user is allowed to create records in, and only with the previous product's batch number.
+**Requirement:** The system shall let only users who hold the own-laboratory receiving permission register an after-cleaning sample, only for an active machine, in a laboratory section the user is allowed to create records in, and only with the previous product's batch number. Receipt shall also be refused without an existing, active cause of testing or without sampled by (user decision 2026-12-30).
 **GxP:** Yes
 **Serves:** 21 CFR 211.67; EU GMP Chapter 5 (to be confirmed by QA)
 **Status:** Active

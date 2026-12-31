@@ -75,7 +75,9 @@ Record any failed step on the deviation form and retain the original result.
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
 | 1 | Send a material and inspection lot for an unknown or inactive material, an unmapped plant and a valid mapped pair. Repeat the valid lot under a different message ID. | Unknown material is onboarded inactive. Ineligible lots do not create receivable entries and the valid lot yields a single expected sample. | | | |
-| 2 | From Expected Samples receive one valid sample and cancel another before receipt. Send cancellation for the received lot and inspect its linked sample and notifications. | The received sample retains its ERP lot. Pre-receipt cancellation removes eligibility to receive and late cancellation generates a notification while retaining the sample link. | | | |
+| 2 | From Expected Samples try to receive one lot with a blank quantity (refused, still waiting), then receive one valid sample and cancel another before receipt. Send cancellation for the received lot and inspect its linked sample and notifications. | The received sample retains its ERP lot. Pre-receipt cancellation removes eligibility to receive and late cancellation generates a notification while retaining the sample link. | | | |
+| 3 | Receive an expected sample whose SAP expiry date equals the manufacturing date. Try without changing the date, then enter the right expiry date without and with a reason. | Receiving is refused until a right date and a reason are entered. The sample has the corrected date, the expected sample keeps SAP's dates, and the audit trail shows old value, new value, reason, user and time. | | | |
+| 4 | Receive an expected sample with a cause of testing that was switched off after the window opened. | The receipt is refused and the expected sample stays waiting. | | | |
 
 **Actual result:**
 

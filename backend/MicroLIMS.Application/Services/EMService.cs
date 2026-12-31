@@ -1,4 +1,6 @@
+using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs;
+using MicroLIMS.Application.Validators;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
@@ -9,11 +11,13 @@ namespace MicroLIMS.Application.Services;
 public class EMService
 {
     private readonly IEMWorkflowEngine _workflow;
+    private readonly IMicroLimsDbContext _db;
     private readonly TimeProvider _time;
 
-    public EMService(IEMWorkflowEngine workflow, TimeProvider? timeProvider = null)
+    public EMService(IEMWorkflowEngine workflow, IMicroLimsDbContext db, TimeProvider? timeProvider = null)
     {
         _workflow = workflow;
+        _db = db;
         _time = timeProvider ?? TimeProvider.System;
     }
 
@@ -32,6 +36,8 @@ public class EMService
             throw new BusinessRuleException(
                 MessageCodes.MonitoringSamplingTimeAfterReceipt,
                 string.Join(" ", errors.Select(e => e.Message)));
+
+        await MonitoringReceiptRules.EnsureAsync(_db, request.CauseOfTestingId, request.SampledBy);
 
         var sample = await _workflow.ReceiveAsync(request);
         return TestingWorkspaceService.ToDto(sample);

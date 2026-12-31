@@ -10,12 +10,12 @@ vi.mock("../../services/apiClient", () => ({
 }));
 
 describe("ConnectionBanner", () => {
-  it("banner text is exactly \"No connection. Your entries are not saved to MicroLIMS. They are kept on this tablet until you can save.\" with role=\"alert\" [FS-NTF-032]", () => {
+  it("banner text is exactly \"No connection. What you typed is kept on this device. It is recorded only when MicroLIMS confirms it.\" with role=\"alert\" [FS-NTF-032]", () => {
     renderWithTheme(<ConnectionBanner online={false} unsavedCount={0} />, { bench: true });
 
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toBe(
-      "No connection. Your entries are not saved to MicroLIMS. They are kept on this tablet until you can save."
+      "No connection. What you typed is kept on this device. It is recorded only when MicroLIMS confirms it."
     );
   });
 

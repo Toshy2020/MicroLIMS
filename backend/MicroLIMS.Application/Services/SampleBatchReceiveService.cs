@@ -1,3 +1,7 @@
+using MicroLIMS.Shared.Constants;
+using Microsoft.EntityFrameworkCore;
+using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Helpers;
@@ -59,6 +63,8 @@ public class SampleBatchReceiveService
     {
         var (category, rowCount, listField) = ValidateRequestShape(request);
         var errors = new List<FieldError>();
+        // The coded form of the refusals in errors, so the interface can show them in the user's language.
+        var coded = new List<ApiError>();
         IReadOnlyCollection<int>?[]? resolvedItemTargets = null;
 
         switch (category)
@@ -71,8 +77,18 @@ public class SampleBatchReceiveService
                 {
                     ct.ThrowIfCancellationRequested();
                     var row = rows[i];
-                    errors.AddRange(_itemValidator.ValidateFields(ToItemBasedRequest(row, userId, null), i));
-                    resolvedItemTargets[i] = await TryResolveItemTargetsAsync(userId, canReceiveForAnyLab, row.TargetSectionIds, i, errors);
+                    var rowErrors = _itemValidator.ValidateFields(ToItemBasedRequest(row, userId, null), i);
+                    errors.AddRange(rowErrors);
+                    if (rowErrors.Any(e => e.Message == ReceiveSampleValidator.ExpiryNotAfterManufacturing.Message))
+                        coded.Add(ReceiveSampleValidator.ExpiryNotAfterManufacturing);
+                    // A missing cause is already reported by the field rules above.
+                    if (row.CauseOfTestingId > 0
+                        && await MonitoringReceiptRules.CheckCauseAsync(_db, row.CauseOfTestingId, ct) is { } cause)
+                    {
+                        errors.Add(new FieldError(cause.Field, cause.Error.Message, i));
+                        coded.Add(cause.Error);
+                    }
+                    resolvedItemTargets[i] = await TryResolveItemTargetsAsync(userId, canReceiveForAnyLab, row.TargetSectionIds, i, errors, coded, ct);
                 }
                 AddDuplicateBatchAndControlErrors(rows, errors);
                 break;
@@ -85,17 +101,24 @@ public class SampleBatchReceiveService
                     ct.ThrowIfCancellationRequested();
                     var row = rows[i];
                     errors.AddRange(_waterService.Validate(ToWaterRequest(row, userId), i));
-                    await TryValidateSectionScopeAsync(userId, row.LabSectionId, i, errors, ct);
+                    await AddMonitoringErrorsAsync(row.CauseOfTestingId, row.SampledBy, i, errors, coded, ct);
+                    await TryValidateSectionScopeAsync(userId, row.LabSectionId, i, errors, coded, ct);
                 }
                 break;
             }
             case "EM":
             {
                 var rows = request.Em!;
+                var microId = await _db.DocumentSections
+                    .Where(s => s.Code == LaboratoryCodes.Microbiology)
+                    .Select(s => s.Id)
+                    .FirstOrDefaultAsync(ct);
                 for (var i = 0; i < rows.Count; i++)
                 {
                     ct.ThrowIfCancellationRequested();
                     errors.AddRange(_emService.Validate(ToEMRequest(rows[i], userId), i));
+                    await AddMonitoringErrorsAsync(rows[i].CauseOfTestingId, rows[i].SampledBy, i, errors, coded, ct);
+                    await TryValidateSectionScopeAsync(userId, microId, i, errors, coded, ct);
                 }
                 break;
             }
@@ -107,14 +130,18 @@ public class SampleBatchReceiveService
                     ct.ThrowIfCancellationRequested();
                     var row = rows[i];
                     errors.AddRange(_afterCleaningService.Validate(ToAfterCleaningRequest(row, userId), i));
-                    await TryValidateSectionScopeAsync(userId, row.LabSectionId, i, errors, ct);
+                    await AddMonitoringErrorsAsync(row.CauseOfTestingId, row.SampledBy, i, errors, coded, ct);
+                    await TryValidateSectionScopeAsync(userId, row.LabSectionId, i, errors, coded, ct);
                 }
                 break;
             }
         }
 
         if (errors.Count > 0)
-            throw new FieldValidationException("Some rows need correction.", errors);
+            throw new FieldValidationException("Some rows need correction.", errors)
+            {
+                ErrorDetails = coded.Count > 0 ? coded.DistinctBy(d => d.Message).ToList() : null
+            };
 
         return await UnitOfWork.RunAsync(_db, async () =>
         {
@@ -127,7 +154,7 @@ public class SampleBatchReceiveService
                     var dto = category switch
                     {
                         "Product" => await _receivingService.ReceiveSampleAsync(
-                            ToItemBasedRequest(request.Items![i], userId, resolvedItemTargets![i])),
+                            ToItemBasedRequest(request.Items![i], userId, resolvedItemTargets![i]), ct),
                         "Water" => await _waterService.ReceiveAsync(ToWaterRequest(request.Water![i], userId)),
                         "EM" => await _emService.ReceiveAsync(ToEMRequest(request.Em![i], userId)),
                         "AfterCleaning" => await _afterCleaningService.ReceiveAsync(
@@ -137,24 +164,32 @@ public class SampleBatchReceiveService
                             $"Unsupported category '{category}'.",
                             new Dictionary<string, string> { ["category"] = category })
                     };
-                    samples.Add(new BatchReceivedSample(i, dto.Id, dto.ReferenceNumber));
+                    samples.Add(new BatchReceivedSample(i, dto.Id, dto.ReferenceNumber, dto.Warnings));
                 }
                 catch (FieldValidationException ex)
                 {
                     // Keep the field the single-sample path named and add the row it came from.
                     throw new FieldValidationException(
                         ex.Message,
-                        ex.FieldErrors.Select(e => e with { Row = i }).ToList());
+                        ex.FieldErrors.Select(e => e with { Row = i }).ToList())
+                    { ErrorDetails = CodedDetailsOf(ex) };
                 }
                 catch (BusinessRuleException ex)
                 {
-                    throw new FieldValidationException(ex.Message, new[] { new FieldError(string.Empty, ex.Message, i) });
+                    throw new FieldValidationException(ex.Message, new[] { new FieldError(string.Empty, ex.Message, i) })
+                    { ErrorDetails = CodedDetailsOf(ex) };
                 }
             }
 
             return new BatchReceiveResult(samples);
-        });
+        }, ct);
     }
+
+    // The message codes of a refusal, kept when it is re-reported against its row.
+    private static List<ApiError>? CodedDetailsOf(BusinessRuleException ex) =>
+        ex.ErrorDetails
+        ?? ex.Details?.ToList()
+        ?? (ex.Code is null ? null : new List<ApiError> { new(ex.Code, ex.Parameters, ex.Message) });
 
     private static (string Category, int RowCount, string ListField) ValidateRequestShape(BatchReceiveRequest request)
     {
@@ -191,20 +226,44 @@ public class SampleBatchReceiveService
         return (expectedCategory, count, listField);
     }
 
+    private async Task AddMonitoringErrorsAsync(
+        int causeOfTestingId,
+        string? sampledBy,
+        int row,
+        List<FieldError> errors,
+        List<ApiError> coded,
+        CancellationToken ct)
+    {
+        foreach (var refusal in await MonitoringReceiptRules.CheckAsync(_db, causeOfTestingId, sampledBy, ct))
+        {
+            errors.Add(new FieldError(refusal.Field, refusal.Error.Message, row));
+            coded.Add(refusal.Error);
+        }
+    }
+
     private async Task<IReadOnlyCollection<int>?> TryResolveItemTargetsAsync(
         int userId,
         bool canReceiveForAnyLab,
         IReadOnlyCollection<int>? requested,
         int row,
-        List<FieldError> errors)
+        List<FieldError> errors,
+        List<ApiError> coded,
+        CancellationToken ct)
     {
         try
         {
-            return await _receiptLabs.ResolveTargetsAsync(userId, canReceiveForAnyLab, requested);
+            return await _receiptLabs.ResolveTargetsAsync(userId, canReceiveForAnyLab, requested, ct);
         }
-        catch (Exception ex) when (ex is BusinessRuleException or UnauthorizedAccessException)
+        catch (BusinessRuleException ex)
         {
             errors.Add(new FieldError("targetSectionIds", ex.Message, row));
+            coded.AddRange(CodedDetailsOf(ex) ?? new List<ApiError>());
+            return null;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            errors.Add(new FieldError("targetSectionIds", ex.Message, row));
+            coded.Add(new ApiError(MessageCodes.ReceivingOwnLabOnly, null, ex.Message));
             return null;
         }
     }
@@ -214,6 +273,7 @@ public class SampleBatchReceiveService
         int? labSectionId,
         int row,
         List<FieldError> errors,
+        List<ApiError> coded,
         CancellationToken ct)
     {
         // The service's own ReceiveAsync checks scope again inside the transaction; this reports it per row up front.
@@ -224,6 +284,7 @@ public class SampleBatchReceiveService
         catch (BusinessRuleException ex)
         {
             errors.Add(new FieldError("labSectionId", ex.Message, row));
+            coded.AddRange(CodedDetailsOf(ex) ?? new List<ApiError>());
         }
     }
 

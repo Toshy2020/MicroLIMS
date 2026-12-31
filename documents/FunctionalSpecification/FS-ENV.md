@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-ENV |
 | Title | Environmental monitoring functional specification |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
+| 0.2 | 2026-12-30 | AI coding agent | FS-ENV-001: cause of testing and sampled by are checked by the server (FS-RCV-017). |
 
 ## Scope and reading notes
 
@@ -30,7 +31,7 @@
 
 ### FS-ENV-001
 **Satisfies:** URS-ENV-001, URS-ENV-002
-**Function:** Receive an environmental monitoring sample (`POST api/em/receive`). Permission: `Samples.ReceiveOwnLab`. Inputs: department ID, cause of testing ID, sampled by, control number, optional sampled-at time. The received-by user is the caller. `EMWorkflowEngine.ReceiveAsync` refuses when the department does not exist or is inactive. The sample is created with category EnvironmentalMonitoring, status Received and preparation status NeedsPreparation. Unlike water and after-cleaning receipt, no laboratory section is resolved or stored on the sample and no laboratory-membership check is made in this method. The method does not check the cause of testing ID, sampled-by or control number (no blank or existence check). A sampling time after the receipt time is refused before anything is saved. The reference number is made by `ReferenceNumberGenerator` (FS-RCV-003). The save uses the unique index on the reference number: if the first save fails on it, one new number is generated and the save is tried once more; if that also fails the method refuses with a message that nothing was saved. No test orders are created at receipt.
+**Function:** Receive an environmental monitoring sample (`POST api/em/receive`). Permission: `Samples.ReceiveOwnLab`. Inputs: department ID, cause of testing ID, sampled by, control number, optional sampled-at time. The received-by user is the caller. `EMWorkflowEngine.ReceiveAsync` refuses when the department does not exist or is inactive. The sample is created with category EnvironmentalMonitoring, status Received and preparation status NeedsPreparation. Unlike water and after-cleaning receipt, no laboratory section is resolved or stored on the sample and no laboratory-membership check is made in this method. The engine does not check the control number. A sampling time after the receipt time is refused before anything is saved. The reference number is made by `ReferenceNumberGenerator` (FS-RCV-003). The save uses the unique index on the reference number: if the first save fails on it, one new number is generated and the save is tried once more; if that also fails the method refuses with a message that nothing was saved. No test orders are created at receipt. Before the engine is called, `EMService` refuses a missing, unknown or inactive cause of testing and a blank sampled by (FS-RCV-017).
 **Code:** `backend/MicroLIMS.Application/Workflows/EMWorkflowEngine.cs` — `ReceiveAsync`
 **Verified by:** reading (not run)
 **Conflicts:** CONF-060

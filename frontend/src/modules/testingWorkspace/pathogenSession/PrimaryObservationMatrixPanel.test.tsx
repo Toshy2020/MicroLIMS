@@ -309,7 +309,7 @@ describe("PrimaryObservationMatrixPanel", () => {
 
     // Network error keeps draft and shows offline notice
     await user.click(screen.getByRole("button", { name: "Save Observations" }));
-    expect(await screen.findByText(/kept on this tablet/i)).toBeTruthy();
+    expect(await screen.findByText(/kept on this device/i)).toBeTruthy();
     expect(sessionService.savePrimaryObservations).toHaveBeenCalledWith(
       42,
       { observations: [{ sampleLocationId: 501, testCode: "ECOLI", observation: GrowthObservation.NoGrowth }] },

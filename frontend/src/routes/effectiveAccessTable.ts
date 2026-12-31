@@ -559,19 +559,35 @@ export const EFFECTIVE_ACCESS_TABLE: readonly EffectiveAccessRow[] = [
     notes: "Any-of permission guard."
   },
   {
+    path: "/receiving/new",
+    samplePath: "/receiving/new",
+    kind: "page",
+    auth: "authenticated",
+    layout: "main-layout",
+    permissionClauses: [[P.SAMPLES_RECEIVE_OWN_LAB]],
+    routeLabGuard: { type: "none" },
+    wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Samples.ReceiveOwnLab)",
+    expectedOutcome: { kind: "heading", name: /^New samples$/i, level: 1 },
+    menuEntries: [],
+    parity: "no menu entry",
+    finding: null,
+    notes: "Entry page opened from the receiving register and the laboratory workspaces. The receive endpoint requires Samples.ReceiveOwnLab; the register entry also needs Samples.Receive."
+  },
+  {
     path: "/receiving/pilot",
     samplePath: "/receiving/pilot",
-    kind: "page",
+    kind: "redirect",
     auth: "authenticated",
     layout: "main-layout",
     permissionClauses: [[P.SAMPLES_RECEIVE, P.SAMPLES_RECEIVE_OWN_LAB]],
     routeLabGuard: { type: "none" },
     wrapper: "AuthenticatedRoutes > MainLayout > PermissionRoute(Samples.Receive | Samples.ReceiveOwnLab)",
-    expectedOutcome: { kind: "heading", name: /^Receiving register \(pilot\)$/i, level: 1 },
+    redirect: { to: "/receiving", expectedTarget: "/receiving" },
+    expectedOutcome: { kind: "heading", name: /^Receive Sample$/i, level: 1 },
     menuEntries: [],
     parity: "no menu entry",
     finding: null,
-    notes: "Read-only pilot layout for receiving register and sample summary. Same permission guard as /receiving; no sidebar entry."
+    notes: "Retired pilot register; old links redirect to /receiving."
   },
   {
     path: "/receiving/tracking",

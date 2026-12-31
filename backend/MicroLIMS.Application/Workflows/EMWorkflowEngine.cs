@@ -1,3 +1,4 @@
+using MicroLIMS.Shared.Constants;
 using MicroLIMS.Application.Services.Competency;
 using System.Globalization;
 using MicroLIMS.Application.Services.Monitoring;
@@ -61,6 +62,16 @@ public class EMWorkflowEngine : IEMWorkflowEngine
                 MessageCodes.MonitoringDepartmentInactive,
                 $"Department '{department.Name}' is inactive and cannot receive samples.",
                 new Dictionary<string, string> { ["department"] = department.Name });
+
+        // Environmental monitoring is microbiology work: the same membership rule as for water.
+        if (_scope != null)
+        {
+            var microId = await _db.DocumentSections
+                .Where(s => s.Code == LaboratoryCodes.Microbiology)
+                .Select(s => s.Id)
+                .FirstOrDefaultAsync();
+            await _scope.ResolveSectionForCreateAsync(request.ReceivedByUserId, microId);
+        }
 
         var sample = new Sample
         {

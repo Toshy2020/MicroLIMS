@@ -228,7 +228,7 @@ describe("ConfirmatoryPlatingPanel", () => {
     await user.click(await screen.findByRole("button", { name: "Restore entry" }));
 
     await user.click(screen.getByRole("button", { name: "Submit Observations" }));
-    expect(await screen.findByText(/kept on this tablet/i)).toBeTruthy();
+    expect(await screen.findByText(/kept on this device/i)).toBeTruthy();
     expect(service.submitConfirmatoryObservations).toHaveBeenCalledWith(
       7,
       "Confirmatory Plating",

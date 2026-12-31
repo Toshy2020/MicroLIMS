@@ -301,6 +301,9 @@ Record any failed step on the deviation form and retain the original result.
 | 1 | Enter the result 7 and have a retest ordered. Change the limit. Open the result window of the retest. | The window of the retest shows the limit of the first result with the line "Limit of the first result". | | | |
 | 2 | Enter the result 7 for the retest, order a further retest, change the limit again and enter the result 8. | Both retests are out of specification against "not more than 5". The first result and its recorded limit are unchanged, and the audit trail shows the limit kept with each result. | | | |
 | 3 | Enter a result for a new first test. | It is judged against the limit in force. | | | |
+| 4 | Record an after-cleaning HPLC result, then change the acceptable residue limit of the method and order a retest. Start a new run and enter the same response. | The retest is judged against the first residue limit, and the entry page says that the limit of the first result is used. | | | |
+| 5 | Record an after-cleaning HPLC result with one analyte out of specification and one within. Order a retest and start a run of a method version without the failed analyte. Open the sample and try to send it for review. | The entry page names the failed analyte before anything is typed. Sending for review is refused and no result is saved. | | | |
+| 6 | Remove that run sample and use a method version without the analyte that passed. | The retest is recorded. The entry page names the analyte that is not tested. | | | |
 
 **Actual result:**
 

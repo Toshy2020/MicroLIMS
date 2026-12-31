@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-INS |
 | Title | Instrument runs (HPLC, GC and ICP) functional specification |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,8 @@
 |---|---|---|---|
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-12-30 | AI coding agent | Added FS-INS-022: a retest is judged against the limit of the first result (user decision). |
+| 0.3 | 2026-12-30 | AI coding agent | FS-INS-022: the residue limit of an after-cleaning HPLC test and the disregard limit are part of the limit of the first result (user decision). |
+| 0.4 | 2026-12-30 | AI coding agent | FS-INS-022: swabbed area per analyte, returned results, and refusal of a retest that cannot test what failed (user decision). |
 
 ## Scope and reading notes
 
@@ -172,6 +174,6 @@
 
 ### FS-INS-022
 **Satisfies:** URS-INS-022
-**Function:** HPLC and ICP method assay results of an item sample use the item specification rows. The specification rows a result is judged against (all rows used: parameter, grade, stage, type, limits, inclusive ends, alert, action, specification text, expected text and unit) are kept on the test order with the result. A retest of that test on a retest sample is judged against the rows of the first result, also when a row has since been changed or retired; a parameter added after the first result is not asked on the retest. An ICP test of an after-cleaning sample keeps the element cleaning limits of the test definition in the same way. An HPLC test of an after-cleaning sample is judged against the acceptable residue limit held in the method version of the run; that limit is part of the method and is not replaced by the limit of the first result. A retest of a retest goes back to the first result. If no earlier sample in the chain has a kept limit (a first test, or a first result recorded before limits were kept), the limit in force at entry counts. The sample entry page says that the limit of the first result is used.
+**Function:** HPLC and ICP method assay results of an item sample use the item specification rows. The specification rows a result is judged against (all rows used: parameter, grade, stage, type, limits, inclusive ends, alert, action, specification text, expected text and unit) are kept on the test order with the result. A retest of that test on a retest sample is judged against the rows of the first result, also when a row has since been changed or retired; a parameter added after the first result is not asked on the retest. An ICP test of an after-cleaning sample keeps the element cleaning limits of the test definition in the same way. An HPLC test of an after-cleaning sample keeps with the first result the acceptable residue limit of each analyte, its unit (basis) and the swabbed area, and judges a retest against them even when the run uses a changed method; the swabbed area belongs to each analyte; the responses, standard concentration, extraction volume and other factors of the run are those of the run. The disregard limit of a related-substances method is kept in the same way. Analytes and impurities are matched by name between method versions, and the kept specification rows follow that match. One that the first result did not have is judged with the limit (and swabbed area) of the method version used; one that passed the first result and that the version used no longer has is not tested. A retest cannot be recorded with a method version that lacks an analyte or impurity that was out of specification in the first result: submission is refused, naming it (`Hplc.RetestFailedSubstanceMissing`), and the sample entry page shows the reason before anything is typed. The order keeps exactly the rows that judged the run. The sample entry page names both cases and the calculation record states for each cleaning-residue analyte whether the limit of the first result was used. A retest of a retest goes back to the first result. A result returned to the analyst keeps nothing: it is not a first result, and its correction is judged with what is in force then. If no earlier sample in the chain has a kept limit (a first test, or a first result recorded before limits were kept), the limit in force at entry counts. The sample entry page says that the limit of the first result is used.
 **Code:** `backend/MicroLIMS.Application/Helpers/FirstResultLimits.cs`; `backend/MicroLIMS.Application/Workflows/TestWorkflow/IcpMethodAssayRecorder.cs`; `backend/MicroLIMS.Application/Services/IcpSampleEntryContext.cs`; `backend/MicroLIMS.Application/Services/SpecificationLookup.cs`
-**Verified by:** `RetestLimitKindsPostgresTests` (run 2026-12-30)
+**Verified by:** `RetestLimitKindsPostgresTests`, `RetestSettingsPostgresTests`, `FirstResultMethodRowsTests` (run 2026-12-30)

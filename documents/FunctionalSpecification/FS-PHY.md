@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-PHY |
 | Title | Physicochemical testing functional specification |
-| Version | 0.3 |
+| Version | 0.4 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -18,6 +18,8 @@
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-11-25 | AI coding agent, draft from code | Added competency gate enforcement at physicochemical assignment and recording points (FS-PHY-017). Draft — pending approval. |
 | 0.3 | 2026-12-30 | AI coding agent | Added FS-PHY-018: a retest is judged against the limit of the first result (user decision). |
+| 0.4 | 2026-12-30 | AI coding agent | FS-PHY-018: the acceptance settings of the test definition are part of the limit of the first result (user decision). |
+| 0.5 | 2026-12-30 | AI coding agent | FS-PHY-018: a returned result keeps nothing. |
 
 ## Scope and reading notes
 
@@ -158,6 +160,6 @@
 
 ### FS-PHY-018
 **Satisfies:** URS-PHY-017
-**Function:** Parameter results judged against item specification rows (titration, UV, measurement, gravimetric, qualitative, disintegration, dissolution, weight variation and outsourced results), including stability limit sets. The specification rows a result is judged against (all rows used: parameter, grade, stage, type, limits, inclusive ends, alert, action, specification text, expected text and unit) are kept on the test order with the result. A retest of that test on a retest sample is judged against the rows of the first result, also when a row has since been changed or retired; a parameter added after the first result is not asked on the retest. A retest of a retest goes back to the first result. If no earlier sample in the chain has a kept limit (a first test, or a first result recorded before limits were kept), the limit in force at entry counts. The entry windows take the kept rows from the server and the test window shows "Limit of the first result". Certificates print the specification recorded with the result. The dilution factor, method and replicate rules are those configured today. Acceptance settings that belong to the test method (such as dissolution stage offsets and weight-variation bands) are not part of the kept limit.
-**Code:** `backend/MicroLIMS.Application/Helpers/FirstResultLimits.cs`; `backend/MicroLIMS.Application/Services/SpecificationLookup.cs`; `backend/MicroLIMS.Application/Workflows/TestWorkflow/TestWorkflowSupport.cs` — `ValidateTestAnalysisOrderAsync`
-**Verified by:** `RetestLimitKindsPostgresTests`, the screen by `FirstResultLimitNotice.test.tsx` (run 2026-12-30)
+**Function:** Parameter results judged against item specification rows (titration, UV, measurement, gravimetric, qualitative, disintegration, dissolution, weight variation and outsourced results), including stability limit sets. The specification rows a result is judged against (all rows used: parameter, grade, stage, type, limits, inclusive ends, alert, action, specification text, expected text and unit) are kept on the test order with the result. A retest of that test on a retest sample is judged against the rows of the first result, also when a row has since been changed or retired; a parameter added after the first result is not asked on the retest. A retest of a retest goes back to the first result. A result returned to the analyst keeps nothing: it is not a first result, and its correction is judged with what is in force then. If no earlier sample in the chain has a kept limit (a first test, or a first result recorded before limits were kept), the limit in force at entry counts. The entry windows take the kept rows from the server and the test window shows "Limit of the first result". Certificates print the specification recorded with the result. The dilution factor, method and replicate rules are those configured today. The settings of the test definition that decide pass or fail are part of the kept limit and are kept on the test order with the result: the evaluation basis of a measurement, the maximum RSD of a titration, the four dissolution stage offsets, the disintegration stage units, maximum stage 1 failures and minimum pass total, and all weight-variation unit counts, band limits, band percentages and allowed numbers outside. A retest and its later stages are judged with them; the entry window shows them. A value that was not configured stays not configured (the default of the program). Settings that only describe how the test is done stay current: replicate and stage replicate counts, condition fields, tare use, equipment, method, calculation factors (equivalency factor, blank, excess volume, temperature correction, specific absorbance, volumes, standards), moisture role and system suitability.
+**Code:** `backend/MicroLIMS.Application/Helpers/FirstResultLimits.cs`; `backend/MicroLIMS.Application/Services/SpecificationLookup.cs`; `backend/MicroLIMS.Application/Workflows/TestWorkflow/TestWorkflowSupport.cs` — `ValidateTestAnalysisOrderAsync`; `backend/MicroLIMS.Application/Helpers/AcceptanceSettings.cs`
+**Verified by:** `RetestLimitKindsPostgresTests`, `RetestSettingsPostgresTests`, the screen by `FirstResultLimitNotice.test.tsx` (run 2026-12-30)

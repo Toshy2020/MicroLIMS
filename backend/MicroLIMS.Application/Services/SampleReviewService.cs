@@ -622,6 +622,7 @@ public class SampleReviewService
         TestOrder order, TestDefinition definition, Sample? sample, SectionSignoffStatus? knownSectionStatus, int reviewerId, string? reason)
     {
         var testOrderId = order.Id;
+        FirstResultLimits.Forget(order);
         var sectionStatus = knownSectionStatus ?? (sample is null ? SectionSignoffStatus.InTesting : SampleSectionRollup.StatusOf(sample, order.SectionId));
         if (definition.WorkflowType == WorkflowType.CountTest)
         {

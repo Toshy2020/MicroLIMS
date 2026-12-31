@@ -36,6 +36,7 @@ import { SpecificationService, SpecificationDto } from "../laboratoryConfigurati
 import { ItemService } from "../laboratoryConfiguration/items/services/ItemService";
 import { masterDataOptions } from "../../services/masterDataOptions";
 import { TestDefinitionOption } from "../../hooks/useTestDefinitions";
+import type { FirstResultSettings } from "./types/testWorkflowTypes";
 import { EquipmentConfigurationService, ConfiguredEquipmentSummary } from "../laboratoryConfiguration/masterDataSimple/services/EquipmentConfigurationService";
 import { getSections, LaboratorySection } from "../../services/laboratorySectionService";
 import { HplcWorkspaceService } from "../hplcWorkspace/services/HplcWorkspaceService";
@@ -65,6 +66,7 @@ interface Props {
     allStepsComplete?: boolean;
     finalResult?: string | null;
     returnInfo?: { reason?: string | null } | null;
+    firstResultSettings?: FirstResultSettings | null;
   };
   onRecorded: () => Promise<void> | void;
   onClose?: () => void;
@@ -133,7 +135,9 @@ export function DissolutionPanel({
     try {
       // 1. Fetch test definitions
       const defs: TestDefinitionOption[] = await masterDataOptions.getTestDefinitions();
-      const matchedDef = defs.find((d) => d.code === effectiveTestCode) ?? null;
+      // A retest shows the stage rules and counts kept with the first result, not today's.
+      const configured = defs.find((d) => d.code === effectiveTestCode) ?? null;
+      const matchedDef = configured && { ...configured, ...current.firstResultSettings };
 
       // 2. Resolve itemId if not provided
       let resolvedItemId = itemId;

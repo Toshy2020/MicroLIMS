@@ -4,7 +4,7 @@
 |---|---|
 | Document number | RA-INS |
 | Title | Instrument Runs Risk Assessment |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | AI coding agent |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-14 | AI coding agent | Initial risk assessment for URS-INS. |
 | 0.2 | 2026-12-30 | AI coding agent | Added URS-INS-022 (limit of a retest). Scores pending QA review. |
+| 0.3 | 2026-12-30 | AI coding agent | URS-INS-022: risk widened to acceptance settings and method limits. Scores pending QA review. |
 
 ## Risk assessment
 
@@ -47,4 +48,4 @@ S (severity), P (probability) and D (detectability) are scored from 1 to 3, with
 | URS-INS-019 | Weights taken without a passing current verification or below the minimum can bias regulated measurements. | 3 | 2 | 3 | 18 | High | Signed daily checks and minimum-weight validation constrain entry, while affected results can appear plausible without reviewing equipment evidence. | OQ-INS-09 — Verify reading integrity, balance checks and value provenance. |
 | URS-INS-020 | A typed or OCR-derived result can lose its source and appear to be a direct reading. | 3 | 2 | 3 | 18 | High | Captured value validation and source attribution constrain and expose provenance, while checking across entry, review and reporting is needed to detect loss. | OQ-INS-09 — Verify reading integrity, balance checks and value provenance. |
 | URS-INS-021 | An invalid or ambiguous export can be associated with the wrong sample or lose its original evidence. | 3 | 2 | 3 | 18 | High | Quarantine, server matching and signed adoption constrain import, while detection requires comparing original payloads and adopted records. | OQ-INS-10 — Verify export quarantine, signed adoption and agent health. |
-| URS-INS-022 | A limit changed after a failure lets the retest pass only because of the new limit. | 3 | 2 | 3 | 18 | High | The server keeps the judged limit with the first result and judges a retest against it, while a wrong limit would look like a normal pass. | OQ-INS-11 — Verify that a retest is judged against the limit of the first result. |
+| URS-INS-022 | A limit, including the residue limit of the HPLC method, changed after a failure lets the retest pass only because of the new limit, or a retest passes because the failed substance was not tested again. | 3 | 2 | 3 | 18 | High | The server keeps the judged limit with the first result and judges a retest against it, while a wrong limit would look like a normal pass. | OQ-INS-11 — Verify that a retest is judged against the limit of the first result. |

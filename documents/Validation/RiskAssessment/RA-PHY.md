@@ -4,7 +4,7 @@
 |---|---|
 | Document number | RA-PHY |
 | Title | Physicochemical Testing Risk Assessment |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | AI coding agent |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-14 | AI coding agent | Initial risk assessment for URS-PHY. |
 | 0.2 | 2026-12-30 | AI coding agent | Added URS-PHY-017 (limit of a retest). Scores pending QA review. |
+| 0.3 | 2026-12-30 | AI coding agent | URS-PHY-017: risk widened to acceptance settings and method limits. Scores pending QA review. |
 
 ## Risk assessment
 
@@ -40,4 +41,4 @@ Scores proposed — pending QA review. Severity (S), probability (P) and detecta
 | URS-PHY-014 | A workspace can expose regulated samples or omit work through incorrect section or area filtering. | 3 | 2 | 2 | 12 | High | Listing and detail intersect readable scope with the selected area, while mixed-lab sample rows require inspection of included orders. | OQ-PHY-06 — Verify workspace and result read scope. |
 | URS-PHY-015 | Direct result access outside the owning section can disclose controlled analytical data. | 3 | 2 | 2 | 12 | High | The results endpoint checks the order read scope, while a successful unauthorized read leaves the legitimate record looking normal. | OQ-PHY-06 — Verify workspace and result read scope. |
 | URS-PHY-016 | Unqualified assignment or recording can produce results from an analyst lacking required training evidence. | 3 | 2 | 3 | 18 | High | The enabled guard checks qualifications, exceptions and SOP status at regulated entry points, while a bypass can look like routine work. | OQ-PHY-07 — Verify competency checks for physicochemical assignment and recording. |
-| URS-PHY-017 | A limit changed after a failure lets the retest pass only because of the new limit. | 3 | 2 | 3 | 18 | High | The server keeps the judged limit with the first result and judges a retest against it, while a wrong limit would look like a normal pass. | OQ-PHY-08 — Verify that a retest is judged against the limit of the first result. |
+| URS-PHY-017 | A limit or an acceptance setting of the test (stage rules, bands, evaluation basis) changed after a failure lets the retest pass only because of the new value. | 3 | 2 | 3 | 18 | High | The server keeps the judged limit with the first result and judges a retest against it, while a wrong limit would look like a normal pass. | OQ-PHY-08 — Verify that a retest is judged against the limit of the first result. |

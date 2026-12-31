@@ -48,6 +48,9 @@ public class TestOrder
     // the rows of the first result (FirstResultLimits).
     public string? JudgedLimitsJson { get; set; }
 
+    // The settings outside those rows that decide pass or fail (stage rules, bands, method limits).
+    public string? JudgedSettingsJson { get; set; }
+
     // SOP revision in force at the first recorded step of this test. Written
     // once and frozen by a database trigger; never re-resolved later.
     public SopCaptureStatus? SopCaptureStatus { get; set; }

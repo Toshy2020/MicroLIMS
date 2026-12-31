@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-PHY |
 | Title | Physicochemical testing user requirements |
-| Version | 0.3 |
+| Version | 0.4 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -18,6 +18,7 @@
 | 0.1 | 2026-11-12 | Claude (AI agent), draft from code | First draft, written from the code as built. |
 | 0.2 | 2026-11-25 | AI coding agent, draft from code | Added competency gate enforcement at physicochemical assignment and recording points (URS-PHY-016). Draft — pending approval. |
 | 0.3 | 2026-12-30 | AI coding agent | Added the limit of a retest (URS-PHY-017). |
+| 0.4 | 2026-12-30 | AI coding agent | URS-PHY-017 covers the acceptance settings of the test. |
 
 ## Requirements
 
@@ -121,7 +122,7 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Status:** Active
 
 ### URS-PHY-017
-**Requirement:** The system shall judge a retested physicochemical result of a sample against the specification limits that judged its first result, and shall show the person entering the result which limit will be used.
+**Requirement:** The system shall judge a retested physicochemical result of a sample against the specification limits and acceptance settings (stage rules, bands, evaluation basis) that judged its first result, and shall show the person entering the result which limit will be used.
 **GxP:** Yes
 **Serves:** 21 CFR 211.160, 211.194(a) (to be confirmed by QA)
 **Status:** Active

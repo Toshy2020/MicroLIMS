@@ -745,8 +745,9 @@ public class TestWorkflowSupport
                 MessageCodes.TestSupersededCannotRecordResult,
                 "Cannot record result for a superseded test order.");
 
-        var definition = await _db.TestDefinitions
-            .FirstOrDefaultAsync(t => t.Code == order.TestCode)
+        // Untracked: a retest applies the kept acceptance settings to this copy.
+        var definition = await _db.TestDefinitions.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Code == order.TestCode, cancellationToken)
             ?? throw new BusinessRuleException(
                 MessageCodes.TestDefinitionNotFound,
                 $"Test definition \"{order.TestCode}\" not found.",
@@ -793,6 +794,9 @@ public class TestWorkflowSupport
                     $"Equipment \"{equip.Name}\" is not in the Finished Product (FP) section.",
                     new Dictionary<string, string> { ["name"] = equip.Name });
         }
+
+        var firstSettings = await FirstResultLimits.SettingsForSampleTestAsync(_db, order.SampleId, order.TestCode, cancellationToken);
+        firstSettings?.DefinitionOver(definition).ApplyTo(definition);
 
         if (order.Sample?.ItemId is null)
         {
@@ -868,6 +872,7 @@ public class TestWorkflowSupport
                     "Every specification for this test must be supplied exactly once.");
         }
 
+        FirstResultLimits.KeepSettings(order, new AcceptanceSettings(DefinitionAcceptance.From(definition), firstSettings?.Method));
         FirstResultLimits.Keep(order, specs);
         return (order, definition, specs.ToDictionary(s => s.Id), analysedAtUtc);
     }

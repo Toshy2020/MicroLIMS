@@ -218,8 +218,22 @@ export function HplcSampleEntryPage() {
         </Alert>
       )}
 
+      {!!sampleEntry.failedNotInVersion?.length && (
+        <Alert severity="error" sx={{ mb: 2.5 }}>
+          {t("entry.samplePage.failedNotInVersion", { names: sampleEntry.failedNotInVersion.join(", ") })}
+        </Alert>
+      )}
+
       {sampleEntry.limitOfFirstResult && (
-        <Alert severity="info" sx={{ mb: 2.5 }}>{t("entry.samplePage.firstResultLimit")}</Alert>
+        <Alert severity="info" sx={{ mb: 2.5 }}>
+          {t("entry.samplePage.firstResultLimit")}
+          {!!sampleEntry.notInFirstResult?.length && (
+            <div>{t("entry.samplePage.notInFirstResult", { names: sampleEntry.notInFirstResult.join(", ") })}</div>
+          )}
+          {!!sampleEntry.notInThisVersion?.length && (
+            <div>{t("entry.samplePage.notInThisVersion", { names: sampleEntry.notInThisVersion.join(", ") })}</div>
+          )}
+        </Alert>
       )}
 
       {/* Header and Identity */}

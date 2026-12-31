@@ -125,6 +125,11 @@ public class CurrentStepViewService
                 specification = SampleSummaryService.FormatSpecificationText(s) ?? s.SpecLimit
             }).ToList();
 
+        // The acceptance settings kept with that first result; the entry window shows them, not today's.
+        var keptSettings = await FirstResultLimits.SettingsForSampleTestAsync(_db, sample.Id, order.TestCode, ct);
+        var firstResultSettings = keptSettings?.DefinitionOver(
+            await _db.TestDefinitions.AsNoTracking().FirstAsync(t => t.Code == order.TestCode, ct));
+
         var openIncubation = current.OpenIncubation;
         DateTime? minReadyAtUtc = null;
         long remainingMinSeconds = 0;
@@ -430,6 +435,7 @@ public class CurrentStepViewService
                 perContainer,
                 sampleContext,
                 firstResultLimits,
+                firstResultSettings,
                 incubationLock,
                 returnInfo = returnInfo is null ? null : new
                 {
@@ -500,6 +506,7 @@ public class CurrentStepViewService
             perContainer,
             sampleContext,
             firstResultLimits,
+            firstResultSettings,
             incubationLock,
             returnInfo = returnInfo is null ? null : new
             {

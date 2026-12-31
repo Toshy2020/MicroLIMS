@@ -101,6 +101,14 @@ public static class SpecificationLookup
     }
 
     // The applicable rows for a sample's test, in display order.
+    // The rows in force now, without any kept limit.
+    public static async Task<List<Specification>> InForceForSampleAsync(
+        IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken cancellationToken = default)
+    {
+        var rows = await ApplicableRowsAsync(db, sampleId, itemId, testCode, cancellationToken);
+        return await rows.AsNoTracking().Include(s => s.Stages).ToListAsync(cancellationToken);
+    }
+
     public static async Task<List<Specification>> ForSampleAsync(
         IMicroLimsDbContext db, int sampleId, int itemId, string testCode, CancellationToken cancellationToken = default)
     {

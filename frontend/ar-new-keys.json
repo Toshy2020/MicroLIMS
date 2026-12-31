@@ -1,5 +1,6 @@
 {
   "serverMessages": {
+    "Hplc.RetestFailedSubstanceMissing": "This method version no longer tests what failed in the first result: {{names}}. Use a method version that includes it.",
     "Cryovial.PendingCannotDestroy": "Cryovial batch {{code}} is waiting for approval. Reject it instead of destroying it.",
     "Cryovial.DestroyReasonRequired": "A reason of 5 to 500 characters is required to destroy a cryovial batch.",
     "Cryovial.AlreadyDestroyed": "Cryovial batch {{code}} has already been destroyed.",
@@ -1426,7 +1427,10 @@
     "item.testMasters"
   ],
   "hplcWorkspace": {
-    "entry.samplePage.firstResultLimit": "This retest is judged against the limit of the first result."
+    "entry.samplePage.failedNotInVersion": "Failed in the first result and not in this method version: {{names}}. This retest cannot be recorded with this version.",
+    "entry.samplePage.firstResultLimit": "This retest is judged against the limit of the first result.",
+    "entry.samplePage.notInFirstResult": "Not in the first result, so the limit of this method version is used: {{names}}.",
+    "entry.samplePage.notInThisVersion": "In the first result but not in this method version, so not tested here: {{names}}."
   },
   "icpWorkspace": {
     "entry.samplePage.firstResultLimit": "This retest is judged against the limit of the first result."

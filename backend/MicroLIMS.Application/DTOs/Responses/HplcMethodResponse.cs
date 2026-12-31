@@ -17,14 +17,16 @@ public record HplcMethodAnalyteResponse(
     decimal? SstMinTheoreticalPlates, decimal? SstMinRetentionFactor, decimal? SstMinSignalToNoise,
     decimal? SstMinPeakToValley, decimal? StandardDilution = null,
     decimal? StandardConcentrationUgPerMl = null,
-    decimal? MacoLimit = null, MacoUnit? MacoUnit = null);
+    decimal? MacoLimit = null, MacoUnit? MacoUnit = null,
+    // Set only on a retest: the swabbed area kept with this analyte's first limit, in place of the method's.
+    decimal? SwabAreaCm2 = null);
 
 public record HplcMethodImpurityResponse(
     int Id, int DisplayOrder, string Name, decimal? RelativeRetention, decimal CorrectionFactor);
 
 public record HplcMethodOvenStepResponse(int Id, int StepNo, decimal? RateCPerMin, decimal TemperatureC, decimal HoldMin);
 
-public class HplcMethodResponse
+public record HplcMethodResponse
 {
     public int Id { get; init; }
     public uint Version { get; init; }

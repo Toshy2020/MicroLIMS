@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
@@ -110,13 +111,17 @@ public class TitrationContextService
                     s.LabelClaim, s.LabelClaimUnit));
         }
 
+        var maxRsd = (await FirstResultLimits.SettingsForSampleTestAsync(_db, order.SampleId, order.TestCode, ct)) is { } kept
+            ? kept.DefinitionOver(t).TitrationMaxRsdPercent
+            : t.TitrationMaxRsdPercent;
+
         TitrantInfoDto Info(SolutionMaster m) => new(m.Id, m.Name, m.NominalStrength ?? 0m, m.StrengthUnit ?? TitrantStrengthUnit.Normal);
 
         return new TitrationContextDto(
             order.Id, t.Code, t.DisplayName,
             cfg.Type, cfg.NonAqueous, cfg.Mode, cfg.Calculation, cfg.Endpoint, t.TitrationIndicator,
             t.TitrationEquivalencyFactor, cfg.BlankRequired, cfg.ReplicateCount,
-            t.TitrationMaxRsdPercent, cfg.TempCorrection, t.TitrationExpansionCoefficient,
+            maxRsd, cfg.TempCorrection, t.TitrationExpansionCoefficient,
             t.TitrationExcessVolumeMl,
             Info(titrantMaster), excessMaster == null ? null : Info(excessMaster),
             titrantPreps, excessPreps, lots, specs);

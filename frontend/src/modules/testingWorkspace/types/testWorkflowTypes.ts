@@ -1,3 +1,4 @@
+import type { TestDefinitionOption } from "../../../hooks/useTestDefinitions";
 import type { TestOrderSop } from "./sopCaptureTypes";
 // Mirrors backend/MicroLIMS.API/Controllers/TestWorkflowController.cs and
 // TestWorkflowEngine.cs record types. StepType/GrowthObservation/WorkflowType
@@ -193,6 +194,14 @@ export interface FirstResultLimitRow {
   specification: string | null;
 }
 
+// The test definition's settings that decide pass or fail. A null means the engine default applied.
+export type FirstResultSettings = Pick<
+  TestDefinitionOption,
+  | "dissolutionS1Offset" | "dissolutionS2MinOffset" | "dissolutionS3MinOffset" | "dissolutionS3MaxBelowS2Min"
+  | "disintegrationStage1Units" | "disintegrationStage2Units" | "disintegrationMaxStage1Failures" | "disintegrationMinPassTotal"
+  | "wvUnitCount" | "wvCapsuleS2ExtraUnits" | "evaluationBasis"
+>;
+
 export interface CurrentStepResponse extends TestOrderSop {
   biochemicalSourcePlateResultId: number | null;
   testOrderId: number;
@@ -207,6 +216,8 @@ export interface CurrentStepResponse extends TestOrderSop {
   sampleContext: SampleContext;
   /** Set on a retest: the limit kept with the first result, which this result is judged against. */
   firstResultLimits?: FirstResultLimitRow[] | null;
+  /** Set on a retest: the acceptance settings kept with the first result. */
+  firstResultSettings?: FirstResultSettings | null;
   incubationLock: IncubationLock | null;
   previousSteps: PreviousStepDetail[];
   sharedTsbSummary?: SharedTsbSummary | null;

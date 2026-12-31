@@ -13,7 +13,7 @@ import { ReceiveService } from "../receiving/services/ReceiveService";
 import { publicApiService } from "../../services/publicApiService";
 import { labelService } from "../../services/labelService";
 
-vi.mock("../receiving/services/ReceiveService", () => ({ ReceiveService: { getRecordsPaged: vi.fn() } }));
+vi.mock("../receiving/services/ReceiveService", () => ({ ReceiveService: { getRegister: vi.fn() } }));
 vi.mock("../../services/labelService", () => ({ labelService: { getStatus: vi.fn() } }));
 vi.mock("../../services/publicApiService", () => ({ publicApiService: { activeCustomers: vi.fn() } }));
 vi.mock("../../services/erpService", () => ({ erpService: { expectedSamples: vi.fn(), receiveExpected: vi.fn() } }));
@@ -35,7 +35,7 @@ it("opens registration with the SAP values and submits the expected-sample recei
   vi.mocked(masterDataOptions.getCausesOfTesting).mockResolvedValue([{ id: 8, name: "Routine receipt" }]);
   vi.mocked(masterDataOptions.getSamplers).mockResolvedValue([]);
   vi.mocked(masterDataOptions.getProductionStages).mockResolvedValue([]);
-  vi.mocked(ReceiveService.getRecordsPaged).mockRejectedValue(new Error("Register unavailable"));
+  vi.mocked(ReceiveService.getRegister).mockRejectedValue(new Error("Register unavailable"));
   vi.mocked(publicApiService.activeCustomers).mockResolvedValue([{ id: 51, code: "DEMO", name: "Demo Customer", isActive: true, version: 1 }]);
   vi.mocked(labelService.getStatus).mockResolvedValue([]);
   localStorage.setItem("microlims_permissions", JSON.stringify(["Samples.ReceiveOwnLab"]));

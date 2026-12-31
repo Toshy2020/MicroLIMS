@@ -184,18 +184,18 @@ DocumentAcknowledgementController.GetAcknowledgementContext(Int32): SystemAdmini
 DocumentAcknowledgementController.GetAcknowledgementStatus(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentAcknowledgementController.RecordReadingProgress(Int32, ReadingProgressUpdateRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentAcknowledgementController.SubmitAcknowledgement(Int32, AcknowledgementSubmissionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentApprovalController.CreateApprovalTask(Int32, CreateApprovalTaskRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentApprovalController.ExecuteApprovalDecision(Int32, ExecuteApprovalDecisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentApprovalController.GetActiveApprovalTask(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentApprovalController.GetApprovalDossier(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentApprovalController.GetApprovalSignature(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentApprovalController.GetApprovalTask(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentApprovalController.GetApprovalTasks(Nullable`1, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentApprovalController.SignApproval(Int32, SignApprovalRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentApprovalController.ValidateApprovalReadiness(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentAuditController.ExportAuditTrail(DocumentAuditFilterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentAuditController.GetDocumentAuditHistory(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentAuditController.SearchAuditTrail(DocumentAuditFilterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.CreateApprovalTask(Int32, CreateApprovalTaskRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.ExecuteApprovalDecision(Int32, ExecuteApprovalDecisionRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.GetActiveApprovalTask(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.GetApprovalDossier(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.GetApprovalSignature(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.GetApprovalTask(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.GetApprovalTasks(Nullable`1, Nullable`1, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.SignApproval(Int32, SignApprovalRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentApprovalController.ValidateApprovalReadiness(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentAuditController.ExportAuditTrail(DocumentAuditFilterRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentAuditController.GetDocumentAuditHistory(Int32, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentAuditController.SearchAuditTrail(DocumentAuditFilterRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentConfigurationController.CreateDepartment(CreateDocumentDepartmentRequest): SystemAdministrator
 DocumentConfigurationController.CreateSection(CreateDocumentSectionRequest): SystemAdministrator
 DocumentConfigurationController.CreateType(CreateDocumentTypeRequest): SystemAdministrator
@@ -211,44 +211,45 @@ DocumentConfigurationController.UpdateNumberingConfig(UpdateDocumentNumberingCon
 DocumentConfigurationController.UpdateSection(Int32, UpdateDocumentSectionRequest): SystemAdministrator
 DocumentConfigurationController.UpdateSetting(String, UpdateConfigurationSettingRequest): SystemAdministrator
 DocumentConfigurationController.UpdateType(Int32, UpdateDocumentTypeRequest): SystemAdministrator
-DocumentControlController.AddAssignment(Int32, CreateAssignmentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentControlController.CancelDraftRevision(Int32, CancelDraftRevisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentControlController.GetById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.AddAssignment(Int32, CreateAssignmentRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.CancelDraftRevision(Int32, CancelDraftRevisionRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.GetById(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentControlController.GetLibrary(DocumentLibraryFilterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentControlController.RegisterDocument(RegisterDocumentMasterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentControlController.RemoveAssignment(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentControlController.UpdateDraftMetadata(Int32, UpdateDocumentMasterDraftRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentControlController.VoidMaster(Int32, VoidDocumentMasterRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.RemoveAssignment(Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.UpdateDraftMetadata(Int32, UpdateDocumentMasterDraftRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentControlController.VoidMaster(Int32, VoidDocumentMasterRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentEscalationController.GetAssignmentEscalationHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentEscalationController.GetOverdueTrainingSummary(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentEscalationController.ProcessDueEscalations(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentEscalationController.ResolveEscalation(ResolveEscalationRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentFilesController.DownloadFile(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentFilesController.UploadFile(Int32, IFormFile, FileRole): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentFilesController.ViewFile(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentReassignmentController.GetCandidates(String, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentFilesController.DownloadFile(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentFilesController.UploadFile(Int32, IFormFile, FileRole, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentFilesController.ViewFile(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReassignmentController.GetCandidates(String, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentReassignmentController.GetCount(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentReassignmentController.GetQueue(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentReassignmentController.Reassign(ReassignRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentReviewController.AddReviewFinding(Int32, AddReviewFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentReviewController.DecideReview(Int32, ReviewDecisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentReviewController.GetMyAssignedReviewTasks(): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentReviewController.GetReviewTaskById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentReviewController.GetReviewTasksByRevisionId(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentReviewController.ResolveFinding(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentReviewController.RespondToFinding(Int32, RespondToFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentReviewController.SubmitForReview(Int32, SubmitForReviewRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentReviewController.VerifyFinding(Int32, VerifyFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentRevisionController.AddChangeItem(Int32, AddChangeItemRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentRevisionController.ConvertFindingToChangeItem(Int32, Int32, ConvertFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentRevisionController.CreateRevisionFromEffective(Int32, CreateRevisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentRevisionController.DeactivateChangeItem(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentRevisionController.GetChangeItems(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentRevisionController.GetImpactAssessment(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentRevisionController.GetRevisionDetails(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentRevisionController.ProposeNextRevision(Int32, ProposeNextRevisionRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentRevisionController.SaveImpactAssessment(Int32, SaveImpactAssessmentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-DocumentRevisionController.UpdateChangeItem(Int32, UpdateChangeItemRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReassignmentController.Reassign(ReassignRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.AddReviewFinding(Int32, AddReviewFindingRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.DecideReview(Int32, ReviewDecisionRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.GetMyAssignedReviewTasks(CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.GetReviewTaskById(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.GetReviewTasksByRevisionId(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.ReopenFinding(Int32, ReopenFindingRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.ResolveFinding(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.RespondToFinding(Int32, RespondToFindingRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.SubmitForReview(Int32, SubmitForReviewRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentReviewController.VerifyFinding(Int32, VerifyFindingRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.AddChangeItem(Int32, AddChangeItemRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.ConvertFindingToChangeItem(Int32, Int32, ConvertFindingRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.CreateRevisionFromEffective(Int32, CreateRevisionRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.DeactivateChangeItem(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.GetChangeItems(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.GetImpactAssessment(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.GetRevisionDetails(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.ProposeNextRevision(Int32, ProposeNextRevisionRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.SaveImpactAssessment(Int32, SaveImpactAssessmentRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+DocumentRevisionController.UpdateChangeItem(Int32, UpdateChangeItemRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentTrainingAssignmentController.AssignToGroup(BulkGroupAssignmentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentTrainingAssignmentController.AssignToUsers(ManualTrainingAssignmentRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
 DocumentTrainingAssignmentController.CalculateDueDate(Int32, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
@@ -718,15 +719,15 @@ PendingInstrumentDataController.AdoptIcp(Int32, Int32, AdoptExportRequest, Cance
 PendingInstrumentDataController.ListPending(Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 PendingInstrumentDataController.ProposeHplc(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
 PendingInstrumentDataController.ProposeIcp(Int32, Int32, CancellationToken): SectionHead,Reviewer,Analyst,QcManager,Qa
-PeriodicReviewController.AddFinding(Int32, CreatePeriodicReviewFindingRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-PeriodicReviewController.AssignReviewer(Int32, AssignPeriodicReviewerRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-PeriodicReviewController.CompleteReview(Int32, CompletePeriodicReviewRequest): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-PeriodicReviewController.GetMasterReviewHistory(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-PeriodicReviewController.GetReviewTaskById(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-PeriodicReviewController.GetReviewTasks(Nullable`1, Nullable`1, Nullable`1, Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-PeriodicReviewController.GetReviewWorkspace(Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-PeriodicReviewController.ResolveFinding(Int32, Int32): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
-PeriodicReviewController.TriggerGenerationManually(Nullable`1): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.AddFinding(Int32, CreatePeriodicReviewFindingRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.AssignReviewer(Int32, AssignPeriodicReviewerRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.CompleteReview(Int32, CompletePeriodicReviewRequest, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.GetMasterReviewHistory(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.GetReviewTaskById(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.GetReviewTasks(Nullable`1, Nullable`1, Nullable`1, Nullable`1, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.GetReviewWorkspace(Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.ResolveFinding(Int32, Int32, CancellationToken): SystemAdministrator,SectionHead,Reviewer,Analyst,QcManager,Qa,RdManager
+PeriodicReviewController.TriggerGenerationManually(): SystemAdministrator
 PreparationConfigurationQueueController.Pending(): SystemAdministrator,SectionHead
 PreparationConfigurationQueueController.Unmapped(): SystemAdministrator,SectionHead
 PublicV1Controller.Certificate(String, CancellationToken): (agent)

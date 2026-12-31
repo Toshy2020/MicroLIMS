@@ -907,7 +907,7 @@ public class DocumentControlPostgresIntegrationTests
         Assert.Contains(recordAudit, a => a.ActionCode == "DocumentMasterRegistered");
 
         // Export CSV
-        var (csvBytes, contentType, fileName) = await docAuditService.ExportAuditTrailAsync(new DocumentAuditFilterRequest
+        var (csvBytes, contentType, fileName, _) = await docAuditService.ExportAuditTrailAsync(new DocumentAuditFilterRequest
         {
             DocumentMasterId = registered.Id
         }, _fixture.SeededUserId);

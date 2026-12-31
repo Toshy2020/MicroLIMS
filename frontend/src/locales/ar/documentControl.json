@@ -2,20 +2,14 @@
   "common": {
     "unknownError": "خطأ غير معروف",
     "system": "النظام",
-    "systemOwner": "مالك النظام",
     "none": "لا يوجد",
     "na": "غير متاح",
-    "tbd": "يُحدَّد لاحقًا",
     "months": "{{count}} شهرًا",
     "active": "نشط",
-    "deactivated": "مُعطَّل",
-    "superseded": "مُستبدَل",
     "cancel": "إلغاء",
     "save": "حفظ",
     "actions": "الإجراءات",
-    "action": "الإجراء",
     "status": "الحالة",
-    "revision": "الإصدار",
     "rev": "إصدار {{number}}"
   },
   "detail": {
@@ -26,11 +20,6 @@
     "documentLibrary": "مكتبة المستندات",
     "notFound": "لم يتم العثور على المستند.",
     "migratedRecord": "سجل مُرحَّل",
-    "microLimsId": "معرّف MicroLIMS: <ltr>{{id}}</ltr>",
-    "department": "القسم الإداري: <strong>{{department}}</strong> ({{sections}})",
-    "currentRevision": "الإصدار الحالي: <strong>{{number}}</strong> ({{status}})",
-    "owner": "المالك: <strong>{{owner}}</strong>",
-    "moreActions": "مزيد من الإجراءات",
     "actions": {
       "uploadControlledFile": "رفع ملف مضبوط",
       "submitForTechnicalReview": "إرسال للمراجعة الفنية",
@@ -45,21 +34,6 @@
       "cancelDraftRevision": "إلغاء مسودة الإصدار",
       "voidDocumentMaster": "إبطال المستند الرئيسي"
     },
-    "waiting": {
-      "approverAssigned": "بانتظار المُعتمِد المُعيَّن. هو فقط يمكنه تسجيل قرار الاعتماد.",
-      "approverUnassigned": "بانتظار إسناد مُعتمِد. يمكن لمالك المستند أو المؤلف المُسنَد إليه أو مراقب المستندات توجيهه للاعتماد.",
-      "technicalReviewer": "بانتظار المراجع الفني المُعيَّن.",
-      "noActions": "لا توجد إجراءات متاحة لك على هذا المستند في حالته الحالية."
-    },
-    "futureEffective": {
-      "title": "الإصدار {{number}} مُجدوَل للتفعيل التلقائي (ساري المفعول مستقبلاً)",
-      "body": "تم اعتماد هذا الإصدار وتوقيعه وفقًا لـ <ltr>21 CFR Part 11</ltr>. وهو مُجدوَل للتفعيل التلقائي في <strong>{{date}}</strong>. يظل الإصدار ساري المفعول الحالي نشطًا ومعتمدًا بالكامل حتى ذلك الحين.",
-      "designatedDate": "التاريخ المستهدف المحدد"
-    },
-    "voided": {
-      "banner": "<strong>تم إبطال السجل:</strong> تم إبطال هذا المستند الرئيسي في {{date}} بواسطة {{user}}.",
-      "justification": "<strong>المبرر الإلزامي:</strong> <em>\"{{reason}}\"</em>"
-    },
     "tabs": {
       "document": "المستند",
       "revisions": "الإصدارات ({{count}})",
@@ -67,38 +41,14 @@
       "auditTrail": "سجل التدقيق ({{count}})"
     },
     "overview": {
-      "governanceProperties": "خصائص حوكمة المستند",
       "documentClassification": "تصنيف المستند",
       "confidentialityLevel": "مستوى السرية",
       "departmentAndSection": "القسم الإداري والقسم المختبري",
       "category": "الفئة",
-      "reviewCycle": "دورة المراجعة",
-      "recordOrigin": "مصدر السجل",
-      "keywordsTitle": "الكلمات المفتاحية ووسوم البحث",
-      "noKeywords": "لم تُسند كلمات مفتاحية.",
-      "lifecycleTitle": "الطوابع الزمنية لدورة الحياة والتتبع",
-      "createdBy": "أُنشئ بواسطة",
-      "lastModifiedBy": "آخر تعديل بواسطة"
+      "reviewCycle": "دورة المراجعة"
     },
     "files": {
-      "title": "الملفات المضبوطة في الإصدار {{number}}",
-      "uploadOrReplace": "رفع أو استبدال ملف",
-      "columns": {
-        "fileRole": "دور الملف",
-        "fileName": "اسم الملف",
-        "size": "الحجم",
-        "checksum": "مجموع التحقق SHA-256",
-        "status": "الحالة",
-        "uploadedBy": "رُفع بواسطة",
-        "date": "التاريخ",
-        "action": "الإجراء"
-      },
-      "controlledPdf": "PDF مضبوط",
-      "sourceDocx": "DOCX مصدري",
-      "sizeKb": "{{size}} كيلوبايت",
-      "viewPdfAria": "عرض ملف PDF المضبوط {{name}}",
       "downloadAria": "تنزيل {{name}}",
-      "empty": "لا توجد ملفات مرفوعة حاليًا لهذا الإصدار.",
       "downloadFailed": "فشل التنزيل: {{error}}"
     },
     "revisions": {
@@ -113,25 +63,18 @@
         "reasonForRevision": "سبب الإصدار",
         "files": "الملفات",
         "createdBy": "أُنشئ بواسطة"
-      },
-      "cancelled": "ملغى: {{reason}}",
-      "attachedCount": "{{count}} مرفق"
+      }
     },
     "assignments": {
       "title": "إسناد أدوار سير عمل المستند",
-      "addAssignment": "إضافة إسناد",
       "columns": {
         "role": "الدور",
-        "assignedPersonnel": "الأفراد المُسنَد إليهم",
         "username": "اسم المستخدم",
         "assignedAt": "تاريخ الإسناد",
-        "assignedBy": "أُسند بواسطة",
-        "actions": "الإجراءات"
+        "assignedBy": "أُسند بواسطة"
       },
       "documentOwner": "مالك المستند",
-      "primarySystemOwner": "مالك النظام الأساسي",
       "primaryOwner": "المالك الأساسي",
-      "removeTooltip": "إزالة إسناد سير العمل هذا",
       "removeAria": "إزالة إسناد {{role}} لـ {{name}}",
       "removedToast": "تمت إزالة إسناد الدور",
       "removeFailedToast": "تعذّرت إزالة الإسناد: {{error}}",
@@ -140,22 +83,14 @@
       "removeDialogConfirm": "إزالة الإسناد"
     },
     "audit": {
-      "title": "سجل التدقيق غير القابل للتعديل للسجل {{id}}",
       "columns": {
-        "timestamp": "الطابع الزمني (UTC)",
-        "actionCode": "رمز الإجراء",
-        "category": "الفئة",
-        "actor": "المنفِّذ",
-        "reason": "السبب / المبرر",
-        "fieldChanges": "تغييرات الحقول"
+        "timestamp": "الطابع الزمني (UTC)"
       },
       "ctx": "السياق: {{context}}",
-      "auto": "تلقائي",
-      "empty": "لم تُسجَّل أحداث تدقيق لهذا السجل."
+      "auto": "تلقائي"
     },
     "technicalReview": {
       "title": "تاريخ ومهام المراجعة الفنية",
-      "submitForReview": "إرسال للمراجعة",
       "columns": {
         "taskId": "معرّف المهمة",
         "revision": "الإصدار",
@@ -187,30 +122,23 @@
       },
       "overdue": "متأخر",
       "notesCount": "{{count}} ملاحظات",
-      "workspace": "مساحة العمل",
       "empty": "لم تُسجَّل مهام مراجعة دورية لهذا المستند الرئيسي."
     }
   },
   "config": {
     "title": "إعدادات ضبط المستندات",
-    "subtitle": "البيانات الرئيسية للنظام وأنظمة الترقيم وقواعد الحوكمة وإعدادات الوحدة",
     "loadError": "تعذّر تحميل الإعدادات.",
     "accessDenied": "<strong>تم رفض الوصول:</strong> لم يُمنح دورك صلاحية إدارة إعدادات ضبط المستندات.",
     "tabs": {
-      "documentTypes": "أنواع المستندات ({{count}})",
-      "departmentsAndSections": "الأقسام الإدارية والمختبرية ({{count}})",
-      "numberingConfiguration": "إعدادات الترقيم",
-      "moduleSettings": "إعدادات الوحدة ({{count}})"
+      "documentTypes": "أنواع المستندات ({{count}})"
     },
     "types": {
       "title": "دليل أنواع المستندات",
       "addButton": "إضافة نوع مستند",
-      "editTooltip": "تعديل النوع",
       "editAria": "تعديل نوع المستند {{code}}",
       "required": "مطلوب",
       "notRequired": "غير مطلوب",
       "savedToast": "تم حفظ نوع المستند بنجاح.",
-      "saveFailedToast": "تعذّر حفظ نوع المستند: {{error}}",
       "columns": {
         "code": "الرمز",
         "name": "الاسم",
@@ -232,16 +160,6 @@
         "activeStatus": "حالة التفعيل"
       }
     },
-    "departments": {
-      "title": "الأقسام الإدارية وأقسام المختبر",
-      "info_zero": "لا توجد أقسام مُهيّأة. تتم الآن إدارة الأقسام الإدارية والأقسام المختبرية والمنتمين إليها في الإدارة > الهيكل التنظيمي، حيث يتطلب كل تغيير ذكر السبب، ويتطلب تعطيل قسم لا يزال قيد الاستخدام تأكيدًا.",
-      "info_one": "تمت تهيئة قسم واحد. تتم الآن إدارة الأقسام الإدارية والأقسام المختبرية والمنتمين إليها في الإدارة > الهيكل التنظيمي، حيث يتطلب كل تغيير ذكر السبب، ويتطلب تعطيل قسم لا يزال قيد الاستخدام تأكيدًا.",
-      "info_two": "تمت تهيئة قسمين. تتم الآن إدارة الأقسام الإدارية والأقسام المختبرية والمنتمين إليها في الإدارة > الهيكل التنظيمي، حيث يتطلب كل تغيير ذكر السبب، ويتطلب تعطيل قسم لا يزال قيد الاستخدام تأكيدًا.",
-      "info_few": "تمت تهيئة {{count}} أقسام. تتم الآن إدارة الأقسام الإدارية والأقسام المختبرية والمنتمين إليها في الإدارة > الهيكل التنظيمي، حيث يتطلب كل تغيير ذكر السبب، ويتطلب تعطيل قسم لا يزال قيد الاستخدام تأكيدًا.",
-      "info_many": "تمت تهيئة {{count}} قسمًا. تتم الآن إدارة الأقسام الإدارية والأقسام المختبرية والمنتمين إليها في الإدارة > الهيكل التنظيمي، حيث يتطلب كل تغيير ذكر السبب، ويتطلب تعطيل قسم لا يزال قيد الاستخدام تأكيدًا.",
-      "info_other": "تمت تهيئة {{count}} قسم. تتم الآن إدارة الأقسام الإدارية والأقسام المختبرية والمنتمين إليها في الإدارة > الهيكل التنظيمي، حيث يتطلب كل تغيير ذكر السبب، ويتطلب تعطيل قسم لا يزال قيد الاستخدام تأكيدًا.",
-      "openOrganization": "فتح الهيكل التنظيمي"
-    },
     "numbering": {
       "title": "نظام ترقيم معرّف مستند MicroLIMS",
       "info": "يقوم هذا الإعداد بتنسيق <strong>معرّف مستند MicroLIMS</strong> المُعيَّن من النظام (مثل <code>DOC-0000001</code>). وهو لا يستبدل أو يعدّل رموز المستندات الخاصة بالشركة. تُدار عمليات سحب التسلسل بصرامة عبر تسلسلات PostgreSQL ولا يمكن إعادة تعيينها من خلال التطبيق لحماية سلامة البيانات.",
@@ -252,7 +170,6 @@
       "formatLabel": "تنسيق الرقم (نمط مملوء بالأصفار) *",
       "formatHelper": "مثال: 0000000 (7 أرقام)، 00000 (5 أرقام)",
       "enableTitle": "تفعيل الترقيم التسلسلي التلقائي",
-      "enableSubtitle": "ملف الترقيم النشط",
       "saving": "جارٍ تحديث النظام...",
       "save": "حفظ إعدادات الترقيم",
       "updatedToast": "تم تحديث إعدادات الترقيم بنجاح.",
@@ -261,77 +178,21 @@
     "settings": {
       "title": "إعدادات حوكمة وحدة ضبط المستندات",
       "columns": {
-        "group": "المجموعة",
-        "settingKey": "مفتاح الإعداد",
         "value": "القيمة",
-        "dataType": "نوع البيانات",
-        "modifiedBy": "عُدِّل بواسطة",
         "action": "الإجراء"
       },
       "editAria": "تعديل الإعداد {{key}}",
       "dialogTitle": "تعديل إعداد التكوين",
-      "keyLine": "المفتاح: <strong>{{key}}</strong>",
       "valueLabel": "قيمة الإعداد *",
       "saveButton": "حفظ الإعداد",
-      "updatedToast": "تم تحديث الإعداد بنجاح.",
-      "updateFailedToast": "تعذّر تحديث الإعداد: {{error}}"
+      "updatedToast": "تم تحديث الإعداد بنجاح."
     }
   },
   "trainingMatrix": {
     "title": "مصفوفة التدريب",
     "subtitle": "مصفوفة تأهيل متعددة المحاور تربط الأفراد بمتطلبات تدريب المستند المضبوط.",
     "complianceDashboard": "لوحة الامتثال",
-    "loadError": "تعذّر تحميل مصفوفة التدريب.",
-    "kpis": {
-      "personnelTracked": "الأفراد المتابعون",
-      "qualifiedCells": "الخلايا المؤهَّلة",
-      "pendingCells": "الخلايا المعلَّقة",
-      "overdueCells": "الخلايا المتأخرة",
-      "supersededGaps": "فجوات الإصدارات المُستبدَلة"
-    },
-    "filters": {
-      "searchPlaceholder": "ابحث باسم الفرد أو اسم المستخدم أو الدور...",
-      "clearSearchAria": "مسح البحث",
-      "department": "القسم الإداري",
-      "allDepartments": "جميع الأقسام",
-      "qualificationStatus": "حالة التأهيل",
-      "allStates": "جميع الحالات",
-      "refreshMatrix": "تحديث المصفوفة"
-    },
-    "statuses": {
-      "notAssignedTooltip": "غير مُسنَد / ليس ضمن المنهج",
-      "qualified": "مؤهَّل",
-      "qualifiedTooltip": "مؤهَّل (إصدار {{rev}})",
-      "pending": "قيد الانتظار",
-      "pendingTooltip": "بانتظار القراءة (الاستحقاق {{date}})",
-      "overdue": "متأخر",
-      "overdueTooltip": "متأخر بـ {{days}} يوم",
-      "trainedOnSupersededOnly": "مدرَّب على إصدار مُستبدَل فقط",
-      "trainedOnSupersededOnlyTooltip": "مؤهَّل على إصدار سابق فقط: فجوة إعادة تدريب"
-    },
-    "table": {
-      "personnelRole": "الأفراد / الدور",
-      "docHeaderTooltip": "{{code}}: {{title}} (الإصدار الحالي: {{rev}})",
-      "loading": "جارٍ احتساب مصفوفة تأهيل التدريب الفورية...",
-      "empty": "لا توجد سجلات أفراد مطابقة لمعايير التصفية."
-    },
-    "userDrawer": {
-      "title": "ملف امتثال المستخدم",
-      "closeAria": "إغلاق تفاصيل تدريب المستخدم",
-      "complianceScore": "نسبة الامتثال",
-      "documentsQualified": "{{completed}} من {{total}} مستندًا مؤهَّلاً",
-      "breakdownTitle": "تفصيل تدريب المستندات",
-      "currentRev": "الإصدار الحالي: {{rev}}",
-      "trainedRev": " | مدرَّب: إصدار {{rev}}"
-    },
-    "docDrawer": {
-      "title": "ملف امتثال المستند",
-      "closeAria": "إغلاق تفاصيل تدريب المستند",
-      "qualified": "مؤهَّل",
-      "overdue": "متأخر",
-      "personnelStatuses": "حالات تدريب الأفراد",
-      "due": "الاستحقاق: {{date}}"
-    }
+    "loadError": "تعذّر تحميل مصفوفة التدريب."
   },
   "dashboard": {
     "title": "لوحة معلومات ضبط المستندات",
@@ -342,7 +203,6 @@
     "registerDocument": "تسجيل مستند",
     "kpis": {
       "totalDocuments": "إجمالي المستندات",
-      "inSystemCatalog": "في دليل النظام",
       "effectiveRecords": "السجلات سارية المفعول",
       "activeAndReleased": "نشط ومُفرَج عنه",
       "reviewOverdue": "مراجعة متأخرة",
@@ -366,13 +226,11 @@
         "files": "الملفات",
         "date": "التاريخ"
       },
-      "pdfChip": "PDF",
       "empty": "لم يتم تسجيل أي مستندات بعد."
     },
     "recentAudit": {
       "title": "أحدث أحداث سجل التدقيق",
       "allEvents": "جميع الأحداث",
-      "byUser": "بواسطة: <strong>{{user}}</strong>",
       "empty": "لا توجد أحداث تدقيق حديثة."
     }
   },
@@ -383,99 +241,17 @@
     "loadError": "تعذّر تحميل مهام القراءة الخاصة بك.",
     "locateFileError": "تعذّر تحديد ملف المستند المضبوط لهذا الإصدار.",
     "ackContextError": "تعذّر استرجاع بيان الإقرار القانوني.",
-    "kpis": {
-      "totalAssignments": "إجمالي المهام المُسنَدة",
-      "pendingReading": "بانتظار القراءة / الإقرار",
-      "overdueAssignments": "المهام المتأخرة",
-      "completedAcknowledged": "مكتملة ومُقَرّ بها"
-    },
-    "filters": {
-      "searchPlaceholder": "ابحث بعنوان المستند أو الرمز أو معرّف MicroLIMS...",
-      "clearSearchAria": "مسح البحث",
-      "refreshList": "تحديث القائمة",
-      "tabsAria": "طرق عرض قائمة القراءة"
-    },
     "tabs": {
-      "pending": "للقراءة",
       "overdue": "متأخرة",
-      "completed": "مكتملة",
-      "superseded": "مُستبدَلة",
-      "all": "الكل",
-      "labelWithCount": "{{label}} ({{count}})"
-    },
-    "table": {
-      "columns": {
-        "codeAndTitle": "رمز مستند الشركة والعنوان",
-        "revision": "الإصدار",
-        "assignmentType": "نوع الإسناد",
-        "status": "الحالة",
-        "dueDate": "تاريخ الاستحقاق (UTC)",
-        "readingProgress": "تقدّم القراءة",
-        "actions": "الإجراءات"
-      },
-      "loading": "جارٍ تحميل مهام تدريب المستندات الخاصة بك...",
-      "emptyTitle": "لم يتم العثور على مهام تدريب",
-      "emptyFiltered": "لا توجد مهام مطابقة لمعايير التصفية المحددة.",
-      "emptyAll": "ليس لديك أي مهام قراءة مستندات نشطة أو مكتملة.",
-      "microLimsChip": "MicroLIMS: {{id}}",
-      "overdueByDays": "متأخر بـ {{days}} يوم",
-      "supersededRevision": "إصدار مُستبدَل",
-      "daysRemaining_zero": "لا توجد أيام متبقية",
-      "daysRemaining_one": "يوم واحد متبقٍ",
-      "daysRemaining_two": "يومان متبقيان",
-      "daysRemaining_few": "{{count}} أيام متبقية",
-      "daysRemaining_many": "{{count}} يومًا متبقيًا",
-      "daysRemaining_other": "{{count}} يوم متبقٍ",
-      "dueToday": "مستحق اليوم",
-      "ackAt": "إقرار: {{date}}",
-      "completed": "مكتمل",
-      "percentRead": "تمت قراءة {{percent}}%",
-      "readTooltip": "فتح الإصدار المضبوط في عارض PDF",
-      "read": "قراءة",
-      "acknowledgeTooltip": "تسجيل الإقرار القانوني بالقراءة والفهم",
-      "acknowledge": "إقرار"
+      "all": "الكل"
     }
   },
   "compliance": {
     "title": "لوحة امتثال التدريب",
-    "subtitle": "مؤشرات الامتثال التنفيذية والتشغيلية وترتيب الأقسام والاستثناءات المتأخرة.",
     "loadError": "تعذّر تحميل مؤشرات الامتثال.",
     "refresh": "تحديث",
     "viewFullMatrix": "عرض المصفوفة الكاملة",
-    "loading": "جارٍ تجميع مؤشرات امتثال التدريب التنظيمية...",
-    "kpis": {
-      "overallRate": "معدل الامتثال الإجمالي",
-      "requiredAssignments": "{{completed}} / {{total}} مهام تدريب مطلوبة",
-      "qualifiedCompleted": "مؤهَّل ومكتمل",
-      "acrossUsersAndDocs": "عبر {{users}} فردًا و{{docs}} مستندًا ساري المفعول",
-      "overdueExceptions": "الاستثناءات المتأخرة",
-      "actionRequiredFilter": "مطلوب إجراء. انقر لتصفية المصفوفة",
-      "supersededGaps": "فجوات الإصدارات المُستبدَلة",
-      "priorRevisionOnly": "مؤهَّل على إصدار سابق فقط"
-    },
-    "deptRanking": {
-      "title": "ترتيب الامتثال حسب القسم الإداري",
-      "subtitle": "تفصيل الامتثال التنظيمي مصنفًا حسب القسم الإداري.",
-      "columns": {
-        "department": "القسم الإداري",
-        "required": "مطلوب",
-        "qualified": "مؤهَّل",
-        "overdue": "متأخر",
-        "complianceRate": "معدل الامتثال"
-      },
-      "empty": "لم تُسجَّل بيانات تدريب للأقسام."
-    },
-    "topOverdue": {
-      "title": "أكثر المستندات تأخرًا",
-      "viewAll": "عرض الكل",
-      "subtitle": "المستندات المضبوطة ذات الحجم الأكبر من مهام القراءة المتأخرة.",
-      "columns": {
-        "codeAndTitle": "رمز المستند والعنوان",
-        "overdue": "متأخر"
-      },
-      "empty": "لا توجد مستندات متأخرة! جميع المهام في موعدها.",
-      "overdueCount": "{{count}} متأخر"
-    }
+    "loading": "جارٍ تجميع مؤشرات امتثال التدريب التنظيمية..."
   },
   "library": {
     "title": "مكتبة المستندات",
@@ -487,17 +263,11 @@
     "loadFileError": "تعذّر تحميل تفاصيل ملف المستند: {{error}}",
     "filters": {
       "searchPlaceholder": "ابحث بالرمز أو العنوان أو الكلمات المفتاحية...",
-      "searchAria": "ابحث بالرمز أو العنوان أو الكلمات المفتاحية",
       "documentType": "نوع المستند",
       "allTypes": "جميع الأنواع",
       "department": "القسم الإداري",
       "allDepartments": "جميع الأقسام",
-      "status": "الحالة",
-      "allStatuses": "جميع الحالات",
-      "showGroupAria": "عرض",
-      "showVoided": "إظهار المُبطل",
-      "reviewOverdueOnly": "المراجعة المتأخرة فقط",
-      "reset": "إعادة تعيين"
+      "allStatuses": "جميع الحالات"
     },
     "statuses": {
       "Draft": "مسودة",
@@ -521,16 +291,9 @@
       "files": "الملفات",
       "effectiveDate": "تاريخ السريان"
     },
-    "voidLabel": "مُبطل",
     "reviewOverdueChip": "مراجعة متأخرة",
-    "viewPdfTooltip": "عرض PDF المضبوط",
     "viewPdfAria": "عرض ملف PDF المضبوط لـ {{code}}",
-    "sourceFileTooltip": "ملف مصدري مرفق (.docx)",
     "pending": "قيد الانتظار",
-    "viewDetailsTooltip": "عرض تفاصيل المستند",
-    "openDetailsAria": "فتح تفاصيل {{code}}",
-    "voidTooltip": "إبطال المستند الرئيسي",
-    "voidAria": "إبطال المستند الرئيسي {{code}}",
     "emptyTitle": "لا توجد مستندات مضبوطة تطابق عوامل التصفية المحددة",
     "emptyDescription": "جرّب تعديل معايير البحث أو تسجيل مستند رئيسي جديد."
   },
@@ -543,9 +306,6 @@
     "exporting": "جارٍ تصدير CSV...",
     "exportCsv": "تصدير سجل التدقيق (CSV)",
     "filters": {
-      "searchPlaceholder": "ابحث بمعرّف الحدث أو الإجراء أو السبب أو الكيان...",
-      "searchAria": "ابحث بمعرّف الحدث أو الإجراء أو السبب أو الكيان",
-      "actionCategory": "فئة الإجراء",
       "allCategories": "جميع الفئات",
       "categories": {
         "Document": "مستند",
@@ -554,21 +314,8 @@
         "Configuration": "الإعدادات",
         "System": "النظام"
       },
-      "dateFrom": "من تاريخ",
-      "dateTo": "إلى تاريخ",
       "reset": "إعادة تعيين"
     },
-    "columns": {
-      "timestamp": "الطابع الزمني (UTC)",
-      "eventUid": "معرّف الحدث",
-      "actor": "المنفِّذ",
-      "actionCode": "رمز الإجراء",
-      "category": "الفئة",
-      "recordType": "نوع السجل",
-      "reason": "السبب / الوصف",
-      "fieldChanges": "تغييرات الحقول"
-    },
-    "loading": "جارٍ تحميل سجل التدقيق...",
     "empty": "لا توجد سجلات تدقيق مطابقة للمعايير المحددة"
   },
   "reassignments": {
@@ -608,7 +355,6 @@
     "mandatoryReasonError": "يلزم تقديم مبرر إلزامي لا يقل عن 10 أحرف للإرجاع أو الرفض.",
     "executeError": "تعذّر تنفيذ قرار الاعتماد.",
     "title": "مساحة عمل الاعتماد: {{code}} إصدار {{rev}}",
-    "taskStatus": "حالة المهمة:",
     "signedBannerTitle": "تم تطبيق التوقيع الإلكتروني وفقًا لـ 21 CFR Part 11",
     "signedBannerDetails": "تم التوقيع بواسطة <strong>{{name}}</strong> ({{username}})، الدور: <strong>{{role}}</strong>، معنى التوقيع: <strong>{{meaning}}</strong>، الطابع الزمني: <strong>{{timestamp}}</strong>",
     "signatureNoticeTitle": "الاعتماد خاضع للتوقيع الإلكتروني وفقًا لـ 21 CFR Part 11",
@@ -617,11 +363,6 @@
     "obsolescenceBody": "نشأت مهمة الاعتماد هذه من توصية مراجعة دورية رسمية لإلغاء استخدام المستند. سيؤدي اعتماد هذه المهمة إلى إخراج المستند من الخدمة وتحديث حالته عند التحقق من الجودة.",
     "sodTitle": "تم اكتشاف تعارض في فصل المهام (DC-URS-078)",
     "sodBody": "تم تحديد المستخدم الحالي إما كمؤلف المستند أو كمراجع فني لهذا الإصدار. وفقًا لقواعد 21 CFR Part 11 وcGMP، تم قفل عناصر التحكم في قرار الاعتماد. ولا يُستثنى مسؤولو النظام.",
-    "tabs": {
-      "inspectionDossier": "ملف الفحص",
-      "readinessChecklist": "قائمة التحقق من الجاهزية",
-      "decisionControls": "ضوابط القرار"
-    },
     "dossier": {
       "metadataTitle": "بيانات الإصدار الوصفية ومبرر التغيير",
       "codeAndTitle": "رمز المستند / العنوان:",
@@ -630,12 +371,6 @@
       "classification": "التصنيف:",
       "reasonForRevision": "سبب الإصدار:",
       "changeReference": "مرجع التغيير (CAPA/CR):",
-      "pdfEvidenceTitle": "دليل ملف PDF المضبوط",
-      "pdfMeta": "SHA-256: {{sha}} | الحجم: {{size}} كيلوبايت",
-      "compareDualPdf": "مقارنة PDF المزدوج",
-      "inspectRevisionPdf": "فحص ملف PDF للإصدار",
-      "inspectPdf": "فحص PDF",
-      "noPdfBlocked": "لا يوجد ملف PDF مضبوط نشط مرفق بهذا الإصدار. الاعتماد محجوب.",
       "signatureRecordTitle": "سجل التوقيع الإلكتروني 21 CFR Part 11",
       "signerName": "اسم الموقّع:",
       "username": "اسم المستخدم:",
@@ -646,13 +381,6 @@
       "signatureNote": "ملاحظة / تعليق التوقيع:",
       "sectionChangesTitle": "تغييرات الأقسام المهيكلة ({{count}})",
       "noChangeItems": "لم تُسجَّل بنود تغيير محددة للأقسام.",
-      "changeColumns": {
-        "section": "القسم",
-        "title": "العنوان",
-        "description": "الوصف",
-        "rationale": "المبرر",
-        "status": "الحالة"
-      },
       "impactTitle": "تقييم أثر ممارسات التصنيع الجيد (GMP)",
       "impactCategories": {
         "procedureOrMethod": "الإجراء / الطريقة",
@@ -676,9 +404,7 @@
     },
     "readiness": {
       "readyTitle": "جاهز للاعتماد",
-      "readyBody": "جميع متطلبات المراجعة الفنية الإلزامية وتقييمات الأثر وبنود التغيير وقيود فصل المهام مستوفاة بالكامل.",
       "blockedTitle": "الاعتماد محجوب: المتطلبات الأساسية غير مكتملة",
-      "blockedBody": "يجب معالجة البنود التالية قبل اعتماد هذا الإصدار:",
       "checklistTitle": "قائمة التحقق من المتطلبات الأساسية",
       "checks": {
         "pdfAttached": "ملف PDF مضبوط نشط مرفق",
@@ -692,66 +418,43 @@
       "failed": "فشل"
     },
     "decision": {
-      "selectTitle": "اختر قرار المُعتمِد",
-      "designatedApprover": "المُعتمِد المعيّن: {{name}} ({{username}})",
       "approveObsolescence": "اعتماد إلغاء الاستخدام",
       "approveRevision": "اعتماد الإصدار",
       "returnForCorrection": "إرجاع للتصحيح",
       "declineCancel": "رفض / إلغاء",
-      "approvingTitle": "اعتماد الإصدار {{rev}}",
       "futureEffectiveNote": "سينتقل المستند إلى حالة ساري المفعول مستقبلاً حتى التفعيل المجدول في {{date}}. يظل إجراء التشغيل القياسي ساري المفعول الحالي نشطًا.",
       "immediateEffectiveNote": "سينتقل المستند إلى حالة ساري المفعول فورًا. سيتم استبدال الإصدار ساري المفعول السابق في نفس المعاملة (مُستبدَل).",
       "effectiveDateLabel": "تاريخ السريان",
-      "effectiveDateHelper": "اتركه فارغًا أو اختر اليوم للتفعيل الفوري؛ اختر تاريخًا مستقبليًا للتفعيل المؤجل.",
       "approvalNotesLabel": "ملاحظات الاعتماد (اختياري)",
       "approvalNotesPlaceholder": "ملاحظات اختيارية أو مبرر الجودة...",
-      "returnTitle": "إرجاع الإصدار لتصحيح المؤلف",
       "returnBody": "ستعود حالة الإصدار إلى <strong>مسودة</strong>. سيتم إشعار المؤلف لتنقيح المستند ومعالجة ملاحظاتك.",
       "returnReasonLabel": "السبب الإلزامي للإرجاع (≥ 10 أحرف)",
-      "returnReasonPlaceholder": "حدد التصحيحات أو الأدلة المفقودة أو التغييرات المطلوبة...",
-      "declineTitle": "رفض وإلغاء الإصدار",
       "declineBody": "ستنتقل حالة الإصدار إلى <strong>ملغى</strong>. هذا الإجراء نهائي وسيتم تسجيله بشكل دائم في سجل التدقيق التنظيمي.",
       "declineReasonLabel": "السبب الإلزامي للرفض (≥ 10 أحرف)",
-      "declineReasonPlaceholder": "حدد سبب رفض وإلغاء هذا الإصدار المقترح...",
       "charsRequired": "{{count}} / 10 أحرف مطلوبة.",
       "close": "إغلاق",
       "processing": "جارٍ المعالجة...",
-      "signAndApprove": "توقيع واعتماد...",
-      "confirmDecision": "تأكيد {{decision}}"
-    },
-    "designatedApproverRole": "المُعتمِد المعيّن",
-    "signatureMeaning": "معتمد"
+      "signAndApprove": "توقيع واعتماد..."
+    }
   },
   "periodicReview": {
     "loadError": "تعذّر تحميل مساحة عمل المراجعة.",
     "addNoteError": "تعذّرت إضافة ملاحظة المراجعة.",
     "resolveError": "تعذّر إغلاق الملاحظة.",
-    "summaryMandatoryError": "يلزم تقديم ملخص مراجعة لا يقل عن 10 أحرف.",
     "completeError": "تعذّر إكمال المراجعة الدورية.",
     "title": "مساحة عمل المراجعة الدورية",
     "subtitle": "{{code}}: {{title}} (إصدار {{rev}})",
-    "closeAria": "إغلاق مساحة عمل المراجعة الدورية",
     "sodWarning": "إنفاذ فصل المهام: أنت مؤلف الإصدار {{rev}}. لا يمكنك تسجيل ملاحظات أو إكمال هذه المراجعة الدورية.",
     "meta": {
       "microLimsId": "معرّف MicroLIMS",
-      "effectiveRevision": "الإصدار ساري المفعول",
       "reviewDueDate": "تاريخ استحقاق المراجعة",
       "overdue": "متأخر",
       "reviewCycle": "دورة المراجعة",
-      "assignedReviewer": "المراجع المُسنَد إليه",
-      "unassigned": "غير مُسنَد",
-      "status": "الحالة"
-    },
-    "pdfBar": {
-      "title": "ملف PDF المضبوط ساري المفعول",
-      "verified": "{{fileName}} (تم التحقق من SHA-256)",
-      "none": "لا يوجد ملف PDF مضبوط نشط مرفق",
-      "inspectButton": "فحص ملف PDF المضبوط"
+      "unassigned": "غير مُسنَد"
     },
     "tabs": {
       "notesAndFindings": "ملاحظات المراجعة والنتائج ({{count}})",
-      "historicalReviews": "تاريخ المراجعة المستقلة ({{count}})",
-      "outcomeAndDecision": "النتيجة والقرار"
+      "historicalReviews": "تاريخ المراجعة المستقلة ({{count}})"
     },
     "findings": {
       "recordTitle": "تسجيل ملاحظة مراجعة خاصة بصفحة / قسم",
@@ -760,39 +463,19 @@
       "noteLabel": "ملاحظة المراجعة / المشاهدة *",
       "notePlaceholder": "سجّل ملاحظات المستند أو التحديثات المطلوبة أو النقاط المتحقق منها...",
       "addNote": "إضافة ملاحظة",
-      "columns": {
-        "page": "رقم الصفحة",
-        "section": "القسم",
-        "note": "الملاحظة / المشاهدة",
-        "recordedBy": "سُجِّل بواسطة",
-        "status": "الحالة",
-        "action": "الإجراء"
-      },
       "markResolvedTooltip": "تحديد كمحلولة",
-      "markResolvedAria": "تحديد الملاحظة كمحلولة",
       "empty": "لم تُسجَّل ملاحظات مراجعة بعد."
     },
     "history": {
       "columns": {
-        "reviewDate": "تاريخ المراجعة",
-        "revision": "الإصدار",
         "outcome": "النتيجة",
-        "reviewer": "المراجع",
-        "summaryNotes": "الملخص والملاحظات",
-        "findings": "الملاحظات"
+        "summaryNotes": "الملخص والملاحظات"
       },
       "notesCount": "{{count}} ملاحظات",
       "empty": "لم تُسجَّل مراجعات دورية سابقة لهذا المستند الرئيسي."
     },
     "decision": {
       "title": "اختر نتيجة المراجعة الدورية",
-      "outcomeLabel": "نتيجة القرار *",
-      "remainsValidOption": "<strong>يبقى صالحًا</strong>: لا تلزم تغييرات؛ تقديم تاريخ المراجعة القادمة",
-      "revisionRequiredOption": "<strong>يتطلب إصدارًا جديدًا</strong>: نقل الملاحظات إلى إصدار جديد",
-      "obsolescenceOption": "<strong>يُوصى بإلغاء الاستخدام</strong>: التوجيه إلى مسار عمل اعتماد الجودة",
-      "remainsValidImpact": "<strong>أثر البقاء صالحًا:</strong> سيتم الحفاظ على الإصدار ساري المفعول الحالي. لن يُنشأ إصدار جديد. سيتم تقديم تاريخ المراجعة القادمة بمقدار <strong>{{months}} شهرًا</strong>.",
-      "revisionRequiredImpact": "<strong>أثر طلب إصدار جديد:</strong> يغلق مهمة المراجعة هذه ويتيح إنشاء مسودة إصدار جديد مرتبطة مباشرة بهذه المراجعة. سيتم حفظ جميع الملاحظات ({{count}}) لنقلها إلى بنود التغيير.",
-      "obsolescenceImpact": "<strong>أثر التوصية بإلغاء الاستخدام:</strong> لا يلغي المستند مباشرة. ينشئ مهمة اعتماد إلغاء الاستخدام موجّهة إلى ضمان الجودة ومراقب المستندات للتوقيع الرسمي.",
       "summaryLabel": "ملخص المراجعة والخلاصة *",
       "summaryPlaceholder": "قدّم ملخصًا شاملاً لمبرر المراجعة والتحقق من الامتثال التنظيمي ومبرر النتيجة (10 أحرف على الأقل)...",
       "submit": "إرسال وإكمال المراجعة"
@@ -811,36 +494,21 @@
       "ReviewerVerified": "تم التحقق",
       "Resolved": "محلولة"
     },
-    "title": "المراجعة الفنية",
-    "subtitle": "{{code}} • إصدار {{rev}}",
-    "closeAria": "إغلاق المراجعة الفنية",
     "sodTitle": "إنفاذ فصل المهام (DC-URS-078)",
     "sodBody": "أنت المؤلف / المُرسِل المعيّن لهذا الإصدار. وفقًا للوائح cGMP، لا يمكنك إجراء المراجعة الفنية أو حل ملاحظات المراجعة.",
     "overview": {
-      "reviewStatus": "حالة المراجعة:",
-      "assignedReviewer": "المراجع المُسنَد إليه:",
-      "dueDate": "تاريخ الاستحقاق:",
-      "submissionNotes": "ملاحظات إرسال المؤلف:",
-      "inspectDualPdf": "فحص التغييرات: مقارنة PDF جنبًا إلى جنب (DC-URS-067)",
-      "inspectProposedPdf": "فحص ملف PDF للإصدار المقترح (DC-URS-067)"
+      "submissionNotes": "ملاحظات إرسال المؤلف:"
     },
     "toolbar": {
       "addFinding": "إضافة ملاحظة",
-      "blockedTooltip_zero": "لا يمكن إكمال المراجعة مع وجود ملاحظات إلزامية مفتوحة.",
-      "blockedTooltip_one": "لا يمكن إكمال المراجعة ما دامت ملاحظة إلزامية واحدة مفتوحة.",
-      "blockedTooltip_two": "لا يمكن إكمال المراجعة ما دامت ملاحظتان إلزاميتان مفتوحتين.",
-      "blockedTooltip_few": "لا يمكن إكمال المراجعة ما دامت {{count}} ملاحظات إلزامية مفتوحة.",
-      "blockedTooltip_many": "لا يمكن إكمال المراجعة ما دامت {{count}} ملاحظة إلزامية مفتوحة.",
-      "blockedTooltip_other": "لا يمكن إكمال المراجعة ما دامت {{count}} ملاحظة إلزامية مفتوحة.",
       "completeReview": "إكمال المراجعة",
       "return": "إرجاع"
     },
     "findings": {
-      "title": "ملاحظات المراجعة ({{count}})",
       "empty": "لم تُسجَّل ملاحظات مراجعة بعد.",
       "mandatory": "إلزامي",
-      "pageLabel": "صفحة {{page}} ",
-      "sectionLabel": "• قسم {{section}}",
+      "pageLabel": "صفحة {{page}}",
+      "sectionLabel": "قسم {{section}}",
       "authorResponse": "رد المؤلف ({{username}}):",
       "reviewerVerification": "تحقق المراجع:",
       "respond": "رد",
@@ -858,10 +526,8 @@
       "submit": "إضافة ملاحظة"
     },
     "respondModal": {
-      "title": "الرد على ملاحظة المراجعة",
       "label": "ملاحظات رد المؤلف",
-      "placeholder": "اشرح التغييرات التي تم إجراؤها أو قدّم توضيحًا فنيًا...",
-      "submit": "إرسال الرد"
+      "placeholder": "اشرح التغييرات التي تم إجراؤها أو قدّم توضيحًا فنيًا..."
     },
     "verifyModal": {
       "title": "التحقق من حل الملاحظة",
@@ -870,13 +536,10 @@
       "submit": "تحقق"
     },
     "decisionModal": {
-      "completeTitle": "إكمال المراجعة الفنية",
-      "returnTitle": "إرجاع للتصحيح",
       "completeInfo": "سيؤدي إكمال المراجعة الفنية إلى ترقية إصدار المستند إلى 'AwaitingApproval'.",
       "returnInfo": "سيؤدي الإرجاع إلى إعادة حالة إصدار المستند إلى 'Draft' ليتمكن المؤلف من تعديل المحتوى.",
       "notesLabel": "ملاحظات ملخص المراجعة",
-      "notesPlaceholder": "ملاحظات ملخص اختيارية لسجل التدقيق...",
-      "confirm": "تأكيد القرار"
+      "notesPlaceholder": "ملاحظات ملخص اختيارية لسجل التدقيق..."
     }
   },
   "registerDialog": {
@@ -886,22 +549,19 @@
     "registerError": "تعذّر تسجيل المستند.",
     "title": "تسجيل مستند رئيسي جديد",
     "subtitle": "تسجيل المسودة الأولية | سيُنشئ النظام معرّف مستند MicroLIMS الدائم تسلسليًا",
-    "info": "يُنشأ <strong>معرّف مستند MicroLIMS</strong> الدائم (مثل <code>DOC-0000001</code>) تلقائيًا بواسطة تسلسل قاعدة البيانات عند التسجيل ولا يمكن تعديله. ستكون الحالة الأولية <strong>مسودة</strong>.",
-    "companyCodeLabel": "رمز مستند الشركة *",
-    "companyCodePlaceholder": "مثال: SOP-QC-001",
+    "companyCodeLabel": "رمز مستند الشركة",
     "companyCodeHelper": "يجب أن يكون فريدًا عبر جميع المستندات (بغض النظر عن حالة الأحرف)",
-    "titleLabel": "عنوان المستند *",
-    "titlePlaceholder": "مثال: الفحص الميكروبي للمنتجات غير المعقمة",
-    "typeLabel": "نوع المستند *",
-    "confidentialityLabel": "السرية *",
+    "titleLabel": "عنوان المستند",
+    "typeLabel": "نوع المستند",
+    "confidentialityLabel": "السرية",
     "confidentialities": {
       "Public": "عام",
       "Internal": "داخلي",
       "Restricted": "مقيّد",
       "Confidential": "سري"
     },
-    "departmentLabel": "القسم الإداري *",
-    "primarySectionLabel": "القسم المختبري الأساسي *",
+    "departmentLabel": "القسم الإداري",
+    "primarySectionLabel": "القسم المختبري الأساسي",
     "additionalSectionsLabel": "أقسام مختبرية إضافية",
     "additionalSectionsPlaceholder": "اختر أقسامًا إضافية...",
     "additionalSectionsHelper": "أقسام مختبر اختيارية ينطبق عليها هذا المستند أيضًا",
@@ -910,9 +570,6 @@
     "reviewCycleLabel": "دورة المراجعة (أشهر)",
     "reviewCycleHelper": "موروثة من نوع المستند",
     "categoryLabel": "الفئة",
-    "categoryPlaceholder": "مثال: التحقق من الصلاحية، تحضير أوساط زرعية، المراقبة البيئية",
-    "ownerIdLabel": "معرّف مستخدم مالك المستند *",
-    "ownerIdHelper": "المالك الأساسي المُسنَد إليه",
     "keywordsTitle": "الكلمات المفتاحية والوسوم",
     "keywordPlaceholder": "أدخل كلمة مفتاحية...",
     "keywordAria": "أدخل كلمة مفتاحية",
@@ -975,7 +632,6 @@
     "majorLabel": "إصدار رئيسي (مثل 02، 03)",
     "minorLabel": "إصدار فرعي (مثل 01.1، 01.2)",
     "proposedNumberLabel": "رقم الإصدار المقترح:",
-    "currentLabel": "الحالي: إصدار {{rev}}",
     "overrideLabel": "تجاوز رقم الإصدار (مراقب المستندات فقط)",
     "customNumberLabel": "رقم إصدار مخصص",
     "customNumberPlaceholder": "مثال: 02.A أو 02-REV",
@@ -998,7 +654,6 @@
     "fieldsRequired": "يرجى إكمال جميع حقول الاختيار الإلزامية.",
     "updateError": "تعذّر تحديث البيانات الوصفية للمسودة.",
     "title": "تعديل البيانات الوصفية للمسودة",
-    "subtitle": "معرّف MicroLIMS: <strong>{{id}}</strong> | الإصدار: <strong>{{rev}} (مسودة)</strong>",
     "codeHelper": "مثال: SOP-QC-001",
     "categoryPlaceholder": "مثال: إجراءات الاختبار، التنظيف، التحقق من الصلاحية",
     "currentOwner": "الحالي: {{name}}",
@@ -1032,21 +687,12 @@
     "done": "إنهاء الفحص"
   },
   "acknowledgement": {
-    "mustConfirmError": "يجب عليك التحقق صراحةً وقبول بيان الإقرار القانوني.",
     "submitError": "تعذّر إرسال الإقرار.",
     "title": "إقرار تدريب المستند المضبوط",
     "cannotAcknowledgeDefault": "لا يمكن الإقرار بمهمة المستند هذه حاليًا.",
-    "codeAndRevision": "رمز المستند والإصدار",
-    "codeAndRevValue": "{{code}} (إصدار {{rev}})",
-    "statusChip": "الحالة: {{status}}",
     "assignedUser": "المستخدم المُسنَد إليه",
     "dueDate": "تاريخ الاستحقاق (UTC)",
     "noDueDate": "لا يوجد تاريخ استحقاق محدد",
-    "controlledFileArtifact": "ملف المستند المضبوط",
-    "readingProgressTitle": "تقدّم التحقق من القراءة",
-    "viewedPercent": "تمت معاينة {{percent}}%",
-    "informationalOnly": "للمعلومات فقط. يلزم الإقرار الرسمي",
-    "progressHelper": "يتتبع التقدّم التفاعل مع منفذ العرض/التمرير. يتطلب الإقرار القانوني التأكيد الصريح أدناه.",
     "legalTitle": "بيان الإثبات القانوني والتنظيمي (GMP / 21 CFR Part 11)",
     "confirmCheckbox": "أؤكد بيان الإثبات الوارد أعلاه.",
     "remarksLabel": "ملاحظات الإقرار (اختياري)",
@@ -1058,44 +704,18 @@
     "loadError": "تعذّر تحميل ملف المستند.",
     "integrityError": "فشل سلامة حرج: التوقيع التشفيري SHA-256 للمستند لا يطابق محتوى الملف المخزن. تم حجب التسليم.",
     "downloadError": "فشل التنزيل.",
-    "viewerTag": "عارض المستند المضبوط",
-    "officialCopy": "نسخة رسمية",
-    "historicalWarning": "إصدار تاريخي، وليس ساري المفعول حاليًا",
-    "metaLine": "معرّف MicroLIMS: <strong>{{id}}</strong> | الإصدار: <strong>{{rev}}</strong>",
-    "assignmentSuffix": " | معرّف الإسناد: #{{id}}",
     "close": "إغلاق",
-    "readingProgress": "تقدّم القراءة {{percent}}%. للمعلومات فقط. يلزم الإقرار الرسمي",
-    "acknowledged": "تم الإقرار",
-    "percent50": "50%",
-    "percent100Read": "مقروء 100%",
     "loading": "جارٍ التحقق من توقيع SHA-256 التشفيري وتحميل PDF...",
-    "integrityTitle": "انتهاك الأمان وسلامة البيانات",
-    "deliveryErrorTitle": "خطأ في تسليم المستند",
-    "footer": "ضبط مستندات MicroLIMS | سلامة SHA-256 مُتحقَّق منها من الخادم",
-    "downloading": "جارٍ التنزيل...",
-    "downloadCopy": "تنزيل نسخة مضبوطة",
-    "acknowledgeTraining": "إقرار التدريب"
+    "footer": "ضبط مستندات MicroLIMS | سلامة SHA-256 مُتحقَّق منها من الخادم"
   },
   "signatureDialog": {
-    "passwordRequired": "يلزم إعادة إدخال كلمة المرور للمصادقة وتطبيق التوقيع الإلكتروني.",
     "authFailed": "فشلت مصادقة التوقيع الإلكتروني.",
-    "title": "التوقيع الإلكتروني 21 CFR Part 11",
     "statutoryTitle": "إشعار نظامي 21 CFR Part 11:",
     "statutoryBody": "بتنفيذ مراسم التوقيع الرقمي هذه باستخدام بيانات اعتمادك المصادق عليها، فإنك تقر وفقًا لـ 21 CFR Part 11 بأنك قد راجعت وتعتمد إصدار المستند المضبوط هذا. يحمل هذا التوقيع الإلكتروني الوزن القانوني الكامل والأثر الملزم للتوقيع اليدوي.",
-    "attributionTitle": "سجل إسناد التوقيع",
     "documentCode": "رمز المستند:",
     "revisionNumber": "رقم الإصدار:",
     "documentTitle": "عنوان المستند:",
-    "signerName": "اسم الموقّع:",
-    "username": "اسم المستخدم:",
-    "signerRole": "دور الموقّع:",
     "assignedNotice": "مُسنَدة إلى {{assignedName}} ({{assignedUsername}})؛ أنت توقّع بصفتك {{signerName}} ({{signerUsername}}).",
-    "signatureMeaning": "معنى التوقيع:",
-    "passwordLabel": "أعد إدخال كلمة المرور للمصادقة",
-    "passwordPlaceholder": "كلمة مرور الحساب",
-    "passwordHelper": "وفقًا لـ 21 CFR §11.200، يلزم تأكيد كلمة المرور الفردية عند كل مراسم توقيع.",
-    "togglePasswordAria": "إظهار أو إخفاء كلمة المرور",
-    "signing": "جارٍ المصادقة والتوقيع...",
     "submit": "توقيع واعتماد"
   },
   "fileUpload": {
@@ -1111,7 +731,7 @@
     },
     "replaceTitle": "استبدال ملف المسودة",
     "uploadTitle": "رفع ملف المسودة",
-    "subtitle": "المستند: <strong>{{code}}</strong> | الإصدار: <strong>{{rev}} (مسودة)</strong>",
+    "subtitle": "المستند: {{code}} | الإصدار: {{rev}} (مسودة)",
     "replaceInfo": "يوجد ملف نشط بالفعل لإصدار المسودة هذا. سيؤدي رفع ملف جديد إلى تعيينه كنسخة نشطة مع الاحتفاظ بالنسخ السابقة بشكل دائم في سجل التدقيق.",
     "fileRoleLabel": "دور الملف",
     "controlledPdfOption": "مستند مضبوط (PDF)",
@@ -1128,7 +748,6 @@
     "selectPersonnelError": "يرجى اختيار الفرد المستهدف.",
     "addError": "تعذّرت إضافة الإسناد.",
     "title": "إضافة إسناد دور",
-    "documentLine": "المستند: <strong>{{code}}</strong>",
     "roleLabel": "دور الإسناد *",
     "roles": {
       "Author": "مؤلف (يمكنه تعديل المسودة ورفع الملفات)",
@@ -1179,10 +798,8 @@
   "cancelDraft": {
     "cancelError": "تعذّر إلغاء مسودة الإصدار.",
     "title": "إلغاء مسودة الإصدار",
-    "warning": "سيؤدي الإلغاء إلى نقل الإصدار <strong>{{rev}}</strong> من <strong>{{code}}</strong> إلى حالة <em>ملغى</em> وتعطيل أي ملفات مسودة نشطة. لا يمكن التراجع عن هذا الإجراء.",
-    "reasonLabel": "سبب الإلغاء الإلزامي (10 أحرف على الأقل) *",
-    "reasonPlaceholder": "اذكر سبب إلغاء مسودة الإصدار هذه...",
-    "reasonAria": "اذكر سبب إلغاء مسودة الإصدار هذه",
+    "warning": "سيؤدي الإلغاء إلى نقل الإصدار {{rev}} من {{code}} إلى حالة ملغى وتعطيل أي ملفات مسودة نشطة. لا يمكن التراجع عن هذا الإجراء.",
+    "reasonLabel": "سبب الإلغاء الإلزامي (10 أحرف على الأقل)",
     "charsHelper": "{{count}}/10 أحرف كحد أدنى",
     "close": "إغلاق",
     "cancelling": "جارٍ الإلغاء...",
@@ -1191,12 +808,8 @@
   "voidDocument": {
     "voidError": "تعذّر إبطال المستند الرئيسي.",
     "title": "إبطال المستند الرئيسي",
-    "warning": "<strong>إجراء حوكمة الجودة:</strong> يؤدي الإبطال إلى إزالة هذا المستند الرئيسي نهائيًا من السجل النشط ووسمه كمُبطل. ويُفرج عن رمز الشركة <code>{{code}}</code> لإعادة الاستخدام المضبوط. يظل المستند وتاريخ إصداراته الكامل محفوظًا بشكل دائم في سجل التدقيق غير القابل للتعديل.",
-    "codeLine": "رمز المستند: <strong>{{code}}</strong>",
-    "titleLine": "العنوان: <strong>{{title}}</strong>",
-    "reasonLabel": "سبب الإبطال الإلزامي (10 أحرف على الأقل) *",
-    "reasonPlaceholder": "اذكر المبرر التنظيمي / الإداري لإبطال هذا المستند...",
-    "reasonAria": "اذكر المبرر التنظيمي / الإداري لإبطال هذا المستند",
+    "warning": "إجراء حوكمة الجودة: يؤدي الإبطال إلى إزالة هذا المستند الرئيسي نهائيًا من السجل النشط ووسمه كمُبطل. ويُفرج عن رمز الشركة {{code}} لإعادة الاستخدام المضبوط. يظل المستند وتاريخ إصداراته الكامل محفوظًا بشكل دائم في سجل التدقيق غير القابل للتعديل.",
+    "reasonLabel": "سبب الإبطال الإلزامي (10 أحرف على الأقل)",
     "charsHelper": "{{count}}/10 أحرف كحد أدنى",
     "voiding": "جارٍ إبطال السجل...",
     "submit": "تأكيد إبطال السجل"
@@ -1220,8 +833,6 @@
     "title": "تقييم أثر الإصدار: إصدار {{rev}}",
     "info": "يجب أن يخضع كل إصدار مستند جديد لتقييم أثر مهيكل عبر جميع فئات GMP التسع. يُمنع الإرسال للمراجعة الفنية تمامًا حتى يكتمل هذا التقييم.",
     "completeBanner": "حالة التقييم: مكتمل • آخر إكمال بواسطة: {{name}} ({{username}}) في {{date}}",
-    "impactIdentified": "تم تحديد أثر",
-    "noImpact": "لا يوجد أثر",
     "detailsLabel": "تفاصيل الأثر والتخفيف *",
     "detailsPlaceholder": "سجّل التغييرات المحددة في المستند أو الإجراءات المطلوبة أو التخفيفات لـ {{category}}...",
     "minCharsError": "مطلوب 5 أحرف على الأقل",
@@ -1234,37 +845,12 @@
     "sodError": "فصل المهام: لا يمكن إسناد المؤلف كمراجع فني.",
     "submitError": "تعذّر الإرسال للمراجعة.",
     "title": "إرسال للمراجعة الفنية",
-    "sodInfo": "<strong>إنفاذ فصل المهام:</strong> وفقًا للوائح GMP، لا يمكن إسناد مؤلف هذا الإصدار كمراجع فني له.",
+    "sodInfo": "إنفاذ فصل المهام: وفقًا للوائح GMP، لا يمكن إسناد مؤلف هذا الإصدار كمراجع فني له.",
     "reviewerLabel": "المراجع الفني",
     "dueDateLabel": "تاريخ استحقاق المراجعة",
     "notesLabel": "ملاحظات الإرسال",
     "notesPlaceholder": "قدّم سياقًا أو أبرز التغييرات الرئيسية للمراجع الفني...",
     "submit": "إرسال للمراجعة"
-  },
-  "lifecycleStrip": {
-    "ariaLabel": "دورة حياة الإصدار",
-    "spine": {
-      "Draft": "مسودة",
-      "InReview": "قيد المراجعة",
-      "AwaitingApproval": "بانتظار الاعتماد",
-      "Effective": "ساري المفعول"
-    },
-    "offSpine": {
-      "FutureEffective": "معتمد. يصبح ساري المفعول تلقائيًا في تاريخ سريانه.",
-      "Superseded": "مُستبدَل بإصدار ساري المفعول لاحق. محفوظ كسجل.",
-      "Obsolete": "ملغى الاستخدام. لا يوجد إصدار لاحق.",
-      "Cancelled": "ملغى قبل الاعتماد. محفوظ كسجل."
-    },
-    "offSpineTitle": {
-      "FutureEffective": "ساري المفعول مستقبلاً",
-      "Superseded": "مُستبدَل",
-      "Obsolete": "ملغى الاستخدام",
-      "Cancelled": "ملغى"
-    },
-    "revisionHere": "الإصدار {{rev}} هنا",
-    "current": "الحالي",
-    "complete": "مكتمل",
-    "notYet": "ليس بعد"
   },
   "reassignmentsButton": {
     "label": "يتطلب إعادة إسناد"

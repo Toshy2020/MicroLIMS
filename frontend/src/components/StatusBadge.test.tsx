@@ -27,7 +27,8 @@ import { StatusPill } from "../modules/monitoringPlan/components/StatusPill";
 import { OccurrenceStatusChip } from "../modules/monitoringPlan/components/OccurrenceStatusChip";
 import { PreparationStatusBadge } from "../modules/solutionPreparation/components/PreparationStatusBadge";
 import { SampleRegisterTable } from "../modules/receiving/components/SampleRegisterTable";
-import { TechnicalReviewDrawer } from "../modules/documentControl/components/TechnicalReviewDrawer";
+import { TechnicalReviewDialog } from "../modules/documentControl/components/TechnicalReviewDialog";
+import { documentReviewService } from "../modules/documentControl/services/documentReviewService";
 import { NotApplicableTestsSection } from "../modules/laboratoryConfiguration/items/components/NotApplicableTestsSection";
 import { NotApplicableTestService } from "../modules/laboratoryConfiguration/items/services/NotApplicableTestService";
 import { TestResultsSection } from "../modules/testingWorkspace/sampleSummary/TestResultsSection";
@@ -39,6 +40,12 @@ import type { SolutionPreparationStatus } from "../modules/solutionPreparation/t
 import type { TestOrderSummaryDetail } from "../modules/testingWorkspace/types/sampleSummaryTypes";
 
 // Only service/HTTP boundaries are mocked (CLAUDE.md Rule 4.5).
+vi.mock("../modules/documentControl/services/documentReviewService", () => ({
+  documentReviewService: { getReviewTaskById: vi.fn(), getReviewTasksByRevisionId: vi.fn().mockResolvedValue([]) }
+}));
+vi.mock("../modules/documentControl/services/documentRevisionService", () => ({
+  documentRevisionService: { getChangeItems: vi.fn().mockResolvedValue([]), getImpactAssessment: vi.fn().mockResolvedValue(null) }
+}));
 vi.mock("../modules/laboratoryConfiguration/items/services/NotApplicableTestService", () => ({
   NotApplicableTestService: {
     listForItem: vi.fn(),
@@ -352,7 +359,8 @@ const EXPECTED_STATUS_WORDS: Record<string, string> = {
   "UnderApproval": "Under Approval",
   "InReview": "In Review",
   "AwaitingApproval": "Awaiting Approval",
-  "FutureEffective": "Future Effective",
+  "FutureEffective": "Scheduled",
+  "Future Effective": "Scheduled",
   "SupersededIncomplete": "Superseded, Incomplete",
   "RemainsValid": "Remains Valid",
   "RevisionRequired": "Revision Required",
@@ -934,7 +942,7 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
     expect(unknownPill.querySelector("svg")?.getAttribute("data-testid")).toBe("HelpOutlineOutlinedIcon");
   });
 
-  it("TechnicalReviewDrawer getStatusChip keeps finding tones, words, shapes, and unknown branch", () => {
+  it("TechnicalReviewDialog keeps finding tones, words, shapes, and unknown branch", async () => {
     const task: DocumentReviewTaskDto = {
       id: 1,
       documentMasterId: 5,
@@ -965,15 +973,22 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
       ]
     };
 
+    vi.mocked(documentReviewService.getReviewTaskById).mockResolvedValue(task);
     renderLight(
-      <TechnicalReviewDrawer
-        open
-        onClose={vi.fn()}
-        reviewTask={task}
-        onTaskUpdated={vi.fn()}
-        currentUserId={99}
-      />
+      <AuthProvider>
+        <TechnicalReviewDialog
+          taskId={1}
+          code="SOP-001"
+          documentTitle="Test SOP"
+          revision={null}
+          effective={null}
+          currentUserId={99}
+          onClose={vi.fn()}
+          onTaskUpdated={vi.fn()}
+        />
+      </AuthProvider>
     );
+    await screen.findByText("Finding Open");
 
     const expected: Array<[string, StatusTone, StatusShape, string]> = [
       ["Open", "detected", "attention", "Open"],
@@ -983,13 +998,13 @@ describe("Adapters keep exact words, local tones, and domain-accurate shapes", (
     ];
     for (const [status, tone, shape, word] of expected) {
       const findingText = status === "Open" ? "Finding Open" : status === "AuthorResponded" ? "Finding Responded" : status === "ReviewerVerified" ? "Finding Verified" : "Finding Resolved";
-      const card = screen.getByText(findingText).closest(".MuiCard-root") as HTMLElement;
+      const card = screen.getByText(findingText).closest("li") as HTMLElement;
       const pill = card.querySelector("[data-status-tone]") as HTMLElement;
       expect(pill.getAttribute("data-status-tone"), `ReviewFinding ${status} tone`).toBe(tone);
       expect(pill.textContent, `ReviewFinding ${status} word`).toBe(word);
       expect(pill.querySelector("svg")?.getAttribute("data-status-shape"), `ReviewFinding ${status} shape`).toBe(shape);
     }
-    const unknownCard = screen.getByText("Finding Unknown").closest(".MuiCard-root") as HTMLElement;
+    const unknownCard = screen.getByText("Finding Unknown").closest("li") as HTMLElement;
     const unknownPill = unknownCard.querySelector("[data-status-tone]") as HTMLElement;
     expect(unknownPill.getAttribute("data-status-tone")).toBe("neutral-outline");
     expect(unknownPill.textContent).toBe("FutureFindingState");

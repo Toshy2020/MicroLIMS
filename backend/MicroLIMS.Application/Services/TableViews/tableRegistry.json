@@ -32,21 +32,21 @@
   },
   {
     "key": "documentControl.library",
-    "title": "Document Library",
+    "title": "Document library",
     "idColumn": "companyDocumentCode",
     "columns": [
       { "key": "companyDocumentCode", "label": "Company Code", "defaultVisible": true },
-      { "key": "microLimsDocumentId", "label": "MicroLIMS ID", "defaultVisible": true },
       { "key": "title", "label": "Title", "defaultVisible": true },
-      { "key": "documentTypeCode", "label": "Type", "defaultVisible": true },
-      { "key": "departmentName", "label": "Dept / Section", "defaultVisible": true },
-      { "key": "documentOwnerUserName", "label": "Owner", "defaultVisible": true },
       { "key": "currentRevisionNumber", "label": "Rev", "defaultVisible": true },
       { "key": "status", "label": "Status", "defaultVisible": true },
+      { "key": "documentOwnerUserName", "label": "Owner", "defaultVisible": true },
+      { "key": "effectiveDate", "label": "Effective Date", "defaultVisible": true },
       { "key": "files", "label": "Files", "defaultVisible": true },
-      { "key": "effectiveDate", "label": "Effective Date", "defaultVisible": true }
+      { "key": "microLimsDocumentId", "label": "MicroLIMS ID", "defaultVisible": false },
+      { "key": "documentTypeCode", "label": "Type", "defaultVisible": false },
+      { "key": "departmentName", "label": "Dept / Section", "defaultVisible": false }
     ],
-    "filters": ["search", "documentTypeId", "departmentId", "revisionStatus", "showVoided", "reviewOverdue"]
+    "filters": ["search", "view", "documentTypeId", "departmentId", "revisionStatus", "showVoided", "reviewOverdue"]
   },
   {
     "key": "hplc.runHistory",

@@ -1498,6 +1498,24 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Open:** the report dataset `StockDataset` keeps its own status and approval columns and does not use `MaterialUseStatus`.
 - **Date:** 2026-12-26
 
+### CONF-255
+- **Area:** DC (Document Control, revision impact assessment)
+- **Status:** Decided
+- **What the code did:** every one of the nine impact questions defaulted to "no impact", on the screen and in the request (`SaveImpactAssessmentRequest`), so an assessment could be saved without a question being read.
+- **What the other source says:** `ML-DC-FRS-1B-001.md` FS-1b-062 asks that all impact categories have been evaluated.
+- **Question:** May a question be left at its default?
+- **Decision:** No. Each question needs an explicit Yes or No; the server refuses an unanswered one and never fills it in. Saved assessments stay as they are. User decision, 2026-12-30.
+- **Date:** 2026-12-30
+
+### CONF-256
+- **Area:** DC (Document Control, submission for technical review)
+- **Status:** Decided
+- **What the code did:** `DocumentReviewService` accepted a submission with a Word source file or a controlled PDF.
+- **What the other source says:** `Release_1d_Delta_URS.md` DC-URS-1D-001 and FS-1d-003 require the Word source and say a controlled PDF must not be required before approval; `ML-DC-FRS-1B-001.md` FS-1b-066 requires the controlled PDF.
+- **Question:** Which file is required to submit a revision for technical review?
+- **Decision:** The controlled PDF. The Word source is optional. Revisions already in review are not changed. User decision, 2026-12-30.
+- **Date:** 2026-12-30
+
 ### CONF-260
 - **Area:** RCV
 - **Status:** Decided

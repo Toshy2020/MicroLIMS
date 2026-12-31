@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../../../contexts/AuthContext";
@@ -23,7 +23,7 @@ const event: DocumentAuditItemDto = {
   action: "Approve",
   actionCode: "DOC.APPROVE",
   actionCategory: "Workflow",
-  recordType: "DocumentRevision",
+  entityName: "DocumentRevision",
   actorType: "User",
   userId: 9,
   userName: "Sami Head",
@@ -50,22 +50,21 @@ const document: DocumentMasterDto = {
   sectionIds: [1],
   sectionNames: ["Quality"],
   documentOwnerUserId: 9,
-  documentOwnerUserName: "Sami Head",
+  documentOwnerName: "Sami Head",
   confidentiality: "Internal",
   category: null,
   recordOrigin: "Native",
   recordStatus: "Active",
-  currentEffectiveRevisionId: null,
-  currentRevisionNumber: null,
+  currentEffectiveRevisionId: null, currentEffectiveRevisionNumber: null,
   createdAt: "2026-11-01T13:00:00Z",
   createdByUserId: 9,
-  createdByUserName: "Sami Head",
+  createdByName: "Sami Head",
   modifiedAt: null,
   modifiedByUserId: null,
-  modifiedByUserName: null,
+  modifiedByName: null,
   voidedAt: null,
   voidedByUserId: null,
-  voidedByUserName: null,
+  voidedByName: null,
   voidReason: null,
   keywords: [],
   assignments: [],
@@ -98,8 +97,25 @@ describe("Document audit UTC timestamp columns", () => {
       </PinnedLightTheme>
     );
 
+    expect(await screen.findByRole("cell", { name: /^17 Nov 2026, 20:30 UTC/ })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Timestamp (UTC)" })).toBeTruthy();
-    expect(await screen.findByRole("cell", { name: "17 Nov 2026, 20:30 UTC" })).toBeTruthy();
+  });
+
+  // A plain "to" date makes the server include that whole UTC day; midnight UTC would leave the day out.
+  it("sends the To day as a plain date", async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { data: { items: [], totalCount: 0, page: 1, pageSize: 20 } } });
+    const user = userEvent.setup();
+    render(
+      <PinnedLightTheme>
+        <MemoryRouter>
+          <DocumentAuditPage />
+        </MemoryRouter>
+      </PinnedLightTheme>
+    );
+
+    await user.type(within(screen.getByRole("group", { name: "To" })).getByRole("spinbutton", { name: "Day" }), "17112026");
+
+    await waitFor(() => expect((vi.mocked(apiClient.get).mock.calls.slice(-1)[0]?.[1]?.params as { dateTo?: string } | undefined)?.dateTo).toBe("2026-11-17"));
   });
 
   it("renders UTC timestamps on the document detail audit tab in Asia/Tokyo", async () => {
@@ -124,7 +140,8 @@ describe("Document audit UTC timestamp columns", () => {
       </PinnedLightTheme>
     );
 
-    await user.click(await screen.findByRole("tab", { name: "Audit trail (1)" }));
+    // Approved design: the record's audit trail is the "History" tab.
+    await user.click(await screen.findByRole("tab", { name: "History (1)" }));
     expect(screen.getByRole("columnheader", { name: "Timestamp (UTC)" })).toBeTruthy();
     expect(await screen.findByRole("cell", { name: "17 Nov 2026, 20:30 UTC" })).toBeTruthy();
   });

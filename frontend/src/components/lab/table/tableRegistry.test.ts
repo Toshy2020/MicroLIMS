@@ -80,10 +80,20 @@ const FILE_TO_TABLE_KEYS: Record<string, string[]> = {
   "/src/modules/testingWorkspace/TitrationPanel.tsx": ["testing.titrationReadings"],
 };
 
-// Administration lists that use RegisterTable for paging only: no tableKey, so no saved views, URL state or
+// Administration lists and the short lists on the document dashboard and page use RegisterTable without a
+// tableKey, so no saved views, URL state or
 // export, and therefore no registry entry. A keyed table in one of these files still needs one.
 const UNKEYED_FILES = [
   "/src/modules/admin/AccessReviewPage.tsx",
+  "/src/modules/documentControl/pages/ComplianceDashboardPage.tsx",
+  "/src/modules/documentControl/pages/DocumentAuditPage.tsx",
+  "/src/modules/documentControl/pages/DocumentConfigurationPage.tsx",
+  "/src/modules/documentControl/pages/DocumentControlDashboardPage.tsx",
+  "/src/modules/documentControl/pages/MyReadingListPage.tsx",
+  "/src/modules/documentControl/pages/ReassignmentsPage.tsx",
+  "/src/modules/documentControl/record/HistoryTab.tsx",
+  "/src/modules/documentControl/record/RevisionsTab.tsx",
+  "/src/modules/documentControl/record/WorkflowTab.tsx",
   "/src/modules/errorMonitoring/components/IncidentTable.tsx",
   "/src/modules/kpi/components/WorkloadTable.tsx",
   "/src/modules/laboratoryConfiguration/escalation/EscalationRulesPage.tsx",

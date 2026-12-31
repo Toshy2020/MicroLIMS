@@ -25,6 +25,10 @@ public class RevisionChangeItem : IVersionedEntity
     public int? OriginatingReviewFindingId { get; set; }
     public DocumentReviewFinding? OriginatingReviewFinding { get; set; }
 
+    // Set when the item was copied from a periodic review note (FS-1b-051, source = PeriodicReview).
+    public int? OriginatingPeriodicReviewFindingId { get; set; }
+    public PeriodicReviewFinding? OriginatingPeriodicReviewFinding { get; set; }
+
     public int CreatedByUserId { get; set; }
     public User CreatedByUser { get; set; } = null!;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

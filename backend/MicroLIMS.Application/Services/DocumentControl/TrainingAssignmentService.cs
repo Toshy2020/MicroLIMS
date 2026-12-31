@@ -45,17 +45,20 @@ public class TrainingAssignmentService : ITrainingAssignmentService
         int effectiveRevisionId,
         int? supersededRevisionId = null,
         DateTime? utcNowOverride = null,
-        CancellationToken cancellationToken = default) =>
-        UnitOfWork.RunAsync(_db, () => ProcessEffectiveRevisionCascadeCoreAsync(effectiveRevisionId, supersededRevisionId, utcNowOverride, cancellationToken));
+        CancellationToken cancellationToken = default,
+        string processName = SystemProcessName) =>
+        UnitOfWork.RunAsync(_db, () => ProcessEffectiveRevisionCascadeCoreAsync(effectiveRevisionId, supersededRevisionId, utcNowOverride, processName, cancellationToken), ct: cancellationToken);
 
     private async Task<TrainingAssignmentGenerationResultDto> ProcessEffectiveRevisionCascadeCoreAsync(
         int effectiveRevisionId,
         int? supersededRevisionId = null,
         DateTime? utcNowOverride = null,
+        string processName = SystemProcessName,
         CancellationToken cancellationToken = default)
     {
         var nowUtc = utcNowOverride ?? _time.GetUtcNow().UtcDateTime;
 
+        await DocumentGuards.LockMasterOfRevisionAsync(_db, effectiveRevisionId, cancellationToken);
         var revision = await _db.DocumentRevisions
             .Include(r => r.DocumentMaster)
                 .ThenInclude(m => m.DocumentType)
@@ -80,6 +83,12 @@ public class TrainingAssignmentService : ITrainingAssignmentService
                 $"DocumentMaster missing for Revision {effectiveRevisionId}.",
                 new Dictionary<string, string> { ["revisionId"] = effectiveRevisionId.ToString(CultureInfo.InvariantCulture) });
 
+        // A system run: a voided document gets no reading tasks, and that is not an error.
+        if (master.RecordStatus == DocumentRecordStatus.Void)
+            return new TrainingAssignmentGenerationResultDto(
+                master.Id, effectiveRevisionId, 0, 0, 0, 0, new List<int>(),
+                new List<string> { DocumentGuards.VoidedMessage });
+
         // 1. Check DocumentTrainingConfiguration
         var config = await _db.DocumentTrainingConfigurations
             .AsNoTracking()
@@ -89,15 +98,6 @@ public class TrainingAssignmentService : ITrainingAssignmentService
 
         bool requiresReading = config?.RequiresReading ?? true;
         bool requiresRetraining = config?.RequiresRetrainingOnRevision ?? true;
-
-        // If reading is disabled for this document, skip assignment generation
-        if (!requiresReading)
-        {
-            _logger.LogInformation("Document {DocCode} does not require reading according to configuration. Cascade skipped.",
-                master.CompanyDocumentCode);
-            return new TrainingAssignmentGenerationResultDto(
-                master.Id, revision.Id, 0, 0, 0, 0, new List<int>(), new List<string>());
-        }
 
         int closedSupersededCount = 0;
 
@@ -127,7 +127,7 @@ public class TrainingAssignmentService : ITrainingAssignmentService
                 await _db.SaveChangesAsync(cancellationToken);
 
                 await _audit.RecordSystemEventAsync(
-                    systemProcessName: SystemProcessName,
+                    systemProcessName: processName,
                     actionCode: "SupersededAssignmentsClosed",
                     actionCategory: AuditActionCategory.Document,
                     recordType: nameof(DocumentTrainingAssignment),
@@ -142,6 +142,15 @@ public class TrainingAssignmentService : ITrainingAssignmentService
                     entityId: supersededRevisionId.Value.ToString(),
                     cancellationToken: cancellationToken);
             }
+        }
+
+        // Nothing new to read: the open assignments of the replaced revision are closed all the same (FS-1c-008).
+        if (!requiresReading)
+        {
+            _logger.LogInformation("Document {DocCode} does not require reading according to configuration. No assignments generated.",
+                master.CompanyDocumentCode);
+            return new TrainingAssignmentGenerationResultDto(
+                master.Id, revision.Id, 0, 0, 0, closedSupersededCount, new List<int>(), new List<string>());
         }
 
         // 3. Determine Target Users for the New Revision
@@ -178,21 +187,17 @@ public class TrainingAssignmentService : ITrainingAssignmentService
                 customCurriculumGracePeriod = item.CustomGracePeriodDays.Value;
             }
 
-            var roleId = item.DocumentRoleCurriculum.RoleId;
-            var deptId = item.DocumentRoleCurriculum.DepartmentId;
-
-            // Query active users with matching Role (and matching Department if specified)
-            var query = _db.Users.AsNoTracking().Where(u => u.IsActive && u.RoleId == roleId);
-
-            var matchingUsers = await query.Select(u => u.Id).ToListAsync(cancellationToken);
-            foreach (var uid in matchingUsers)
-            {
-                targetUserIds.Add(uid);
-            }
         }
 
-        // C. If no curricula or prior completers exist, evaluate active document master assignments if any
-        if (targetUserIds.Count == 0)
+        var readers = DocumentCurriculum.Readers(_db).Where(r => r.MasterId == master.Id);
+        targetUserIds.UnionWith(await _db.Users.AsNoTracking()
+            .Where(u => u.IsActive && readers.Any(r => r.UserId == u.Id))
+            .Select(u => u.Id)
+            .ToListAsync(cancellationToken));
+
+        // C. If no curricula or prior completers exist, evaluate active document master assignments if any.
+        // A curriculum that names a department has said who reads: an empty result there hands the task to nobody else.
+        if (targetUserIds.Count == 0 && !curriculumItems.Any(i => i.DocumentRoleCurriculum.DepartmentId.HasValue))
         {
             var masterAssignedUsers = await _db.DocumentMasterAssignments
                 .AsNoTracking()
@@ -284,7 +289,7 @@ public class TrainingAssignmentService : ITrainingAssignmentService
             }
 
             await _audit.RecordSystemEventAsync(
-                systemProcessName: SystemProcessName,
+                systemProcessName: processName,
                 actionCode: "TrainingCascadeAssignmentsCreated",
                 actionCategory: AuditActionCategory.Document,
                 recordType: nameof(DocumentTrainingAssignment),
@@ -322,7 +327,7 @@ public class TrainingAssignmentService : ITrainingAssignmentService
         int actingUserId,
         DateTime? utcNowOverride = null,
         CancellationToken cancellationToken = default) =>
-        UnitOfWork.RunAsync(_db, () => AssignToUsersCoreAsync(request, actingUserId, utcNowOverride, cancellationToken));
+        UnitOfWork.RunAsync(_db, () => AssignToUsersCoreAsync(request, actingUserId, utcNowOverride, cancellationToken), ct: cancellationToken);
 
     private async Task<TrainingAssignmentGenerationResultDto> AssignToUsersCoreAsync(
         ManualTrainingAssignmentRequest request,
@@ -332,6 +337,7 @@ public class TrainingAssignmentService : ITrainingAssignmentService
     {
         var nowUtc = utcNowOverride ?? _time.GetUtcNow().UtcDateTime;
 
+        await DocumentGuards.LockMasterOfRevisionAsync(_db, request.DocumentRevisionId, cancellationToken);
         var revision = await _db.DocumentRevisions
             .Include(r => r.DocumentMaster)
             .FirstOrDefaultAsync(r => r.Id == request.DocumentRevisionId, cancellationToken);
@@ -339,6 +345,7 @@ public class TrainingAssignmentService : ITrainingAssignmentService
         if (revision == null)
             throw new KeyNotFoundException($"DocumentRevision {request.DocumentRevisionId} not found.");
 
+        DocumentGuards.EnsureNotVoid(revision.DocumentMaster.RecordStatus);
         if (revision.RevisionStatus != DocumentRevisionStatus.Effective)
             throw new BusinessRuleException(
                 MessageCodes.DocumentTrainingAssignmentsRequireEffective,
@@ -445,7 +452,7 @@ public class TrainingAssignmentService : ITrainingAssignmentService
         int actingUserId,
         DateTime? utcNowOverride = null,
         CancellationToken cancellationToken = default) =>
-        UnitOfWork.RunAsync(_db, () => AssignToGroupCoreAsync(request, actingUserId, utcNowOverride, cancellationToken));
+        UnitOfWork.RunAsync(_db, () => AssignToGroupCoreAsync(request, actingUserId, utcNowOverride, cancellationToken), ct: cancellationToken);
 
     private async Task<TrainingAssignmentGenerationResultDto> AssignToGroupCoreAsync(
         BulkGroupAssignmentRequest request,
@@ -456,6 +463,8 @@ public class TrainingAssignmentService : ITrainingAssignmentService
         var query = _db.Users.AsNoTracking().Where(u => u.IsActive);
         if (request.RoleId.HasValue)
             query = query.Where(u => u.RoleId == request.RoleId.Value);
+        if (request.DepartmentId is int departmentId)
+            query = query.Where(u => _db.UserOrgMemberships.Any(m => m.UserId == u.Id && m.DepartmentId == departmentId));
 
         var userIds = await query.Select(u => u.Id).ToListAsync(cancellationToken);
 
@@ -774,6 +783,6 @@ public class TrainingAssignmentService : ITrainingAssignmentService
             CreatedAtUtc: a.CreatedAtUtc,
             IsOverdue: isOverdue,
             DaysRemainingOrOverdue: deltaDays
-        );
+        ) { OpenedAtUtc = a.OpenedAtUtc };
     }
 }

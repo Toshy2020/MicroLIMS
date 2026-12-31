@@ -63,7 +63,7 @@ public static class DocumentDtoMapper
             r.CancelledByUser?.FullName,
             r.CancelReason,
             r.Files.OrderByDescending(f => f.UploadedAt).Select(MapFile).ToList()
-        );
+        ) { Version = r.Version };
     }
 
     public static RevisionFileDto MapFile(RevisionFile f)

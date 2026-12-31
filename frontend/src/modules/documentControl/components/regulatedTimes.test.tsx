@@ -108,7 +108,6 @@ describe("document control regulated times", () => {
         <DocumentAcknowledgementDialog
           open
           context={acknowledgement}
-          loading={false}
           onClose={vi.fn()}
           onConfirmAcknowledgement={vi.fn()}
         />

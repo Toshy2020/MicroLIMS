@@ -310,7 +310,9 @@ export function AppDialog({
                 sx={{
                   color: "inherit",
                   minWidth: minCloseTarget,
-                  minHeight: minCloseTarget
+                  minHeight: minCloseTarget,
+                  // 44 px on a phone.
+                  [theme.breakpoints.down("sm")]: { minWidth: Math.max(44, minCloseTarget), minHeight: Math.max(44, minCloseTarget) }
                 }}
               >
                 <CloseIcon />

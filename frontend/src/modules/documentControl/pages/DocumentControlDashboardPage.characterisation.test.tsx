@@ -7,7 +7,12 @@ import { getTheme } from "../../../theme";
 import { AxiosError } from "axios";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { documentControlService } from "../services/documentControlService";
-import type { DocumentAuditItemDto, DocumentMasterSummaryDto } from "../types/documentControlTypes";
+import { documentReviewService } from "../services/documentReviewService";
+import { documentApprovalService } from "../services/documentApprovalService";
+import { trainingAssignmentService } from "../services/trainingAssignmentService";
+import { periodicReviewService } from "../services/periodicReviewService";
+import { myWorkService } from "../../myWork/services/myWorkService";
+import type { DocumentAuditItemDto, DocumentLibraryCounts, DocumentMasterSummaryDto } from "../types/documentControlTypes";
 import { DocumentControlDashboardPage } from "./DocumentControlDashboardPage";
 
 function seedAuth(role: string, permissions: string[] = []) {
@@ -30,7 +35,7 @@ const SAMPLE_AUDIT: DocumentAuditItemDto = {
   action: "DocumentRegistered",
   actionCode: "DOC_REGISTERED",
   actionCategory: "Document",
-  recordType: "DocumentMaster",
+  entityName: "DocumentMaster",
   entityId: "1",
   reason: "Initial registration",
   sourceContext: null,
@@ -46,6 +51,21 @@ vi.mock("../services/documentControlService", () => ({
     searchAudit: vi.fn()
   }
 }));
+
+// The "My tasks" card reads its own lists; they are empty here.
+vi.mock("../services/documentReviewService", () => ({ documentReviewService: { getMyReviewTasks: vi.fn() } }));
+vi.mock("../services/documentApprovalService", () => ({ documentApprovalService: { getApprovalTasks: vi.fn() } }));
+vi.mock("../services/trainingAssignmentService", () => ({ trainingAssignmentService: { getMyAssignments: vi.fn() } }));
+vi.mock("../services/periodicReviewService", () => ({ periodicReviewService: { getTasks: vi.fn() } }));
+vi.mock("../../myWork/services/myWorkService", () => ({ myWorkService: { get: vi.fn() } }));
+
+function emptyTasks() {
+  vi.mocked(documentReviewService.getMyReviewTasks).mockResolvedValue([]);
+  vi.mocked(documentApprovalService.getApprovalTasks).mockResolvedValue([]);
+  vi.mocked(trainingAssignmentService.getMyAssignments).mockResolvedValue([]);
+  vi.mocked(periodicReviewService.getTasks).mockResolvedValue([]);
+  vi.mocked(myWorkService.get).mockResolvedValue({ groups: [] } as never);
+}
 
 function LocationProbe() {
   const location = useLocation();
@@ -68,13 +88,12 @@ function makeDoc(over: Partial<DocumentMasterSummaryDto>): DocumentMasterSummary
     sectionIds: [1],
     sectionNames: ["Micro"],
     documentOwnerUserId: 1,
-    documentOwnerUserName: "Owner",
+    documentOwnerName: "Owner",
     confidentiality: "Internal",
     category: null,
     recordOrigin: "Native",
     recordStatus: "Active",
-    currentEffectiveRevisionId: 10,
-    currentRevisionNumber: "01",
+    currentEffectiveRevisionId: 10, currentEffectiveRevisionNumber: "01",
     currentRevisionStatus: "Effective",
     effectiveDate: "2026-01-01T00:00:00Z",
     nextReviewDate: "2099-01-01T00:00:00Z",
@@ -92,14 +111,14 @@ const DOCS: DocumentMasterSummaryDto[] = [
   makeDoc({
     id: 4,
     companyDocumentCode: "SOP-004",
-    currentEffectiveRevisionId: null,
+    currentEffectiveRevisionId: null, currentEffectiveRevisionNumber: null,
     currentRevisionStatus: "Draft",
     hasControlledPdf: false
   }),
   makeDoc({
     id: 5,
     companyDocumentCode: "SOP-005",
-    currentEffectiveRevisionId: null,
+    currentEffectiveRevisionId: null, currentEffectiveRevisionNumber: null,
     currentRevisionStatus: "Draft",
     hasControlledPdf: false
   }),
@@ -107,11 +126,17 @@ const DOCS: DocumentMasterSummaryDto[] = [
     id: 6,
     companyDocumentCode: "SOP-006",
     recordStatus: "Void",
-    currentEffectiveRevisionId: null,
+    currentEffectiveRevisionId: null, currentEffectiveRevisionNumber: null,
     currentRevisionStatus: "Effective",
     hasControlledPdf: false
   })
 ];
+
+// The server counts every document; the screen never counts the page of rows it was sent.
+const COUNTS: DocumentLibraryCounts = {
+  all: 120, inWork: 9, draft: 2, scheduled: 1, effective: 3, reviewOverdue: 1, void: 1, noPdf: 3, obsolete: 0
+};
+const counts = (over: Partial<DocumentLibraryCounts> = {}) => ({ ...COUNTS, ...over });
 
 function renderPage() {
   return render(
@@ -129,6 +154,7 @@ function renderPage() {
 describe("DocumentControlDashboardPage tiles characterization", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    emptyTasks();
     localStorage.clear();
   });
 
@@ -143,7 +169,8 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
       totalCount: 120,
       page: 1,
       pageSize: 100,
-      totalPages: 2
+      totalPages: 2,
+      counts: counts()
     });
     vi.mocked(documentControlService.searchAudit).mockResolvedValue({
       items: [],
@@ -157,12 +184,12 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
     expect(await screen.findByText("120")).toBeTruthy();
 
     const expected = [
-      { label: "Total Documents", value: "120", caption: "In system catalog" },
-      { label: "Effective Records", value: "3", caption: "Active & released" },
-      { label: "Review Overdue", value: "1", caption: "Action Required" },
-      { label: "Draft Revisions", value: "2", caption: "Pending publication" },
-      { label: "File Pending", value: "3", caption: "No PDF attached" },
-      { label: "Voided Masters", value: "1", caption: "Retired records" }
+      { label: "Total documents", value: "120", caption: "Without void documents", view: "" },
+      { label: "Effective", value: "3", caption: "Active and released", view: "?f.view=Effective" },
+      { label: "Review overdue", value: "1", caption: "! Action required", view: "?f.view=ReviewOverdue" },
+      { label: "In draft", value: "2", caption: "Pending publication", view: "?f.view=Draft" },
+      { label: "No PDF attached", value: "3", caption: "File pending", view: "?f.view=NoPdf" },
+      { label: "Void", value: "1", caption: "Retired records", view: "?f.view=Void" }
     ];
 
     const links = expected.map((e) => screen.getByRole("link", { name: new RegExp(e.label) }));
@@ -172,9 +199,10 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
 
     expected.forEach((e, idx) => {
       const link = links[idx];
-      expect(link.getAttribute("href")).toBe("/document-control/library");
+      expect(link.getAttribute("href")).toBe(`/document-control/library${e.view}`);
       expect(within(link).getByText(e.value)).toBeTruthy();
       expect(within(link).getByText(e.caption)).toBeTruthy();
+      expect(within(link).getByText("Open list →")).toBeTruthy();
       expect(link.querySelectorAll("div, p")).toHaveLength(0);
     });
   });
@@ -186,7 +214,8 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
       totalCount: 1,
       page: 1,
       pageSize: 100,
-      totalPages: 1
+      totalPages: 1,
+      counts: counts({ all: 1, reviewOverdue: 0 })
     });
     vi.mocked(documentControlService.searchAudit).mockResolvedValue({
       items: [],
@@ -197,9 +226,9 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
     });
     renderPage();
 
-    const overdueLink = await screen.findByRole("link", { name: /Review Overdue/ });
-    expect(within(overdueLink).getByText("All current")).toBeTruthy();
-    await user.click(screen.getByRole("link", { name: /Total Documents/ }));
+    const overdueLink = await screen.findByRole("link", { name: /Review overdue/ });
+    expect(within(overdueLink).getByText(/All current/)).toBeTruthy();
+    await user.click(screen.getByRole("link", { name: /Total documents/ }));
     expect(screen.getByLabelText("Location").textContent).toBe("/document-control/library");
   });
 
@@ -212,7 +241,8 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
         totalCount: 1,
         page: 1,
         pageSize: 100,
-        totalPages: 1
+        totalPages: 1,
+        counts: counts({ all: 1, reviewOverdue: 0 })
       });
     vi.mocked(documentControlService.searchAudit)
       .mockRejectedValueOnce(new Error("boom"))
@@ -228,14 +258,14 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Failed to load dashboard metrics.");
-    expect(screen.queryByText("Total Documents")).toBeNull();
-    expect(screen.queryByText("Review Overdue")).toBeNull();
-    expect(screen.queryByText("All current")).toBeNull();
+    expect(screen.queryByText("Total documents")).toBeNull();
+    expect(screen.queryByText("Review overdue")).toBeNull();
+    expect(screen.queryByText(/All current/)).toBeNull();
     expect(screen.queryByText("No documents registered yet.")).toBeNull();
     expect(screen.queryByText("No recent audit activity.")).toBeNull();
 
     await user.click(within(alert).getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("link", { name: /Total Documents/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /Total documents/ })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -245,9 +275,10 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
 
     const { container } = renderPage();
 
-    expect(container.querySelectorAll(".MuiSkeleton-root")).toHaveLength(6);
+    // One per tile, plus one for the "My tasks" card.
+    expect(container.querySelectorAll(".MuiSkeleton-root")).toHaveLength(7);
     expect(screen.queryByText("No documents registered yet.")).toBeNull();
-    expect(screen.queryByText("All current")).toBeNull();
+    expect(screen.queryByText(/All current/)).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -258,12 +289,13 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
       totalCount: 1,
       page: 1,
       pageSize: 100,
-      totalPages: 1
+      totalPages: 1,
+      counts: counts({ all: 1, reviewOverdue: 0 })
     });
 
     renderPage();
 
-    expect(await screen.findByRole("link", { name: /Total Documents/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /Total documents/ })).toBeTruthy();
     expect(documentControlService.searchAudit).not.toHaveBeenCalled();
     expect(
       screen.getByText("Recent audit activity is shown to reviewers, section heads and users with audit access.")
@@ -286,9 +318,9 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Failed to load dashboard metrics.");
-    expect(screen.queryByText("Total Documents")).toBeNull();
-    expect(screen.queryByText("All current")).toBeNull();
-    expect(screen.queryByText("Recently Registered Documents")).toBeNull();
+    expect(screen.queryByText("Total documents")).toBeNull();
+    expect(screen.queryByText(/All current/)).toBeNull();
+    expect(screen.queryByText("Recently registered documents")).toBeNull();
     expect(await screen.findByText("DOC_REGISTERED")).toBeTruthy();
   });
 
@@ -300,7 +332,8 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
       totalCount: 1,
       page: 1,
       pageSize: 100,
-      totalPages: 1
+      totalPages: 1,
+      counts: counts({ all: 1, reviewOverdue: 0 })
     });
     vi.mocked(documentControlService.searchAudit)
       .mockRejectedValueOnce(new Error("audit down"))
@@ -314,7 +347,7 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
 
     renderPage();
 
-    expect(await screen.findByRole("link", { name: /Total Documents/ })).toBeTruthy();
+    expect(await screen.findByRole("link", { name: /Total documents/ })).toBeTruthy();
     expect(screen.getByText("SOP-001")).toBeTruthy();
     const auditAlert = await screen.findByRole("alert");
     expect(within(auditAlert).getByRole("button", { name: "Retry" })).toBeTruthy();
@@ -340,8 +373,8 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Failed to load dashboard metrics.");
-    expect(screen.queryByText("Total Documents")).toBeNull();
-    expect(screen.queryByText("All current")).toBeNull();
+    expect(screen.queryByText("Total documents")).toBeNull();
+    expect(screen.queryByText(/All current/)).toBeNull();
   });
 
   it("treats a library 200 response with null/missing items as a failed load", async () => {
@@ -351,14 +384,15 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
       totalCount: 0,
       page: 1,
       pageSize: 100,
-      totalPages: 0
+      totalPages: 0,
+      counts: counts({ all: 1, reviewOverdue: 0 })
     });
 
     renderPage();
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Failed to load dashboard metrics.");
-    expect(screen.queryByText("Total Documents")).toBeNull();
+    expect(screen.queryByText("Total documents")).toBeNull();
   });
 
   it("shows independent errors with retry when both library and audit fail", async () => {
@@ -374,8 +408,8 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
       expect.stringContaining("Failed to load dashboard metrics."),
       expect.stringContaining("Failed to load recent audit activity.")
     ]);
-    expect(screen.queryByText("Total Documents")).toBeNull();
-    expect(screen.queryByText("All current")).toBeNull();
+    expect(screen.queryByText("Total documents")).toBeNull();
+    expect(screen.queryByText(/All current/)).toBeNull();
     expect(screen.queryByText("No documents registered yet.")).toBeNull();
     expect(screen.queryByText("No recent audit events.")).toBeNull();
   });
@@ -390,14 +424,15 @@ describe("DocumentControlDashboardPage tiles characterization", () => {
         totalCount: 1,
         page: 1,
         pageSize: 100,
-        totalPages: 1
+        totalPages: 1,
+        counts: counts({ all: 1, reviewOverdue: 0 })
       });
 
     renderPage();
 
     const alert = await screen.findByRole("alert");
     await user.click(within(alert).getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("link", { name: /Total Documents/ })).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Document Control Dashboard" }));
+    expect(await screen.findByRole("link", { name: /Total documents/ })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Document control dashboard" }));
   });
 });

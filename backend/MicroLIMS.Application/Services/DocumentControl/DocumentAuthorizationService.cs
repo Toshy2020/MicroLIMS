@@ -15,12 +15,12 @@ public class DocumentAuthorizationService : IDocumentAuthorizationService
         _db = db;
     }
 
-    private async Task<(bool IsActive, RoleType? RoleType, int RoleId)> GetUserRoleAsync(int userId)
+    private async Task<(bool IsActive, RoleType? RoleType, int RoleId)> GetUserRoleAsync(int userId, CancellationToken cancellationToken = default)
     {
         var user = await _db.Users
             .Include(u => u.Role)
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == userId);
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
 
         if (user == null || !user.IsActive)
             return (false, null, 0);
@@ -144,13 +144,72 @@ public class DocumentAuthorizationService : IDocumentAuthorizationService
         return result;
     }
 
-    // Cancelled/Voided records require privileged view (Document Controller, or read-only audit oversight)
-    private async Task<bool> CanViewGivenStatusAsync(DocumentRecordStatus status, RoleType role, int roleId)
+    // Void documents are seen by the Document Controller and read-only audit oversight only: the one rule for the
+    // library, its counts, the single read, the revisions and the controlled PDF.
+    private async Task<bool> CanViewGivenStatusAsync(DocumentRecordStatus status, RoleType role, int roleId, CancellationToken cancellationToken = default) =>
+        status != DocumentRecordStatus.Void || await SeesVoidAsync(role, roleId, cancellationToken: cancellationToken);
+
+    private async Task<bool> SeesVoidAsync(RoleType role, int roleId, CancellationToken cancellationToken = default) =>
+        role == RoleType.SectionHead || await HoldsAuditViewAsync(roleId);
+
+    public async Task<bool> CanViewVoidDocumentsAsync(int userId, CancellationToken cancellationToken = default)
     {
-        if (status == DocumentRecordStatus.Void)
-            return role == RoleType.SectionHead || await HoldsAuditViewAsync(roleId);
-        return true;
+        var (isActive, role, roleId) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
+        return isActive && role != null && await SeesVoidAsync(role.Value, roleId, cancellationToken: cancellationToken);
     }
+
+    public async Task<bool> CanReadRevisionAsync(int revisionId, int userId, CancellationToken cancellationToken = default) =>
+        (await FilterReadableRevisionIdsAsync(new[] { revisionId }, userId, cancellationToken)).Contains(revisionId);
+
+    public async Task<IReadOnlySet<int>> FilterReadableRevisionIdsAsync(IReadOnlyCollection<int> revisionIds, int userId, CancellationToken cancellationToken = default)
+    {
+        var result = new HashSet<int>();
+        if (revisionIds.Count == 0) return result;
+
+        var (isActive, role, roleId) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
+        if (!isActive || role == null) return result;
+
+        var revisions = await _db.DocumentRevisions.AsNoTracking()
+            .Where(r => revisionIds.Contains(r.Id))
+            .Select(r => new { r.Id, r.RevisionStatus, r.DocumentMaster.RecordStatus })
+            .ToListAsync(cancellationToken);
+
+        var auditView = await HoldsAuditViewAsync(roleId);
+        var controller = role == RoleType.SectionHead;
+
+        // Void documents stay with the Document Controller and audit oversight, as for the document itself.
+        var seesVoid = await SeesVoidAsync(role.Value, roleId, cancellationToken: cancellationToken);
+        var candidates = revisions
+            .Where(r => r.RecordStatus != DocumentRecordStatus.Void || seesVoid)
+            .ToList();
+
+        var privileged = controller || auditView || role == RoleType.Reviewer;
+        var restricted = new List<int>();
+        foreach (var r in candidates)
+        {
+            if (privileged || r.RevisionStatus == DocumentRevisionStatus.Effective) result.Add(r.Id);
+            else restricted.Add(r.Id);
+        }
+
+        if (restricted.Count > 0)
+            result.UnionWith(await InvolvedRevisionIdsAsync(restricted, userId, cancellationToken));
+        return result;
+    }
+
+    // Revisions the user wrote, owns or authors the document of, or holds or held a review, approval or
+    // periodic review task on.
+    private async Task<List<int>> InvolvedRevisionIdsAsync(IReadOnlyCollection<int> revisionIds, int userId, CancellationToken cancellationToken) =>
+        await _db.DocumentRevisions.AsNoTracking()
+            .Where(r => revisionIds.Contains(r.Id) &&
+                        (r.CreatedByUserId == userId
+                         || r.DocumentMaster.DocumentOwnerUserId == userId
+                         || r.DocumentMaster.Assignments.Any(a => a.UserId == userId && a.IsActive && a.AssignmentRole == AssignmentRole.Author)
+                         || r.ReviewTasks.Any(t => t.AssignedReviewerUserId == userId || t.DecisionByUserId == userId)
+                         || r.ApprovalTasks.Any(t => t.AssignedApproverUserId == userId || t.DecisionByUserId == userId)
+                         || _db.PeriodicReviewTasks.Any(t => t.DocumentRevisionId == r.Id &&
+                                (t.AssignedReviewerUserId == userId || t.CompletedByUserId == userId))))
+            .Select(r => r.Id)
+            .ToListAsync(cancellationToken);
 
     public async Task<bool> CanEditDraftMetadataAsync(int documentMasterId, int userId)
     {
@@ -211,21 +270,29 @@ public class DocumentAuthorizationService : IDocumentAuthorizationService
         return role == RoleType.SectionHead;
     }
 
-    public async Task<bool> CanAccessSourceFileAsync(int fileId, int userId)
+    private Task<bool> IsOfVoidDocumentAsync(int revisionId, CancellationToken cancellationToken = default) =>
+        _db.DocumentRevisions.AsNoTracking()
+            .AnyAsync(r => r.Id == revisionId && r.DocumentMaster.RecordStatus == DocumentRecordStatus.Void, cancellationToken: cancellationToken);
+
+    public async Task<bool> CanAccessSourceFileAsync(int fileId, int userId, CancellationToken cancellationToken = default)
     {
-        var (isActive, role, roleId) = await GetUserRoleAsync(userId);
+        var (isActive, role, roleId) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
         if (!isActive || role == null) return false;
 
         var file = await _db.RevisionFiles
             .Include(f => f.DocumentRevision)
             .AsNoTracking()
-            .FirstOrDefaultAsync(f => f.Id == fileId);
+            .FirstOrDefaultAsync(f => f.Id == fileId, cancellationToken: cancellationToken);
 
         if (file == null || file.DocumentRevision == null) return false;
 
         // Source access applies strictly to SourceFile
         if (file.FileRole != FileRole.SourceFile)
             return false;
+
+        // A void document's files follow the void rule, as the controlled PDF does.
+        if (await IsOfVoidDocumentAsync(file.DocumentRevisionId, cancellationToken: cancellationToken))
+            return await SeesVoidAsync(role.Value, roleId, cancellationToken: cancellationToken);
 
         // 1. Document Controller (SectionHead), or read-only audit oversight (Audit.View)
         if (role == RoleType.SectionHead || await HoldsAuditViewAsync(roleId))
@@ -242,7 +309,7 @@ public class DocumentAuthorizationService : IDocumentAuthorizationService
             .AsNoTracking()
             .AnyAsync(t => t.DocumentRevisionId == file.DocumentRevisionId &&
                            t.AssignedReviewerUserId == userId &&
-                           (t.Status == ReviewTaskStatus.Pending || t.Status == ReviewTaskStatus.InProgress));
+                           (t.Status == ReviewTaskStatus.Pending || t.Status == ReviewTaskStatus.InProgress), cancellationToken: cancellationToken);
 
         if (isActiveReviewer)
             return true;
@@ -253,7 +320,7 @@ public class DocumentAuthorizationService : IDocumentAuthorizationService
             .AsNoTracking()
             .AnyAsync(t => t.DocumentRevisionId == file.DocumentRevisionId &&
                            t.AssignedApproverUserId == userId &&
-                           t.Status == DocumentApprovalTaskStatus.Pending);
+                           t.Status == DocumentApprovalTaskStatus.Pending, cancellationToken: cancellationToken);
 
         if (isActiveApprover)
             return true;
@@ -261,17 +328,21 @@ public class DocumentAuthorizationService : IDocumentAuthorizationService
         return false;
     }
 
-    public async Task<bool> CanAccessControlledPdfAsync(int fileId, int userId)
+    public async Task<bool> CanAccessControlledPdfAsync(int fileId, int userId, CancellationToken cancellationToken = default)
     {
-        var (isActive, role, roleId) = await GetUserRoleAsync(userId);
+        var (isActive, role, roleId) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
         if (!isActive || role == null) return false;
 
         var file = await _db.RevisionFiles
             .Include(f => f.DocumentRevision)
             .AsNoTracking()
-            .FirstOrDefaultAsync(f => f.Id == fileId);
+            .FirstOrDefaultAsync(f => f.Id == fileId, cancellationToken: cancellationToken);
 
         if (file == null || file.DocumentRevision == null) return false;
+
+        // A void document's files follow the void rule, whatever the revision's status says.
+        if (await IsOfVoidDocumentAsync(file.DocumentRevisionId, cancellationToken: cancellationToken))
+            return await SeesVoidAsync(role.Value, roleId, cancellationToken: cancellationToken);
 
         // If revision is effective: all active users can read
         if (file.DocumentRevision.RevisionStatus == DocumentRevisionStatus.Effective)
@@ -281,7 +352,8 @@ public class DocumentAuthorizationService : IDocumentAuthorizationService
         if (role == RoleType.SectionHead || role == RoleType.Reviewer || await HoldsAuditViewAsync(roleId))
             return true;
 
-        return await IsOwnerOrAssignedAuthorAsync(file.DocumentRevision.DocumentMasterId, userId);
+        // Owner, author, and the people with a review, approval or periodic review task on this revision.
+        return (await InvolvedRevisionIdsAsync(new[] { file.DocumentRevisionId }, userId, cancellationToken)).Count > 0;
     }
 
     // Configuration is the administrator's job; it is granted by permission so

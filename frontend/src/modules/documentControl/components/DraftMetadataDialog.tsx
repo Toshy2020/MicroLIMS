@@ -1,24 +1,10 @@
 import { useState, useEffect } from "react";
-import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
-import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  Box,
-  Typography,
-  TextField,
-  MenuItem,
-  Alert,
-  CircularProgress,
-  Chip,
-  Autocomplete
-} from "@mui/material";
-import EditNoteOutlinedIcon from "@mui/icons-material/EditNoteOutlined";
+import { Box, Button, Typography, TextField, MenuItem, CircularProgress, Chip, Autocomplete } from "@mui/material";
 import { documentControlService } from "../services/documentControlService";
+import { formError, toActionError, type DocumentActionError } from "../documentActionError";
+import { DocumentFormDialog } from "./DocumentFormDialog";
+import { PersonPicker } from "./PersonPicker";
 import type {
   DocumentMasterDto,
   DocumentTypeDto,
@@ -32,6 +18,7 @@ interface DraftMetadataDialogProps {
   open: boolean;
   onClose: () => void;
   onSuccess: (updated: DocumentMasterDto) => void;
+  onReload?: () => void;
   document: DocumentMasterDto;
 }
 
@@ -39,13 +26,13 @@ export function DraftMetadataDialog({
   open,
   onClose,
   onSuccess,
+  onReload,
   document
 }: DraftMetadataDialogProps) {
   const { t } = useTranslation("documentControl");
   const [types, setTypes] = useState<DocumentTypeDto[]>([]);
   const [departments, setDepartments] = useState<DocumentDepartmentDto[]>([]);
   const [sections, setSections] = useState<DocumentSectionDto[]>([]);
-  const [users, setUsers] = useState<Array<{ id: number; fullName: string; roleName: string }>>([]);
 
   const [companyDocumentCode, setCompanyDocumentCode] = useState(document.companyDocumentCode);
   const [title, setTitle] = useState(document.title);
@@ -55,7 +42,7 @@ export function DraftMetadataDialog({
   const [additionalSectionIds, setAdditionalSectionIds] = useState<number[]>(() =>
     (document.sectionIds || []).filter((id) => id !== document.sectionId)
   );
-  const [ownerUserId, setOwnerUserId] = useState<number>(document.documentOwnerUserId);
+  const [ownerUserId, setOwnerUserId] = useState<number | null>(document.documentOwnerUserId);
   const [confidentiality, setConfidentiality] = useState<DocumentConfidentiality>(document.confidentiality);
   const [category, setCategory] = useState(document.category || "");
   const [keywords, setKeywords] = useState<string[]>(document.keywords || []);
@@ -63,7 +50,9 @@ export function DraftMetadataDialog({
 
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<DocumentActionError | null>(null);
+  // Set by the first edit: leaving then asks.
+  const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -80,7 +69,9 @@ export function DraftMetadataDialog({
     setConfidentiality(document.confidentiality);
     setCategory(document.category || "");
     setKeywords(document.keywords || []);
-    setError(null);
+    setKeywordInput("");
+    setFailure(null);
+    setDirty(false);
 
     setLoadingConfig(true);
     Promise.all([
@@ -97,12 +88,14 @@ export function DraftMetadataDialog({
         }
       })
       .catch((err: unknown) => {
-        setError(serverMessage(err) ?? getErrorMessage(err, t("draftMetadata.loadError")));
+        setFailure(toActionError(err, t("draftMetadata.loadError")));
       })
       .finally(() => {
         setLoadingConfig(false);
       });
-  }, [open, document, t]);
+    // The form is filled when the window opens only: reloading the record must keep what was typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const handleDepartmentChange = (deptId: number) => {
     setDepartmentId(deptId);
@@ -135,16 +128,16 @@ export function DraftMetadataDialog({
 
   const handleSave = async () => {
     if (!companyDocumentCode.trim() || !title.trim()) {
-      setError(t("draftMetadata.codeTitleRequired"));
+      setFailure(formError(t("draftMetadata.codeTitleRequired")));
       return;
     }
     if (!documentTypeId || !departmentId || !sectionId || !ownerUserId) {
-      setError(t("draftMetadata.fieldsRequired"));
+      setFailure(formError(t("draftMetadata.fieldsRequired")));
       return;
     }
 
     setSaving(true);
-    setError(null);
+    setFailure(null);
 
     const request: UpdateDocumentMasterDraftRequest = {
       companyDocumentCode: companyDocumentCode.trim(),
@@ -164,62 +157,61 @@ export function DraftMetadataDialog({
       onSuccess(updated);
       onClose();
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("draftMetadata.updateError")));
+      setFailure(toActionError(err, t("draftMetadata.updateError")));
     } finally {
       setSaving(false);
     }
   };
 
+  const edited = <T,>(set: (value: T) => void) => (value: T) => {
+    setDirty(true);
+    set(value);
+  };
+
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ pb: 1, display: "flex", alignItems: "center", gap: 1 }}>
-        <EditNoteOutlinedIcon color="primary" />
-        <Box>
-          <Typography variant="h6" sx={{ fontWeight: 700 }}>
-            {t("draftMetadata.title")}
-          </Typography>
-          <Typography variant="caption" sx={{
-            color: "text.secondary"
-          }}>
-            <Trans
-              i18nKey="draftMetadata.subtitle"
-              ns="documentControl"
-              values={{ id: document.microLimsDocumentId, rev: document.currentRevisionNumber || "01" }}
-              components={{ strong: <strong /> }}
-            />
-          </Typography>
+    <DocumentFormDialog
+      open={open}
+      title={t("draftMetadata.title")}
+      subtitle={`${document.companyDocumentCode} · ${document.microLimsDocumentId}`}
+      maxWidth="md"
+      onClose={onClose}
+      onSubmit={handleSave}
+      submitLabel={saving ? t("draftMetadata.saving") : t("draftMetadata.submit")}
+      submitting={saving}
+      submitDisabled={loadingConfig}
+      dirty={dirty || keywordInput.trim().length > 0}
+      failure={failure}
+      onReload={onReload}
+    >
+      {loadingConfig ? (
+        <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+          <CircularProgress size={32} />
         </Box>
-      </DialogTitle>
-
-      <DialogContent dividers sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-        {error && <Alert severity="error">{error}</Alert>}
-
-        {loadingConfig ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-            <CircularProgress size={32} />
-          </Box>
-        ) : (
+      ) : (
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
             <TextField
               label={t("registerDialog.companyCodeLabel")}
+              required
               value={companyDocumentCode}
-              onChange={(e) => setCompanyDocumentCode(e.target.value)}
+              onChange={(e) => edited(setCompanyDocumentCode)(e.target.value)}
               disabled={saving}
               helperText={t("draftMetadata.codeHelper")}
             />
 
             <TextField
               label={t("registerDialog.titleLabel")}
+              required
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => edited(setTitle)(e.target.value)}
               disabled={saving}
             />
 
             <TextField
               select
               label={t("registerDialog.typeLabel")}
+              required
               value={documentTypeId}
-              onChange={(e) => setDocumentTypeId(Number(e.target.value))}
+              onChange={(e) => edited(setDocumentTypeId)(Number(e.target.value))}
               disabled={saving}
             >
               {types.map((docType) => (
@@ -232,8 +224,9 @@ export function DraftMetadataDialog({
             <TextField
               select
               label={t("registerDialog.confidentialityLabel")}
+              required
               value={confidentiality}
-              onChange={(e) => setConfidentiality(e.target.value as DocumentConfidentiality)}
+              onChange={(e) => edited(setConfidentiality)(e.target.value as DocumentConfidentiality)}
               disabled={saving}
             >
               <MenuItem value="Public">{t("registerDialog.confidentialities.Public")}</MenuItem>
@@ -245,8 +238,9 @@ export function DraftMetadataDialog({
             <TextField
               select
               label={t("registerDialog.departmentLabel")}
+              required
               value={departmentId}
-              onChange={(e) => handleDepartmentChange(Number(e.target.value))}
+              onChange={(e) => edited(handleDepartmentChange)(Number(e.target.value))}
               disabled={saving}
             >
               {departments.map((d) => (
@@ -259,8 +253,9 @@ export function DraftMetadataDialog({
             <TextField
               select
               label={t("registerDialog.primarySectionLabel")}
+              required
               value={sectionId}
-              onChange={(e) => handlePrimarySectionChange(Number(e.target.value))}
+              onChange={(e) => edited(handlePrimarySectionChange)(Number(e.target.value))}
               disabled={saving || sections.length === 0}
             >
               {sections.map((s) => (
@@ -277,7 +272,7 @@ export function DraftMetadataDialog({
               isOptionEqualToValue={(option, value) => option.id === value.id}
               value={sections.filter((s) => additionalSectionIds.includes(s.id) && s.id !== sectionId)}
               onChange={(_event, newValue) => {
-                setAdditionalSectionIds(newValue.map((s) => s.id));
+                edited(setAdditionalSectionIds)(newValue.map((s) => s.id));
               }}
               disabled={saving || !departmentId || sections.length === 0}
               renderInput={(params) => (
@@ -294,18 +289,19 @@ export function DraftMetadataDialog({
             <TextField
               label={t("registerDialog.categoryLabel")}
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => edited(setCategory)(e.target.value)}
               disabled={saving}
               placeholder={t("draftMetadata.categoryPlaceholder")}
             />
 
-            <TextField
-              label={t("registerDialog.ownerIdLabel")}
-              type="number"
+            <PersonPicker
+              label={t("registerDialog.ownerLabel")}
+              required
               value={ownerUserId}
-              onChange={(e) => setOwnerUserId(Number(e.target.value))}
+              currentName={ownerUserId === document.documentOwnerUserId ? document.documentOwnerName : undefined}
+              onChange={edited(setOwnerUserId)}
               disabled={saving}
-              helperText={t("draftMetadata.currentOwner", { name: document.documentOwnerUserName })}
+              helperText={t("draftMetadata.currentOwner", { name: document.documentOwnerName })}
             />
 
             <Box sx={{ gridColumn: { xs: "1fr", sm: "1 / -1" } }}>
@@ -321,39 +317,28 @@ export function DraftMetadataDialog({
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
+                      setDirty(true);
                       handleAddKeyword();
                     }
                   }}
                   disabled={saving}
                   slotProps={{ htmlInput: { "aria-label": t("registerDialog.keywordAria") } }}
                 />
-                <Button size="small" variant="outlined" onClick={handleAddKeyword} disabled={saving || !keywordInput.trim()}>
+                <Button size="small" variant="outlined" sx={{ flexShrink: 0, minHeight: { xs: 44, sm: "auto" } }} onClick={() => {
+                    setDirty(true);
+                    handleAddKeyword();
+                  }} disabled={saving || !keywordInput.trim()}>
                   {t("draftMetadata.addTag")}
                 </Button>
               </Box>
               <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
                 {keywords.map((kw) => (
-                  <Chip key={kw} label={kw} size="small" onDelete={() => handleRemoveKeyword(kw)} disabled={saving} />
+                  <Chip key={kw} label={kw} size="small" onDelete={() => edited(handleRemoveKeyword)(kw)} disabled={saving} />
                 ))}
               </Box>
             </Box>
           </Box>
-        )}
-      </DialogContent>
-
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={saving} color="inherit">
-          {t("common.cancel")}
-        </Button>
-        <Button
-          onClick={handleSave}
-          variant="contained"
-          disabled={saving || loadingConfig}
-          startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
-        >
-          {saving ? t("draftMetadata.saving") : t("draftMetadata.submit")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+      )}
+    </DocumentFormDialog>
   );
 }

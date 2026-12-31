@@ -100,6 +100,7 @@ public class SignatureMeaningPinTests
             ("MonitoringDeviationClosureRequested", 84),
             ("EquipmentStatusChanged", 85),
             ("CryovialBatchWithdrawn", 86),
+            ("ObsolescenceApproved", 87),
         };
 
         var actual = Enum.GetValues<SignatureMeaning>()

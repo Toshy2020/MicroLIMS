@@ -54,6 +54,7 @@ public static partial class MessageCodes
     public const string DocumentFileUploadRequiresDraft = "Document.FileUploadRequiresDraft";
     public const string DocumentFindingsOnlyTransferInDraft = "Document.FindingsOnlyTransferInDraft";
     public const string DocumentImpactAssessmentOnlyInDraft = "Document.ImpactAssessmentOnlyInDraft";
+    public const string DocumentImpactAssessmentUnanswered = "Document.ImpactAssessmentUnanswered";
     public const string DocumentIntegrityCheckFailed = "Document.IntegrityCheckFailed";
     public const string DocumentInvalidReviewDecision = "Document.InvalidReviewDecision";
     public const string DocumentMasterAlreadyVoided = "Document.MasterAlreadyVoided";
@@ -89,6 +90,7 @@ public static partial class MessageCodes
     public const string DocumentReviewSubmitHasUnaddressedFindings = "Document.ReviewSubmitHasUnaddressedFindings";
     public const string DocumentReviewSubmitRequiresDraft = "Document.ReviewSubmitRequiresDraft";
     public const string DocumentReviewSubmitRequiresImpactAssessment = "Document.ReviewSubmitRequiresImpactAssessment";
+    public const string DocumentReviewSubmitRequiresControlledPdf = "Document.ReviewSubmitRequiresControlledPdf";
     public const string DocumentReviewSubmitRequiresSourceFile = "Document.ReviewSubmitRequiresSourceFile";
     public const string DocumentReviewTaskAlreadyActive = "Document.ReviewTaskAlreadyActive";
     public const string DocumentReviewTaskCannotDecideInStatus = "Document.ReviewTaskCannotDecideInStatus";
@@ -109,8 +111,47 @@ public static partial class MessageCodes
     public const string DocumentVoidedCannotEdit = "Document.VoidedCannotEdit";
     public const string DocumentVoidedCannotProposeRevision = "Document.VoidedCannotProposeRevision";
 
+    public const string DocumentAcknowledgeNotOpened = "Document.AcknowledgeNotOpened";
+    public const string DocumentScheduledRevisionExists = "Document.ScheduledRevisionExists";
+    public const string DocumentPeriodicReviewLinkInvalid = "Document.PeriodicReviewLinkInvalid";
+    public const string DocumentApprovalRequiresAwaitingApproval = "Document.ApprovalRequiresAwaitingApproval";
+    public const string DocumentObsolescenceRequiresEffective = "Document.ObsolescenceRequiresEffective";
+    public const string DocumentObsolescenceRevisionInWork = "Document.ObsolescenceRevisionInWork";
+    public const string DocumentObsolescenceRecommenderCannotDecide = "Document.ObsolescenceRecommenderCannotDecide";
+    public const string DocumentObsolescenceDecisionNotAllowed = "Document.ObsolescenceDecisionNotAllowed";
+    public const string DocumentKeepInUseNotAllowed = "Document.KeepInUseNotAllowed";
+    public const string DocumentKeepInUseReasonRequired = "Document.KeepInUseReasonRequired";
+    public const string DocumentObsolescenceAlreadyRequested = "Document.ObsolescenceAlreadyRequested";
+    public const string DocumentObsolescenceNoEligibleApprover = "Document.ObsolescenceNoEligibleApprover";
+    public const string DocumentObsolescenceNoEligibleQaApprover = "Document.ObsolescenceNoEligibleQaApprover";
+    public const string DocumentReviewFindingVerifyRequiresResponse = "Document.ReviewFindingVerifyRequiresResponse";
+    public const string DocumentReviewFindingCannotReopenInStatus = "Document.ReviewFindingCannotReopenInStatus";
+    public const string DocumentReviewFindingRevisionState = "Document.ReviewFindingRevisionState";
+    public const string DocumentVoidedNoWorkflow = "Document.VoidedNoWorkflow";
+    public const string DocumentReviewerAnsweredFinding = "Document.ReviewerAnsweredFinding";
+    public const string DocumentReviewFindingReopenRequiresNote = "Document.ReviewFindingReopenRequiresNote";
+
     private static Dictionary<string, string[]> DocumentParameters() => new()
     {
+        [DocumentAcknowledgeNotOpened] = [],
+        [DocumentScheduledRevisionExists] = ["revisionNumber"],
+        [DocumentPeriodicReviewLinkInvalid] = [],
+        [DocumentApprovalRequiresAwaitingApproval] = ["status"],
+        [DocumentObsolescenceRequiresEffective] = ["status"],
+        [DocumentObsolescenceRevisionInWork] = ["revisionNumber", "status"],
+        [DocumentObsolescenceRecommenderCannotDecide] = [],
+        [DocumentObsolescenceDecisionNotAllowed] = [],
+        [DocumentKeepInUseNotAllowed] = [],
+        [DocumentKeepInUseReasonRequired] = [],
+        [DocumentObsolescenceAlreadyRequested] = [],
+        [DocumentObsolescenceNoEligibleApprover] = [],
+        [DocumentObsolescenceNoEligibleQaApprover] = [],
+        [DocumentReviewFindingVerifyRequiresResponse] = ["status"],
+        [DocumentReviewFindingCannotReopenInStatus] = ["status"],
+        [DocumentReviewFindingRevisionState] = ["status"],
+        [DocumentVoidedNoWorkflow] = [],
+        [DocumentReviewerAnsweredFinding] = ["fullName"],
+        [DocumentReviewFindingReopenRequiresNote] = [],
         [DocumentFileTooLarge] = ["maxMb"],
         [DocumentFileEmpty] = [],
         [DocumentFileExtensionUnsupported] = ["extension"],
@@ -162,6 +203,7 @@ public static partial class MessageCodes
         [DocumentFileUploadRequiresDraft] = ["status"],
         [DocumentFindingsOnlyTransferInDraft] = [],
         [DocumentImpactAssessmentOnlyInDraft] = [],
+        [DocumentImpactAssessmentUnanswered] = ["questions"],
         [DocumentIntegrityCheckFailed] = [],
         [DocumentInvalidReviewDecision] = [],
         [DocumentMasterAlreadyVoided] = [],
@@ -197,6 +239,7 @@ public static partial class MessageCodes
         [DocumentReviewSubmitHasUnaddressedFindings] = ["count"],
         [DocumentReviewSubmitRequiresDraft] = ["status"],
         [DocumentReviewSubmitRequiresImpactAssessment] = [],
+        [DocumentReviewSubmitRequiresControlledPdf] = [],
         [DocumentReviewSubmitRequiresSourceFile] = [],
         [DocumentReviewTaskAlreadyActive] = [],
         [DocumentReviewTaskCannotDecideInStatus] = ["status"],

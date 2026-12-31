@@ -26,7 +26,7 @@ export function ReassignmentsButton() {
   if (!mayReassign) return null;
   return (
     <Badge badgeContent={count?.total ?? 0} color={count && count.overdue > 0 ? "error" : "warning"} showZero={false} overlap="rectangular">
-      <Button variant="outlined" startIcon={<SwapHorizOutlinedIcon />} onClick={() => navigate("/document-control/reassignments")}>
+      <Button variant="outlined" sx={{ minHeight: { xs: 44, sm: 36 } }} startIcon={<SwapHorizOutlinedIcon />} onClick={() => navigate("/document-control/reassignments")}>
         {t("reassignmentsButton.label")}
       </Button>
     </Badge>

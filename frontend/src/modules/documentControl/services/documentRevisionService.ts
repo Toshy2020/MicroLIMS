@@ -101,11 +101,13 @@ export const documentRevisionService = {
 
   saveImpactAssessment: async (
     revisionId: number,
-    request: SaveImpactAssessmentRequest
+    request: SaveImpactAssessmentRequest,
+    version?: number
   ): Promise<RevisionImpactAssessmentDto> => {
     const res = await apiClient.post(
       `/document-control/revisions/${revisionId}/impact-assessment`,
-      request
+      request,
+      ifMatch(version)
     );
     return res.data.data;
   }

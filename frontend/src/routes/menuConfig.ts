@@ -200,11 +200,11 @@ function buildLandingSections(role: Role | null, permissions: string[]): MenuIte
       counterSource: "document-control",
       icon: DescriptionOutlinedIcon,
       children: [
-        { label: "Document Control Dashboard", path: "/document-control", icon: DashboardOutlinedIcon, description: "Overview of documents due for review, approval and training." },
+        { label: "Document control dashboard", path: "/document-control", icon: DashboardOutlinedIcon, description: "Overview of documents due for review, approval and training." },
         { label: "My Reading List", path: "/document-control/my-reading-list", icon: MenuBookOutlinedIcon, counterKey: "reading-list", description: "SOPs and documents you must read and acknowledge." },
         { label: "Training Matrix", path: "/document-control/training-matrix", icon: SchoolOutlinedIcon, description: "Who is trained on which document, and what is outstanding." },
         { label: "Compliance Dashboard", path: "/document-control/compliance-dashboard", icon: InsightsOutlinedIcon, description: "Training and document compliance across sections." },
-        { label: "Document Library", path: "/document-control/library", icon: LocalLibraryOutlinedIcon, description: "Search and open every controlled document and its versions." },
+        { label: "Document library", path: "/document-control/library", icon: LocalLibraryOutlinedIcon, description: "Search and open every controlled document and its versions." },
         ...(canQueryDocumentAudit(role, permissions) ? [{ label: "Document Audit Trail", path: "/document-control/audit", icon: HistoryOutlinedIcon, description: "Audit trail of all document actions and signatures." }] : []),
         { label: "Needs Reassignment", path: "/document-control/reassignments", icon: SwapHorizOutlinedIcon, permission: [PERMISSIONS.DOCUMENTS_CONFIG_MANAGE, PERMISSIONS.DOCUMENTS_REASSIGN], counterKey: "reassignments", description: "Document responsibilities held by deactivated users, waiting for a new owner." },
         { label: "Document Control Configuration", path: "/document-control/configuration", icon: TuneOutlinedIcon, permission: PERMISSIONS.DOCUMENTS_CONFIG_MANAGE, description: "Document types, sections and workflow settings." }
@@ -336,8 +336,8 @@ function buildSidebarItems(role: Role | null, permissions: string[]): MenuItem[]
     { label: "My Qualifications", path: "/competency/my", description: "Your test qualifications, expiry dates and SOPs to read.", icon: WorkspacePremiumOutlinedIcon, group: REVIEW_QUALITY, permission: PERMISSIONS.COMPETENCY_VIEW },
 
     // DOCUMENTS
-    { label: "Document Control Dashboard", path: "/document-control", icon: DashboardOutlinedIcon, group: DOCUMENTS, description: "Overview of documents due for review, approval and training." },
-    { label: "Document Library", path: "/document-control/library", icon: LocalLibraryOutlinedIcon, group: DOCUMENTS, description: "Search and open every controlled document and its versions." },
+    { label: "Document control dashboard", path: "/document-control", icon: DashboardOutlinedIcon, group: DOCUMENTS, description: "Overview of documents due for review, approval and training." },
+    { label: "Document library", path: "/document-control/library", icon: LocalLibraryOutlinedIcon, group: DOCUMENTS, description: "Search and open every controlled document and its versions." },
     { label: "My Reading List", path: "/document-control/my-reading-list", icon: MenuBookOutlinedIcon, group: DOCUMENTS, description: "SOPs and documents you must read and acknowledge." },
     { label: "Training Matrix", path: "/document-control/training-matrix", icon: SchoolOutlinedIcon, group: DOCUMENTS, description: "Who is trained on which document, and what is outstanding." },
     { label: "Compliance Dashboard", path: "/document-control/compliance-dashboard", icon: InsightsOutlinedIcon, group: DOCUMENTS, description: "Training and document compliance across sections." },

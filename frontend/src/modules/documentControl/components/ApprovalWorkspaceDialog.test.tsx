@@ -31,6 +31,7 @@ function dossier(over: Partial<ApprovalDossierDto["readiness"]> = {}): ApprovalD
       assignedApproverFullName: "Section Head",
       assignedApproverUsername: "sh",
       status: "Pending",
+      version: 3,
       submissionNotes: null,
       targetEffectiveDate: null
     },
@@ -56,9 +57,7 @@ function dossier(over: Partial<ApprovalDossierDto["readiness"]> = {}): ApprovalD
   } as unknown as ApprovalDossierDto;
 }
 
-async function openDecisionTab(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole("tab", { name: /Decision Controls/ }));
-}
+const choice = (name: string) => screen.findByRole("radio", { name });
 
 function mount() {
   return render(
@@ -81,32 +80,31 @@ afterEach(async () => {
 });
 
 describe("ApprovalWorkspaceDialog gated approval", () => {
-  it("the author sees Approve Revision disabled with the server's sentence", async () => {
+  it("the author sees Approve revision refused with the server's sentence", async () => {
     const sentence = "You authored this revision, so you cannot approve it.";
     vi.mocked(documentApprovalService.getApprovalDossier).mockResolvedValue(dossier({ isSegregationOfDutiesSatisfied: false, isReady: false }));
     vi.mocked(actionAvailabilityService.get).mockResolvedValue([{ action: "document.approve", allowed: false, reason: sentence }]);
     const user = userEvent.setup();
     mount();
-    await openDecisionTab(user);
 
     expect(await screen.findByText(sentence)).toBeTruthy();
     expect(actionAvailabilityService.get).toHaveBeenCalledWith("document-revision", 31, undefined, expect.any(AbortSignal));
-    const approve = screen.getByRole("button", { name: "Approve Revision" });
+    const approve = screen.getByRole("radio", { name: "Approve revision" });
     expect(approve.getAttribute("aria-disabled")).toBe("true");
     await user.click(approve);
-    // No decision was chosen, so no confirm button appeared.
-    expect(screen.queryByRole("button", { name: /Sign & Approve/ })).toBeNull();
+    // No decision was chosen, so there is nothing to send.
+    expect(screen.queryByRole("button", { name: /Sign and approve/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Choose a decision" })).toHaveProperty("disabled", true);
   });
 
-  it("when allowed, Approve Revision can be chosen even though the local readiness flag is off", async () => {
+  it("when allowed, Approve revision can be chosen even though the local readiness flag is off", async () => {
     vi.mocked(documentApprovalService.getApprovalDossier).mockResolvedValue(dossier({ isReady: false }));
     vi.mocked(actionAvailabilityService.get).mockResolvedValue([{ action: "document.approve", allowed: true, reason: null }]);
     const user = userEvent.setup();
     mount();
-    await openDecisionTab(user);
 
-    await user.click(await screen.findByRole("button", { name: "Approve Revision" }));
-    expect(await screen.findByRole("button", { name: /Sign & Approve/ })).toBeTruthy();
+    await user.click(await choice("Approve revision"));
+    expect(await screen.findByRole("button", { name: /Sign and approve/ })).toBeTruthy();
   });
 
   it("return for correction keeps its request payload", async () => {
@@ -115,16 +113,38 @@ describe("ApprovalWorkspaceDialog gated approval", () => {
     vi.mocked(documentApprovalService.executeApprovalDecision).mockResolvedValue(dossier().task);
     const user = userEvent.setup();
     mount();
-    await openDecisionTab(user);
 
-    await user.click(await screen.findByRole("button", { name: "Return for Correction" }));
+    await user.click(await choice("Return for correction"));
     await user.type(await screen.findByLabelText(/Mandatory Reason for Return/), "Section 3 is unclear.");
-    await user.click(screen.getByRole("button", { name: /Confirm ReturnForCorrection/ }));
+    await user.click(screen.getByRole("button", { name: "Return for correction" }));
     await waitFor(() => expect(documentApprovalService.executeApprovalDecision).toHaveBeenCalledWith(5, {
       decision: "ReturnForCorrection",
       decisionNotes: "Section 3 is unclear.",
       effectiveDate: undefined
-    }));
+    }, 3));
+  });
+
+  it("an obsolescence request says so, never offers Return or Decline, and keeps in use only with a reason", async () => {
+    const base = dossier();
+    // Recognised by the task's purpose, not by words in the submission notes.
+    vi.mocked(documentApprovalService.getApprovalDossier).mockResolvedValue({ ...base, task: { ...base.task, purpose: "Obsolescence" } });
+    vi.mocked(actionAvailabilityService.get).mockResolvedValue([{ action: "document.approve", allowed: true, reason: null }]);
+    vi.mocked(documentApprovalService.executeApprovalDecision).mockResolvedValue(base.task);
+    const user = userEvent.setup();
+    mount();
+
+    await user.click(await choice("Keep in use"));
+    expect(screen.queryByRole("radio", { name: "Return for correction" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Decline and cancel" })).toBeNull();
+    const confirm = () => screen.getByRole("button", { name: "Keep in use" });
+    expect(confirm()).toHaveProperty("disabled", true);
+    await user.type(screen.getByLabelText(/Reason for keeping the document in use/), "Still needed in QC.");
+    await user.click(confirm());
+    await waitFor(() => expect(documentApprovalService.executeApprovalDecision).toHaveBeenCalledWith(5, {
+      decision: "KeepInUse",
+      decisionNotes: "Still needed in QC.",
+      effectiveDate: undefined
+    }, 3));
   });
 
   it("names the assigned approver in a note only when the signing user is someone else", async () => {
@@ -137,9 +157,8 @@ describe("ApprovalWorkspaceDialog gated approval", () => {
     const openSignature = async () => {
       const user = userEvent.setup();
       mount();
-      await openDecisionTab(user);
-      await user.click(await screen.findByRole("button", { name: "Approve Revision" }));
-      await user.click(await screen.findByRole("button", { name: /Sign & Approve/ }));
+        await user.click(await choice("Approve revision"));
+      await user.click(await screen.findByRole("button", { name: /Sign and approve/ }));
       await screen.findByRole("dialog", { name: /Electronic Signature/i });
     };
 
@@ -157,7 +176,7 @@ describe("ApprovalWorkspaceDialog gated approval", () => {
     expect(note.textContent).toContain("Section Head (sh)");
   });
 
-  it("renders workspace title and tabs in Arabic when Arabic is active", async () => {
+  it("renders the window title and choices in Arabic when Arabic is active", async () => {
     await i18n.changeLanguage("ar");
     await i18n.loadNamespaces(["documentControl"]);
     vi.mocked(documentApprovalService.getApprovalDossier).mockResolvedValue(dossier());
@@ -166,6 +185,6 @@ describe("ApprovalWorkspaceDialog gated approval", () => {
     mount();
 
     expect(await screen.findByText(/مساحة عمل الاعتماد/)).toBeTruthy();
-    expect(screen.getByRole("tab", { name: /ضوابط القرار/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "اعتماد الإصدار" })).toBeTruthy();
   });
 });

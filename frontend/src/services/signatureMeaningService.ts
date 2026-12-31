@@ -26,6 +26,7 @@ export type SignatureMeaningCode =
   | "EquipmentPlanApproved"
   | "EquipmentStatusChanged"
   | "CryovialBatchWithdrawn"
+  | "ObsolescenceApproved"
   | "CalibrationRecorded"
   | "MaintenanceEntryRecorded"
   | "MaintenanceEntryVoided"

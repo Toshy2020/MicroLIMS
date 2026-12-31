@@ -1,6 +1,7 @@
 using System.Globalization;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
+using MicroLIMS.Application.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,6 +15,7 @@ using MicroLIMS.Application.Interfaces.DocumentControl;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Shared.Constants;
 
 namespace MicroLIMS.Application.Services.DocumentControl;
 
@@ -53,6 +55,8 @@ public class DocumentAcknowledgementService : IDocumentAcknowledgementService
 
         if (assignment == null)
             throw new KeyNotFoundException($"Training assignment {assignmentId} not found.");
+
+        await EnsureOwnOrTrainingViewerAsync(assignment.AssignedUserId, actingUserId, cancellationToken);
 
         var master = assignment.DocumentMaster;
         var revision = assignment.DocumentRevision;
@@ -99,6 +103,11 @@ public class DocumentAcknowledgementService : IDocumentAcknowledgementService
             canAcknowledge = false;
             validationMessage = $"Document revision is in {revision.RevisionStatus} state; acknowledgement is only permitted for Effective revisions.";
         }
+        else if (assignment.OpenedAtUtc is null)
+        {
+            canAcknowledge = false;
+            validationMessage = "Open the document PDF before you acknowledge it.";
+        }
 
         return new AcknowledgementPresentationDto(
             AssignmentId: assignment.Id,
@@ -117,7 +126,18 @@ public class DocumentAcknowledgementService : IDocumentAcknowledgementService
             LegalStatementText: statementText,
             CanAcknowledge: canAcknowledge,
             ValidationMessage: validationMessage
-        );
+        ) { OpenedAtUtc = assignment.OpenedAtUtc };
+    }
+
+    // Another person's reading context and status need the training view permission.
+    private async Task EnsureOwnOrTrainingViewerAsync(int assignedUserId, int actingUserId, CancellationToken cancellationToken)
+    {
+        if (actingUserId == assignedUserId) return;
+        var mayView = await _db.Users.AsNoTracking()
+            .Where(u => u.Id == actingUserId && u.IsActive)
+            .AnyAsync(u => _db.RolePermissions.Any(rp => rp.RoleId == u.RoleId && rp.Permission!.Code == PermissionConstants.DocumentsTrainingViewMatrix), cancellationToken);
+        if (!mayView)
+            throw new UnauthorizedAccessException("You are not authorized to view another person's reading assignment.");
     }
 
     public async Task<AcknowledgementResultDto> AcknowledgeAssignmentAsync(
@@ -142,6 +162,7 @@ public class DocumentAcknowledgementService : IDocumentAcknowledgementService
 
         async Task ExecuteAcknowledgeCoreAsync(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? tx)
         {
+            await DocumentGuards.LockMasterOfAssignmentAsync(_db, request.AssignmentId, cancellationToken);
             var assignment = await _db.DocumentTrainingAssignments
                 .Include(a => a.DocumentMaster)
                 .Include(a => a.DocumentRevision)
@@ -284,6 +305,14 @@ public class DocumentAcknowledgementService : IDocumentAcknowledgementService
                     new Dictionary<string, string> { ["status"] = assignment.Status.ToString() });
             }
 
+            // FS-1c-005: the assigned person must have opened the controlled PDF of this revision first.
+            if (assignment.OpenedAtUtc is null)
+            {
+                throw new BusinessRuleException(
+                    MessageCodes.DocumentAcknowledgeNotOpened,
+                    "Open the document PDF before you acknowledge it.");
+            }
+
             // 7. Controlled PDF verification
             var controlledFile = revision.Files
                 .FirstOrDefault(f => f.FileRole == FileRole.ControlledPdf && f.IsActive);
@@ -386,6 +415,13 @@ public class DocumentAcknowledgementService : IDocumentAcknowledgementService
         int actingUserId,
         CancellationToken cancellationToken = default)
     {
+        var assignedUserId = await _db.DocumentTrainingAssignments.AsNoTracking()
+            .Where(a => a.Id == assignmentId)
+            .Select(a => (int?)a.AssignedUserId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (assignedUserId is int owner)
+            await EnsureOwnOrTrainingViewerAsync(owner, actingUserId, cancellationToken);
+
         var record = await _db.DocumentAcknowledgementRecords
             .Include(r => r.DocumentRevision)
             .AsNoTracking()
@@ -408,13 +444,22 @@ public class DocumentAcknowledgementService : IDocumentAcknowledgementService
         );
     }
 
-    public async Task<ReadingProgressResultDto> RecordReadingProgressAsync(
+    public Task<ReadingProgressResultDto> RecordReadingProgressAsync(
         ReadingProgressUpdateRequest request,
         int actingUserId,
         DateTime? utcNowOverride = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => RecordReadingProgressCoreAsync(request, actingUserId, utcNowOverride, cancellationToken), cancellationToken);
+
+    private async Task<ReadingProgressResultDto> RecordReadingProgressCoreAsync(
+        ReadingProgressUpdateRequest request,
+        int actingUserId,
+        DateTime? utcNowOverride,
+        CancellationToken cancellationToken)
     {
+        await DocumentGuards.LockMasterOfAssignmentAsync(_db, request.AssignmentId, cancellationToken);
         var assignment = await _db.DocumentTrainingAssignments
+            .Include(a => a.DocumentMaster)
             .FirstOrDefaultAsync(a => a.Id == request.AssignmentId, cancellationToken);
 
         if (assignment == null)
@@ -427,6 +472,8 @@ public class DocumentAcknowledgementService : IDocumentAcknowledgementService
             throw new BusinessRuleException(
                 MessageCodes.DocumentReadingRevisionMismatch,
                 "Revision ID does not match assigned revision ID.");
+
+        DocumentGuards.EnsureNotVoid(assignment.DocumentMaster.RecordStatus);
 
         var nowUtc = utcNowOverride ?? _time.GetUtcNow().UtcDateTime;
 

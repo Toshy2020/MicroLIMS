@@ -51,19 +51,19 @@ function records(id: number) {
     revisionStatus: "AwaitingApproval", effectiveDate: null, nextReviewDate: null,
     reviewCycleMonths: 24, revisionType: "Major", reasonForRevision: "Update handling instructions",
     changeReference: null, recordOrigin: "Native", createdAt: "2026-06-01T10:00:00Z",
-    createdByUserId: 31, createdByUserName: "Revision Author", cancelledAt: null,
-    cancelledByUserId: null, cancelledByUserName: null, cancelReason: null, files: []
+    createdByUserId: 31, createdByName: "Revision Author", version: 7, cancelledAt: null,
+    cancelledByUserId: null, cancelledByName: null, cancelReason: null, files: []
   };
   const master: DocumentMasterDto = {
     id, version: 42, microLimsDocumentId: "DOC-0008", companyDocumentCode: "WI-018",
     title: "Controlled handling instructions", documentTypeId: 1, documentTypeName: "Work Instruction",
     documentTypeCode: "WI", departmentId: 1, departmentName: "Quality", sectionId: 1,
     sectionName: "Document Control", sectionIds: [1], sectionNames: ["Document Control"],
-    documentOwnerUserId: 31, documentOwnerUserName: "Revision Author", confidentiality: "Internal",
-    category: null, recordOrigin: "Native", recordStatus: "Active", currentEffectiveRevisionId: null,
-    currentRevisionNumber: "02", createdAt: "2026-06-01T10:00:00Z", createdByUserId: 31,
-    createdByUserName: "Revision Author", modifiedAt: null, modifiedByUserId: null, modifiedByUserName: null,
-    voidedAt: null, voidedByUserId: null, voidedByUserName: null, voidReason: null,
+    documentOwnerUserId: 31, documentOwnerName: "Revision Author", confidentiality: "Internal",
+    category: null, recordOrigin: "Native", recordStatus: "Active", currentEffectiveRevisionId: null, currentEffectiveRevisionNumber: null,
+    createdAt: "2026-06-01T10:00:00Z", createdByUserId: 31,
+    createdByName: "Revision Author", modifiedAt: null, modifiedByUserId: null, modifiedByName: null,
+    voidedAt: null, voidedByUserId: null, voidedByName: null, voidReason: null,
     keywords: [], assignments: [], revisions: [revision]
   };
   const task: DocumentApprovalTaskDto = {
@@ -71,7 +71,7 @@ function records(id: number) {
     documentTitle: master.title, revisionNumber: "02", revisionSequence: 2, assignedApproverUserId: 32,
     assignedApproverUsername: "assigned.approver", assignedApproverFullName: "Assigned Approver",
     assignedByUserId: 34, assignedByUsername: "routing.controller", assignedByFullName: "Routing Controller",
-    assignedAt: "2026-06-02T08:00:00Z", status: "Pending"
+    assignedAt: "2026-06-02T08:00:00Z", status: "Pending", version: 3
   };
   const dossier: ApprovalDossierDto = {
     task, master, revision, changeItems: [], reviewHistory: [],
@@ -160,23 +160,30 @@ function mount(id: number, options: { role?: Role; userId?: number } = {}) {
   return { network, user, connection, reads, writes, pendingWrites, refetches, renderPage };
 }
 
-const workspace = () => within(screen.getByRole("dialog", { name: /Approval Workspace: WI-018 Rev 02/ }));
+const workspace = () => within(screen.getByRole("dialog", { name: /Approval: WI-018 Rev 02/ }));
 const signature = () => within(screen.getByRole("dialog", { name: signedTitle }));
 const password = () => signature().getByLabelText(/^Password/);
-const lifecycle = () => within(screen.getByRole("list", { name: "Revision lifecycle", hidden: true }));
+// Approved design: the step strip replaces the old lifecycle chips; its caption names the revision.
+const lifecycle = () => within(screen.getByRole("list", { name: "Rev 02 · where it is now", hidden: true }));
 const currentStep = () => within(lifecycle().getByRole("listitem", { current: "step", hidden: true }));
 const availabilityReads = (reads: CapturedRead[]) =>
   reads.filter(request => request.url?.startsWith("/actions/"));
 
+// Every write carries the version that was loaded.
+const approvalHeaders = { ...writeHeaders, "If-Match": '"3"' };
+const badge = () => screen.getByText(/^Rev 02 (awaiting approval|draft)$/i);
+
 async function openControls(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole("button", { name: "Open approval workspace (Pending)" }));
-  await user.click(await screen.findByRole("tab", { name: "Decision Controls" }));
+  // Approved design: the one button is only for the assigned approver; others find it under More.
+  await user.click(await screen.findByRole("button", { name: "More" }));
+  await user.click(screen.getByRole("menuitem", { name: "Open approval workspace (Pending)" }));
+  await screen.findByRole("radio", { name: "Approve revision" });
 }
 
 async function openSignature(user: ReturnType<typeof userEvent.setup>, notes?: string) {
-  await user.click(workspace().getByRole("button", { name: "Approve Revision" }));
+  await user.click(workspace().getByRole("radio", { name: "Approve revision" }));
   if (notes) await user.type(workspace().getByRole("textbox", { name: "Approval Notes (Optional)" }), notes);
-  await user.click(workspace().getByRole("button", { name: "Sign & Approve..." }));
+  await user.click(workspace().getByRole("button", { name: "Sign and approve..." }));
   await screen.findByRole("dialog", { name: signedTitle });
 }
 
@@ -194,10 +201,10 @@ function expectNoToast() {
 
 it.each([
   { id: 810, url: "/document-control/approvals/1010/sign", dossierUrl: "/document-control/approvals/1010/dossier",
-    availabilityUrl: "/actions/document-revision/910", result: "Effective", step: "Effective",
+    availabilityUrl: "/actions/document-revision/910", result: "Effective", step: null,
     notes: undefined, target: null, body: { password: fixturePassword } },
   { id: 811, url: "/document-control/approvals/1011/sign", dossierUrl: "/document-control/approvals/1011/dossier",
-    availabilityUrl: "/actions/document-revision/911", result: "FutureEffective", step: "Future Effective",
+    availabilityUrl: "/actions/document-revision/911", result: "FutureEffective", step: "Effective from",
     notes: " short ", target: "2091-03-04T18:00:00Z",
     body: { password: fixturePassword, decisionNotes: "short", effectiveDate: "2091-03-04T00:00:00.000Z" } }
 ] as const)("the signature dialog names the acting signer and the assigned approver separately before signing, and the reloaded $result dossier shows the recorded signer", async row => {
@@ -225,11 +232,11 @@ it.each([
   await user.type(password(), fixturePassword);
   await user.click(sign());
   await waitFor(() => expect(writes).toHaveLength(1));
-  expect(writes).toStrictEqual([{ method: "post", url: row.url, headers: writeHeaders, body: row.body }]);
+  expect(writes).toStrictEqual([{ method: "post", url: row.url, headers: approvalHeaders, body: row.body }]);
   expect(signature().getByRole("button", { name: "Signing..." })).toHaveProperty("disabled", true);
   expect(signature().getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", true);
-  expect(currentStep().getByText("Awaiting Approval").textContent).toBe("Awaiting Approval");
-  expect(screen.getByText(/Current Revision:/).textContent).toContain("AwaitingApproval");
+  expect(currentStep().getByText("Approval").textContent).toBe("Approval");
+  expect(badge().textContent).toBe("Rev 02 awaiting approval");
   expect(refetches).toHaveLength(0);
   expectNoToast();
 
@@ -247,14 +254,14 @@ it.each([
   await act(async () => pendingWrites[0](200, network.task));
   await waitFor(() => expect(refetches).toHaveLength(1));
   expect(screen.queryByRole("dialog", { name: signedTitle })).toBeNull();
-  expect(screen.queryByRole("dialog", { name: /Approval Workspace/ })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Approval: WI-018/ })).toBeNull();
   expect(screen.queryByText("Server-confirmed document title")).toBeNull();
   await act(async () => refetches[0](200, network.master));
-  await screen.findByRole("heading", { name: "Server-confirmed document title" });
-  expect(currentStep().getByText(row.step).textContent).toBe(row.step);
-  if (row.result === "FutureEffective") {
-    const alert = screen.getByText("Revision 02 Scheduled for Automatic Activation (Future Effective)").closest('[role="alert"]');
-    expect(alert?.textContent).toContain("It is scheduled for automated activation on");
+  await screen.findByRole("heading", { name: /Server-confirmed document title/ });
+  if (row.step) {
+    expect(screen.getByText(/^Rev 02 becomes effective automatically on 0?4 Mar 2091/)).toBeInstanceOf(HTMLElement);
+  } else {
+    expect(screen.getByText("Rev 02 is in use.")).toBeInstanceOf(HTMLElement);
   }
   expect(screen.queryByRole("button", { name: /Open approval workspace/ })).toBeNull();
   expectNoToast();
@@ -265,7 +272,7 @@ it.each([
   renderPage(true);
   const applied = await screen.findByText("21 CFR Part 11 Electronic Signature Applied");
   expect(applied.closest('[role="alert"]')?.textContent).toContain(
-    "Signed by Acting Controller (acting.controller), Role: Document Controller, Meaning: I approve this document revision., Timestamp: Fri, 05 Jun 2026 13:20:30 GMT"
+    "Signed by Acting Controller (acting.controller), Role: Document Controller, Meaning: I approve this document revision., Timestamp: 05 Jun 2026, 13:20 UTC"
   );
   await waitFor(() => expect(reads.filter(request =>
     request.url?.includes("/dossier") || request.url?.startsWith("/actions/")
@@ -288,16 +295,16 @@ it("uses the loaded document-revision availability to deny Approve by keyboard w
     { method: "get", url: "/document-control/approvals/1012/dossier", headers: readHeaders },
     { method: "get", url: "/actions/document-revision/912", headers: readHeaders }
   ]);
-  const approve = workspace().getByRole("button", { name: "Approve Revision" });
+  const approve = workspace().getByRole("radio", { name: "Approve revision" });
   expect(approve.getAttribute("aria-disabled")).toBe("true");
   expect(approve).toHaveProperty("disabled", false);
   expect(document.getElementById(approve.getAttribute("aria-describedby") ?? "")?.textContent).toBe(authorRefusal);
-  await user.tab();
+  for (let step = 0; step < 40 && document.activeElement !== approve; step++) await user.tab();
   expect(document.activeElement).toBe(approve);
   await user.keyboard("{Enter}[Space]");
-  expect(workspace().queryByRole("button", { name: "Sign & Approve..." })).toBeNull();
-  expect(workspace().getByRole("button", { name: "Return for Correction" }).getAttribute("aria-disabled")).toBeNull();
-  expect(workspace().getByRole("button", { name: "Decline / Cancel" }).getAttribute("aria-disabled")).toBeNull();
+  expect(workspace().queryByRole("button", { name: "Sign and approve..." })).toBeNull();
+  expect(workspace().getByRole("radio", { name: "Return for correction" }).getAttribute("aria-disabled")).toBeNull();
+  expect(workspace().getByRole("radio", { name: "Decline and cancel" }).getAttribute("aria-disabled")).toBeNull();
   expect(screen.queryByRole("dialog", { name: signedTitle })).toBeNull();
   expect(writes).toEqual([]);
 });
@@ -321,7 +328,7 @@ it.each([
   await user.click(signature().getByRole("button", { name: "Sign & Approve" }));
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes).toStrictEqual([{
-    method: "post", url: row.signUrl, headers: writeHeaders,
+    method: "post", url: row.signUrl, headers: approvalHeaders,
     body: { password: fixturePassword, decisionNotes: "Retain this note" }
   }]);
   expect(signature().getByRole("button", { name: "Signing..." })).toHaveProperty("disabled", true);
@@ -331,10 +338,10 @@ it.each([
   network.nextAvailabilityRefusal = row.status === 403 ? row.message : null;
   vi.useFakeTimers();
   await act(async () => pendingWrites[0](row.status, row.message));
-  expect(signature().getByText(row.message).closest('[role="alert"]')?.textContent).toBe(row.message);
+  expect(signature().getByText(row.message).closest('[role="alert"]')?.textContent).toBe(row.status === 409 ? `${row.message}Reload` : row.message);
   expect(availabilityReads(reads)).toStrictEqual([readRequest(row.availabilityUrl), readRequest(row.availabilityUrl)]);
   await advanceOneMinute();
-  expect(signature().getByText(row.message).closest('[role="alert"]')?.textContent).toBe(row.message);
+  expect(signature().getByText(row.message).closest('[role="alert"]')?.textContent).toBe(row.status === 409 ? `${row.message}Reload` : row.message);
   expect(password()).toHaveProperty("value", "");
   expect(signature().getByRole("button", { name: "Sign & Approve" })).toHaveProperty("disabled", true);
   await user.click(signature().getByRole("button", { name: "Cancel" }));
@@ -342,7 +349,7 @@ it.each([
   // Retaining approval notes is the expected behavior after refusal.
   expect(workspace().getByRole("textbox", { name: "Approval Notes (Optional)" })).toHaveProperty("value", " Retain this note ");
   if (row.status === 403) {
-    const approve = workspace().getByRole("button", { name: "Approve Revision" });
+    const approve = workspace().getByRole("radio", { name: "Approve revision" });
     expect(approve.getAttribute("aria-disabled")).toBe("true");
     expect(document.getElementById(approve.getAttribute("aria-describedby") ?? "")?.textContent).toBe(row.message);
   }
@@ -352,11 +359,11 @@ it.each([
 });
 
 it.each([
-  { id: 817, picker: "Return for Correction", label: /Mandatory Reason for Return/, decision: "ReturnForCorrection",
+  { id: 817, picker: "Return for correction", label: /Mandatory Reason for Return/, decision: "ReturnForCorrection",
     url: "/document-control/approvals/1017/decide", availabilityUrl: "/actions/document-revision/917",
     result: "Draft", taskStatus: "ReturnedForCorrection", target: "2091-03-04T18:00:00Z",
     body: { decision: "ReturnForCorrection", decisionNotes: "1234567890", effectiveDate: "2091-03-04T00:00:00.000Z" } },
-  { id: 818, picker: "Decline / Cancel", label: /Mandatory Reason for Rejection/, decision: "Decline",
+  { id: 818, picker: "Decline and cancel", label: /Mandatory Reason for Rejection/, decision: "Decline",
     url: "/document-control/approvals/1018/decide", availabilityUrl: "/actions/document-revision/918",
     result: "Cancelled", taskStatus: "Declined", target: "2092-05-06T17:00:00Z",
     body: { decision: "Decline", decisionNotes: "1234567890", effectiveDate: "2092-05-06T00:00:00.000Z" } }
@@ -365,9 +372,9 @@ it.each([
   network.task.targetEffectiveDate = row.target;
   renderPage();
   await openControls(user);
-  await user.click(workspace().getByRole("button", { name: row.picker }));
+  await user.click(workspace().getByRole("radio", { name: row.picker }));
   const reason = () => workspace().getByRole("textbox", { name: row.label });
-  const confirm = () => workspace().getByRole("button", { name: `Confirm ${row.decision}` });
+  const confirm = () => workspace().getByRole("button", { name: row.picker });
   await user.type(reason(), "            ");
   expect(confirm()).toHaveProperty("disabled", true);
   await user.clear(reason());
@@ -376,74 +383,74 @@ it.each([
   expect(writes).toEqual([]);
   await user.clear(reason());
   await user.type(reason(), " 1234567890 ");
-  const expected = { method: "post", url: row.url, headers: writeHeaders, body: row.body };
+  const expected = { method: "post", url: row.url, headers: approvalHeaders, body: row.body };
   await user.click(confirm());
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes).toStrictEqual([expected]);
   expect(workspace().getByRole("button", { name: "Processing..." })).toHaveProperty("disabled", true);
   expect(workspace().getByRole("button", { name: "Close" })).toHaveProperty("disabled", true);
-  expect(workspace().getByText("Pending").textContent).toBe("Pending");
-  expect(currentStep().getByText("Awaiting Approval").textContent).toBe("Awaiting Approval");
-  expect(screen.getByText(/Current Revision:/).textContent).toContain("AwaitingApproval");
+  expect(workspace().getByText("Awaiting Approval")).toBeInstanceOf(HTMLElement);
+  expect(currentStep().getByText("Approval").textContent).toBe("Approval");
+  expect(badge().textContent).toBe("Rev 02 awaiting approval");
   expect(screen.queryByRole("dialog", { name: signedTitle })).toBeNull();
   expect(refetches).toHaveLength(0);
   expectNoToast();
   network.nextAvailabilityRefusal = "Cannot approve document revision: Prerequisites not met. Errors: No active controlled PDF attached.";
   vi.useFakeTimers();
   await act(async () => pendingWrites[0](409, staleRefusal));
-  expect(workspace().getByText(staleRefusal).closest('[role="alert"]')?.textContent).toBe(staleRefusal);
+  const refusalText = () => workspace().getByText(staleRefusal, { exact: false }).closest('[role="alert"]')?.textContent;
+  expect(refusalText()).toContain(staleRefusal);
+  expect(refusalText()).toContain("This was changed by someone else.");
+  expect(workspace().getByRole("button", { name: "Reload" })).toBeInstanceOf(HTMLElement);
   expect(availabilityReads(reads)).toStrictEqual([readRequest(row.availabilityUrl), readRequest(row.availabilityUrl)]);
   await advanceOneMinute();
-  expect(workspace().getByText(staleRefusal).closest('[role="alert"]')?.textContent).toBe(staleRefusal);
+  expect(refusalText()).toContain(staleRefusal);
   expect(reason()).toHaveProperty("value", " 1234567890 ");
   expect(refetches).toHaveLength(0);
   expect(confirm()).toHaveProperty("disabled", false);
   // Refresh now denies Approve. The other controls still permit a deliberate retry, subject to the server.
-  expect(workspace().getByRole("button", { name: "Approve Revision" }).getAttribute("aria-disabled")).toBe("true");
+  expect(workspace().getByRole("radio", { name: "Approve revision" }).getAttribute("aria-disabled")).toBe("true");
   await user.click(confirm());
   await waitFor(() => expect(writes).toHaveLength(2));
   expect(writes).toStrictEqual([expected, expected]);
   expect(workspace().getByRole("button", { name: "Processing..." })).toHaveProperty("disabled", true);
   expect(workspace().getByRole("button", { name: "Close" })).toHaveProperty("disabled", true);
-  expect(currentStep().getByText("Awaiting Approval").textContent).toBe("Awaiting Approval");
-  expect(screen.getByText(/Current Revision:/).textContent).toContain("AwaitingApproval");
+  expect(currentStep().getByText("Approval").textContent).toBe("Approval");
+  expect(badge().textContent).toBe("Rev 02 awaiting approval");
   expect(screen.queryByRole("dialog", { name: signedTitle })).toBeNull();
   network.task = { ...network.task, status: row.taskStatus, decision: row.decision };
   network.master = { ...network.master, title: "Refetched decision record",
     revisions: [{ ...network.revision, revisionStatus: row.result }] };
   await act(async () => pendingWrites[1](200, network.task));
   await waitFor(() => expect(refetches).toHaveLength(1));
-  expect(screen.queryByRole("dialog", { name: /Approval Workspace/ })).toBeNull();
-  expect(screen.queryByRole("heading", { name: "Refetched decision record" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: /Approval: WI-018/ })).toBeNull();
+  expect(screen.queryByRole("heading", { name: /Refetched decision record/ })).toBeNull();
   await act(async () => refetches[0](200, network.master));
-  await screen.findByRole("heading", { name: "Refetched decision record" });
-  expect(currentStep().getByText(row.result).textContent).toBe(row.result);
+  await screen.findByRole("heading", { name: /Refetched decision record/ });
+  expect(screen.getByText(new RegExp(`^Rev 02 ${row.result}$`, "i"))).toBeInstanceOf(HTMLElement);
   expect(writes).toHaveLength(2);
   expectNoToast();
 });
 
 it.each([
-  { id: 819, entry: "Void document master", title: "VOID DOCUMENT MASTER", submit: "Confirm Void Record",
-    pending: "Voiding Record...", reason: /State the regulatory/, url: "/document-control/documents/819/void",
+  { id: 819, entry: "Void document", title: "Void document", submit: "Confirm void record",
+    pending: "Voiding Record...", reason: /Mandatory Void Reason/, url: "/document-control/documents/819/void",
     refusal: staleRefusal, status: 409, result: "Void" },
-  { id: 820, entry: "Cancel draft revision", title: "CANCEL DRAFT REVISION", submit: "Confirm Cancel Draft",
-    pending: "Cancelling...", reason: "State why this draft revision is being cancelled",
+  { id: 820, entry: "Cancel draft revision", title: "Cancel draft revision", submit: "Confirm cancel draft",
+    pending: "Cancelling...", reason: /Mandatory Cancellation Reason/,
     url: "/document-control/revisions/920/cancel", refusal: staleRefusal, status: 409, result: "Cancelled" },
-  { id: 828, entry: "Void document master", title: "VOID DOCUMENT MASTER", submit: "Confirm Void Record",
-    pending: "Voiding Record...", reason: /State the regulatory/, url: "/document-control/documents/828/void",
+  { id: 828, entry: "Void document", title: "Void document", submit: "Confirm void record",
+    pending: "Voiding Record...", reason: /Mandatory Void Reason/, url: "/document-control/documents/828/void",
     refusal: historicalVoidRefusal, status: 400, result: null },
-  { id: 829, entry: "Cancel draft revision", title: "CANCEL DRAFT REVISION", submit: "Confirm Cancel Draft",
-    pending: "Cancelling...", reason: "State why this draft revision is being cancelled",
+  { id: 829, entry: "Cancel draft revision", title: "Cancel draft revision", submit: "Confirm cancel draft",
+    pending: "Cancelling...", reason: /Mandatory Cancellation Reason/,
     url: "/document-control/revisions/929/cancel", refusal: "Only revisions in Draft state can be cancelled. Current status is InReview.",
     status: 400, result: null }
 ] as const)("GMP QUESTION: $entry uses a reason without a signature, keeps the refusal, and refetches on success", async row => {
   const { network, user, connection, writes, pendingWrites, refetches, renderPage } = mount(row.id);
   network.revision.revisionStatus = "Draft";
-  if (row.refusal === historicalVoidRefusal) network.master.revisions.push({
-    ...network.revision, id: 1119, revisionNumber: "01", revisionSequence: 1, revisionStatus: "Superseded"
-  });
   renderPage();
-  await user.click(await screen.findByRole("button", { name: "More actions" }));
+  await user.click(await screen.findByRole("button", { name: "More" }));
   await user.click(screen.getByRole("menuitem", { name: row.entry }));
   const dialog = () => within(screen.getByRole("dialog", { name: row.title }));
   const reason = () => dialog().getByRole("textbox", { name: row.reason });
@@ -451,11 +458,10 @@ it.each([
   const expectPending = () => {
     expect(dialog().getByRole("button", { name: row.pending })).toHaveProperty("disabled", true);
     expect(reason()).toHaveProperty("disabled", true);
-    expect(dialog().getByRole("button", { name: row.entry === "Void document master" ? "Cancel" : "Close" }))
+    expect(dialog().getByRole("button", { name: row.entry === "Void document" ? "Cancel" : "Close" }))
       .toHaveProperty("disabled", true);
-    expect(screen.queryByText("RECORD VOIDED:")).toBeNull();
-    expect(currentStep().getByText("Draft").textContent).toBe("Draft");
-    expect(screen.getByText(/Current Revision:/).textContent).toContain("Draft");
+    expect(screen.queryByText("Void document: read only.")).toBeNull();
+    expect(screen.getByText("Rev 02 draft")).toBeInstanceOf(HTMLElement);
     expect(screen.queryByRole("dialog", { name: signedTitle })).toBeNull();
     expect(refetches).toHaveLength(0);
     expectNoToast();
@@ -468,7 +474,9 @@ it.each([
   expect(writes).toEqual([]);
   await user.clear(reason());
   await user.type(reason(), " 1234567890 ");
-  const expected = { method: "post", url: row.url, headers: writeHeaders, body: { reason: "1234567890" } };
+  // Voiding sends the master's version, cancelling the revision's.
+  const version = row.entry === "Void document" ? '"42"' : '"7"';
+  const expected = { method: "post", url: row.url, headers: { ...writeHeaders, "If-Match": version }, body: { reason: "1234567890" } };
   await user.click(submit());
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes).toStrictEqual([expected]);
@@ -476,9 +484,9 @@ it.each([
 
   vi.useFakeTimers();
   await act(async () => pendingWrites[0](row.status, row.refusal));
-  expect(dialog().getByText(row.refusal).closest('[role="alert"]')?.textContent).toBe(row.refusal);
+  expect(dialog().getByText(row.refusal, { exact: false }).closest('[role="alert"]')?.textContent).toContain(row.refusal);
   await advanceOneMinute();
-  expect(dialog().getByText(row.refusal).closest('[role="alert"]')?.textContent).toBe(row.refusal);
+  expect(dialog().getByText(row.refusal, { exact: false }).closest('[role="alert"]')?.textContent).toContain(row.refusal);
   expect(reason()).toHaveProperty("value", " 1234567890 ");
   expect(screen.queryByText(/This record was changed by another user at/)).toBeNull();
   expect(refetches).toHaveLength(0);
@@ -493,7 +501,7 @@ it.each([
   expect((await screen.findByText(/This record was changed by another user at/)).closest('[role="status"]'))
     .toHaveProperty("ariaLive", "polite");
   expect(reason()).toHaveProperty("value", " 1234567890 ");
-  expect(dialog().getByText(row.refusal).closest('[role="alert"]')?.textContent).toBe(row.refusal);
+  expect(dialog().getByText(row.refusal, { exact: false }).closest('[role="alert"]')?.textContent).toContain(row.refusal);
 
   await user.click(submit());
   await waitFor(() => expect(writes).toHaveLength(2));
@@ -505,19 +513,36 @@ it.each([
     revisions: [{ ...network.revision, revisionStatus: row.result === "Cancelled" ? "Cancelled" : "Draft" }] };
   await act(async () => pendingWrites[1](200, row.result === "Void" ? network.master : network.master.revisions[0]));
   await waitFor(() => expect(refetches).toHaveLength(1));
-  expect(screen.queryByRole("dialog", { name: row.title })).toBeNull();
-  expect(screen.queryByRole("heading", { name: "Server-confirmed retirement" })).toBeNull();
+  // The page stays on screen while it reloads, so the window leaves with its closing transition.
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: row.title })).toBeNull());
+  expect(screen.queryByRole("heading", { name: /Server-confirmed retirement/ })).toBeNull();
   await act(async () => refetches[0](200, network.master));
-  await screen.findByRole("heading", { name: "Server-confirmed retirement" });
+  await screen.findByRole("heading", { name: /Server-confirmed retirement/ });
   if (row.result === "Void") {
-    expect(screen.getByText("RECORD VOIDED:").closest('[role="alert"]')?.textContent)
-      .toContain("This Document Master was voided");
+    expect(screen.getByText("Void document: read only.")).toBeInstanceOf(HTMLElement);
   } else {
-    expect(currentStep().getByText("Cancelled").textContent).toBe("Cancelled");
+    expect(screen.getByText("Rev 02 cancelled")).toBeInstanceOf(HTMLElement);
   }
   expect(screen.queryByText(/This record was changed by another user at/)).toBeNull();
   expect(writes).toHaveLength(2);
   expectNoToast();
+});
+
+// A document the page knows has been effective: the void entry stays visible and says why it is refused.
+it("refuses voiding a document that has held an effective revision, with zero writes", async () => {
+  const { network, user, writes, renderPage } = mount(830);
+  network.revision.revisionStatus = "Draft";
+  network.master.revisions.push({
+    ...network.revision, id: 1130, revisionNumber: "01", revisionSequence: 1, revisionStatus: "Superseded"
+  });
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "More" }));
+  const entry = screen.getByRole("menuitem", { name: /^Void document/ });
+  expect(entry.getAttribute("aria-disabled")).toBe("true");
+  expect(entry.textContent).toContain(historicalVoidRefusal);
+  await user.click(entry);
+  expect(screen.queryByRole("dialog", { name: "Void document" })).toBeNull();
+  expect(writes).toEqual([]);
 });
 
 it.each([
@@ -535,15 +560,15 @@ it.each([
   network.revision.revisionStatus = row.revision;
   network.master.currentEffectiveRevisionId = row.effective ? network.revision.id : null;
   if (row.assigned) network.master.assignments = [{
-    id: 87, documentMasterId: row.id, userId: 36, username: "assigned.author", userFullName: "Assigned Author",
+    id: 87, documentMasterId: row.id, userId: 36, userName: "assigned.author", userFullName: "Assigned Author",
     assignmentRole: "Author", isActive: true, assignedAt: "2026-06-01T10:00:00Z",
-    assignedByUserId: 33, assignedByUserName: "Acting Controller"
+    assignedByUserId: 33, assignedByName: "Acting Controller"
   }];
   renderPage();
-  await screen.findByRole("heading", { name: "Controlled handling instructions" });
-  const more = screen.queryByRole("button", { name: "More actions" });
+  await screen.findByRole("heading", { name: /Controlled handling instructions/ });
+  const more = screen.queryByRole("button", { name: "More" });
   if (more) await user.click(more);
   expect(screen.queryByRole("menuitem", { name: "Cancel draft revision" }) !== null).toBe(row.cancel);
-  expect(screen.queryByRole("menuitem", { name: "Void document master" }) !== null).toBe(row.voidMaster);
+  expect(screen.queryByRole("menuitem", { name: "Void document" }) !== null).toBe(row.voidMaster);
   expect(writes).toEqual([]);
 });

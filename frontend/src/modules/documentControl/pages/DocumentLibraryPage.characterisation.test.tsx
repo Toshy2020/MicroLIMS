@@ -64,13 +64,12 @@ const doc = (over: Partial<DocumentMasterSummaryDto>): DocumentMasterSummaryDto 
   sectionIds: [1, 2],
   sectionNames: ["Microbiology", "Sterility"],
   documentOwnerUserId: 5,
-  documentOwnerUserName: "Alice Owner",
+  documentOwnerName: "Alice Owner",
   confidentiality: "Internal",
   category: null,
   recordOrigin: "Native",
   recordStatus: "Active",
-  currentEffectiveRevisionId: 101,
-  currentRevisionNumber: "02",
+  currentEffectiveRevisionId: 101, currentEffectiveRevisionNumber: null,
   currentRevisionStatus: "Effective",
   effectiveDate: "2026-01-15T00:00:00Z",
   nextReviewDate: "2020-01-01T00:00:00Z",
@@ -81,7 +80,7 @@ const doc = (over: Partial<DocumentMasterSummaryDto>): DocumentMasterSummaryDto 
 });
 
 const DOCS: DocumentMasterSummaryDto[] = [
-  doc({ id: 10 }),
+  doc({ id: 10, reviewOverdue: true, inUse: { id: 101, revisionNumber: "02", status: "Effective", date: "2026-01-15T00:00:00Z" } }),
   doc({
     id: 11,
     microLimsDocumentId: "DOC-0000011",
@@ -93,10 +92,10 @@ const DOCS: DocumentMasterSummaryDto[] = [
     departmentName: "Quality Assurance",
     sectionNames: [],
     sectionName: "Calibration",
-    documentOwnerUserName: "Bob Metrologist",
-    currentEffectiveRevisionId: null,
-    currentRevisionNumber: null,
+    documentOwnerName: "Bob Metrologist",
+    currentEffectiveRevisionId: null, currentEffectiveRevisionNumber: null,
     currentRevisionStatus: "Draft",
+    inPreparation: { id: 111, revisionNumber: "01", status: "Draft", date: null },
     effectiveDate: null,
     nextReviewDate: null,
     hasControlledPdf: false,
@@ -108,7 +107,7 @@ const DOCS: DocumentMasterSummaryDto[] = [
     companyDocumentCode: "SOP-003",
     title: "Retired Procedure",
     recordStatus: "Void",
-    currentEffectiveRevisionId: null,
+    currentEffectiveRevisionId: null, currentEffectiveRevisionNumber: null,
     currentRevisionStatus: "Cancelled",
     effectiveDate: null,
     nextReviewDate: null,
@@ -116,6 +115,9 @@ const DOCS: DocumentMasterSummaryDto[] = [
     hasSourceFile: false
   })
 ];
+
+// The server counts every document; the tabs show these, never a count of the page.
+const COUNTS = { all: 24, inWork: 5, draft: 3, scheduled: 1, effective: 19, reviewOverdue: 2, void: 1, noPdf: 4, obsolete: 0 };
 
 function LocationProbe() {
   const location = useLocation();
@@ -155,7 +157,8 @@ describe("DocumentLibraryPage register", () => {
       totalCount: DOCS.length,
       page: 1,
       pageSize: 10,
-      totalPages: 1
+      totalPages: 1,
+      counts: COUNTS
     });
     vi.mocked(documentControlService.viewFileBlob).mockResolvedValue({
       blob: new Blob(["pdf"]),
@@ -188,16 +191,14 @@ describe("DocumentLibraryPage register", () => {
     });
 
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim())).toEqual([
-      "Company Code",
-      "MicroLIMS ID",
+      // Approved design: MicroLIMS ID, type and department read under the title.
+      "Company code",
       "Title",
-      "Type",
-      "Dept / Section",
-      "Owner",
       "Rev",
       "Status",
+      "Owner",
+      "Effective date",
       "Files",
-      "Effective Date",
       "Actions"
     ]);
 
@@ -207,20 +208,22 @@ describe("DocumentLibraryPage register", () => {
     expect(first).toContain("Microbial Limit Testing");
     expect(first).toContain("SOP");
     expect(first).toContain("Quality Control");
-    expect(first).toContain("Microbiology, Sterility");
     expect(first).toContain("Alice Owner");
     expect(first).toContain("02");
     expect(first).toContain("Effective");
-    expect(first).toContain("REVIEW OVERDUE");
+    expect(first).toContain("! Review overdue");
+    // Numbers on the tabs are the server's, not a count of the three rows.
+    expect(screen.getByRole("button", { name: /^All\s*24$/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Review overdue\s*2$/ })).toBeTruthy();
 
     expect(second).toContain("WI-002");
     expect(second).toContain("01");
     expect(second).toContain("Draft");
     expect(second).toContain("Pending");
-    expect(second).toContain("—");
+    expect(second).toContain("No files");
 
     expect(third).toContain("SOP-003");
-    expect(third).toContain("VOID");
+    expect(third).toContain("Void");
   });
 
   it("search, dropdowns and toggle buttons pass exact filter params and Reset clears them", async () => {
@@ -228,8 +231,9 @@ describe("DocumentLibraryPage register", () => {
     renderPage();
     await ready();
 
+    // The shared filter bar offers Reset only while something is filtered.
     const resetBtn = () => screen.getByRole("button", { name: "Reset" }) as HTMLButtonElement;
-    expect(resetBtn().disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
 
     const searchInput = screen.getByRole("textbox", { name: "Search code, title, or keywords" });
     await user.type(searchInput, "Microbial");
@@ -243,7 +247,7 @@ describe("DocumentLibraryPage register", () => {
     );
     expect(resetBtn().disabled).toBe(false);
 
-    await pickSelect(user, "Document Type", "SOP: Standard Operating Procedure");
+    await pickSelect(user, "Type", "SOP: Standard Operating Procedure");
     await waitFor(() =>
       expect(documentControlService.getLibrary).toHaveBeenLastCalledWith(
         expect.objectContaining({ documentTypeId: 1, page: 1 })
@@ -257,24 +261,25 @@ describe("DocumentLibraryPage register", () => {
       )
     );
 
-    await pickSelect(user, "Status", "Effective");
+    await pickSelect(user, "More filters", "Awaiting Approval");
     await waitFor(() =>
       expect(documentControlService.getLibrary).toHaveBeenLastCalledWith(
-        expect.objectContaining({ revisionStatus: "Effective", page: 1 })
+        expect.objectContaining({ revisionStatus: "AwaitingApproval", page: 1 })
       )
     );
 
-    await user.click(screen.getByRole("button", { name: "Show voided" }));
+    // The tabs replaced the "Show voided" and "Review overdue only" switches.
+    await user.click(screen.getByRole("button", { name: /^Void/ }));
     await waitFor(() =>
       expect(documentControlService.getLibrary).toHaveBeenLastCalledWith(
-        expect.objectContaining({ includeCancelledAndVoided: true, page: 1 })
+        expect.objectContaining({ view: "Void", page: 1 })
       )
     );
 
-    await user.click(screen.getByRole("button", { name: "Review overdue only" }));
+    await user.click(screen.getByRole("button", { name: /^Review overdue/ }));
     await waitFor(() =>
       expect(documentControlService.getLibrary).toHaveBeenLastCalledWith(
-        expect.objectContaining({ isOverdue: true, page: 1 })
+        expect.objectContaining({ view: "ReviewOverdue", page: 1 })
       )
     );
 
@@ -287,7 +292,6 @@ describe("DocumentLibraryPage register", () => {
           departmentId: undefined,
           revisionStatus: undefined,
           includeCancelledAndVoided: false,
-          isOverdue: undefined,
           page: 1
         })
       )
@@ -300,9 +304,11 @@ describe("DocumentLibraryPage register", () => {
     vi.mocked(documentControlService.getById).mockResolvedValue({
       id: 10,
       companyDocumentCode: "SOP-001",
+      documentOwnerName: "Alice Owner",
+      version: 42,
       microLimsDocumentId: "DOC-0000010",
       title: "Microbial Limit Testing",
-      currentEffectiveRevisionId: 101,
+      currentEffectiveRevisionId: 101, currentEffectiveRevisionNumber: null,
       revisions: [
         {
           id: 101,
@@ -331,34 +337,38 @@ describe("DocumentLibraryPage register", () => {
     renderPage();
     await ready();
 
-    expect(screen.getByRole("button", { name: "Register New Document" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Register new document" })).toBeTruthy();
 
-    // Only WI-002 (Active, never effective) has a Void button; SOP-001 (effective) and SOP-003 (Void) do not.
-    expect(screen.queryByRole("button", { name: "Void document master SOP-001" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Void document master SOP-003" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Void document master WI-002" })).toBeTruthy();
+    // Only WI-002 (Active, never effective) can be voided; SOP-001 (effective) and SOP-003 (Void) cannot.
+    for (const code of ["SOP-001", "SOP-003"]) {
+      await user.click(screen.getByRole("button", { name: `Row actions for ${code}` }));
+      expect(screen.queryByRole("menuitem", { name: "Void document" })).toBeNull();
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    }
 
     await user.click(screen.getByRole("button", { name: "View controlled PDF for SOP-001" }));
     await waitFor(() => expect(documentControlService.getById).toHaveBeenCalledWith(10));
     const pdfDialog = await screen.findByRole("dialog");
-    await user.click(within(pdfDialog).getByRole("button", { name: "Done" }));
+    await user.click(within(pdfDialog).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    await user.click(screen.getByRole("button", { name: "Void document master WI-002" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/Void Document Master/i)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Row actions for WI-002" }));
+    await user.click(screen.getByRole("menuitem", { name: "Void document" }));
+    const dialog = await screen.findByRole("dialog", { name: "Void document" });
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    await user.click(screen.getByRole("button", { name: "Open details for SOP-001" }));
+    await user.click(screen.getByRole("link", { name: "SOP-001" }));
     expect(screen.getByLabelText("Location").textContent).toBe("/document-control/documents/10");
   });
 
   it("hides Register and Void controls for a plain Analyst", async () => {
     renderPage();
     await ready();
-    expect(screen.queryByRole("button", { name: "Register New Document" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Void document master/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Register new document" })).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Row actions for WI-002" }));
+    expect(screen.queryByRole("menuitem", { name: "Void document" })).toBeNull();
   });
 
   it("requests the next page from the server when paging", async () => {
@@ -368,7 +378,8 @@ describe("DocumentLibraryPage register", () => {
       totalCount: 60,
       page: 1,
       pageSize: 10,
-      totalPages: 6
+      totalPages: 6,
+      counts: COUNTS
     });
     renderPage();
     await ready();
@@ -387,7 +398,8 @@ describe("DocumentLibraryPage register", () => {
       totalCount: 0,
       page: 1,
       pageSize: 10,
-      totalPages: 0
+      totalPages: 0,
+      counts: COUNTS
     });
     renderPage();
     expect(await screen.findByText("No controlled documents match the selected filters")).toBeTruthy();
@@ -396,7 +408,7 @@ describe("DocumentLibraryPage register", () => {
     vi.mocked(documentControlService.getTypes).mockRejectedValue(new Error("types down"));
     vi.mocked(documentControlService.getLibrary).mockRejectedValue(new Error("Library unavailable"));
     renderPage();
-    expect(await screen.findByText("Library unavailable")).toBeTruthy();
+    expect(await screen.findByText("Failed to load document library.")).toBeTruthy();
     expect(
       screen.getByText(/The document types and departments could not be loaded, so those filters are empty/)
     ).toBeTruthy();

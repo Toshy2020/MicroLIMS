@@ -151,20 +151,20 @@ public class DocumentControlReadEndpointAuthorizationTests
     {
         public int? LastUserId { get; private set; }
 
-        public Task<PeriodicReviewTaskDto> GetReviewTaskByIdAsync(int taskId, int userId)
+        public Task<PeriodicReviewTaskDto> GetReviewTaskByIdAsync(int taskId, int userId, CancellationToken cancellationToken = default)
         {
             LastUserId = userId;
             return Task.FromResult<PeriodicReviewTaskDto>(null!);
         }
 
         public Task<PeriodicReviewGenerationResultDto> GenerateDueReviewTasksAsync(DateTime? utcNowOverride = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<List<PeriodicReviewTaskDto>> GetReviewTasksAsync(int? masterId = null, int? revisionId = null, PeriodicReviewTaskStatus? status = null, int? reviewerUserId = null) => throw new NotSupportedException();
-        public Task<PeriodicReviewWorkspaceDto> GetReviewWorkspaceAsync(int taskId, int userId) => throw new NotSupportedException();
-        public Task<PeriodicReviewFindingDto> AddFindingAsync(int taskId, CreatePeriodicReviewFindingRequest request, int userId) => throw new NotSupportedException();
-        public Task<PeriodicReviewFindingDto> ResolveFindingAsync(int taskId, int findingId, int userId) => throw new NotSupportedException();
-        public Task<PeriodicReviewTaskDto> AssignReviewerAsync(int taskId, AssignPeriodicReviewerRequest request, int userId) => throw new NotSupportedException();
-        public Task<PeriodicReviewTaskDto> CompleteReviewAsync(int taskId, CompletePeriodicReviewRequest request, int userId) => throw new NotSupportedException();
-        public Task<List<PeriodicReviewTaskDto>> GetMasterReviewHistoryAsync(int masterId, int userId) => throw new NotSupportedException();
+        public Task<List<PeriodicReviewTaskDto>> GetReviewTasksAsync(int userId, int? masterId = null, int? revisionId = null, PeriodicReviewTaskStatus? status = null, int? reviewerUserId = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<PeriodicReviewWorkspaceDto> GetReviewWorkspaceAsync(int taskId, int userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<PeriodicReviewFindingDto> AddFindingAsync(int taskId, CreatePeriodicReviewFindingRequest request, int userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<PeriodicReviewFindingDto> ResolveFindingAsync(int taskId, int findingId, int userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<PeriodicReviewTaskDto> AssignReviewerAsync(int taskId, AssignPeriodicReviewerRequest request, int userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<PeriodicReviewTaskDto> CompleteReviewAsync(int taskId, CompletePeriodicReviewRequest request, int userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<List<PeriodicReviewTaskDto>> GetMasterReviewHistoryAsync(int masterId, int userId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public class DocumentControlReadEndpointAuthorizationTests
         var service = new StubPeriodicReviewService();
         var controller = new PeriodicReviewController(service) { ControllerContext = Context(null, nameof(RoleType.SectionHead)) };
 
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => controller.GetReviewTaskById(3));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => controller.GetReviewTaskById(3, default));
 
         Assert.Null(service.LastUserId);
     }
@@ -184,7 +184,7 @@ public class DocumentControlReadEndpointAuthorizationTests
         var service = new StubPeriodicReviewService();
         var controller = new PeriodicReviewController(service) { ControllerContext = Context(77, nameof(RoleType.SectionHead)) };
 
-        await controller.GetReviewTaskById(3);
+        await controller.GetReviewTaskById(3, default);
 
         Assert.Equal(77, service.LastUserId);
     }

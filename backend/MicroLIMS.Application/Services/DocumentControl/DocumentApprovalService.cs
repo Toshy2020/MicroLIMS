@@ -3,6 +3,7 @@ using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using MicroLIMS.Application.Helpers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using MicroLIMS.Application.DTOs.DocumentControl;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Interfaces.DocumentControl;
@@ -24,6 +25,7 @@ public class DocumentApprovalService : IDocumentApprovalService
     private readonly TimeProvider _time;
     private readonly INotificationPublisher _publisher;
     private readonly WebhookEventWriter? _webhooks;
+    private readonly ITrainingAssignmentService _training;
 
     public DocumentApprovalService(
         IMicroLimsDbContext db,
@@ -32,7 +34,8 @@ public class DocumentApprovalService : IDocumentApprovalService
         IElectronicSignatureService signatureService,
         TimeProvider? timeProvider = null,
         INotificationPublisher? publisher = null,
-        WebhookEventWriter? webhooks = null)
+        WebhookEventWriter? webhooks = null,
+        ITrainingAssignmentService? training = null)
     {
         _time = timeProvider ?? TimeProvider.System;
         _db = db;
@@ -41,6 +44,7 @@ public class DocumentApprovalService : IDocumentApprovalService
         _signatureService = signatureService;
         _publisher = publisher ?? new NotificationPublisher(db, _time);
         _webhooks = webhooks;
+        _training = training ?? new TrainingAssignmentService(db, audit, NullLogger<TrainingAssignmentService>.Instance, _time, _publisher);
     }
 
     private async Task<(bool IsActive, RoleType? RoleType)> GetUserRoleAsync(int userId, CancellationToken cancellationToken = default)
@@ -56,15 +60,16 @@ public class DocumentApprovalService : IDocumentApprovalService
         return (true, user.Role?.Type);
     }
 
-    public Task<DocumentApprovalTaskDto> CreateApprovalTaskAsync(int revisionId, CreateApprovalTaskRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => CreateApprovalTaskCoreAsync(revisionId, request, userId));
+    public Task<DocumentApprovalTaskDto> CreateApprovalTaskAsync(int revisionId, CreateApprovalTaskRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => CreateApprovalTaskCoreAsync(revisionId, request, userId, cancellationToken), cancellationToken);
 
-    private async Task<DocumentApprovalTaskDto> CreateApprovalTaskCoreAsync(int revisionId, CreateApprovalTaskRequest request, int userId)
+    private async Task<DocumentApprovalTaskDto> CreateApprovalTaskCoreAsync(int revisionId, CreateApprovalTaskRequest request, int userId, CancellationToken cancellationToken)
     {
-        var (isActorActive, actorRole) = await GetUserRoleAsync(userId);
+        var (isActorActive, actorRole) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
         if (!isActorActive || actorRole == null)
             throw new UnauthorizedAccessException("User is inactive or not found.");
 
+        await DocumentGuards.LockMasterOfRevisionAsync(_db, revisionId, cancellationToken);
         var revision = await _db.DocumentRevisions
             .Include(r => r.DocumentMaster)
                 .ThenInclude(m => m.DocumentType)
@@ -74,10 +79,12 @@ public class DocumentApprovalService : IDocumentApprovalService
             .Include(r => r.ChangeItems)
             .Include(r => r.ImpactAssessment)
             .Include(r => r.ApprovalTasks)
-            .FirstOrDefaultAsync(r => r.Id == revisionId);
+            .FirstOrDefaultAsync(r => r.Id == revisionId, cancellationToken);
 
         if (revision == null)
             throw new KeyNotFoundException($"Document revision {revisionId} not found.");
+
+        DocumentGuards.EnsureNotVoid(revision.DocumentMaster.RecordStatus);
 
         // Precondition 1: Revision must be in AwaitingApproval status
         if (revision.RevisionStatus != DocumentRevisionStatus.AwaitingApproval)
@@ -119,7 +126,7 @@ public class DocumentApprovalService : IDocumentApprovalService
         // Approver verification
         var approver = await _db.Users
             .Include(u => u.Role)
-            .FirstOrDefaultAsync(u => u.Id == request.ApproverUserId);
+            .FirstOrDefaultAsync(u => u.Id == request.ApproverUserId, cancellationToken: cancellationToken);
 
         if (approver == null || !approver.IsActive)
             throw new BusinessRuleException(
@@ -179,7 +186,7 @@ public class DocumentApprovalService : IDocumentApprovalService
         _db.QueueSignal(LiveSignalKinds.Record, $"document:{revision.DocumentMasterId}");
         _db.QueueSignal(LiveSignalKinds.MyWork, $"user:{request.ApproverUserId}");
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         await _publisher.PublishAsync(new NotificationRequest(
             Type: "DocumentTask",
@@ -189,9 +196,9 @@ public class DocumentApprovalService : IDocumentApprovalService
             TargetId: task.Id,
             SectionId: revision.DocumentMaster.SectionId,
             DedupeKey: $"DocumentTask:approval:{task.Id}",
-            DueAtUtc: request.DueDate));
+            DueAtUtc: request.DueDate), ct: cancellationToken);
 
-        var assigner = await _db.Users.FindAsync(userId);
+        var assigner = await _db.Users.FindAsync(new object[] { userId }, cancellationToken);
 
         await _audit.RecordUserEventAsync(
             actionCode: "ApprovalTaskCreated",
@@ -206,13 +213,13 @@ public class DocumentApprovalService : IDocumentApprovalService
                 new AuditFieldChange("Status", null, task.Status.ToString()),
                 new AuditFieldChange("DueDate", null, task.DueDate?.ToString("O"))
             },
-            entityId: task.Id.ToString()
+            entityId: task.Id.ToString(), cancellationToken: cancellationToken
         );
 
         return MapApprovalTaskDto(task, revision.DocumentMaster, revision, approver, assigner!, null);
     }
 
-    public async Task<DocumentApprovalTaskDto> GetApprovalTaskByIdAsync(int approvalTaskId, int userId)
+    public async Task<DocumentApprovalTaskDto> GetApprovalTaskByIdAsync(int approvalTaskId, int userId, CancellationToken cancellationToken = default)
     {
         var task = await _db.DocumentApprovalTasks
             .Include(t => t.DocumentRevision)
@@ -220,17 +227,22 @@ public class DocumentApprovalService : IDocumentApprovalService
             .Include(t => t.AssignedApproverUser)
             .Include(t => t.AssignedByUser)
             .Include(t => t.DecisionByUser)
-            .FirstOrDefaultAsync(t => t.Id == approvalTaskId);
+            .FirstOrDefaultAsync(t => t.Id == approvalTaskId, cancellationToken: cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Document approval task {approvalTaskId} not found.");
+
+        await EnsureCanReadAsync(task.DocumentRevisionId, userId, cancellationToken: cancellationToken);
 
         return MapApprovalTaskDto(task, task.DocumentRevision.DocumentMaster, task.DocumentRevision,
             task.AssignedApproverUser, task.AssignedByUser, task.DecisionByUser);
     }
 
-    public async Task<DocumentApprovalTaskDto?> GetActiveApprovalTaskForRevisionAsync(int revisionId, int userId)
+    public async Task<DocumentApprovalTaskDto?> GetActiveApprovalTaskForRevisionAsync(int revisionId, int userId, CancellationToken cancellationToken = default)
     {
+        if (await _db.DocumentRevisions.AsNoTracking().AnyAsync(r => r.Id == revisionId, cancellationToken: cancellationToken))
+            await EnsureCanReadAsync(revisionId, userId, cancellationToken: cancellationToken);
+
         var task = await _db.DocumentApprovalTasks
             .Include(t => t.DocumentRevision)
                 .ThenInclude(r => r.DocumentMaster)
@@ -239,7 +251,7 @@ public class DocumentApprovalService : IDocumentApprovalService
             .Include(t => t.DecisionByUser)
             .Where(t => t.DocumentRevisionId == revisionId && t.Status == DocumentApprovalTaskStatus.Pending)
             .OrderByDescending(t => t.AssignedAt)
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(cancellationToken: cancellationToken);
 
         if (task == null) return null;
 
@@ -247,7 +259,7 @@ public class DocumentApprovalService : IDocumentApprovalService
             task.AssignedApproverUser, task.AssignedByUser, task.DecisionByUser);
     }
 
-    public async Task<IReadOnlyList<DocumentApprovalTaskDto>> GetApprovalTasksAsync(int? revisionId, int? approverUserId, DocumentApprovalTaskStatus? status, int userId)
+    public async Task<IReadOnlyList<DocumentApprovalTaskDto>> GetApprovalTasksAsync(int? revisionId, int? approverUserId, DocumentApprovalTaskStatus? status, int userId, CancellationToken cancellationToken = default)
     {
         var query = _db.DocumentApprovalTasks
             .Include(t => t.DocumentRevision)
@@ -268,17 +280,20 @@ public class DocumentApprovalService : IDocumentApprovalService
 
         var list = await query
             .OrderByDescending(t => t.AssignedAt)
-            .ToListAsync();
+            .ToListAsync(cancellationToken: cancellationToken);
 
-        return list.Select(t => MapApprovalTaskDto(t, t.DocumentRevision.DocumentMaster, t.DocumentRevision,
+        var readable = await _auth.FilterReadableRevisionIdsAsync(list.Select(t => t.DocumentRevisionId).Distinct().ToList(), userId, cancellationToken: cancellationToken);
+
+        return list.Where(t => readable.Contains(t.DocumentRevisionId)).Select(t => MapApprovalTaskDto(t, t.DocumentRevision.DocumentMaster, t.DocumentRevision,
             t.AssignedApproverUser, t.AssignedByUser, t.DecisionByUser)).ToList();
     }
 
-    public async Task<ApprovalReadinessDto> ValidateApprovalReadinessAsync(int approvalTaskId, int userId)
+    public async Task<ApprovalReadinessDto> ValidateApprovalReadinessAsync(int approvalTaskId, int userId, CancellationToken cancellationToken = default)
     {
         var task = await _db.DocumentApprovalTasks
             .Include(t => t.DocumentRevision)
                 .ThenInclude(r => r.DocumentMaster)
+                    .ThenInclude(m => m.Revisions)
             .Include(t => t.DocumentRevision)
                 .ThenInclude(r => r.Files)
             .Include(t => t.DocumentRevision)
@@ -288,20 +303,25 @@ public class DocumentApprovalService : IDocumentApprovalService
                 .ThenInclude(r => r.ChangeItems)
             .Include(t => t.DocumentRevision)
                 .ThenInclude(r => r.ImpactAssessment)
-            .FirstOrDefaultAsync(t => t.Id == approvalTaskId);
+            .FirstOrDefaultAsync(t => t.Id == approvalTaskId, cancellationToken: cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Document approval task {approvalTaskId} not found.");
 
+        await EnsureCanReadAsync(task.DocumentRevisionId, userId, cancellationToken: cancellationToken);
+
         return EvaluateReadiness(task, userId);
     }
 
-    public async Task<ApprovalDossierDto> GetApprovalDossierAsync(int approvalTaskId, int userId)
+    public async Task<ApprovalDossierDto> GetApprovalDossierAsync(int approvalTaskId, int userId, CancellationToken cancellationToken = default)
     {
         var task = await _db.DocumentApprovalTasks
             .Include(t => t.DocumentRevision)
                 .ThenInclude(r => r.DocumentMaster)
                     .ThenInclude(m => m.DocumentType)
+            .Include(t => t.DocumentRevision)
+                .ThenInclude(r => r.DocumentMaster)
+                    .ThenInclude(m => m.Revisions)
             .Include(t => t.DocumentRevision)
                 .ThenInclude(r => r.DocumentMaster)
                     .ThenInclude(m => m.Department)
@@ -346,17 +366,26 @@ public class DocumentApprovalService : IDocumentApprovalService
             .Include(t => t.AssignedApproverUser)
             .Include(t => t.AssignedByUser)
             .Include(t => t.DecisionByUser)
-            .FirstOrDefaultAsync(t => t.Id == approvalTaskId);
+            .FirstOrDefaultAsync(t => t.Id == approvalTaskId, cancellationToken: cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Document approval task {approvalTaskId} not found.");
+
+        await EnsureCanReadAsync(task.DocumentRevisionId, userId, cancellationToken: cancellationToken);
 
         var revision = task.DocumentRevision;
         var master = revision.DocumentMaster;
 
         var taskDto = MapApprovalTaskDto(task, master, revision, task.AssignedApproverUser, task.AssignedByUser, task.DecisionByUser);
         var revisionDto = DocumentDtoMapper.MapRevision(revision);
-        var masterDto = MapMasterDto(master);
+        // The same record view as the document page: the common "effective" rule, derived status, and the
+        // revisions this reader may not read cut to what the library shows of them.
+        var readable = await _auth.FilterReadableRevisionIdsAsync(master.Revisions.Select(r => r.Id).ToList(), userId, cancellationToken: cancellationToken);
+        var fullMaster = DocumentMasterService.MapToDto(master);
+        var masterDto = fullMaster with
+        {
+            Revisions = fullMaster.Revisions.Select(r => readable.Contains(r.Id) ? r : DocumentMasterService.Restrict(r)).ToList()
+        };
 
         var activePdf = revision.Files.FirstOrDefault(f => f.FileRole == FileRole.ControlledPdf && f.IsActive);
         var pdfDto = activePdf != null ? DocumentDtoMapper.MapFile(activePdf) : null;
@@ -377,7 +406,7 @@ public class DocumentApprovalService : IDocumentApprovalService
 
         var readiness = EvaluateReadiness(task, userId);
 
-        var activeSignature = await LatestApprovalSignatureAsync(revision.Id);
+        var activeSignature = await LatestApprovalSignatureAsync(revision.Id, task.Purpose, cancellationToken: cancellationToken);
 
         // Record Dossier Viewed Audit Event (DC-URS-074, FS-1b-074)
         await _audit.RecordUserEventAsync(
@@ -387,7 +416,7 @@ public class DocumentApprovalService : IDocumentApprovalService
             documentMasterId: master.Id,
             documentRevisionId: revision.Id,
             reason: $"Approver inspection dossier viewed for Revision {revision.RevisionNumber}",
-            entityId: task.Id.ToString()
+            entityId: task.Id.ToString(), cancellationToken: cancellationToken
         );
 
         return new ApprovalDossierDto(
@@ -403,21 +432,34 @@ public class DocumentApprovalService : IDocumentApprovalService
         );
     }
 
-    public async Task<ElectronicSignatureDto?> GetApprovalSignatureAsync(int approvalTaskId, int userId)
+    public async Task<ElectronicSignatureDto?> GetApprovalSignatureAsync(int approvalTaskId, int userId, CancellationToken cancellationToken = default)
     {
         var task = await _db.DocumentApprovalTasks
             .Include(t => t.DocumentRevision)
-            .FirstOrDefaultAsync(t => t.Id == approvalTaskId);
+            .FirstOrDefaultAsync(t => t.Id == approvalTaskId, cancellationToken: cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Document approval task {approvalTaskId} not found.");
 
-        return await LatestApprovalSignatureAsync(task.DocumentRevisionId);
+        await EnsureCanReadAsync(task.DocumentRevisionId, userId, cancellationToken: cancellationToken);
+
+        return await LatestApprovalSignatureAsync(task.DocumentRevisionId, task.Purpose, cancellationToken: cancellationToken);
     }
 
-    private Task<ElectronicSignatureDto?> LatestApprovalSignatureAsync(int revisionId) =>
-        _db.ElectronicSignatures
-            .Where(s => s.EntityType == "DocumentRevision" && s.EntityId == revisionId && s.MeaningOfSignature == SignatureMeaning.Approved)
+    private async Task EnsureCanReadAsync(int revisionId, int userId, CancellationToken cancellationToken = default)
+    {
+        if (!await _auth.CanReadRevisionAsync(revisionId, userId, cancellationToken: cancellationToken))
+            throw new UnauthorizedAccessException("You do not have permission to read this document revision.");
+    }
+
+    private static SignatureMeaning MeaningFor(DocumentApprovalPurpose purpose) =>
+        purpose == DocumentApprovalPurpose.Obsolescence ? SignatureMeaning.ObsolescenceApproved : SignatureMeaning.Approved;
+
+    private Task<ElectronicSignatureDto?> LatestApprovalSignatureAsync(int revisionId, DocumentApprovalPurpose purpose, CancellationToken cancellationToken = default)
+    {
+        var meaning = MeaningFor(purpose);
+        return _db.ElectronicSignatures
+            .Where(s => s.EntityType == "DocumentRevision" && s.EntityId == revisionId && s.MeaningOfSignature == meaning)
             .OrderByDescending(s => s.SignedAt)
             .Select(s => new ElectronicSignatureDto(
                 s.Id,
@@ -433,10 +475,11 @@ public class DocumentApprovalService : IDocumentApprovalService
                 s.IpAddress,
                 s.RoleNameSnapshot
             ))
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(cancellationToken: cancellationToken);
+    }
 
-    public Task<DocumentApprovalTaskDto> ExecuteApprovalDecisionAsync(int approvalTaskId, ExecuteApprovalDecisionRequest request, int userId, string? ipAddress = null) =>
-        UnitOfWork.RunAsync(_db, () => ExecuteApprovalDecisionCoreAsync(approvalTaskId, request, userId, ipAddress));
+    public Task<DocumentApprovalTaskDto> ExecuteApprovalDecisionAsync(int approvalTaskId, ExecuteApprovalDecisionRequest request, int userId, string? ipAddress = null, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => ExecuteApprovalDecisionCoreAsync(approvalTaskId, request, userId, ipAddress, cancellationToken), cancellationToken);
 
     private const string InactiveActorMessage = "User is inactive or not found.";
 
@@ -493,8 +536,11 @@ public class DocumentApprovalService : IDocumentApprovalService
     // Checks every decision shares (approve, return, decline), after the actor is known to be active: the task
     // is pending, the actor neither wrote nor reviewed the revision, is the assigned approver or the Document
     // Controller, and holds Documents.Approve.
-    private async Task<ActionCheck> CheckDecisionAsync(DocumentApprovalTask task, int userId, RoleType actorRole)
+    private async Task<ActionCheck> CheckDecisionAsync(DocumentApprovalTask task, int userId, RoleType actorRole, CancellationToken cancellationToken = default)
     {
+        if (task.DocumentRevision.DocumentMaster.RecordStatus == DocumentRecordStatus.Void)
+            return ActionCheck.No(MessageCodes.DocumentVoidedNoWorkflow, DocumentGuards.VoidedMessage);
+
         if (task.Status != DocumentApprovalTaskStatus.Pending)
             return ActionCheck.No($"Cannot execute decision on approval task in status '{task.Status}'.");
 
@@ -503,12 +549,32 @@ public class DocumentApprovalService : IDocumentApprovalService
         var segregation = CheckDecisionSegregationOfDuties(task.DocumentRevision, userId);
         if (!segregation.Allowed) return segregation;
 
+        // The person who recommended the obsolescence in the periodic review does not decide on it.
+        if (task.Purpose == DocumentApprovalPurpose.Obsolescence && userId == task.AssignedByUserId)
+            return ActionCheck.Denied(MessageCodes.DocumentObsolescenceRecommenderCannotDecide,
+                "Segregation of Duties Violation: You recommended this obsolescence and cannot decide on it.");
+
         // Verify assignment: Must be the assigned approver or Document Controller (SectionHead)
         if (userId != task.AssignedApproverUserId && actorRole != RoleType.SectionHead)
             return ActionCheck.Denied(MessageCodes.DocumentOnlyAssignedApprover, "Only the assigned approver or Document Controller may execute an approval decision.");
 
         if (!await _auth.CanExecuteApprovalAsync(userId))
             return ActionCheck.Denied(MessageCodes.DocumentApprovePermissionRequired, "Your role does not hold the Documents.Approve permission required to execute an approval decision.");
+
+        // A decision is only meaningful on the state it was asked for: checked before anything is written.
+        var revisionStatus = task.DocumentRevision.RevisionStatus;
+        var statusParams = new Dictionary<string, string> { ["status"] = revisionStatus.ToString() };
+        if (task.Purpose == DocumentApprovalPurpose.Obsolescence)
+        {
+            if (revisionStatus != DocumentRevisionStatus.Effective)
+                return ActionCheck.No(MessageCodes.DocumentObsolescenceRequiresEffective,
+                    $"This revision is {revisionStatus}. Only an Effective revision can be made obsolete.", statusParams);
+        }
+        else if (revisionStatus != DocumentRevisionStatus.AwaitingApproval)
+        {
+            return ActionCheck.No(MessageCodes.DocumentApprovalRequiresAwaitingApproval,
+                $"This revision is {revisionStatus}. An approval decision can only be taken while it is AwaitingApproval.", statusParams);
+        }
 
         return ActionCheck.Ok;
     }
@@ -525,6 +591,25 @@ public class DocumentApprovalService : IDocumentApprovalService
             requireApproved: true,
             new[] { (task.AssignedApproverUser.Role?.Type, (RoleType?)actorRole, DocumentApprovalTaskStatus.Approved) });
         if (!qaApprover.Allowed) return qaApprover;
+
+        if (task.Purpose == DocumentApprovalPurpose.Obsolescence)
+        {
+            var inWork = RevisionInWork(revision);
+            if (inWork is not null)
+                return ActionCheck.No(MessageCodes.DocumentObsolescenceRevisionInWork,
+                    $"Revision {inWork.RevisionNumber} is {inWork.RevisionStatus}. The current revision cannot be made obsolete while another revision is in work or scheduled.",
+                    new Dictionary<string, string>
+                    {
+                        ["revisionNumber"] = inWork.RevisionNumber,
+                        ["status"] = inWork.RevisionStatus.ToString()
+                    });
+
+            var signed = await _db.ElectronicSignatures
+                .AnyAsync(s => s.EntityType == "DocumentRevision" && s.EntityId == revision.Id && s.MeaningOfSignature == SignatureMeaning.ObsolescenceApproved, cancellationToken);
+            return signed
+                ? ActionCheck.No($"The obsolescence of revision {revision.RevisionNumber} has already been signed.")
+                : ActionCheck.Ok;
+        }
 
         // Verify readiness strictly server-side
         var readiness = EvaluateReadiness(task, userId);
@@ -545,36 +630,63 @@ public class DocumentApprovalService : IDocumentApprovalService
         return ActionCheck.Ok;
     }
 
-    private async Task<DocumentApprovalTaskDto> ExecuteApprovalDecisionCoreAsync(int approvalTaskId, ExecuteApprovalDecisionRequest request, int userId, string? ipAddress = null)
+    private async Task<DocumentApprovalTaskDto> ExecuteApprovalDecisionCoreAsync(int approvalTaskId, ExecuteApprovalDecisionRequest request, int userId, string? ipAddress, CancellationToken cancellationToken)
     {
-        var (isActorActive, actorRole) = await GetUserRoleAsync(userId);
+        var (isActorActive, actorRole) = await GetUserRoleAsync(userId, cancellationToken: cancellationToken);
         if (!isActorActive || actorRole == null)
             throw new UnauthorizedAccessException(InactiveActorMessage);
 
-        var task = await DecisionTasks().FirstOrDefaultAsync(t => t.Id == approvalTaskId);
+        await DocumentGuards.LockMasterOfApprovalTaskAsync(_db, approvalTaskId, cancellationToken);
+        var task = await DecisionTasks().FirstOrDefaultAsync(t => t.Id == approvalTaskId, cancellationToken);
 
         if (task == null)
             throw new KeyNotFoundException($"Document approval task {approvalTaskId} not found.");
 
-        (await CheckDecisionAsync(task, userId, actorRole.Value)).ThrowIfRefused();
+        DocumentGuards.EnsureNotVoid(task.DocumentRevision.DocumentMaster.RecordStatus);
 
-        var actorUser = await _db.Users.FindAsync(userId);
+        // A window opened before the task changed decides nothing and signs nothing.
+        RecordVersion.EnsureCurrent(_db, task);
+
+        if (task.Purpose == DocumentApprovalPurpose.Obsolescence &&
+            request.Decision is not (DocumentApprovalDecision.Approve or DocumentApprovalDecision.KeepInUse))
+        {
+            throw new BusinessRuleException(
+                MessageCodes.DocumentObsolescenceDecisionNotAllowed,
+                "An obsolescence request can only be approved or answered with Keep in use.");
+        }
+
+        if (task.Purpose != DocumentApprovalPurpose.Obsolescence && request.Decision == DocumentApprovalDecision.KeepInUse)
+        {
+            throw new BusinessRuleException(
+                MessageCodes.DocumentKeepInUseNotAllowed,
+                "Keep in use applies only to an obsolescence request.");
+        }
+
+        (await CheckDecisionAsync(task, userId, actorRole.Value, cancellationToken: cancellationToken)).ThrowIfRefused();
+
+        var actorUser = await _db.Users.FindAsync(new object[] { userId }, cancellationToken);
         var now = _time.GetUtcNow().UtcDateTime;
 
+        if (request.Decision == DocumentApprovalDecision.KeepInUse)
+            return await KeepInUseAsync(task, request, userId, actorUser, actorRole.Value, now, cancellationToken);
+
+        if (task.Purpose == DocumentApprovalPurpose.Obsolescence)
+            return await ApproveObsolescenceAsync(task, request, userId, actorUser, actorRole.Value, now, ipAddress, cancellationToken);
+
         if (request.Decision == DocumentApprovalDecision.ReturnForCorrection)
-            return await ReturnForCorrectionAsync(task, request, userId, actorUser, now);
+            return await ReturnForCorrectionAsync(task, request, userId, actorUser, now, cancellationToken);
 
         if (request.Decision == DocumentApprovalDecision.Decline)
-            return await DeclineAsync(task, request, userId, actorUser, now);
+            return await DeclineAsync(task, request, userId, actorUser, now, cancellationToken);
 
         if (request.Decision == DocumentApprovalDecision.Approve)
-            return await ApproveAsync(task, request, userId, actorUser, actorRole.Value, now, ipAddress);
+            return await ApproveAsync(task, request, userId, actorUser, actorRole.Value, now, ipAddress, cancellationToken);
 
         throw new ArgumentException($"Unsupported approval decision: {request.Decision}", nameof(request.Decision));
     }
 
     private async Task<DocumentApprovalTaskDto> ReturnForCorrectionAsync(
-        DocumentApprovalTask task, ExecuteApprovalDecisionRequest request, int userId, User? actorUser, DateTime now)
+        DocumentApprovalTask task, ExecuteApprovalDecisionRequest request, int userId, User? actorUser, DateTime now, CancellationToken cancellationToken)
     {
         var revision = task.DocumentRevision;
         var master = revision.DocumentMaster;
@@ -593,10 +705,10 @@ public class DocumentApprovalService : IDocumentApprovalService
         // Revert revision status to Draft (DC-URS-075, FS-1b-075)
         revision.RevisionStatus = DocumentRevisionStatus.Draft;
 
-        await _publisher.ResolveAsync($"DocumentTask:approval:{task.Id}");
+        await _publisher.ResolveAsync($"DocumentTask:approval:{task.Id}", ct: cancellationToken);
 
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         await _audit.RecordUserEventAsync(
             actionCode: "RevisionReturnedByApprover",
@@ -611,14 +723,14 @@ public class DocumentApprovalService : IDocumentApprovalService
                 new AuditFieldChange("RevisionStatus", DocumentRevisionStatus.AwaitingApproval.ToString(), revision.RevisionStatus.ToString()),
                 new AuditFieldChange("DecisionNotes", null, task.DecisionNotes)
             },
-            entityId: task.Id.ToString()
+            entityId: task.Id.ToString(), cancellationToken: cancellationToken
         );
 
         return MapApprovalTaskDto(task, master, revision, task.AssignedApproverUser, task.AssignedByUser, actorUser);
     }
 
     private async Task<DocumentApprovalTaskDto> DeclineAsync(
-        DocumentApprovalTask task, ExecuteApprovalDecisionRequest request, int userId, User? actorUser, DateTime now)
+        DocumentApprovalTask task, ExecuteApprovalDecisionRequest request, int userId, User? actorUser, DateTime now, CancellationToken cancellationToken)
     {
         var revision = task.DocumentRevision;
         var master = revision.DocumentMaster;
@@ -640,10 +752,10 @@ public class DocumentApprovalService : IDocumentApprovalService
         revision.CancelledByUserId = userId;
         revision.CancelReason = task.DecisionNotes;
 
-        await _publisher.ResolveAsync($"DocumentTask:approval:{task.Id}");
+        await _publisher.ResolveAsync($"DocumentTask:approval:{task.Id}", ct: cancellationToken);
 
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         await _audit.RecordUserEventAsync(
             actionCode: "RevisionDeclinedByApprover",
@@ -658,14 +770,14 @@ public class DocumentApprovalService : IDocumentApprovalService
                 new AuditFieldChange("RevisionStatus", DocumentRevisionStatus.AwaitingApproval.ToString(), revision.RevisionStatus.ToString()),
                 new AuditFieldChange("DecisionNotes", null, task.DecisionNotes)
             },
-            entityId: task.Id.ToString()
+            entityId: task.Id.ToString(), cancellationToken: cancellationToken
         );
 
         return MapApprovalTaskDto(task, master, revision, task.AssignedApproverUser, task.AssignedByUser, actorUser);
     }
 
     private async Task<DocumentApprovalTaskDto> ApproveAsync(
-        DocumentApprovalTask task, ExecuteApprovalDecisionRequest request, int userId, User? actorUser, RoleType actorRole, DateTime now, string? ipAddress)
+        DocumentApprovalTask task, ExecuteApprovalDecisionRequest request, int userId, User? actorUser, RoleType actorRole, DateTime now, string? ipAddress, CancellationToken cancellationToken)
     {
         var revision = task.DocumentRevision;
         var master = revision.DocumentMaster;
@@ -679,7 +791,7 @@ public class DocumentApprovalService : IDocumentApprovalService
                 "Password re-authentication is required to apply an electronic signature for approval (21 CFR Part 11).");
         }
 
-        (await CheckApprovePrerequisitesAsync(task, userId, actorRole)).ThrowIfRefused();
+        (await CheckApprovePrerequisitesAsync(task, userId, actorRole, cancellationToken: cancellationToken)).ThrowIfRefused();
 
         // Execute 21 CFR Part 11 Electronic Signature ceremony via qualified IElectronicSignatureService
         // This verifies the user's password hash via BCrypt. If it fails, it throws and writes a failed signature audit event.
@@ -696,12 +808,13 @@ public class DocumentApprovalService : IDocumentApprovalService
             entityType: "DocumentRevision",
             entityId: revision.Id,
             comment: signatureComment,
-            ipAddress: ipAddress
+            ipAddress: ipAddress, ct: cancellationToken
         );
 
         // Determine effective date and target status (DC-URS-075, FS-1b-076)
         var effectiveDate = request.EffectiveDate ?? task.TargetEffectiveDate ?? revision.EffectiveDate ?? now;
         bool isFutureEffective = effectiveDate.Date > now.Date;
+        int? supersededRevisionId = null;
 
         task.Status = DocumentApprovalTaskStatus.Approved;
         task.Decision = DocumentApprovalDecision.Approve;
@@ -730,16 +843,18 @@ public class DocumentApprovalService : IDocumentApprovalService
                 prior.RevisionStatus = DocumentRevisionStatus.Superseded;
             }
 
+            supersededRevisionId = priorEffective.OrderByDescending(r => r.RevisionSequence).Select(r => (int?)r.Id).FirstOrDefault();
+
             master.CurrentEffectiveRevisionId = revision.Id;
         }
 
-        await _publisher.ResolveAsync($"DocumentTask:approval:{task.Id}");
+        await _publisher.ResolveAsync($"DocumentTask:approval:{task.Id}", ct: cancellationToken);
 
         _db.CurrentUserId = userId;
         if (!isFutureEffective && _webhooks is not null)
             await _webhooks.WriteAsync(WebhookEventWriter.RevisionEffective, nameof(DocumentRevision),
-                revision.Id, revision.RevisionNumber, master.SectionId, null);
-        await _db.SaveChangesAsync();
+                revision.Id, revision.RevisionNumber, master.SectionId, null, ct: cancellationToken);
+        await _db.SaveChangesAsync(cancellationToken);
 
         // Semantic Audit Trail for Part 11 Signature & Approval (DC-URS-077, DC-URS-079, FS-1b-077)
         await _audit.RecordUserEventAsync(
@@ -759,7 +874,7 @@ public class DocumentApprovalService : IDocumentApprovalService
                 new AuditFieldChange("Meaning", null, signature.MeaningOfSignature.ToString()),
                 new AuditFieldChange("SignedAt", null, signature.SignedAt.ToString("O"))
             },
-            entityId: signature.Id.ToString()
+            entityId: signature.Id.ToString(), cancellationToken: cancellationToken
         );
 
         await _audit.RecordUserEventAsync(
@@ -776,8 +891,152 @@ public class DocumentApprovalService : IDocumentApprovalService
                 new AuditFieldChange("EffectiveDate", null, revision.EffectiveDate?.ToString("O")),
                 new AuditFieldChange("NextReviewDate", null, revision.NextReviewDate?.ToString("O"))
             },
-            entityId: task.Id.ToString()
+            entityId: task.Id.ToString(), cancellationToken: cancellationToken
         );
+
+        // A revision that takes effect now gets the reading assignments the effective-date worker would give it,
+        // in this transaction (FS-1c-001, FS-1c-008). Last, because the cascade records its events as the system.
+        if (!isFutureEffective)
+            await _training.ProcessEffectiveRevisionCascadeAsync(revision.Id, supersededRevisionId, processName: "DocumentApproval", cancellationToken: cancellationToken);
+
+        return MapApprovalTaskDto(task, master, revision, task.AssignedApproverUser, task.AssignedByUser, actorUser);
+    }
+
+    // ---- Obsolescence ----
+
+    private static DocumentRevision? RevisionInWork(DocumentRevision revision) =>
+        revision.DocumentMaster.Revisions
+            .Where(r => r.Id != revision.Id && r.RevisionStatus is
+                DocumentRevisionStatus.Draft or DocumentRevisionStatus.InReview or
+                DocumentRevisionStatus.AwaitingApproval or DocumentRevisionStatus.FutureEffective)
+            .OrderByDescending(r => r.RevisionSequence)
+            .FirstOrDefault();
+
+    private async Task<DocumentApprovalTaskDto> ApproveObsolescenceAsync(
+        DocumentApprovalTask task, ExecuteApprovalDecisionRequest request, int userId, User? actorUser, RoleType actorRole, DateTime now, string? ipAddress, CancellationToken cancellationToken)
+    {
+        var revision = task.DocumentRevision;
+        var master = revision.DocumentMaster;
+
+        if (string.IsNullOrWhiteSpace(request.Password))
+        {
+            throw new BusinessRuleException(
+                MessageCodes.DocumentApprovalPasswordRequired,
+                "Password re-authentication is required to apply an electronic signature for approval (21 CFR Part 11).");
+        }
+
+        (await CheckApprovePrerequisitesAsync(task, userId, actorRole, cancellationToken: cancellationToken)).ThrowIfRefused();
+
+        var signature = await _signatureService.SignAsync(
+            userId: userId,
+            password: request.Password,
+            meaning: SignatureMeaning.ObsolescenceApproved,
+            entityType: "DocumentRevision",
+            entityId: revision.Id,
+            comment: string.IsNullOrWhiteSpace(request.DecisionNotes)
+                ? $"Made document revision {revision.RevisionNumber} obsolete"
+                : request.DecisionNotes.Trim(),
+            ipAddress: ipAddress, ct: cancellationToken);
+
+        task.Status = DocumentApprovalTaskStatus.Approved;
+        task.Decision = DocumentApprovalDecision.Approve;
+        task.DecisionAt = now;
+        task.DecisionByUserId = userId;
+        task.DecisionNotes = request.DecisionNotes?.Trim();
+
+        var previousEffectiveId = master.CurrentEffectiveRevisionId;
+        revision.RevisionStatus = DocumentRevisionStatus.Obsolete;
+        master.CurrentEffectiveRevisionId = null;
+
+        await _publisher.ResolveAsync($"DocumentTask:approval:{task.Id}", ct: cancellationToken);
+
+        _db.CurrentUserId = userId;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.RecordUserEventAsync(
+            actionCode: "ElectronicSignatureApplied",
+            actionCategory: AuditActionCategory.Approval,
+            recordType: nameof(ElectronicSignature),
+            documentMasterId: master.Id,
+            documentRevisionId: revision.Id,
+            reason: $"21 CFR Part 11 Electronic Signature ({SignatureMeaning.ObsolescenceApproved}) applied by {signature.UserFullNameSnapshot} ({signature.RoleNameSnapshot ?? signature.RoleSnapshot})",
+            changes: new[]
+            {
+                new AuditFieldChange("SignatureId", null, signature.Id.ToString()),
+                new AuditFieldChange("SignerUsername", null, signature.UsernameSnapshot),
+                new AuditFieldChange("SignerFullName", null, signature.UserFullNameSnapshot),
+                new AuditFieldChange("SignerRole", null, signature.RoleSnapshot),
+                new AuditFieldChange("SignerRoleName", null, signature.RoleNameSnapshot),
+                new AuditFieldChange("Meaning", null, signature.MeaningOfSignature.ToString()),
+                new AuditFieldChange("SignedAt", null, signature.SignedAt.ToString("O"))
+            },
+            entityId: signature.Id.ToString(), cancellationToken: cancellationToken);
+
+        await _audit.RecordUserEventAsync(
+            actionCode: "DocumentRevisionObsoleted",
+            actionCategory: AuditActionCategory.Approval,
+            recordType: nameof(DocumentApprovalTask),
+            documentMasterId: master.Id,
+            documentRevisionId: revision.Id,
+            reason: task.DecisionNotes ?? $"Approved obsolescence of revision {revision.RevisionNumber}",
+            changes: new[]
+            {
+                new AuditFieldChange("Status", DocumentApprovalTaskStatus.Pending.ToString(), task.Status.ToString()),
+                new AuditFieldChange("RevisionStatus", DocumentRevisionStatus.Effective.ToString(), revision.RevisionStatus.ToString()),
+                new AuditFieldChange("CurrentEffectiveRevisionId", previousEffectiveId?.ToString(), null)
+            },
+            entityId: task.Id.ToString(), cancellationToken: cancellationToken);
+
+        // Every open reading assignment of the document is closed with the document (FS-1c-008).
+        await _training.HandleDocumentObsolescenceAsync(master.Id, reason: "Document Obsoleted", actingUserId: userId, cancellationToken: cancellationToken);
+
+        return MapApprovalTaskDto(task, master, revision, task.AssignedApproverUser, task.AssignedByUser, actorUser);
+    }
+
+    private async Task<DocumentApprovalTaskDto> KeepInUseAsync(
+        DocumentApprovalTask task, ExecuteApprovalDecisionRequest request, int userId, User? actorUser, RoleType actorRole, DateTime now, CancellationToken cancellationToken)
+    {
+        var revision = task.DocumentRevision;
+        var master = revision.DocumentMaster;
+
+        // Refusing the obsolescence is a decision on the document too: the type's QA approver rule covers it.
+        CheckQaApproverRequirement(
+            master.DocumentType?.RequiresQaApprover ?? false,
+            requireApproved: true,
+            new[] { (task.AssignedApproverUser.Role?.Type, (RoleType?)actorRole, DocumentApprovalTaskStatus.Approved) })
+            .ThrowIfRefused();
+
+        if (string.IsNullOrWhiteSpace(request.DecisionNotes) || request.DecisionNotes.Trim().Length < 10)
+        {
+            throw new BusinessRuleException(
+                MessageCodes.DocumentKeepInUseReasonRequired,
+                "A reason of at least 10 characters is required to keep the document in use.");
+        }
+
+        task.Status = DocumentApprovalTaskStatus.KeptInUse;
+        task.Decision = DocumentApprovalDecision.KeepInUse;
+        task.DecisionAt = now;
+        task.DecisionByUserId = userId;
+        task.DecisionNotes = request.DecisionNotes.Trim();
+
+        await _publisher.ResolveAsync($"DocumentTask:approval:{task.Id}", ct: cancellationToken);
+
+        _db.CurrentUserId = userId;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.RecordUserEventAsync(
+            actionCode: "ObsolescenceRejectedKeptInUse",
+            actionCategory: AuditActionCategory.Approval,
+            recordType: nameof(DocumentApprovalTask),
+            documentMasterId: master.Id,
+            documentRevisionId: revision.Id,
+            reason: task.DecisionNotes,
+            changes: new[]
+            {
+                new AuditFieldChange("Status", DocumentApprovalTaskStatus.Pending.ToString(), task.Status.ToString()),
+                new AuditFieldChange("DecisionNotes", null, task.DecisionNotes)
+            },
+            entityId: task.Id.ToString(), cancellationToken: cancellationToken);
 
         return MapApprovalTaskDto(task, master, revision, task.AssignedApproverUser, task.AssignedByUser, actorUser);
     }
@@ -876,6 +1135,9 @@ public class DocumentApprovalService : IDocumentApprovalService
         var revision = task.DocumentRevision;
         var errors = new List<string>();
 
+        if (task.Purpose == DocumentApprovalPurpose.Obsolescence)
+            return EvaluateObsolescenceReadiness(task, userId);
+
         // 1. Revision State
         if (revision.RevisionStatus != DocumentRevisionStatus.AwaitingApproval)
         {
@@ -915,7 +1177,8 @@ public class DocumentApprovalService : IDocumentApprovalService
 
         // 6. Change Items Addressed
         bool areChangeItemsAddressed = !revision.ChangeItems.Any(c =>
-            c.OriginatingReviewFindingId.HasValue && c.Status != RevisionChangeItemStatus.Addressed);
+            (c.OriginatingReviewFindingId.HasValue || c.OriginatingPeriodicReviewFindingId.HasValue) &&
+            c.Status != RevisionChangeItemStatus.Addressed);
         if (!areChangeItemsAddressed)
         {
             errors.Add("One or more originating review findings in change items remain unaddressed.");
@@ -957,7 +1220,49 @@ public class DocumentApprovalService : IDocumentApprovalService
             IsImpactAssessmentCompleted: isImpactComplete,
             AreChangeItemsAddressed: areChangeItemsAddressed,
             IsSegregationOfDutiesSatisfied: isSodSatisfied
-        );
+        )
+        {
+            IsNotAuthor = userId != revision.CreatedByUserId,
+            IsNotTechnicalReviewer = !reviewerUserIds.Contains(userId),
+            IsNotRecommender = true
+        };
+    }
+
+    private static ApprovalReadinessDto EvaluateObsolescenceReadiness(DocumentApprovalTask task, int userId)
+    {
+        var revision = task.DocumentRevision;
+        var errors = new List<string>();
+
+        if (revision.RevisionStatus != DocumentRevisionStatus.Effective)
+            errors.Add($"Revision is in status '{revision.RevisionStatus}'. Status must be 'Effective'.");
+
+        if (RevisionInWork(revision) is { } inWork)
+            errors.Add($"Revision {inWork.RevisionNumber} is {inWork.RevisionStatus}. The current revision cannot be made obsolete while another revision is in work or scheduled.");
+
+        var sod = CheckDecisionSegregationOfDuties(revision, userId);
+        var isSodSatisfied = sod.Allowed && userId != task.AssignedByUserId;
+        if (!sod.Allowed)
+            errors.Add(sod.Reason!);
+        else if (!isSodSatisfied)
+            errors.Add("Segregation of Duties Violation: You recommended this obsolescence and cannot decide on it.");
+
+        return new ApprovalReadinessDto(
+            IsReady: errors.Count == 0,
+            ValidationErrors: errors,
+            RequiresElectronicSignature: true,
+            TargetStatusOnApproval: DocumentRevisionStatus.Obsolete,
+            HasActiveControlledPdf: revision.Files.Any(f => f.FileRole == FileRole.ControlledPdf && f.IsActive),
+            IsTechnicalReviewCompleted: true,
+            AreMandatoryFindingsResolved: true,
+            IsImpactAssessmentCompleted: true,
+            AreChangeItemsAddressed: true,
+            IsSegregationOfDutiesSatisfied: isSodSatisfied
+        )
+        {
+            IsNotAuthor = userId != revision.CreatedByUserId,
+            IsNotTechnicalReviewer = !revision.ReviewTasks.Any(t => t.AssignedReviewerUserId == userId || t.DecisionByUserId == userId),
+            IsNotRecommender = userId != task.AssignedByUserId
+        };
     }
 
     private static DocumentApprovalTaskDto MapApprovalTaskDto(
@@ -993,52 +1298,7 @@ public class DocumentApprovalService : IDocumentApprovalService
             t.DecisionNotes,
             t.SubmissionNotes,
             t.TargetEffectiveDate
-        );
-    }
-
-    private static DocumentMasterDto MapMasterDto(DocumentMaster m)
-    {
-        var curRev = m.CurrentEffectiveRevisionId.HasValue
-            ? m.Revisions.FirstOrDefault(r => r.Id == m.CurrentEffectiveRevisionId.Value)
-            : m.Revisions.OrderByDescending(r => r.RevisionSequence).FirstOrDefault();
-
-        var (sectionIds, sectionNames) = DocumentDtoMapper.MapSections(m);
-        return new DocumentMasterDto(
-            m.Id,
-            m.MicroLimsDocumentId,
-            m.CompanyDocumentCode,
-            m.Title,
-            m.DocumentTypeId,
-            m.DocumentType?.Name ?? "",
-            m.DocumentType?.Code ?? "",
-            m.DepartmentId,
-            m.Department?.Name ?? "",
-            m.SectionId,
-            m.Section?.Name ?? "",
-            m.DocumentOwnerUserId,
-            DocumentDtoMapper.HolderName(m.DocumentOwnerUser),
-            m.Confidentiality,
-            m.Category,
-            m.RecordOrigin,
-            m.RecordStatus,
-            m.CurrentEffectiveRevisionId,
-            curRev?.RevisionNumber,
-            m.CreatedAt,
-            m.CreatedByUserId,
-            m.CreatedByUser?.FullName ?? "",
-            m.ModifiedAt,
-            m.ModifiedByUserId,
-            m.ModifiedByUser?.FullName,
-            m.VoidedAt,
-            m.VoidedByUserId,
-            m.VoidedByUser?.FullName,
-            m.VoidReason,
-            m.Keywords.Select(k => k.Keyword).ToList(),
-            m.Assignments.Where(a => a.IsActive).Select(DocumentDtoMapper.MapAssignment).ToList(),
-            m.Revisions.OrderByDescending(r => r.RevisionSequence).Select(DocumentDtoMapper.MapRevision).ToList(),
-            sectionIds,
-            sectionNames
-        ) { Version = m.Version };
+        ) { Purpose = t.Purpose, Version = t.Version };
     }
 
     private static DocumentReviewTaskDto MapReviewTaskDto(DocumentReviewTask t)
@@ -1066,6 +1326,7 @@ public class DocumentApprovalService : IDocumentApprovalService
             DecisionByUsername = t.DecisionByUser?.Username,
             ReviewNotes = t.ReviewNotes,
             SubmissionNotes = t.SubmissionNotes,
+            Version = t.Version,
             ReviewCycleNumber = t.ReviewCycleNumber,
             ReviewedSourceFileId = t.ReviewedSourceFileId,
             TotalFindingsCount = t.Findings.Count,
@@ -1074,6 +1335,7 @@ public class DocumentApprovalService : IDocumentApprovalService
             {
                 Id = f.Id,
                 DocumentReviewTaskId = f.DocumentReviewTaskId,
+                ReviewCycleNumber = t.ReviewCycleNumber,
                 CreatedByUserId = f.CreatedByUserId,
                 CreatedByUsername = f.CreatedByUser?.Username ?? "",
                 CreatedByFullName = f.CreatedByUser?.FullName ?? "",

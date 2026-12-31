@@ -39,6 +39,8 @@ export interface DocumentTrainingAssignmentDto {
   createdAtUtc: string;
   isOverdue: boolean;
   daysRemainingOrOverdue: number;
+  // When the assigned person first opened the controlled PDF.
+  openedAtUtc?: string | null;
 }
 
 export interface DocumentTrainingAssignmentFilter {

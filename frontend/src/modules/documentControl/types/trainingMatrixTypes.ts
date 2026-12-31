@@ -56,6 +56,9 @@ export interface TrainingMatrixGridDto {
   totalPendingCells: number;
   totalOverdueCells: number;
   totalSupersededGapCells: number;
+  // How many match before the grid is cut to 200 people and 100 documents.
+  totalMatchingUsers: number;
+  totalMatchingDocuments: number;
 }
 
 export interface DepartmentComplianceKpiDto {

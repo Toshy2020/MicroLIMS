@@ -5,6 +5,7 @@
 - **Release Version:** MicroLIMS v1.2.0-rel1c (Controlled Planning Protocol)
 - **Module:** Document Control Module — Subsystem: Training & Reading Lists
 - **Date:** 2026-09-04
+- **Protocol Version:** 1.1 (30-Dec-2026: cases OQ-1C-11 and OQ-1C-12 added, user decision)
 - **Protocol Status:** **PLANNING ONLY (DO NOT EXECUTE UNTIL AUTHORIZED)**
 - **Authoritative Baseline:** MicroLIMS Document Control URS v1.1 (`DC-URS-080`..`091`, `DC-URS-111`..`122`, `DC-URS-170`..`176`, `DC-URS-189`..`192`)
 - **Scope:** 10 Formal OQ Protocols / 3 Realistic Regulated UAT Scenarios
@@ -30,12 +31,23 @@ This document specifies the formal test cases for Operational Qualification (OQ)
 | **OQ-1C-02** | **Manual & Role Curricula Assignment Distribution**<br>(`DC-URS-081`, `DC-URS-082`, `DC-URS-115`, `DC-URS-117`) | As Document Controller, assign effective SOP to "Microbiology Analysts" role curriculum. Create new user with Analyst role. | All current analysts receive assignment. Newly onboarded analyst automatically receives assignment upon account creation. | `[ ] PLANNED` |
 | **OQ-1C-03** | **Due Date Calculation & Overdue Status Transitions**<br>(`DC-URS-083`, `DC-URS-084`, `DC-URS-116`) | Create assignment with due date set to $T - 1\text{ hour}$ (in the past). Query overdue status API and inspect manager alert view. | Assignment is flagged as `Overdue`; red alert badge displayed; overdue manager dashboard card increments. | `[ ] PLANNED` |
 | **OQ-1C-04** | **Controlled Read-and-Understand Acknowledgement Ceremony**<br>(`DC-URS-086`, `DC-URS-189`, `DC-URS-191`, `DC-URS-192`) | User logs in, views assigned PDF, checks legal confirmation statement, and submits. Attempt submission without checkbox, and attempt proxy submission by peer. | Unchecked submission is blocked; proxy submission rejected with HTTP 403; valid submission captures UTC timestamp, user ID, and exact statement text. | `[ ] PLANNED` |
-| **OQ-1C-05** | **Informational Reading Progress Isolation**<br>(`DC-URS-190`) | Open Controlled PDF Viewer. Scroll through 100% of document pages without clicking formal acknowledgement. | Viewer displays 100% reading progress; assignment status remains `Assigned` (not completed); formal acknowledgement required. | `[ ] PLANNED` |
+| **OQ-1C-05** | **Opening Before Acknowledging**<br>(`DC-URS-190`) | In My reading list press Read, close the viewer without acknowledging. | The row shows "Opened" with the date and offers Acknowledge; the assignment is not completed; no reading progress is shown or recorded. | `[ ] PLANNED` |
 | **OQ-1C-06** | **Permanent Retention of Revision-Specific Evidence**<br>(`DC-URS-090`, `DC-URS-173`) | User A completes Rev 01. Rev 02 becomes effective. Rev 03 becomes effective. Query User A qualification history. | Historical record for Rev 01 remains `Acknowledged` with original timestamp and statement text; no records overwritten or updated. | `[ ] PLANNED` |
 | **OQ-1C-07** | **Terminal Closure of Incomplete Superseded Assignments**<br>(`DC-URS-172`, `DC-URS-175`, `DC-URS-184`) | User B has open assignment for Rev 01. Rev 02 becomes effective. Document Master is obsoleted. | Rev 01 assignment transitions to terminal state `SupersededIncomplete` with reason; open assignments on obsolete doc transition to `Cancelled`; zero rows deleted. | `[ ] PLANNED` |
 | **OQ-1C-08** | **Training Matrix Multi-Axis Grid & Filter Performance**<br>(`DC-URS-111`, `DC-URS-112`, `DC-URS-113`) | Seed 200 users and 50 documents. Open Training Matrix page. Apply Department and Status filters. | Grid renders within <2.0s; color-coded cell states (`Qualified`, `Pending`, `Overdue`, `NotAssigned`) match database records exactly. | `[ ] PLANNED` |
 | **OQ-1C-09** | **Identification of Superseded-Only Qualified Personnel**<br>(`DC-URS-114`, `DC-URS-174`) | User C completed Rev 01 but has not acknowledged newly effective Rev 02. Query Training Matrix with "Superseded Gap" filter. | User C is displayed with high-visibility orange warning tag `Trained on Superseded Only`; cell details show Rev 01 completion date. | `[ ] PLANNED` |
 | **OQ-1C-10** | **Retraining Assignment Re-Issuance Rules**<br>(`DC-URS-176`) | Trigger retraining re-issuance for a failed or invalidated assignment according to configured document type policy. | System generates a new assignment record linked to the same revision, preserving prior attempt in history. | `[ ] PLANNED` |
+
+---
+
+#### Cases added in version 1.1 (not executed)
+
+| Case | Steps | Expected |
+|---|---|---|
+| **OQ-1C-11** | Try to acknowledge before opening the PDF; open it; acknowledge | Refused first, then accepted; the opening time is recorded |
+| **OQ-1C-12** | Approve a revision that takes effect at once, over one with open reading | New assignments exist, the open ones are closed, none is duplicated by the worker |
+| **OQ-1C-13** | Curriculum for a role in one department, with a role holder inside and one outside it; then a curriculum with no department; then a group assignment naming the department; then a department with no matching user | Only the member; both; only the member; no assignment and none to anyone else |
+| **OQ-1C-14** | Open the training matrix for a role with a curriculum for one department, with a role holder inside and one outside it | The document is required of the member only |
 
 ---
 

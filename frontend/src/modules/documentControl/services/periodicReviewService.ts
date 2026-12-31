@@ -1,4 +1,4 @@
-import { apiClient } from "../../../services/apiClient";
+import { apiClient, ifMatch } from "../../../services/apiClient";
 import type {
   PeriodicReviewTaskDto,
   PeriodicReviewFindingDto,
@@ -37,14 +37,14 @@ export const periodicReviewService = {
     return data && data.data ? data.data : data;
   },
 
-  async addFinding(id: number, req: CreatePeriodicReviewFindingRequest): Promise<PeriodicReviewFindingDto> {
-    const res = await apiClient.post(`${API_BASE}/tasks/${id}/findings`, req);
+  async addFinding(id: number, req: CreatePeriodicReviewFindingRequest, version?: number): Promise<PeriodicReviewFindingDto> {
+    const res = await apiClient.post(`${API_BASE}/tasks/${id}/findings`, req, ifMatch(version));
     const data = res.data;
     return data && data.data ? data.data : data;
   },
 
-  async resolveFinding(id: number, findingId: number): Promise<PeriodicReviewFindingDto> {
-    const res = await apiClient.put(`${API_BASE}/tasks/${id}/findings/${findingId}/resolve`);
+  async resolveFinding(id: number, findingId: number, version?: number): Promise<PeriodicReviewFindingDto> {
+    const res = await apiClient.put(`${API_BASE}/tasks/${id}/findings/${findingId}/resolve`, undefined, ifMatch(version));
     const data = res.data;
     return data && data.data ? data.data : data;
   },
@@ -55,8 +55,8 @@ export const periodicReviewService = {
     return data && data.data ? data.data : data;
   },
 
-  async completeReview(id: number, req: CompletePeriodicReviewRequest): Promise<PeriodicReviewTaskDto> {
-    const res = await apiClient.post(`${API_BASE}/tasks/${id}/complete`, req);
+  async completeReview(id: number, req: CompletePeriodicReviewRequest, version?: number): Promise<PeriodicReviewTaskDto> {
+    const res = await apiClient.post(`${API_BASE}/tasks/${id}/complete`, req, ifMatch(version));
     const data = res.data;
     return data && data.data ? data.data : data;
   },

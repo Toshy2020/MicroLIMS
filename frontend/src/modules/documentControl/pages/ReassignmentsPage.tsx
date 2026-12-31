@@ -1,30 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  MenuItem,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TextField,
-  Typography
-} from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Link, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Link as RouterLink } from "react-router-dom";
 import { toast } from "sonner";
-import { PageHeader } from "../../../components/PageHeader";
-import { tableHeadSx } from "../../../theme";
-import { getErrorMessage } from "../../../utils/errorMessage";
+import { LabPage, RegisterTable, type RegisterColumn } from "../../../components/lab";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { useTranslation } from "../../../i18n";
+import { monospaceFontFamily } from "../../../theme/palette";
+import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
 import { formatLabDate } from "../../../utils/formatDate";
 import { ReassignDialog } from "../components/ReassignDialog";
+import { phoneTarget } from "../documentControlStyles";
 import { reassignmentService } from "../services/reassignmentService";
 import type { ReassignmentItem, ReassignmentQueue } from "../types/reassignmentTypes";
-import { useTranslation } from "../../../i18n";
 
 const ALL = "all";
 
@@ -50,13 +37,13 @@ export function ReassignmentsPage() {
     try {
       setQueue(await reassignmentService.getQueue());
     } catch (e) {
-      setError(getErrorMessage(e, t("reassignments.loadError")));
+      setError(serverMessage(e) ?? getErrorMessage(e, t("reassignments.loadError")));
     } finally {
       setLoading(false);
     }
   }, [t]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
   const departments = useMemo(() => {
     const seen = new Map<number, string>();
@@ -64,109 +51,106 @@ export function ReassignmentsPage() {
     return [...seen.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [queue]);
 
-  const items = useMemo(
-    () => (queue?.items ?? []).filter((i) => department === ALL || String(i.departmentId) === department),
-    [queue, department]
+  const items = (queue?.items ?? []).filter((i) => department === ALL || String(i.departmentId) === department);
+
+  const documentCell = (i: ReassignmentItem) => (
+    <Box>
+      <Link component={RouterLink} to={`/document-control/documents/${i.documentMasterId}`}
+        sx={{ fontFamily: monospaceFontFamily, fontWeight: 700, display: "inline-flex", alignItems: "center", minHeight: { xs: 44, sm: 24 } }}>
+        {i.documentCode}
+      </Link>
+      <Typography variant="body2">{i.documentTitle}</Typography>
+    </Box>
+  );
+  const holder = (i: ReassignmentItem) => (
+    <Box>
+      <Typography variant="body2">{i.holderName ?? i.holderLabel}</Typography>
+      {i.holderName && <Typography variant="caption" sx={{ color: "text.secondary" }}>{i.holderLabel}</Typography>}
+    </Box>
+  );
+  const since = (i: ReassignmentItem) => {
+    const days = daysSince(i.inactiveSince);
+    const count = days === null ? "" : t("reassignments.daysCount", { count: days });
+    return (
+      <Box>
+        <Typography variant="body2" sx={i.isOverdue ? { color: "error.main", fontWeight: 700 } : undefined}>
+          {i.isOverdue ? `! ${[count, t("reassignments.overdue")].filter(Boolean).join(" · ")}` : count || t("reassignments.unknown")}
+        </Typography>
+        {i.inactiveSince && <Typography variant="caption" sx={{ color: "text.secondary" }}>{formatLabDate(i.inactiveSince)}</Typography>}
+      </Box>
+    );
+  };
+  const reassignButton = (i: ReassignmentItem) => (
+    <Button type="button" size="small" variant="outlined" sx={phoneTarget} onClick={() => setTarget(i)}
+      aria-label={t("common.namedControl", { action: t("reassignments.reassign"), subject: `${i.documentCode}, ${i.roleNeeded}` })}>
+      {t("reassignments.reassign")}
+    </Button>
   );
 
+  const columns: RegisterColumn<ReassignmentItem>[] = [
+    { key: "document", label: t("reassignments.columns.document"), render: documentCell },
+    { key: "revision", label: t("reassignments.columns.revision"), render: (i) => i.revisionNumber ?? "—" },
+    { key: "role", label: t("reassignments.columns.roleNeeded"), render: (i) => i.roleNeeded },
+    { key: "holder", label: t("reassignments.columns.heldBy"), render: holder },
+    { key: "since", label: t("reassignments.columns.inactiveSince"), render: since },
+    { key: "department", label: t("reassignments.columns.department"), render: (i) => i.departmentName },
+    { key: "action", label: t("reassignments.columns.action"), render: reassignButton }
+  ];
+
   return (
-    <Box>
-      <PageHeader
-        title={t("reassignments.title")}
-        subtitle={t("reassignments.subtitle")}
-      />
-
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-
-      {queue && (
-        <Alert severity={queue.overdue > 0 ? "warning" : "info"} sx={{ mb: 2 }}>
-          {queue.total === 0
-            ? t("reassignments.emptyQueue")
-            : t("reassignments.queueSummary", { total: queue.total, overdue: queue.overdue })}
-          {queue.total > 0 && t("reassignments.escalationNotice", { days: queue.escalationDays })}
-        </Alert>
-      )}
+    <LabPage title={t("reassignments.title")} subtitle={t("reassignments.subtitle")}>
+      {error && <LoadErrorAlert message={error} onRetry={() => void load()} />}
 
       {departments.length > 1 && (
-        <TextField
-          select
-          size="small"
-          label={t("reassignments.departmentLabel")}
-          value={department}
-          onChange={(e) => setDepartment(e.target.value)}
-          sx={{ minWidth: 240, mb: 2 }}
-        >
+        <TextField select size="small" label={t("reassignments.departmentLabel")} value={department}
+          onChange={(e) => setDepartment(e.target.value)} sx={{ maxWidth: 320 }}>
           <MenuItem value={ALL}>{t("reassignments.allDepartments")}</MenuItem>
           {departments.map(([id, name]) => <MenuItem key={id} value={String(id)}>{name}</MenuItem>)}
         </TextField>
       )}
 
-      {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}><CircularProgress aria-label={t("reassignments.loadingAria")} /></Box>
-      ) : (
-        <Paper variant="outlined">
-          <TableContainer>
-            <Table size="small" aria-label={t("reassignments.tableAria")}>
-              <TableHead sx={tableHeadSx}>
-                <TableRow>
-                  <TableCell>{t("reassignments.columns.document")}</TableCell>
-                  <TableCell>{t("reassignments.columns.revision")}</TableCell>
-                  <TableCell>{t("reassignments.columns.roleNeeded")}</TableCell>
-                  <TableCell>{t("reassignments.columns.heldBy")}</TableCell>
-                  <TableCell>{t("reassignments.columns.inactiveSince")}</TableCell>
-                  <TableCell>{t("reassignments.columns.department")}</TableCell>
-                  <TableCell align="right">{t("reassignments.columns.action")}</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {items.map((i) => {
-                  const days = daysSince(i.inactiveSince);
-                  return (
-                    <TableRow key={`${i.itemType}-${i.itemId}`}>
-                      <TableCell>
-                        <Typography variant="body2" sx={{ fontWeight: 600 }}>{i.documentCode}</Typography>
-                        <Typography variant="caption" color="text.secondary">{i.documentTitle}</Typography>
-                      </TableCell>
-                      <TableCell>{i.revisionNumber ?? "—"}</TableCell>
-                      <TableCell><Chip size="small" variant="outlined" label={i.roleNeeded} /></TableCell>
-                      <TableCell>
-                        {i.holderLabel}
-                        {i.holderName && <Typography variant="caption" sx={{ display: "block" }} color="text.secondary">{i.holderName}</Typography>}
-                      </TableCell>
-                      <TableCell>
-                        {i.inactiveSince ? formatLabDate(i.inactiveSince) : t("reassignments.unknown")}
-                        {days !== null && <Typography variant="caption" sx={{ display: "block" }} color="text.secondary">{t("reassignments.daysCount", { count: days })}</Typography>}
-                        {i.isOverdue && <Chip size="small" color="error" label={t("reassignments.overdue")} sx={{ mt: 0.5 }} />}
-                      </TableCell>
-                      <TableCell>{i.departmentName}</TableCell>
-                      <TableCell align="right">
-                        <Button size="small" variant="contained" onClick={() => setTarget(i)}>{t("reassignments.reassign")}</Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-                {items.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={7} align="center" sx={{ py: 3, color: "text.secondary" }}>
-                      {t("reassignments.emptyTable")}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </Paper>
+      {queue && !error && (
+        <Alert severity={queue.overdue > 0 ? "warning" : "info"}>
+          <strong>
+            {queue.total === 0 ? t("reassignments.emptyQueue") : t("reassignments.queueSummary", { total: queue.total, overdue: queue.overdue })}
+          </strong>
+          {queue.total > 0 && ` ${t("reassignments.escalationNotice", { days: queue.escalationDays })}`}
+        </Alert>
+      )}
+
+      {loading && !queue && <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}><CircularProgress aria-label={t("reassignments.loadingAria")} /></Box>}
+      {queue && !error && (
+        <RegisterTable
+          columns={columns}
+          rows={items}
+          getRowId={(i) => `${i.itemType}-${i.itemId}`}
+          label={t("reassignments.tableAria")}
+          empty={{ title: t("reassignments.emptyTable") }}
+          renderPhoneCard={(i) => (
+            <Stack spacing={0.5}>
+              {documentCell(i)}
+              <Typography variant="body2">
+                {[i.roleNeeded, i.revisionNumber ? t("common.rev", { number: i.revisionNumber }) : null, i.departmentName].filter(Boolean).join(" · ")}
+              </Typography>
+              {holder(i)}
+              {since(i)}
+              <Box>{reassignButton(i)}</Box>
+            </Stack>
+          )}
+        />
       )}
 
       <ReassignDialog
+        key={target ? `${target.itemType}-${target.itemId}` : "none"}
         item={target}
         onClose={() => setTarget(null)}
+        onReload={() => void load()}
         onReassigned={(item, user) => {
           setTarget(null);
           toast.success(t("reassignments.reassignedToast", { code: item.documentCode, role: item.roleNeeded, user: user.fullName }));
-          load();
+          void load();
         }}
       />
-    </Box>
+    </LabPage>
   );
 }

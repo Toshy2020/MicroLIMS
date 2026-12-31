@@ -34,7 +34,13 @@ public record DocumentApprovalTaskDto(
     string? DecisionNotes,
     string? SubmissionNotes,
     DateTime? TargetEffectiveDate
-);
+)
+{
+    // RevisionApproval or Obsolescence: what the approver is asked to decide.
+    public DocumentApprovalPurpose Purpose { get; init; }
+    // Row version, sent back as If-Match with a decision.
+    public uint Version { get; init; }
+}
 
 public record ApprovalReadinessDto(
     bool IsReady,
@@ -47,7 +53,13 @@ public record ApprovalReadinessDto(
     bool IsImpactAssessmentCompleted,
     bool AreChangeItemsAddressed,
     bool IsSegregationOfDutiesSatisfied
-);
+)
+{
+    // The segregation rules one by one, for the reader of the dossier.
+    public bool IsNotAuthor { get; init; }
+    public bool IsNotTechnicalReviewer { get; init; }
+    public bool IsNotRecommender { get; init; }
+}
 
 public record ElectronicSignatureDto(
     int Id,

@@ -1,6 +1,7 @@
 using System.Globalization;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
+using MicroLIMS.Application.Helpers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using MicroLIMS.Application.DTOs.DocumentControl;
@@ -51,14 +52,16 @@ public class DocumentEffectiveDateService : IDocumentEffectiveDateService
             SystemProcessName, nowUtc);
 
         // 1. Efficient Database Query: strictly select FutureEffective revisions with EffectiveDate <= nowUtc (DC-URS-177, DC-URS-182)
+        // Only Active documents are picked up: a voided one is left alone, with no error entry on any run.
         var eligibleRevisions = await _db.DocumentRevisions
-            .Include(r => r.DocumentMaster)
-                .ThenInclude(m => m.Revisions)
+            .AsNoTracking()
             .Where(r => r.RevisionStatus == DocumentRevisionStatus.FutureEffective
                      && r.EffectiveDate != null
-                     && r.EffectiveDate <= nowUtc)
+                     && r.EffectiveDate <= nowUtc
+                     && r.DocumentMaster.RecordStatus == DocumentRecordStatus.Active)
             .OrderBy(r => r.EffectiveDate)
             .ThenBy(r => r.Id)
+            .Select(r => new MaturedRevision(r.Id, r.DocumentMasterId, r.DocumentMaster.CompanyDocumentCode, r.EffectiveDate, r.RevisionSequence))
             .ToListAsync(cancellationToken);
 
         int eligibleCount = eligibleRevisions.Count;
@@ -99,7 +102,7 @@ public class DocumentEffectiveDateService : IDocumentEffectiveDateService
 
                 try
                 {
-                    var transitionDetail = await ProcessSingleMasterRevisionAsync(targetRevision, nowUtc, cancellationToken);
+                    var transitionDetail = await ProcessSingleMasterRevisionAsync(targetRevision.Id, nowUtc, cancellationToken);
                     if (transitionDetail != null)
                     {
                         activatedTransitions.Add(transitionDetail);
@@ -109,17 +112,17 @@ public class DocumentEffectiveDateService : IDocumentEffectiveDateService
                 {
                     _logger.LogError(ex,
                         "[{Worker}] Critical failure during automatic activation of Revision Id {RevisionId} (Master Id: {MasterId}, Code: {DocCode})",
-                        SystemProcessName, targetRevision.Id, masterId, targetRevision.DocumentMaster?.CompanyDocumentCode ?? "UNKNOWN");
+                        SystemProcessName, targetRevision.Id, masterId, targetRevision.Code);
 
                     failures.Add(new EffectiveDateFailureDetail(
                         masterId,
                         targetRevision.Id,
-                        targetRevision.DocumentMaster?.CompanyDocumentCode ?? "UNKNOWN",
+                        targetRevision.Code,
                         ex.Message,
                         ex.GetType().Name));
 
                     // DC-URS-183: Log SystemProcessError event in audit trail for administration alerting
-                    await LogProcessFailureAuditAsync(targetRevision, ex, nowUtc, cancellationToken);
+                    await LogProcessFailureAuditAsync(targetRevision.Id, masterId, ex, cancellationToken);
                 }
             }
         }
@@ -137,23 +140,69 @@ public class DocumentEffectiveDateService : IDocumentEffectiveDateService
             failures);
     }
 
+    private sealed record MaturedRevision(int Id, int DocumentMasterId, string Code, DateTime? EffectiveDate, int RevisionSequence);
+
     private async Task<EffectiveDateTransitionDetail?> ProcessSingleMasterRevisionAsync(
-        DocumentRevision targetRevision,
+        int revisionId,
         DateTime nowUtc,
         CancellationToken cancellationToken)
     {
-        // Re-read with fresh change tracker state inside execution boundary
+        var activation = await UnitOfWork.RunAsync(_db,
+            () => ActivateLockedAsync(revisionId, nowUtc, cancellationToken), cancellationToken);
+        if (activation is not var (result, masterId)) return null;
+
+        // Release 1c CC-DC-R1C-001: Automatic Reading & Training Assignment Cascade
+        if (_trainingAssignmentService != null)
+        {
+            try
+            {
+                await _trainingAssignmentService.ProcessEffectiveRevisionCascadeAsync(
+                    effectiveRevisionId: result.ActivatedRevisionId,
+                    supersededRevisionId: result.SupersededRevisionId,
+                    utcNowOverride: nowUtc,
+                    cancellationToken: cancellationToken);
+            }
+            catch (Exception cascadeEx)
+            {
+                _logger.LogError(cascadeEx,
+                    "[{Worker}] Training assignment cascade failed for activated Revision Id {RevisionId}: {Message}",
+                    SystemProcessName, result.ActivatedRevisionId, cascadeEx.Message);
+
+                await LogProcessFailureAuditAsync(result.ActivatedRevisionId, masterId, cascadeEx, cancellationToken);
+            }
+        }
+
+        return result;
+    }
+
+    // One transaction: the document's row lock first, then the revision and the record status, then the change.
+    private async Task<(EffectiveDateTransitionDetail Result, int MasterId)?> ActivateLockedAsync(
+        int revisionId,
+        DateTime nowUtc,
+        CancellationToken cancellationToken)
+    {
+        await DocumentGuards.LockMasterOfRevisionAsync(_db, revisionId, cancellationToken);
+
         var freshRevision = await _db.DocumentRevisions
             .Include(r => r.DocumentMaster)
                 .ThenInclude(m => m.Revisions)
-            .FirstOrDefaultAsync(r => r.Id == targetRevision.Id, cancellationToken);
+            .FirstOrDefaultAsync(r => r.Id == revisionId, cancellationToken);
 
         if (freshRevision == null)
         {
             throw new BusinessRuleException(
                 MessageCodes.DocumentRevisionNotFoundInDatabase,
-                $"DocumentRevision {targetRevision.Id} not found in database.",
-                new Dictionary<string, string> { ["revisionId"] = targetRevision.Id.ToString(CultureInfo.InvariantCulture) });
+                $"DocumentRevision {revisionId} not found in database.",
+                new Dictionary<string, string> { ["revisionId"] = revisionId.ToString(CultureInfo.InvariantCulture) });
+        }
+
+        // A context that already tracked these rows would answer with its earlier copy: read them again, under the lock.
+        await _db.Entry(freshRevision).ReloadAsync(cancellationToken);
+        if (freshRevision.DocumentMaster is not null)
+        {
+            await _db.Entry(freshRevision.DocumentMaster).ReloadAsync(cancellationToken);
+            foreach (var revision in freshRevision.DocumentMaster.Revisions.ToList())
+                await _db.Entry(revision).ReloadAsync(cancellationToken);
         }
 
         // Idempotency check: if status has already changed (e.g. concurrent execution or manual intervention), skip harmlessly
@@ -174,18 +223,8 @@ public class DocumentEffectiveDateService : IDocumentEffectiveDateService
                 new Dictionary<string, string> { ["revisionId"] = freshRevision.Id.ToString(CultureInfo.InvariantCulture) });
         }
 
-        if (master.RecordStatus != DocumentRecordStatus.Active)
-        {
-            throw new BusinessRuleException(
-                MessageCodes.DocumentActivateRevisionMasterNotActive,
-                $"Cannot activate Revision {freshRevision.Id} because DocumentMaster {master.Id} is in {master.RecordStatus} status.",
-                new Dictionary<string, string>
-                {
-                    ["revisionId"] = freshRevision.Id.ToString(CultureInfo.InvariantCulture),
-                    ["masterId"] = master.Id.ToString(CultureInfo.InvariantCulture),
-                    ["status"] = master.RecordStatus.ToString()
-                });
-        }
+        // Voided while the run was waiting for the lock: not an error.
+        if (master.RecordStatus != DocumentRecordStatus.Active) return null;
 
         // Query DocumentType separately so a missing/corrupt DocumentType does not inner-join away the revision.
         var requiresQaApprover = await _db.DocumentTypes
@@ -216,168 +255,106 @@ public class DocumentEffectiveDateService : IDocumentEffectiveDateService
         var effectiveDate = freshRevision.EffectiveDate!.Value;
         bool isDelayedExecution = (nowUtc - effectiveDate).TotalHours >= 1.0;
 
-        // Use database transaction if underlying provider supports it (relational like PostgreSQL)
-        var isRelational = _db.Database.IsRelational();
-        EffectiveDateTransitionDetail? result = null;
+        // 1. Identify prior effective revision(s) for the same master
+        var priorEffectiveRevisions = master.Revisions
+            .Where(r => r.Id != freshRevision.Id && r.RevisionStatus == DocumentRevisionStatus.Effective)
+            .ToList();
 
-        async Task ExecuteCoreAsync(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? tx)
+        int? supersededRevisionId = null;
+        string? supersededRevisionNumber = null;
+
+        // 2. DC-URS-178: Supersede prior effective revision(s)
+        foreach (var prior in priorEffectiveRevisions)
         {
-            try
-            {
-                // 1. Identify prior effective revision(s) for the same master
-                var priorEffectiveRevisions = master.Revisions
-                    .Where(r => r.Id != freshRevision.Id && r.RevisionStatus == DocumentRevisionStatus.Effective)
-                    .ToList();
+            prior.RevisionStatus = DocumentRevisionStatus.Superseded;
+            supersededRevisionId = prior.Id;
+            supersededRevisionNumber = prior.RevisionNumber;
 
-                int? supersededRevisionId = null;
-                string? supersededRevisionNumber = null;
-
-                // 2. DC-URS-178: Supersede prior effective revision(s)
-                foreach (var prior in priorEffectiveRevisions)
-                {
-                    prior.RevisionStatus = DocumentRevisionStatus.Superseded;
-                    supersededRevisionId = prior.Id;
-                    supersededRevisionNumber = prior.RevisionNumber;
-
-                    _logger.LogInformation(
-                        "[{Worker}] Automatically superseding prior Revision Id {PriorId} (Rev {RevNo}) for Document {DocCode}",
-                        SystemProcessName, prior.Id, prior.RevisionNumber, master.CompanyDocumentCode);
-                }
-
-                // 3. DC-URS-177: Transition target revision to Effective
-                freshRevision.RevisionStatus = DocumentRevisionStatus.Effective;
-
-                // Calculate next periodic review date if review cycle is defined
-                int reviewCycle = freshRevision.ReviewCycleMonths ?? master.DocumentType?.DefaultReviewCycleMonths ?? 24;
-                freshRevision.NextReviewDate = effectiveDate.AddMonths(reviewCycle);
-
-                // 4. Update master pointer to the newly effective revision
-                master.CurrentEffectiveRevisionId = freshRevision.Id;
-
-                // Set CurrentUserId to null to ensure system-attributed SaveChanges
-                _db.CurrentUserId = null;
-                await _db.SaveChangesAsync(cancellationToken);
-                if (_webhooks is not null)
-                {
-                    await _webhooks.WriteAsync(WebhookEventWriter.RevisionEffective, nameof(DocumentRevision),
-                        freshRevision.Id, freshRevision.RevisionNumber, master.SectionId, null, cancellationToken);
-                    await _db.SaveChangesAsync(cancellationToken);
-                }
-
-                // 5. DC-URS-180: Record system-attributed audit events in the same transactional unit
-                string activationReason = isDelayedExecution
-                    ? $"Automated effective-date activation executed following system downtime recovery (scheduled: {effectiveDate:yyyy-MM-dd HH:mm:ss 'UTC'}, executed: {nowUtc:yyyy-MM-dd HH:mm:ss 'UTC'})."
-                    : $"Automated effective-date activation on scheduled date {effectiveDate:yyyy-MM-dd HH:mm:ss 'UTC'}.";
-
-                await _audit.RecordSystemEventAsync(
-                    systemProcessName: SystemProcessName,
-                    actionCode: "RevisionAutomaticallyActivated",
-                    actionCategory: AuditActionCategory.Document,
-                    recordType: nameof(DocumentRevision),
-                    documentMasterId: master.Id,
-                    documentRevisionId: freshRevision.Id,
-                    reason: activationReason,
-                    changes: new[]
-                    {
-                        new AuditFieldChange("RevisionStatus", DocumentRevisionStatus.FutureEffective.ToString(), DocumentRevisionStatus.Effective.ToString()),
-                        new AuditFieldChange("IsDelayedExecution", (!isDelayedExecution).ToString(), isDelayedExecution.ToString())
-                    },
-                    entityId: freshRevision.Id.ToString(),
-                    cancellationToken: cancellationToken);
-
-                if (supersededRevisionId.HasValue)
-                {
-                    await _audit.RecordSystemEventAsync(
-                        systemProcessName: SystemProcessName,
-                        actionCode: "RevisionAutomaticallySuperseded",
-                        actionCategory: AuditActionCategory.Document,
-                        recordType: nameof(DocumentRevision),
-                        documentMasterId: master.Id,
-                        documentRevisionId: supersededRevisionId.Value,
-                        reason: $"Prior effective revision automatically superseded upon activation of Revision {freshRevision.RevisionNumber}.",
-                        changes: new[]
-                        {
-                            new AuditFieldChange("RevisionStatus", DocumentRevisionStatus.Effective.ToString(), DocumentRevisionStatus.Superseded.ToString())
-                        },
-                        entityId: supersededRevisionId.Value.ToString(),
-                        cancellationToken: cancellationToken);
-                }
-
-                if (tx != null)
-                {
-                    await tx.CommitAsync(cancellationToken);
-                }
-
-                result = new EffectiveDateTransitionDetail(
-                    master.Id,
-                    master.CompanyDocumentCode,
-                    freshRevision.Id,
-                    freshRevision.RevisionNumber,
-                    effectiveDate,
-                    isDelayedExecution,
-                    supersededRevisionId,
-                    supersededRevisionNumber);
-
-                _logger.LogInformation(
-                    "[{Worker}] Successfully committed activation of Revision Id {RevId} (Rev {RevNo}) for Document {DocCode}. (Delayed: {Delayed})",
-                    SystemProcessName, freshRevision.Id, freshRevision.RevisionNumber, master.CompanyDocumentCode, isDelayedExecution);
-            }
-            catch
-            {
-                if (tx != null)
-                {
-                    await tx.RollbackAsync(cancellationToken);
-                }
-                throw;
-            }
+            _logger.LogInformation(
+                "[{Worker}] Automatically superseding prior Revision Id {PriorId} (Rev {RevNo}) for Document {DocCode}",
+                SystemProcessName, prior.Id, prior.RevisionNumber, master.CompanyDocumentCode);
         }
 
-        if (isRelational)
-        {
-            var strategy = _db.Database.CreateExecutionStrategy();
-            await strategy.ExecuteAsync(async () =>
-            {
-                await using var tx = await _db.Database.BeginTransactionAsync(cancellationToken);
-                await ExecuteCoreAsync(tx);
-            });
-        }
-        else
-        {
-            await ExecuteCoreAsync(null);
-        }
+        // 3. DC-URS-177: Transition target revision to Effective
+        freshRevision.RevisionStatus = DocumentRevisionStatus.Effective;
 
-        // Release 1c CC-DC-R1C-001: Automatic Reading & Training Assignment Cascade
-        if (result != null && _trainingAssignmentService != null)
-        {
-            try
-            {
-                await _trainingAssignmentService.ProcessEffectiveRevisionCascadeAsync(
-                    effectiveRevisionId: result.ActivatedRevisionId,
-                    supersededRevisionId: result.SupersededRevisionId,
-                    utcNowOverride: nowUtc,
-                    cancellationToken: cancellationToken);
-            }
-            catch (Exception cascadeEx)
-            {
-                _logger.LogError(cascadeEx,
-                    "[{Worker}] Training assignment cascade failed for activated Revision Id {RevisionId}: {Message}",
-                    SystemProcessName, result.ActivatedRevisionId, cascadeEx.Message);
+        // Calculate next periodic review date if review cycle is defined
+        int reviewCycle = freshRevision.ReviewCycleMonths ?? master.DocumentType?.DefaultReviewCycleMonths ?? 24;
+        freshRevision.NextReviewDate = effectiveDate.AddMonths(reviewCycle);
 
-                await LogProcessFailureAuditAsync(
-                    freshRevision,
-                    cascadeEx,
-                    nowUtc,
-                    cancellationToken);
-            }
+        // 4. Update master pointer to the newly effective revision
+        master.CurrentEffectiveRevisionId = freshRevision.Id;
+
+        // Set CurrentUserId to null to ensure system-attributed SaveChanges
+        _db.CurrentUserId = null;
+        await _db.SaveChangesAsync(cancellationToken);
+        if (_webhooks is not null)
+        {
+            await _webhooks.WriteAsync(WebhookEventWriter.RevisionEffective, nameof(DocumentRevision),
+                freshRevision.Id, freshRevision.RevisionNumber, master.SectionId, null, cancellationToken);
+            await _db.SaveChangesAsync(cancellationToken);
         }
 
-        return result;
+        // 5. DC-URS-180: Record system-attributed audit events in the same transactional unit
+        string activationReason = isDelayedExecution
+            ? $"Automated effective-date activation executed following system downtime recovery (scheduled: {effectiveDate:yyyy-MM-dd HH:mm:ss 'UTC'}, executed: {nowUtc:yyyy-MM-dd HH:mm:ss 'UTC'})."
+            : $"Automated effective-date activation on scheduled date {effectiveDate:yyyy-MM-dd HH:mm:ss 'UTC'}.";
+
+        await _audit.RecordSystemEventAsync(
+            systemProcessName: SystemProcessName,
+            actionCode: "RevisionAutomaticallyActivated",
+            actionCategory: AuditActionCategory.Document,
+            recordType: nameof(DocumentRevision),
+            documentMasterId: master.Id,
+            documentRevisionId: freshRevision.Id,
+            reason: activationReason,
+            changes: new[]
+            {
+                new AuditFieldChange("RevisionStatus", DocumentRevisionStatus.FutureEffective.ToString(), DocumentRevisionStatus.Effective.ToString()),
+                new AuditFieldChange("IsDelayedExecution", (!isDelayedExecution).ToString(), isDelayedExecution.ToString())
+            },
+            entityId: freshRevision.Id.ToString(),
+            cancellationToken: cancellationToken);
+
+        if (supersededRevisionId.HasValue)
+        {
+            await _audit.RecordSystemEventAsync(
+                systemProcessName: SystemProcessName,
+                actionCode: "RevisionAutomaticallySuperseded",
+                actionCategory: AuditActionCategory.Document,
+                recordType: nameof(DocumentRevision),
+                documentMasterId: master.Id,
+                documentRevisionId: supersededRevisionId.Value,
+                reason: $"Prior effective revision automatically superseded upon activation of Revision {freshRevision.RevisionNumber}.",
+                changes: new[]
+                {
+                    new AuditFieldChange("RevisionStatus", DocumentRevisionStatus.Effective.ToString(), DocumentRevisionStatus.Superseded.ToString())
+                },
+                entityId: supersededRevisionId.Value.ToString(),
+                cancellationToken: cancellationToken);
+        }
+
+        var result = new EffectiveDateTransitionDetail(
+            master.Id,
+            master.CompanyDocumentCode,
+            freshRevision.Id,
+            freshRevision.RevisionNumber,
+            effectiveDate,
+            isDelayedExecution,
+            supersededRevisionId,
+            supersededRevisionNumber);
+
+        _logger.LogInformation(
+            "[{Worker}] Activating Revision Id {RevId} (Rev {RevNo}) for Document {DocCode}. (Delayed: {Delayed})",
+            SystemProcessName, freshRevision.Id, freshRevision.RevisionNumber, master.CompanyDocumentCode, isDelayedExecution);
+
+        return (result, master.Id);
     }
 
     private async Task LogProcessFailureAuditAsync(
-        DocumentRevision revision,
+        int revisionId,
+        int masterId,
         Exception ex,
-        DateTime nowUtc,
         CancellationToken cancellationToken)
     {
         try
@@ -388,21 +365,21 @@ public class DocumentEffectiveDateService : IDocumentEffectiveDateService
                 actionCode: "SystemProcessError",
                 actionCategory: AuditActionCategory.Security,
                 recordType: nameof(DocumentRevision),
-                documentMasterId: revision.DocumentMasterId,
-                documentRevisionId: revision.Id,
-                reason: $"CRITICAL: Automated effective date processing failed for Revision {revision.Id}: {ex.Message}",
+                documentMasterId: masterId,
+                documentRevisionId: revisionId,
+                reason: $"CRITICAL: Automated effective date processing failed for Revision {revisionId}: {ex.Message}",
                 changes: new[]
                 {
                     new AuditFieldChange("ErrorMessage", null, ex.Message),
                     new AuditFieldChange("ExceptionType", null, ex.GetType().FullName)
                 },
-                entityId: revision.Id.ToString(),
+                entityId: revisionId.ToString(),
                 cancellationToken: cancellationToken);
         }
         catch (Exception auditEx)
         {
             _logger.LogError(auditEx, "[{Worker}] Failed to record SystemProcessError audit log for Revision {RevisionId}",
-                SystemProcessName, revision.Id);
+                SystemProcessName, revisionId);
         }
     }
 }

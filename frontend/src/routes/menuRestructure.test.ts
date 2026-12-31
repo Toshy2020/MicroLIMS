@@ -403,7 +403,8 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
   it("F2: getLandingSections cards match the frozen fixture (paths incl. query, labels apart from approved renames)", () => {
     const approvedRenames: Record<string, string> = {
       Workspace: "Microbiology Workspace",
-      Dashboard: "Document Control Dashboard",
+      Dashboard: "Document control dashboard",
+      "Document Library": "Document library",
       "Audit Trail": "Document Audit Trail",
       Configuration: "Document Control Configuration",
       Equipment: "Equipment settings",

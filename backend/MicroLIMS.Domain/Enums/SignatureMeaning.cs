@@ -92,5 +92,6 @@ public enum SignatureMeaning
     MonitoringOccurrenceWindowChangeRequested,
     MonitoringDeviationClosureRequested,
     EquipmentStatusChanged,
-    CryovialBatchWithdrawn
+    CryovialBatchWithdrawn,
+    ObsolescenceApproved
 }

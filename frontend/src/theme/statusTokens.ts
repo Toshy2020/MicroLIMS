@@ -150,8 +150,7 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   // DocumentMaster.RecordStatus (ML-DC-FRS-1A-001 §5:102,117). "Active" is
   // already mapped above for equipment/media and resolves to green there too.
   Void: "detected",
-  // Fallback for a master holding no revisions at all - see
-  // documentControl/documentStatusDisplay.ts. Grey = not a controlled copy.
+  // Fallback for a master holding no revisions at all. Grey = not a controlled copy.
   "No Revision": "pending",
   // Reading assignments (ML-DC-FRS-1C-001 §2). Overdue/Cancelled share the
   // entries above; Acknowledged is the terminal compliant state.

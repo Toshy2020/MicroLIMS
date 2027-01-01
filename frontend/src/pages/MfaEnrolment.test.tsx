@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -37,8 +38,8 @@ const sampleStart = {
   qrSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>'
 };
 
-function renderEnrol(initialState?: { mfaToken?: string }) {
-  return render(
+function renderEnrol(initialState?: { mfaToken?: string }, strictMode = false) {
+  const tree = (
     <PinnedLightTheme>
       <AuthProvider>
         <MemoryRouter initialEntries={[{ pathname: "/mfa-enrol", state: initialState }]}>
@@ -52,6 +53,7 @@ function renderEnrol(initialState?: { mfaToken?: string }) {
       </AuthProvider>
     </PinnedLightTheme>
   );
+  return render(strictMode ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
 afterEach(() => {
@@ -65,6 +67,19 @@ describe("MfaEnrolmentPage", () => {
     renderEnrol();
 
     await waitFor(() => expect(screen.getByText("Login Page")).toBeTruthy());
+  });
+
+  // main.tsx renders under StrictMode, which mounts, unmounts and re-mounts every component in
+  // development. The enrolment challenge must survive that, or the user is sent back to login.
+  it("forced enrolment under StrictMode keeps the challenge and shows the QR instead of returning to login", async () => {
+    vi.mocked(mfaService.startEnrolmentWithToken).mockResolvedValue(sampleStart);
+    renderEnrol({ mfaToken: "enrol-tok-1" }, true);
+
+    expect(
+      await screen.findByAltText("QR code to add MicroLIMS to your authenticator app")
+    ).toBeTruthy();
+    expect(screen.queryByText("Login Page")).toBeNull();
+    expect(vi.mocked(mfaService.startEnrolmentWithToken)).toHaveBeenCalledWith("enrol-tok-1");
   });
 
   it("the QR is rendered as an img data URI and the page contains no injected svg element", async () => {

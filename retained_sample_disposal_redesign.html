@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retained Sample Disposal — Redesigned Prototype | MicroLIMS</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Semantic status tints that adapt cleanly to both light and dark host themes */
+    .tint-primary {
+      background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+      color: var(--primary);
+    }
+    .tint-success {
+      background-color: color-mix(in srgb, var(--success) 14%, transparent);
+      color: var(--success);
+    }
+    .tint-warning {
+      background-color: color-mix(in srgb, var(--warning) 16%, transparent);
+      color: var(--warning);
+    }
+    .tint-error {
+      background-color: color-mix(in srgb, var(--error) 14%, transparent);
+      color: var(--error);
+    }
+    .tint-muted {
+      background-color: color-mix(in srgb, var(--foreground) 7%, transparent);
+      color: var(--muted-foreground);
+    }
+    .ring-primary-soft {
+      box-shadow: inset 3px 0 0 0 var(--primary);
+      background-color: color-mix(in srgb, var(--primary) 8%, var(--card));
+    }
+
+    /* Accessible tab indicator via pseudo-element border (no layout shift, forced-colors safe) */
+    [role="tab"] {
+      position: relative;
+    }
+    [role="tab"][aria-selected="true"] {
+      color: var(--primary);
+    }
+    [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      inset-block-end: 0;
+      border-block-end: 2.5px solid var(--primary);
+    }
+
+    /* Responsive table container with sticky header */
+    .table-wrapper {
+      overflow-x: auto;
+      max-inline-size: 100%;
+      container-type: inline-size;
+    }
+    .table-wrapper table {
+      border-collapse: separate;
+      border-spacing: 0;
+      width: 100%;
+    }
+    .table-wrapper thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+      background-color: var(--card);
+      border-block-end: 1px solid var(--border);
+    }
+
+    /* Native modal dialog scroll containment & backdrop */
+    dialog:modal {
+      overscroll-behavior: contain;
+      background-color: var(--card);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 0;
+      max-width: 28rem;
+      width: calc(100% - 2rem);
+      box-shadow: 0 20px 50px color-mix(in srgb, var(--foreground) 18%, transparent);
+    }
+    dialog::backdrop {
+      overflow: hidden;
+      overscroll-behavior: contain;
+      background-color: color-mix(in srgb, var(--background) 60%, black 40%);
+      backdrop-filter: blur(2px);
+    }
+    dialog:not([open]) {
+      display: none;
+    }
+
+    /* Focus visibility */
+    :focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 text-sm">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Compact Top Bar + Slim Security Notice -->
+    <header class="border-b border-[var(--border)] bg-[var(--card)]">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] min-w-0">
+          <span class="font-semibold text-[var(--foreground)] tracking-tight text-sm">MicroLIMS</span>
+          <span aria-hidden="true">/</span>
+          <span>Samples</span>
+          <span aria-hidden="true">/</span>
+          <span>Retention</span>
+          <span aria-hidden="true">/</span>
+          <span class="text-[var(--foreground)] font-medium">Disposal</span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <!-- Compact inline 2FA reminder instead of full-width tall banner -->
+          <div class="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-md border border-[var(--border)] text-xs tint-warning">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fill-rule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/>
+            </svg>
+            <span>2FA required by 01 Jan 2027</span>
+            <button type="button" onclick="showToast('Redirecting to 2FA enrollment…')" class="underline font-medium hover:opacity-80">Set up</button>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="w-7 h-7 rounded-full tint-primary font-semibold flex items-center justify-center">T1</span>
+            <div class="hidden sm:block leading-tight">
+              <div class="font-medium text-[var(--foreground)]">Test QA 1</div>
+              <div class="text-[var(--muted-foreground)]">QA Approver</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1">
+
+      <!-- Page Header -->
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <h1 class="text-xl font-semibold tracking-tight text-[var(--foreground)]">Retained sample disposal</h1>
+            <button type="button" id="favBtn" aria-pressed="false" aria-label="Bookmark page" class="p-1 rounded hover:bg-[var(--content)] text-[var(--muted-foreground)]">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/>
+              </svg>
+            </button>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] max-w-2xl">
+            Triage samples past retention end, assemble and submit disposal requests, record QA e-signatures, and confirm physical disposal by barcode scan.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openQuickScan()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--content)] text-xs font-medium text-[var(--foreground)] transition-colors">
+            <svg class="w-4 h-4 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 14.625h2.25v2.25H13.5v-2.25zm4.5 0h2.25v2.25H18v-2.25zm-4.5 4.5h2.25v1.125H13.5v-1.125zm4.5 0h2.25v1.125H18v-1.125z"/>
+            </svg>
+            Scan to dispose
+          </button>
+          <button type="button" onclick="switchTab('due')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 text-xs font-medium transition-opacity">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+            </svg>
+            New disposal request
+          </button>
+        </div>
+      </div>
+
+      <!-- Actionable Workflow Summary Strip (doubles as quick filters) -->
+      <section aria-label="Disposal workflow summary" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <button type="button" onclick="jumpToDue()" class="text-left p-3.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition-colors">
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span>Due for disposal</span>
+            <span class="px-1.5 py-0.5 rounded font-medium tint-warning">Overdue</span>
+          </div>
+          <div id="kpiDue" class="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--foreground)]">18</div>
+          <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">24 days past retention</div>
+        </button>
+
+        <button type="button" onclick="jumpToRequests('Requested')" class="text-left p-3.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition-colors">
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span>Awaiting QA sign-off</span>
+            <span class="px-1.5 py-0.5 rounded font-medium tint-primary">Your queue</span>
+          </div>
+          <div id="kpiRequested" class="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--foreground)]">1</div>
+          <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Requires e-signature</div>
+        </button>
+
+        <button type="button" onclick="jumpToRequests('Approved')" class="text-left p-3.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition-colors">
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span>Ready to scan</span>
+            <span class="px-1.5 py-0.5 rounded font-medium tint-success">Approved</span>
+          </div>
+          <div id="kpiApproved" class="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--foreground)]">1</div>
+          <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Awaiting physical scan</div>
+        </button>
+
+        <button type="button" onclick="jumpToRequests('Closed')" class="text-left p-3.5 rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] transition-colors">
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <span>Closed requests</span>
+            <span class="px-1.5 py-0.5 rounded font-medium tint-muted">Audit ready</span>
+          </div>
+          <div id="kpiClosed" class="mt-1.5 text-2xl font-semibold tabular-nums text-[var(--foreground)]">1</div>
+          <div class="mt-0.5 text-xs text-[var(--muted-foreground)]">Completed & logged</div>
+        </button>
+      </section>
+
+      <!-- Workspace Tabs -->
+      <div>
+        <div role="tablist" aria-label="Disposal workspace views" class="flex items-center gap-6 border-b border-[var(--border)] overflow-x-auto whitespace-nowrap">
+          <button type="button" role="tab" id="tab-requests" aria-selected="true" tabindex="0" class="py-2.5 text-sm font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] flex items-center gap-2 transition-colors">
+            <span>Disposal requests</span>
+            <span id="badgeRequests" class="px-2 py-0.5 rounded-full text-xs tabular-nums tint-primary">5</span>
+          </button>
+          <button type="button" role="tab" id="tab-due" aria-selected="false" tabindex="-1" class="py-2.5 text-sm font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] flex items-center gap-2 transition-colors">
+            <span>Due for disposal</span>
+            <span id="badgeDue" class="px-2 py-0.5 rounded-full text-xs tabular-nums tint-muted">18</span>
+          </button>
+        </div>
+
+        <!-- TAB PANEL 1: DISPOSAL REQUESTS (MASTER-DETAIL) -->
+        <div role="tabpanel" id="panel-requests" aria-labelledby="tab-requests">
+          <div class="pt-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+            <!-- Master List (Left Column) -->
+            <section id="masterPane" aria-label="Disposal requests list" class="lg:col-span-4 rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+              <div class="p-3 border-b border-[var(--border)] space-y-2.5">
+                <div class="relative">
+                  <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+                  </svg>
+                  <input id="reqSearch" type="search" placeholder="Search request ID or lab…" aria-label="Search disposal requests" class="w-full pl-9 pr-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+                </div>
+
+                <!-- Status Filter Pills -->
+                <div id="statusFilterBar" class="flex items-center gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Filter by request status">
+                  <!-- Rendered by JS -->
+                </div>
+              </div>
+
+              <ul id="requestList" class="divide-y divide-[var(--border)]" role="listbox" aria-label="Disposal requests">
+                <!-- Rendered by JS -->
+              </ul>
+            </section>
+
+            <!-- Detail Workspace (Right Column) -->
+            <section id="detailPane" aria-label="Selected disposal request details" class="lg:col-span-8 rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+              <!-- Rendered by JS -->
+            </section>
+
+          </div>
+        </div>
+
+        <!-- TAB PANEL 2: DUE FOR DISPOSAL QUEUE -->
+        <div role="tabpanel" id="panel-due" aria-labelledby="tab-due" hidden="until-found">
+          <div class="pt-4 space-y-3">
+            <!-- Toolbar -->
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                <div class="relative flex-1 min-w-[200px] max-w-sm">
+                  <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+                  </svg>
+                  <input id="dueSearch" type="search" placeholder="Filter by sample ID, item, or batch…" aria-label="Filter samples due for disposal" class="w-full pl-9 pr-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+                </div>
+                <select id="dueItemFilter" aria-label="Filter by product item" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--foreground)]">
+                  <option value="all">All products</option>
+                  <option value="Paracetamol">Paracetamol 500 mg</option>
+                  <option value="Ibuprofen">Ibuprofen 400 mg</option>
+                  <option value="Lactose">Lactose monohydrate</option>
+                  <option value="Amoxicillin">Amoxicillin 250 mg/5 mL</option>
+                </select>
+              </div>
+
+              <!-- Selection Bulk Action Bar -->
+              <div id="dueSelectionBar" class="flex items-center gap-2">
+                <span id="dueSelectedCount" class="text-xs text-[var(--muted-foreground)] tabular-nums">Select samples to batch into a request</span>
+                <button type="button" id="createReqBtn" disabled onclick="openCreateRequestModal()" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-opacity">
+                  Create disposal request
+                </button>
+              </div>
+            </div>
+
+            <!-- Due Table -->
+            <div class="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+              <div tabindex="0" role="region" aria-labelledby="due-table-caption" class="table-wrapper">
+                <table>
+                  <caption id="due-table-caption" class="sr-only">Retained samples due for disposal</caption>
+                  <thead>
+                    <tr class="text-left text-xs font-medium text-[var(--muted-foreground)]">
+                      <th class="py-2.5 pl-4 pr-2 w-10">
+                        <input id="selectAllDue" type="checkbox" aria-label="Select all visible samples" class="rounded accent-[var(--primary)]" />
+                      </th>
+                      <th class="py-2.5 px-3">Retained sample</th>
+                      <th class="py-2.5 px-3">Item &amp; Batch</th>
+                      <th class="py-2.5 px-3">Location</th>
+                      <th class="py-2.5 px-3">Retention end</th>
+                      <th class="py-2.5 pl-3 pr-4 text-right">Urgency</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dueTableBody" class="divide-y divide-[var(--border)] text-xs">
+                    <!-- Rendered by JS -->
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Pagination -->
+              <div class="px-4 py-2.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+                <span id="duePageInfo" class="tabular-nums">Showing 1–10 of 18</span>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="duePrevBtn" onclick="changeDuePage(-1)" class="px-2.5 py-1 rounded border border-[var(--border)] hover:bg-[var(--content)] disabled:opacity-40">Previous</button>
+                  <button type="button" id="dueNextBtn" onclick="changeDuePage(1)" class="px-2.5 py-1 rounded border border-[var(--border)] hover:bg-[var(--content)] disabled:opacity-40">Next</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- NATIVE DIALOG: QA E-Signature Approval -->
+  <dialog id="approveDialog" closedby="any" aria-labelledby="approve-dialog-title">
+    <form method="dialog" id="approveForm" class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h1 id="approve-dialog-title" class="text-base font-semibold text-[var(--foreground)]">QA Disposal Approval</h1>
+          <p id="approveDialogSub" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+        </div>
+        <button type="submit" value="cancel" aria-label="Close dialog" class="p-1 rounded hover:bg-[var(--content)] text-[var(--muted-foreground)]">✕</button>
+      </div>
+
+      <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs space-y-1">
+        <div class="font-medium text-[var(--foreground)]">Electronic Signature Manifest (21 CFR Part 11)</div>
+        <p class="text-[var(--muted-foreground)]">Signer: <strong class="text-[var(--foreground)]">Test QA 1 (test_qa1)</strong> · Meaning: <strong class="text-[var(--foreground)]">QA Approval for Sample Disposal</strong></p>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="qaComment" class="block text-xs font-medium text-[var(--foreground)]">QA review note (optional)</label>
+        <textarea id="qaComment" rows="2" placeholder="Verified retention period expiry and no open OOS or stability holds…" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--foreground)]"></textarea>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+        <button type="submit" value="cancel" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--content)]">Cancel</button>
+        <button type="submit" value="approve" autofocus class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">Sign &amp; Approve</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- NATIVE DIALOG: Barcode Scan Disposal Confirmation -->
+  <dialog id="scanDialog" closedby="any" aria-labelledby="scan-dialog-title">
+    <form method="dialog" id="scanForm" class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h1 id="scan-dialog-title" class="text-base font-semibold text-[var(--foreground)]">Confirm Disposal by Scan</h1>
+          <p id="scanDialogSub" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+        </div>
+        <button type="submit" value="cancel" aria-label="Close dialog" class="p-1 rounded hover:bg-[var(--content)] text-[var(--muted-foreground)]">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="space-y-1">
+          <label for="scanSampleSelect" class="block text-xs font-medium text-[var(--foreground)]">Scan barcode or select pending sample</label>
+          <select id="scanSampleSelect" autofocus class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--foreground)]"></select>
+        </div>
+
+        <div class="space-y-1">
+          <label for="scanMethodSelect" class="block text-xs font-medium text-[var(--foreground)]">Disposal method</label>
+          <select id="scanMethodSelect" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--foreground)]">
+            <option value="Incineration (Hazardous Pharma)">Incineration (Hazardous Pharma)</option>
+            <option value="Autoclave & Biohazard Waste">Autoclave &amp; Biohazard Waste</option>
+            <option value="Chemical Neutralization">Chemical Neutralization</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+        <button type="submit" value="cancel" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--content)]">Close</button>
+        <button type="submit" value="confirm" class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">Confirm disposal</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- NATIVE DIALOG: Remove Sample with Reason -->
+  <dialog id="removeDialog" closedby="any" aria-labelledby="remove-dialog-title">
+    <form method="dialog" id="removeForm" class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h1 id="remove-dialog-title" class="text-base font-semibold text-[var(--foreground)]">Remove sample from request</h1>
+          <p id="removeDialogSub" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+        </div>
+        <button type="submit" value="cancel" aria-label="Close dialog" class="p-1 rounded hover:bg-[var(--content)] text-[var(--muted-foreground)]">✕</button>
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="removeReasonInput" class="block text-xs font-medium text-[var(--foreground)]">Removal reason (required for audit trail)</label>
+        <select id="removeReasonInput" class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--foreground)]">
+          <option value="Linked to open OOS investigation">Linked to open OOS investigation</option>
+          <option value="Retention period extended by QA">Retention period extended by QA</option>
+          <option value="Added to request in error">Added to request in error</option>
+          <option value="Sample required for re-testing">Sample required for re-testing</option>
+        </select>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+        <button type="submit" value="cancel" autofocus class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--content)]">Keep sample</button>
+        <button type="submit" value="remove" class="px-3.5 py-1.5 rounded-lg tint-error border border-[var(--border)] text-xs font-medium hover:opacity-90">Remove &amp; log reason</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- NATIVE DIALOG: Create New Disposal Request -->
+  <dialog id="createDialog" closedby="any" aria-labelledby="create-dialog-title">
+    <form method="dialog" id="createForm" class="p-5 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h1 id="create-dialog-title" class="text-base font-semibold text-[var(--foreground)]">Create disposal request</h1>
+          <p id="createDialogSub" class="text-xs text-[var(--muted-foreground)] mt-0.5"></p>
+        </div>
+        <button type="submit" value="cancel" aria-label="Close dialog" class="p-1 rounded hover:bg-[var(--content)] text-[var(--muted-foreground)]">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <label for="createLabSelect" class="block text-xs font-medium text-[var(--foreground)]">Laboratory section</label>
+        <select id="createLabSelect" autofocus class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--foreground)]">
+          <option value="Microbiology Laboratory">Microbiology Laboratory</option>
+          <option value="Physicochemical Laboratory">Physicochemical Laboratory</option>
+        </select>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+        <button type="submit" value="cancel" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--content)]">Cancel</button>
+        <button type="submit" value="create" class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">Create draft request</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Toast Notification -->
+  <div id="toast" role="status" aria-live="polite" class="fixed bottom-4 right-4 z-50 hidden px-4 py-2.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium text-[var(--foreground)] shadow-lg"></div>
+
+  <script>
+    // --- Realistic MicroLIMS dataset seeded directly from the uploaded screenshot ---
+    const ITEMS = [
+      "Paracetamol 500 mg tablets",
+      "Ibuprofen 400 mg film-coated tablets",
+      "Lactose monohydrate",
+      "Amoxicillin 250 mg/5 mL powder for oral suspension"
+    ];
+    const LOCATIONS = ["Vault B · Rack 2", "Vault B · Rack 3", "Cold Room 1 · Shelf A", "Vault A · Rack 1"];
+
+    let dueSamples = Array.from({ length: 18 }, (_, i) => {
+      const n = 40 + i;
+      return {
+        id: `RS-2026-000${n}`,
+        sample: `FP-2026-04${n}`,
+        item: ITEMS[i % 4],
+        batch: `DT260${n}`,
+        location: LOCATIONS[i % 4],
+        retentionEnd: "2026-12-01",
+        overdueDays: 24
+      };
+    });
+
+    let requests = [
+      {
+        id: "DR-2026-0005",
+        lab: "Microbiology Laboratory",
+        status: "Draft",
+        requester: "M. Hassan",
+        createdAt: "2026-12-24 09:15 UTC",
+        submittedAt: null,
+        approvedBy: null,
+        approvedAt: null,
+        samples: [
+          { id: "RS-2025-00041", item: "Paracetamol 500 mg tablets", batch: "DT25041", location: "Vault B · Rack 1", status: "Pending disposal", method: null, disposedAt: null, removalReason: null },
+          { id: "RS-2025-00042", item: "Ibuprofen 400 mg film-coated tablets", batch: "DT25042", location: "Vault B · Rack 1", status: "Pending disposal", method: null, disposedAt: null, removalReason: null },
+          { id: "RS-2025-00043", item: "Lactose monohydrate", batch: "DT25043", location: "Vault A · Rack 2", status: "Pending disposal", method: null, disposedAt: null, removalReason: null }
+        ]
+      },
+      {
+        id: "DR-2026-0004",
+        lab: "Microbiology Laboratory",
+        status: "Requested",
+        requester: "S. El-Sayed",
+        createdAt: "2026-12-22 11:04 UTC",
+        submittedAt: "2026-12-22 14:30 UTC",
+        approvedBy: null,
+        approvedAt: null,
+        samples: Array.from({ length: 7 }, (_, i) => ({
+          id: `RS-2025-000${30 + i}`,
+          item: ITEMS[i % 4],
+          batch: `DT250${30 + i}`,
+          location: LOCATIONS[i % 4],
+          status: "Pending disposal",
+          method: null,
+          disposedAt: null,
+          removalReason: null
+        }))
+      },
+      {
+        id: "DR-2026-0003",
+        lab: "Microbiology Laboratory",
+        status: "Approved",
+        requester: "S. El-Sayed",
+        createdAt: "2026-12-18 08:20 UTC",
+        submittedAt: "2026-12-18 10:05 UTC",
+        approvedBy: "Test QA 1",
+        approvedAt: "2026-12-19 13:42 UTC",
+        samples: [
+          { id: "RS-2025-00021", item: "Paracetamol 500 mg tablets", batch: "DT25021", location: "Vault B · Rack 2", status: "Disposed", method: "Incineration (Hazardous Pharma)", disposedAt: "2026-12-20 09:12 UTC", removalReason: null },
+          { id: "RS-2025-00022", item: "Ibuprofen 400 mg film-coated tablets", batch: "DT25022", location: "Vault B · Rack 2", status: "Pending disposal", method: null, disposedAt: null, removalReason: null },
+          { id: "RS-2025-00023", item: "Amoxicillin 250 mg/5 mL powder for oral suspension", batch: "DT25023", location: "Cold Room 1 · Shelf A", status: "Pending disposal", method: null, disposedAt: null, removalReason: null }
+        ]
+      },
+      {
+        id: "DR-2026-0002",
+        lab: "Microbiology Laboratory",
+        status: "Closed",
+        requester: "M. Hassan",
+        createdAt: "2026-12-10 09:00 UTC",
+        submittedAt: "2026-12-10 11:15 UTC",
+        approvedBy: "Test QA 1",
+        approvedAt: "2026-12-11 08:50 UTC",
+        samples: [
+          { id: "RS-2025-00010", item: "Lactose monohydrate", batch: "DT25010", location: "Vault A · Rack 1", status: "Disposed", method: "Incineration (Hazardous Pharma)", disposedAt: "2026-12-12 10:04 UTC", removalReason: null },
+          { id: "RS-2025-00011", item: "Paracetamol 500 mg tablets", batch: "DT25011", location: "Vault A · Rack 1", status: "Disposed", method: "Incineration (Hazardous Pharma)", disposedAt: "2026-12-12 10:06 UTC", removalReason: null },
+          { id: "RS-2025-00012", item: "Ibuprofen 400 mg film-coated tablets", batch: "DT25012", location: "Vault B · Rack 3", status: "Removed", method: null, disposedAt: null, removalReason: "Linked to open OOS investigation" }
+        ]
+      },
+      {
+        id: "DR-2026-0001",
+        lab: "Microbiology Laboratory",
+        status: "Cancelled",
+        requester: "A. Mansour",
+        createdAt: "2026-12-03 15:10 UTC",
+        submittedAt: null,
+        approvedBy: null,
+        approvedAt: null,
+        samples: [
+          { id: "RS-2025-00001", item: "Amoxicillin 250 mg/5 mL powder for oral suspension", batch: "DT25001", location: "Cold Room 1 · Shelf A", status: "Removed", method: null, disposedAt: null, removalReason: "Created under wrong lab section" }
+        ]
+      }
+    ];
+
+    // --- State ---
+    let activeTab = "requests";
+    let selectedRequestId = "DR-2026-0004";
+    let statusFilter = "All";
+    let reqSearchTerm = "";
+    let dueSearchTerm = "";
+    let dueItemFilter = "all";
+    let selectedDueIds = new Set();
+    let duePage = 1;
+    const DUE_PAGE_SIZE = 10;
+    let pendingRemoveContext = null;
+
+    // --- Helpers ---
+    function statusBadgeClass(status) {
+      switch (status) {
+        case "Requested": return "tint-primary";
+        case "Approved": return "tint-success";
+        case "Disposed": return "tint-success";
+        case "Draft": return "tint-warning";
+        case "Cancelled": return "tint-error";
+        case "Removed": return "tint-error";
+        default: return "tint-muted";
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add("hidden"), 3200);
+    }
+
+    // --- Tab switching (with accessible roving tabindex & keyboard nav) ---
+    const tabButtons = [
+      document.getElementById("tab-requests"),
+      document.getElementById("tab-due")
+    ];
+    const tabPanels = {
+      requests: document.getElementById("panel-requests"),
+      due: document.getElementById("panel-due")
+    };
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      tabButtons.forEach((btn) => {
+        const isSel = btn.id === `tab-${tabName}`;
+        btn.setAttribute("aria-selected", String(isSel));
+        btn.tabIndex = isSel ? 0 : -1;
+      });
+      Object.entries(tabPanels).forEach(([key, panel]) => {
+        if (key === tabName) {
+          panel.removeAttribute("hidden");
+        } else {
+          panel.setAttribute("hidden", "until-found");
+        }
+      });
+    }
+
+    tabButtons.forEach((btn, idx) => {
+      btn.addEventListener("click", () => switchTab(btn.id.replace("tab-", "")));
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          e.preventDefault();
+          const next = tabButtons[(idx + 1) % tabButtons.length];
+          next.focus();
+          switchTab(next.id.replace("tab-", ""));
+        }
+      });
+    });
+
+    // Support browser find-in-page opening hidden="until-found" panel
+    Object.entries(tabPanels).forEach(([key, panel]) => {
+      panel.addEventListener("beforematch", () => switchTab(key));
+    });
+
+    function jumpToDue() {
+      switchTab("due");
+    }
+
+    function jumpToRequests(status) {
+      statusFilter = status;
+      switchTab("requests");
+      const firstMatch = requests.find((r) => status === "All" || r.status === status);
+      if (firstMatch) selectedRequestId = firstMatch.id;
+      renderAll();
+    }
+
+    // --- Render KPIs & Counts ---
+    function renderKPIs() {
+      document.getElementById("kpiDue").textContent = dueSamples.length;
+      document.getElementById("kpiRequested").textContent = requests.filter((r) => r.status === "Requested").length;
+      document.getElementById("kpiApproved").textContent = requests.filter((r) => r.status === "Approved").length;
+      document.getElementById("kpiClosed").textContent = requests.filter((r) => r.status === "Closed").length;
+      document.getElementById("badgeDue").textContent = dueSamples.length;
+      document.getElementById("badgeRequests").textContent = requests.length;
+    }
+
+    // --- Render Status Filters ---
+    function renderStatusFilters() {
+      const statuses = ["All", "Requested", "Approved", "Draft", "Closed", "Cancelled"];
+      const bar = document.getElementById("statusFilterBar");
+      bar.innerHTML = statuses.map((s) => {
+        const count = s === "All" ? requests.length : requests.filter((r) => r.status === s).length;
+        const active = statusFilter === s;
+        return `
+          <button type="button" data-status="${s}"
+            class="px-2.5 py-1 rounded-full text-xs whitespace-nowrap transition-colors border ${
+              active
+                ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent font-medium"
+                : "border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+            }">
+            ${s} <span class="opacity-75 tabular-nums">${count}</span>
+          </button>`;
+      }).join("");
+
+      bar.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          statusFilter = btn.dataset.status;
+          renderRequestsList();
+          renderStatusFilters();
+        });
+      });
+    }
+
+    // --- Render Master Request List ---
+    function renderRequestsList() {
+      const list = document.getElementById("requestList");
+      const q = reqSearchTerm.trim().toLowerCase();
+      const filtered = requests.filter((r) => {
+        const matchStatus = statusFilter === "All" || r.status === statusFilter;
+        const matchQ = !q || r.id.toLowerCase().includes(q) || r.lab.toLowerCase().includes(q) || r.requester.toLowerCase().includes(q);
+        return matchStatus && matchQ;
+      });
+
+      if (!filtered.length) {
+        list.innerHTML = `<li class="p-6 text-center text-xs text-[var(--muted-foreground)]">No disposal requests match your filter.</li>`;
+        return;
+      }
+
+      if (!filtered.some((r) => r.id === selectedRequestId)) {
+        selectedRequestId = filtered[0].id;
+        renderRequestDetail();
+      }
+
+      list.innerHTML = filtered.map((r) => {
+        const isSel = r.id === selectedRequestId;
+        const disposedCount = r.samples.filter((s) => s.status === "Disposed").length;
+        const activeCount = r.samples.filter((s) => s.status !== "Removed").length;
+        const progressNote = r.status === "Approved" || r.status === "Closed"
+          ? `${disposedCount}/${activeCount} disposed`
+          : `${r.samples.length} samples`;
+
+        return `
+          <li>
+            <button type="button" role="option" aria-selected="${isSel}" data-req-id="${r.id}"
+              class="w-full text-left px-3.5 py-3 transition-colors hover:bg-[var(--content)] ${isSel ? "ring-primary-soft" : ""}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-xs text-[var(--foreground)] tabular-nums">${r.id}</span>
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium ${statusBadgeClass(r.status)}">${r.status}</span>
+              </div>
+              <div class="mt-1 text-xs text-[var(--muted-foreground)] truncate">${r.lab}</div>
+              <div class="mt-1.5 flex items-center justify-between text-xs text-[var(--muted-foreground)] tabular-nums">
+                <span>${progressNote}</span>
+                <span>${r.requester}</span>
+              </div>
+            </button>
+          </li>`;
+      }).join("");
+
+      list.querySelectorAll("button[data-req-id]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedRequestId = btn.dataset.reqId;
+          renderRequestsList();
+          renderRequestDetail();
+        });
+      });
+    }
+
+    // --- Render Request Detail Workspace ---
+    function renderRequestDetail() {
+      const pane = document.getElementById("detailPane");
+      const req = requests.find((r) => r.id === selectedRequestId);
+      if (!req) {
+        pane.innerHTML = `<div class="p-8 text-center text-xs text-[var(--muted-foreground)]">Select a disposal request to inspect its samples and workflow status.</div>`;
+        return;
+      }
+
+      const steps = ["Draft", "Requested", "Approved", "Closed"];
+      const stepLabels = ["1. Draft", "2. Requested", "3. QA Approved", "4. Disposed & Closed"];
+      const currentIdx = req.status === "Cancelled" ? -1 : steps.indexOf(req.status);
+      const showExecutionCols = req.status === "Approved" || req.status === "Closed";
+      const canRemove = req.status === "Draft" || req.status === "Requested";
+      const pendingCount = req.samples.filter((s) => s.status === "Pending disposal").length;
+
+      // Contextual actions based on status
+      let actionsHtml = "";
+      if (req.status === "Draft") {
+        actionsHtml = `
+          <button type="button" onclick="cancelRequest('${req.id}')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--content)]">Cancel draft</button>
+          <button type="button" onclick="submitDraft('${req.id}')" class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">Submit for QA approval</button>
+        `;
+      } else if (req.status === "Requested") {
+        actionsHtml = `
+          <button type="button" onclick="returnToDraft('${req.id}')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--content)]">Return to Draft</button>
+          <button type="button" onclick="openApproveModal('${req.id}')" class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">Approve &amp; Sign (QA)</button>
+        `;
+      } else if (req.status === "Approved") {
+        actionsHtml = `
+          <button type="button" onclick="openScanModal('${req.id}')" ${pendingCount === 0 ? "disabled" : ""} class="px-3.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90 disabled:opacity-40">
+            Scan to confirm disposal (${pendingCount} left)
+          </button>
+        `;
+      } else if (req.status === "Closed") {
+        actionsHtml = `
+          <button type="button" onclick="showToast('Exported 21 CFR Part 11 disposal certificate for ${req.id}')" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-medium hover:bg-[var(--content)]">Export certificate (PDF)</button>
+        `;
+      } else {
+        actionsHtml = `<span class="text-xs text-[var(--muted-foreground)]">Request cancelled — read-only record</span>`;
+      }
+
+      // Stepper HTML
+      const stepperHtml = req.status === "Cancelled"
+        ? `<div class="px-4 py-2.5 text-xs tint-error flex items-center gap-2 border-b border-[var(--border)]">
+             <span class="font-medium">Cancelled</span>
+             <span class="opacity-80">· This disposal request was cancelled prior to execution.</span>
+           </div>`
+        : `<ol aria-label="Disposal workflow progress" class="grid grid-cols-2 sm:grid-cols-4 border-b border-[var(--border)] bg-[var(--background)]">
+            ${stepLabels.map((label, idx) => {
+              const done = idx < currentIdx || (req.status === "Closed" && idx === 3);
+              const active = idx === currentIdx && req.status !== "Closed";
+              const sub = idx === 0 ? req.requester
+                        : idx === 1 ? (req.submittedAt ? "Submitted" : "Pending")
+                        : idx === 2 ? (req.approvedBy ? req.approvedBy : "QA pending")
+                        : (req.status === "Closed" ? "All scanned" : "Scan confirmation");
+              return `
+                <li class="px-3.5 py-2.5 border-r last:border-r-0 border-[var(--border)] ${active ? "tint-primary" : ""}">
+                  <div class="flex items-center gap-1.5 text-xs font-medium ${done ? "text-[var(--success)]" : active ? "text-[var(--primary)]" : "text-[var(--muted-foreground)]"}">
+                    <span aria-hidden="true">${done ? "✓" : active ? "●" : "○"}</span>
+                    <span>${label}</span>
+                  </div>
+                  <div class="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">${sub}</div>
+                </li>`;
+            }).join("")}
+          </ol>`;
+
+      // Rows HTML — progressive columns so Requested/Draft don't show 3 empty "—" columns
+      const rowsHtml = req.samples.map((s) => `
+        <tr class="hover:bg-[var(--content)] transition-colors ${s.status === "Removed" ? "opacity-60" : ""}">
+          <th scope="row" class="py-2.5 pl-4 pr-3 text-left font-medium text-[var(--foreground)] whitespace-nowrap tabular-nums">${s.id}</th>
+          <td class="py-2.5 px-3">
+            <div class="text-[var(--foreground)] font-medium">${s.item}</div>
+            <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Batch ${s.batch} · ${s.location}</div>
+          </td>
+          <td class="py-2.5 px-3 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium ${statusBadgeClass(s.status)}">${s.status}</span>
+            ${s.removalReason ? `<div class="text-xs text-[var(--muted-foreground)] mt-0.5">${s.removalReason}</div>` : ""}
+          </td>
+          ${showExecutionCols ? `
+            <td class="py-2.5 px-3 text-[var(--muted-foreground)]">${s.method || "—"}</td>
+            <td class="py-2.5 px-3 text-[var(--muted-foreground)] whitespace-nowrap tabular-nums">${s.disposedAt || "—"}</td>
+          ` : ""}
+          ${canRemove ? `
+            <td class="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
+              ${s.status === "Pending disposal"
+                ? `<button type="button" onclick="openRemoveModal('${req.id}', '${s.id}')" class="px-2 py-1 rounded border border-[var(--border)] text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] hover:border-[var(--error)] transition-colors">Remove…</button>`
+                : `<span class="text-xs text-[var(--muted-foreground)]">Logged</span>`
+              }
+            </td>
+          ` : ""}
+        </tr>
+      `).join("");
+
+      pane.innerHTML = `
+        <!-- Detail Header -->
+        <div class="p-4 border-b border-[var(--border)] flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-semibold text-[var(--foreground)] tabular-nums">${req.id}</h2>
+              <span class="px-2 py-0.5 rounded-full text-xs font-medium ${statusBadgeClass(req.status)}">${req.status}</span>
+              <span class="text-xs text-[var(--muted-foreground)]">· ${req.lab}</span>
+            </div>
+            <div class="mt-1 text-xs text-[var(--muted-foreground)] tabular-nums">
+              Created by <strong class="text-[var(--foreground)] font-medium">${req.requester}</strong> on ${req.createdAt}
+              ${req.approvedBy ? ` · QA approved by <strong class="text-[var(--foreground)] font-medium">${req.approvedBy}</strong> (${req.approvedAt})` : ""}
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            ${actionsHtml}
+          </div>
+        </div>
+
+        <!-- Stepper -->
+        ${stepperHtml}
+
+        <!-- Sample Table -->
+        <div tabindex="0" role="region" aria-label="Samples in ${req.id}" class="table-wrapper">
+          <table>
+            <thead>
+              <tr class="text-left text-xs font-medium text-[var(--muted-foreground)]">
+                <th class="py-2.5 pl-4 pr-3">Retained sample</th>
+                <th class="py-2.5 px-3">Item, Batch &amp; Location</th>
+                <th class="py-2.5 px-3">Status</th>
+                ${showExecutionCols ? `
+                  <th class="py-2.5 px-3">Disposal method</th>
+                  <th class="py-2.5 px-3">Disposed (UTC)</th>
+                ` : ""}
+                ${canRemove ? `<th class="py-2.5 pl-3 pr-4 text-right">Action</th>` : ""}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)] text-xs">
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // --- Render Due for Disposal Table ---
+    function getFilteredDue() {
+      const q = dueSearchTerm.trim().toLowerCase();
+      return dueSamples.filter((s) => {
+        const matchItem = dueItemFilter === "all" || s.item.includes(dueItemFilter);
+        const matchQ = !q || s.id.toLowerCase().includes(q) || s.sample.toLowerCase().includes(q) || s.item.toLowerCase().includes(q) || s.batch.toLowerCase().includes(q);
+        return matchItem && matchQ;
+      });
+    }
+
+    function renderDueTable() {
+      const filtered = getFilteredDue();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / DUE_PAGE_SIZE));
+      if (duePage > totalPages) duePage = totalPages;
+      const start = (duePage - 1) * DUE_PAGE_SIZE;
+      const pageItems = filtered.slice(start, start + DUE_PAGE_SIZE);
+
+      const tbody = document.getElementById("dueTableBody");
+      if (!pageItems.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-xs text-[var(--muted-foreground)]">No samples due for disposal match your filters.</td></tr>`;
+      } else {
+        tbody.innerHTML = pageItems.map((s) => {
+          const checked = selectedDueIds.has(s.id);
+          return `
+            <tr class="hover:bg-[var(--content)] transition-colors ${checked ? "tint-primary" : ""}">
+              <td class="py-2.5 pl-4 pr-2">
+                <input type="checkbox" data-due-id="${s.id}" ${checked ? "checked" : ""} aria-label="Select ${s.id}" class="rounded accent-[var(--primary)]" />
+              </td>
+              <th scope="row" class="py-2.5 px-3 text-left font-medium text-[var(--foreground)] whitespace-nowrap tabular-nums">
+                <div>${s.id}</div>
+                <div class="text-xs font-normal text-[var(--muted-foreground)]">${s.sample}</div>
+              </th>
+              <td class="py-2.5 px-3">
+                <div class="text-[var(--foreground)] font-medium">${s.item}</div>
+                <div class="text-xs text-[var(--muted-foreground)] tabular-nums">Batch ${s.batch}</div>
+              </td>
+              <td class="py-2.5 px-3 text-[var(--muted-foreground)] whitespace-nowrap">${s.location}</td>
+              <td class="py-2.5 px-3 text-[var(--foreground)] whitespace-nowrap tabular-nums">${s.retentionEnd}</td>
+              <td class="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded-full text-xs font-medium tint-warning tabular-nums">${s.overdueDays}d overdue</span>
+              </td>
+            </tr>`;
+        }).join("");
+      }
+
+      tbody.querySelectorAll("input[data-due-id]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          if (cb.checked) selectedDueIds.add(cb.dataset.dueId);
+          else selectedDueIds.delete(cb.dataset.dueId);
+          updateDueSelectionUI();
+          renderDueTable();
+        });
+      });
+
+      const selectAll = document.getElementById("selectAllDue");
+      selectAll.checked = pageItems.length > 0 && pageItems.every((s) => selectedDueIds.has(s.id));
+
+      document.getElementById("duePageInfo").textContent = filtered.length
+        ? `Showing ${start + 1}–${Math.min(start + DUE_PAGE_SIZE, filtered.length)} of ${filtered.length}`
+        : "Showing 0 of 0";
+      document.getElementById("duePrevBtn").disabled = duePage <= 1;
+      document.getElementById("dueNextBtn").disabled = duePage >= totalPages;
+      updateDueSelectionUI();
+    }
+
+    function updateDueSelectionUI() {
+      const count = selectedDueIds.size;
+      const label = document.getElementById("dueSelectedCount");
+      const btn = document.getElementById("createReqBtn");
+      btn.disabled = count === 0;
+      label.textContent = count > 0 ? `${count} sample${count === 1 ? "" : "s"} selected` : "Select samples to batch into a request";
+    }
+
+    function changeDuePage(delta) {
+      duePage += delta;
+      renderDueTable();
+    }
+
+    document.getElementById("selectAllDue").addEventListener("change", (e) => {
+      const filtered = getFilteredDue();
+      const start = (duePage - 1) * DUE_PAGE_SIZE;
+      const pageItems = filtered.slice(start, start + DUE_PAGE_SIZE);
+      pageItems.forEach((s) => {
+        if (e.target.checked) selectedDueIds.add(s.id);
+        else selectedDueIds.delete(s.id);
+      });
+      renderDueTable();
+    });
+
+    // --- Workflow Actions & Native Dialogs ---
+    const approveDialog = document.getElementById("approveDialog");
+    const scanDialog = document.getElementById("scanDialog");
+    const removeDialog = document.getElementById("removeDialog");
+    const createDialog = document.getElementById("createDialog");
+
+    function openApproveModal(reqId) {
+      const req = requests.find((r) => r.id === reqId);
+      if (!req) return;
+      document.getElementById("approveDialogSub").textContent = `${req.id} · ${req.samples.filter(s => s.status === "Pending disposal").length} active samples · ${req.lab}`;
+      approveDialog.dataset.reqId = reqId;
+      approveDialog.showModal();
+    }
+
+    approveDialog.addEventListener("close", () => {
+      const val = approveDialog.returnValue;
+      approveDialog.returnValue = "";
+      if (val === "approve") {
+        const req = requests.find((r) => r.id === approveDialog.dataset.reqId);
+        if (req) {
+          req.status = "Approved";
+          req.approvedBy = "Test QA 1";
+          req.approvedAt = "2026-12-25 12:40 UTC";
+          renderAll();
+          showToast(`${req.id} signed and approved by QA. Ready for scan confirmation.`);
+        }
+      }
+    });
+
+    function openQuickScan() {
+      const approved = requests.find((r) => r.status === "Approved" && r.samples.some((s) => s.status === "Pending disposal"));
+      if (!approved) {
+        showToast("No approved requests with pending samples. Approve DR-2026-0004 first!");
+        return;
+      }
+      selectedRequestId = approved.id;
+      switchTab("requests");
+      renderAll();
+      openScanModal(approved.id);
+    }
+
+    function openScanModal(reqId) {
+      const req = requests.find((r) => r.id === reqId);
+      if (!req) return;
+      const pending = req.samples.filter((s) => s.status === "Pending disposal");
+      if (!pending.length) return;
+      document.getElementById("scanDialogSub").textContent = `${req.id} · ${pending.length} sample${pending.length === 1 ? "" : "s"} remaining`;
+      document.getElementById("scanSampleSelect").innerHTML = pending.map((s) =>
+        `<option value="${s.id}">${s.id} — ${s.item} (${s.batch})</option>`
+      ).join("");
+      scanDialog.dataset.reqId = reqId;
+      scanDialog.showModal();
+    }
+
+    scanDialog.addEventListener("close", () => {
+      const val = scanDialog.returnValue;
+      scanDialog.returnValue = "";
+      if (val === "confirm") {
+        const req = requests.find((r) => r.id === scanDialog.dataset.reqId);
+        const sampleId = document.getElementById("scanSampleSelect").value;
+        const method = document.getElementById("scanMethodSelect").value;
+        if (req) {
+          const s = req.samples.find((item) => item.id === sampleId);
+          if (s) {
+            s.status = "Disposed";
+            s.method = method;
+            s.disposedAt = "2026-12-25 12:42 UTC";
+          }
+          const anyLeft = req.samples.some((item) => item.status === "Pending disposal");
+          if (!anyLeft) {
+            req.status = "Closed";
+            showToast(`${sampleId} disposed. All samples completed — ${req.id} automatically closed.`);
+          } else {
+            showToast(`${sampleId} confirmed disposed via ${method}.`);
+          }
+          renderAll();
+        }
+      }
+    });
+
+    function openRemoveModal(reqId, sampleId) {
+      pendingRemoveContext = { reqId, sampleId };
+      document.getElementById("removeDialogSub").textContent = `Removing ${sampleId} from ${reqId}`;
+      removeDialog.showModal();
+    }
+
+    removeDialog.addEventListener("close", () => {
+      const val = removeDialog.returnValue;
+      removeDialog.returnValue = "";
+      if (val === "remove" && pendingRemoveContext) {
+        const { reqId, sampleId } = pendingRemoveContext;
+        const req = requests.find((r) => r.id === reqId);
+        const s = req?.samples.find((item) => item.id === sampleId);
+        if (s) {
+          s.status = "Removed";
+          s.removalReason = document.getElementById("removeReasonInput").value;
+          renderAll();
+          showToast(`${sampleId} removed and reason recorded in audit log.`);
+        }
+      }
+      pendingRemoveContext = null;
+    });
+
+    function openCreateRequestModal() {
+      if (selectedDueIds.size === 0) return;
+      document.getElementById("createDialogSub").textContent = `Batching ${selectedDueIds.size} selected retained sample${selectedDueIds.size === 1 ? "" : "s"} into a new Draft request.`;
+      createDialog.showModal();
+    }
+
+    createDialog.addEventListener("close", () => {
+      const val = createDialog.returnValue;
+      createDialog.returnValue = "";
+      if (val === "create" && selectedDueIds.size > 0) {
+        const lab = document.getElementById("createLabSelect").value;
+        const picked = dueSamples.filter((s) => selectedDueIds.has(s.id));
+        dueSamples = dueSamples.filter((s) => !selectedDueIds.has(s.id));
+        selectedDueIds.clear();
+        const nextNum = String(requests.length + 1).padStart(4, "0");
+        const newId = `DR-2026-${nextNum}`;
+        requests.unshift({
+          id: newId,
+          lab,
+          status: "Draft",
+          requester: "Test QA 1",
+          createdAt: "2026-12-25 12:45 UTC",
+          submittedAt: null,
+          approvedBy: null,
+          approvedAt: null,
+          samples: picked.map((s) => ({
+            id: s.id,
+            item: s.item,
+            batch: s.batch,
+            location: s.location,
+            status: "Pending disposal",
+            method: null,
+            disposedAt: null,
+            removalReason: null
+          }))
+        });
+        statusFilter = "All";
+        selectedRequestId = newId;
+        switchTab("requests");
+        renderAll();
+        showToast(`Created ${newId} (Draft) with ${picked.length} samples.`);
+      }
+    });
+
+    function submitDraft(reqId) {
+      const req = requests.find((r) => r.id === reqId);
+      if (req) {
+        req.status = "Requested";
+        req.submittedAt = "2026-12-25 12:44 UTC";
+        renderAll();
+        showToast(`${reqId} submitted for QA approval.`);
+      }
+    }
+
+    function returnToDraft(reqId) {
+      const req = requests.find((r) => r.id === reqId);
+      if (req) {
+        req.status = "Draft";
+        req.submittedAt = null;
+        renderAll();
+        showToast(`${reqId} returned to Draft for revision.`);
+      }
+    }
+
+    function cancelRequest(reqId) {
+      const req = requests.find((r) => r.id === reqId);
+      if (req) {
+        req.status = "Cancelled";
+        renderAll();
+        showToast(`${reqId} cancelled.`);
+      }
+    }
+
+    // --- Event Listeners ---
+    document.getElementById("reqSearch").addEventListener("input", (e) => {
+      reqSearchTerm = e.target.value;
+      renderRequestsList();
+    });
+
+    document.getElementById("dueSearch").addEventListener("input", (e) => {
+      dueSearchTerm = e.target.value;
+      duePage = 1;
+      renderDueTable();
+    });
+
+    document.getElementById("dueItemFilter").addEventListener("change", (e) => {
+      dueItemFilter = e.target.value;
+      duePage = 1;
+      renderDueTable();
+    });
+
+    document.getElementById("favBtn").addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      const pressed = btn.getAttribute("aria-pressed") === "true";
+      btn.setAttribute("aria-pressed", String(!pressed));
+      btn.classList.toggle("text-[var(--warning)]", !pressed);
+    });
+
+    // Light-dismiss fallback for browsers without <dialog closedby>
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      const outside = (e, dialog) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+        let pressedOutside = false;
+        dialog.addEventListener("pointerdown", (e) => { pressedOutside = outside(e, dialog); });
+        dialog.addEventListener("pointerup", (e) => { if (pressedOutside && outside(e, dialog)) dialog.close(); });
+      }
+    }
+
+    function renderAll() {
+      renderKPIs();
+      renderStatusFilters();
+      renderRequestsList();
+      renderRequestDetail();
+      renderDueTable();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 import { AxiosError, AxiosHeaders } from "axios";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@mui/material";
@@ -48,13 +48,15 @@ const matchP = (text: string) => (_c: string, el: Element | null) => el?.tagName
 
 describe("DeviationsPanel", () => {
   beforeEach(() => {
+    // The panel leaves the year out of this year's dates; the records below are of 2026.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-15T10:00:00Z") });
     startNewLabsSession();
     vi.mocked(getSignatureMeanings).mockResolvedValue({
       MonitoringDeviationClosureRequested: "Monitoring deviation closure requested"
     } as SignatureMeaningCatalogue);
     vi.mocked(MonitoringDeviationApi.list).mockResolvedValue(list);
   });
-  afterEach(() => { cleanup(); vi.clearAllMocks(); });
+  afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
 
   it("lists missed occurrences once per sampling point, with their dates, apart from excursions", async () => {
     const onPick = vi.fn();
@@ -64,9 +66,9 @@ describe("DeviationsPanel", () => {
     expect(screen.getAllByText("SP 206")).toHaveLength(1);
     expect(screen.getByText(matchP("Results over the action limit · 1"))).toBeTruthy();
 
-    fireEvent.click(screen.getByLabelText("SP 206, 15 Jan"));
+    await userEvent.click(screen.getByLabelText("SP 206, 15 Jan"));
     expect(onPick).toHaveBeenCalledWith(102);
-    fireEvent.click(screen.getByText("Open the follow-up sampling"));
+    await userEvent.click(screen.getByText("Open the follow-up sampling"));
     expect(onPick).toHaveBeenCalledWith(500);
   });
 
@@ -120,8 +122,8 @@ describe("DeviationsPanel", () => {
     renderPanel();
     await screen.findByText(matchP("Missed occurrences · 2 sampling point(s)"));
 
-    fireEvent.click(screen.getByLabelText("Select SP 303"));
-    fireEvent.click(screen.getByLabelText("Select MD-2026-00009"));
+    await userEvent.click(screen.getByLabelText("Select SP 303"));
+    await userEvent.click(screen.getByLabelText("Select MD-2026-00009"));
 
     expect((screen.getByRole("button", { name: "Close selected (2)" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/not both/)).toBeTruthy();
@@ -132,7 +134,7 @@ describe("DeviationsPanel", () => {
     renderPanel();
     await screen.findByText(matchP("Missed occurrences · 2 sampling point(s)"));
 
-    fireEvent.click(screen.getByText("Scan now"));
+    await userEvent.click(screen.getByText("Scan now"));
 
     expect(await screen.findByText("Opened 3 for missed occurrences and 1 for results over the action limit.")).toBeTruthy();
   });

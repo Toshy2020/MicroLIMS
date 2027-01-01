@@ -129,7 +129,7 @@ These sections are part of this constitution and equally binding; their numbers 
 |---|---|---|
 | 4. Anti-fake testing | [`.claude/rules/testing.md`](.claude/rules/testing.md) | Rules 4.1-4.8 |
 | 5. Backend, security, concurrency | [`.claude/rules/backend.md`](.claude/rules/backend.md) | Rules 5.1-5.6 |
-| 6. Frontend, 8. Accessibility, 9. Design ops | [`.claude/rules/frontend.md`](.claude/rules/frontend.md) | Rules 6.1-6.5, WCAG 2.2 AA, tokens, shared primitives |
+| 6. Frontend, 8. Accessibility, 9. Design ops | [`.claude/rules/frontend.md`](.claude/rules/frontend.md) | Rules 6.1-6.6, WCAG 2.2 AA, tokens, shared primitives |
 
 The ones that cost most when missed:
 - **Tests:** separate `DbContext` for arrange, act and assert; a skipped `[PostgresFact]` is not a pass; no `vi.mock()` of project components; a test must fail when the line it protects is broken.

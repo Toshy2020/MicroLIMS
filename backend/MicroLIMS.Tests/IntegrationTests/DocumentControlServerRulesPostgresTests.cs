@@ -109,6 +109,7 @@ public partial class DocumentControlServerRulesPostgresTests : IAsyncLifetime
     // other classes count.
     public async Task DisposeAsync()
     {
+        if (_members.Count == 0) return; // also keeps the test without a database runnable without one
         await using var db = Db();
         await db.UserOrgMemberships.Where(m => _members.Contains(m.UserId)).ExecuteDeleteAsync();
     }

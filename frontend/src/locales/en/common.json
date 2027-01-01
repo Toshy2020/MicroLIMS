@@ -76,6 +76,7 @@
     "title": "Electronic Signature",
     "signing": "Signing...",
     "commentOptional": "Comment (optional)",
+    "commentRequired": "Comment (required)",
     "password": "Password",
     "signingPassword": "Signing password",
     "signingPasswordHelp": "This is your MicroLIMS signing password, not your company password.",
@@ -218,7 +219,7 @@
       "next": "Next"
     },
     "connectionBanner": {
-      "offlineMessage": "No connection. Your entries are not saved to MicroLIMS. They are kept on this tablet until you can save.",
+      "offlineMessage": "No connection. What you typed is kept on this device. It is recorded only when MicroLIMS confirms it.",
       "restoredWithUnsaved_one": "Connection restored. You have {{count}} unsaved entry.",
       "restoredWithUnsaved_other": "Connection restored. You have {{count}} unsaved entries.",
       "restored": "Connection restored.",
@@ -344,10 +345,11 @@
     },
     "auditHistoryDialog": {
       "loadFailed": "The audit history could not be loaded.",
-      "title": "Audit History · {{entity}} #{{id}}",
+      "title": "Audit history · {{entity}} (record {{id}})",
+      "titleNamed": "Audit history · {{entity}} {{name}} (record {{id}})",
       "emptyTitle": "No audit entries recorded",
       "emptyDescription": "No changes have been recorded for this record yet.",
-      "userId": "User #{{id}}",
+      "userId": "User ID {{id}}",
       "reason": "Reason:"
     },
     "fileDropZone": {
@@ -519,7 +521,8 @@
       "alert": "Alert",
       "action": "Action",
       "specification": "Specification",
-      "checkValues": "Check the values before saving."
+      "checkValues": "Check the values before saving.",
+      "invalidNumber": "Enter a valid number."
     },
     "structuredFrequency": {
       "daily": "Daily",
@@ -634,6 +637,9 @@
       "title": "Signed Timeline",
       "empty": "No electronic signatures recorded yet.",
       "entryMeta": "{{name}} ({{role}}) · {{date}}"
+    },
+    "testCodePicker": {
+      "loadFailed": "Could not load the test list."
     }
   },
   "statuses": {
@@ -700,7 +706,7 @@
     "Blocked": "Blocked",
     "Draft": "Draft",
     "InReview": "In Review",
-    "FutureEffective": "Future Effective",
+    "FutureEffective": "Scheduled",
     "Effective": "Effective",
     "Superseded": "Superseded",
     "Obsolete": "Obsolete",

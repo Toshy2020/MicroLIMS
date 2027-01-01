@@ -27,9 +27,10 @@ public class MediaEvaluation
 // matching MediaChallengeSpec row at preparation time. Which result
 // fields are meaningful depends on the parent evaluation's EvaluationType
 // (and, for IndicationInhibition, this row's ChallengeRole).
-public class MediaEvaluationChallenge
+public class MediaEvaluationChallenge : IVersionedEntity
 {
     public int Id { get; set; }
+    public uint Version { get; set; }
     public int MediaEvaluationId { get; set; }
     [JsonIgnore]
     public MediaEvaluation? MediaEvaluation { get; set; }

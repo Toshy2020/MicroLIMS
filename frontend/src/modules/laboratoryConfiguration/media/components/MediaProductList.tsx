@@ -32,6 +32,7 @@ export function MediaProductList({
 }: MediaProductListProps) {
   const { t } = useTranslation("labConfig");
   const [pendingDelete, setPendingDelete] = useState<MediaProductOption | null>(null);
+  const [pendingOff, setPendingOff] = useState<MediaProductOption | null>(null);
 
   if (products.length === 0) {
     return (
@@ -55,7 +56,8 @@ export function MediaProductList({
               onSelectProduct={onSelectProduct}
               onRename={onRename}
               onDelete={(p) => setPendingDelete(p)}
-              onSetActive={onSetActive}
+              // Switching off asks first; switching on does not.
+              onSetActive={(p, value) => (value ? onSetActive(p, value) : setPendingOff(p))}
               isManager={isManager}
             />
           );
@@ -63,7 +65,22 @@ export function MediaProductList({
       </Stack>
 
       <ConfirmationDialog
+        open={pendingOff != null}
+        destructive
+        title={t("media.productList.deactivateConfirmTitle")}
+        message={pendingOff ? t("media.productList.deactivateConfirm", { name: pendingOff.name, code: pendingOff.code }) : ""}
+        confirmText={t("media.productList.deactivateTitle")}
+        onCancel={() => setPendingOff(null)}
+        onConfirm={() => {
+          if (pendingOff) onSetActive(pendingOff, false);
+          setPendingOff(null);
+        }}
+      />
+
+      <ConfirmationDialog
         open={pendingDelete != null}
+        destructive
+        confirmText={t("media.productList.deleteTitle")}
         message={
           pendingDelete
             ? t("media.productList.deleteConfirm", { name: pendingDelete.name, code: pendingDelete.code })
@@ -176,8 +193,9 @@ function MediaProductRowCard({
 
         {isManager && (
           <Stack direction="row" spacing={0.5} onClick={(e) => e.stopPropagation()}>
-            <IconButton aria-label={t("media.productList.editAriaLabel")}
+            <IconButton aria-label={t("media.productList.editNamed", { name: product.name })}
               size="small"
+              sx={{ minWidth: { xs: 44, sm: undefined }, minHeight: { xs: 44, sm: undefined } }}
               onClick={(e) => {
                 e.stopPropagation();
                 onRename(product);
@@ -187,8 +205,9 @@ function MediaProductRowCard({
               <EditIcon fontSize="small" />
             </IconButton>
             <IconButton
-              aria-label={product.isActive === false ? t("media.productList.activateAriaLabel") : t("media.productList.deactivateAriaLabel")}
+              aria-label={product.isActive === false ? t("media.productList.activateNamed", { name: product.name }) : t("media.productList.deactivateNamed", { name: product.name })}
               size="small"
+              sx={{ minWidth: { xs: 44, sm: undefined }, minHeight: { xs: 44, sm: undefined } }}
               onClick={(e) => {
                 e.stopPropagation();
                 onSetActive(product, product.isActive === false);
@@ -197,8 +216,9 @@ function MediaProductRowCard({
             >
               {product.isActive === false ? <ToggleOffIcon fontSize="small" /> : <ToggleOnIcon fontSize="small" />}
             </IconButton>
-            <IconButton aria-label={t("media.productList.deleteAriaLabel")}
+            <IconButton aria-label={t("media.productList.deleteNamed", { name: product.name })}
               size="small"
+              sx={{ minWidth: { xs: 44, sm: undefined }, minHeight: { xs: 44, sm: undefined } }}
               color="error"
               onClick={(e) => {
                 e.stopPropagation();

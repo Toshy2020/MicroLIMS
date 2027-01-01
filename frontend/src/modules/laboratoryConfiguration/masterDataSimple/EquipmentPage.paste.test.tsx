@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../../contexts/AuthContext";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { EquipmentPage } from "./EquipmentPage";
 import { EquipmentConfigurationService, type EquipmentResponse } from "./services/EquipmentConfigurationService";
@@ -12,6 +13,7 @@ import * as laboratorySectionService from "../../../services/laboratorySectionSe
 vi.mock("./services/EquipmentConfigurationService", () => ({
   EquipmentConfigurationService: {
     getConfiguredSummary: vi.fn(),
+    getEquipmentRules: vi.fn(),
     getEquipmentList: vi.fn(),
     getAutoclavePrograms: vi.fn(),
     getSetPointHistory: vi.fn(),
@@ -67,14 +69,16 @@ function makeBatchError(
 const renderPage = () =>
   render(
     <PinnedLightTheme>
-      <MemoryRouter>
-        <EquipmentPage />
-      </MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
+          <EquipmentPage />
+        </MemoryRouter>
+      </AuthProvider>
     </PinnedLightTheme>
   );
 
 async function pasteEquipment(user: ReturnType<typeof userEvent.setup>, tsv: string) {
-  await user.click(await screen.findByRole("button", { name: "Paste equipment" }));
+  await user.click(await screen.findByRole("button", { name: "Paste rows" }));
   const pasteBox = screen.getByLabelText("Paste equipment rows");
   await user.click(pasteBox);
   await user.paste(tsv);
@@ -85,6 +89,9 @@ const acceptButton = () => screen.getByRole("button", { name: "Accept" }) as HTM
 
 describe("EquipmentPage paste", () => {
   beforeEach(() => {
+    localStorage.setItem("microlims_token", "h.e30=.s");
+    localStorage.setItem("microlims_user_id", "7");
+    localStorage.setItem("microlims_permissions", JSON.stringify(["MasterData.Manage", "Audit.View"]));
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([
       {
         sectionId: 1,
@@ -121,6 +128,9 @@ describe("EquipmentPage paste", () => {
         departmentName: "Quality Control"
       }
     ]);
+    vi.mocked(EquipmentConfigurationService.getEquipmentRules).mockResolvedValue({
+      dataSystemRequiredTypes: ["Hplc", "IcpOes"]
+    });
     vi.mocked(EquipmentConfigurationService.getConfiguredSummary).mockResolvedValue([
       {
         id: 10,
@@ -173,6 +183,7 @@ describe("EquipmentPage paste", () => {
         calibrationDueDate: null,
         status: "InService",
         isCalibrationOverdue: false,
+        useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
         sectionId: 1,
         codeLocked: false
       }
@@ -182,6 +193,7 @@ describe("EquipmentPage paste", () => {
 
   afterEach(() => {
     cleanup();
+    localStorage.clear();
     vi.clearAllMocks();
   });
 
@@ -189,7 +201,7 @@ describe("EquipmentPage paste", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText("INC-01: Incubator 1");
+    await screen.findByText("INC-01");
     await pasteEquipment(
       user,
       "Incubator 2\tINC-02\tIncubator\tMemmert\tMICRO\tRoom 102\tAST-INC-42\tCOM3\t37.0\t2027-06-15\n"
@@ -225,7 +237,7 @@ describe("EquipmentPage paste", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText("INC-01: Incubator 1");
+    await screen.findByText("INC-01");
     await pasteEquipment(
       user,
       [
@@ -247,7 +259,7 @@ describe("EquipmentPage paste", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText("INC-01: Incubator 1");
+    await screen.findByText("INC-01");
     await pasteEquipment(
       user,
       [
@@ -269,7 +281,7 @@ describe("EquipmentPage paste", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText("INC-01: Incubator 1");
+    await screen.findByText("INC-01");
     await pasteEquipment(
       user,
       [
@@ -338,7 +350,7 @@ describe("EquipmentPage paste", () => {
     );
 
     renderPage();
-    await screen.findByText("INC-01: Incubator 1");
+    await screen.findByText("INC-01");
     await pasteEquipment(
       user,
       [
@@ -367,7 +379,7 @@ describe("EquipmentPage paste", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await screen.findByText("INC-01: Incubator 1");
+    await screen.findByText("INC-01");
     await pasteEquipment(user, "Incubator 2\tINC-02\tIncubator\t\tMICRO\t\t\t\t\t\n");
     await previewTable();
     await user.click(screen.getByRole("button", { name: "Cancel" }));

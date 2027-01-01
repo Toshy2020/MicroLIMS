@@ -32,21 +32,21 @@
   },
   {
     "key": "documentControl.library",
-    "title": "Document Library",
+    "title": "Document library",
     "idColumn": "companyDocumentCode",
     "columns": [
       { "key": "companyDocumentCode", "label": "Company Code", "defaultVisible": true },
-      { "key": "microLimsDocumentId", "label": "MicroLIMS ID", "defaultVisible": true },
       { "key": "title", "label": "Title", "defaultVisible": true },
-      { "key": "documentTypeCode", "label": "Type", "defaultVisible": true },
-      { "key": "departmentName", "label": "Dept / Section", "defaultVisible": true },
-      { "key": "documentOwnerUserName", "label": "Owner", "defaultVisible": true },
       { "key": "currentRevisionNumber", "label": "Rev", "defaultVisible": true },
       { "key": "status", "label": "Status", "defaultVisible": true },
+      { "key": "documentOwnerUserName", "label": "Owner", "defaultVisible": true },
+      { "key": "effectiveDate", "label": "Effective Date", "defaultVisible": true },
       { "key": "files", "label": "Files", "defaultVisible": true },
-      { "key": "effectiveDate", "label": "Effective Date", "defaultVisible": true }
+      { "key": "microLimsDocumentId", "label": "MicroLIMS ID", "defaultVisible": false },
+      { "key": "documentTypeCode", "label": "Type", "defaultVisible": false },
+      { "key": "departmentName", "label": "Dept / Section", "defaultVisible": false }
     ],
-    "filters": ["search", "documentTypeId", "departmentId", "revisionStatus", "showVoided", "reviewOverdue"]
+    "filters": ["search", "view", "documentTypeId", "departmentId", "revisionStatus", "showVoided", "reviewOverdue"]
   },
   {
     "key": "hplc.runHistory",
@@ -136,52 +136,7 @@
       { "key": "sectionId", "label": "Laboratory", "defaultVisible": true },
       { "key": "status", "label": "Status", "defaultVisible": true }
     ],
-    "filters": ["search", "instrumentType", "status", "location", "calibrationRange", "kpi"]
-  },
-  {
-    "key": "inventory.equipmentTraceability",
-    "title": "Equipment Traceability Search",
-    "idColumn": "equipmentCode",
-    "columns": [
-      { "key": "equipmentCode", "label": "Equipment", "defaultVisible": true },
-      { "key": "activityType", "label": "Activity", "defaultVisible": true },
-      { "key": "startedOn", "label": "Started On", "defaultVisible": true },
-      { "key": "performedBy", "label": "Started By", "defaultVisible": true },
-      { "key": "completedOn", "label": "Ended On", "defaultVisible": true },
-      { "key": "completedBy", "label": "Ended By", "defaultVisible": true }
-    ],
-    "filters": ["search"]
-  },
-  {
-    "key": "inventory.equipmentActivities",
-    "title": "Active Equipment Activities",
-    "idColumn": "itemCode",
-    "columns": [
-      { "key": "itemName", "label": "Item / Activity", "defaultVisible": true },
-      { "key": "itemCode", "label": "Item Code", "defaultVisible": true },
-      { "key": "activityType", "label": "Activity Type", "defaultVisible": true },
-      { "key": "mediaDescription", "label": "Media / Description", "defaultVisible": true },
-      { "key": "startedOn", "label": "Started On", "defaultVisible": true },
-      { "key": "startedBy", "label": "Started By", "defaultVisible": true },
-      { "key": "expectedCompletion", "label": "Expected Completion", "defaultVisible": true }
-    ],
-    "filters": []
-  },
-  {
-    "key": "inventory.equipmentActivityHistory",
-    "title": "Equipment Activity History",
-    "idColumn": "itemCode",
-    "columns": [
-      { "key": "itemName", "label": "Item / Activity", "defaultVisible": true },
-      { "key": "itemCode", "label": "Item Code", "defaultVisible": true },
-      { "key": "activityType", "label": "Activity Type", "defaultVisible": true },
-      { "key": "mediaDescription", "label": "Media / Description", "defaultVisible": true },
-      { "key": "startedOn", "label": "Started On", "defaultVisible": true },
-      { "key": "startedBy", "label": "Started By", "defaultVisible": true },
-      { "key": "completedOn", "label": "Ended On", "defaultVisible": true },
-      { "key": "completedBy", "label": "Ended By", "defaultVisible": true }
-    ],
-    "filters": ["dateFrom", "dateTo"]
+    "filters": ["search", "instrumentType", "status", "location", "calibrationRange", "kpi", "inUse"]
   },
   {
     "key": "inventory.materials",
@@ -206,18 +161,49 @@
     "filters": ["search", "materialType", "manufacturer", "location", "status", "expiryRange", "kpi"]
   },
   {
+    "key": "labConfig.biologicalWaste",
+    "title": "Biological Waste Destruction Records",
+    "idColumn": "reference",
+    "columns": [
+      { "key": "reference", "label": "Reference", "defaultVisible": true },
+      { "key": "cycleStartedAt", "label": "Cycle started", "defaultVisible": true },
+      { "key": "autoclaveName", "label": "Autoclave", "defaultVisible": true },
+      { "key": "programCode", "label": "Program", "defaultVisible": true },
+      { "key": "cycleNumber", "label": "Cycle no.", "defaultVisible": true },
+      { "key": "cryovialItemCount", "label": "Cryovial items", "defaultVisible": true },
+      { "key": "otherItemCount", "label": "Other items", "defaultVisible": true },
+      { "key": "signedByName", "label": "Signed by", "defaultVisible": true }
+    ],
+    "filters": ["search"]
+  },
+  {
     "key": "labConfig.cryovials",
     "title": "Cryovial Lots",
     "idColumn": "code",
     "columns": [
-      { "key": "code", "label": "Code", "defaultVisible": true },
-      { "key": "organism", "label": "Organism & Source", "defaultVisible": true },
       { "key": "approvalStatus", "label": "Status", "defaultVisible": true },
-      { "key": "vialsRemaining", "label": "Vials Stock", "defaultVisible": true },
+      { "key": "code", "label": "Code", "defaultVisible": true },
+      { "key": "organism", "label": "Organism and source", "defaultVisible": true },
+      { "key": "vialsRemaining", "label": "Vials left", "defaultVisible": true },
       { "key": "preparedAt", "label": "Prepared", "defaultVisible": true },
       { "key": "expiryDate", "label": "Expiry", "defaultVisible": true }
     ],
     "filters": ["search", "organism", "status", "expiryRange"]
+  },
+  {
+    "key": "labConfig.items",
+    "title": "Items",
+    "idColumn": "code",
+    "columns": [
+      { "key": "isActive", "label": "Status", "defaultVisible": true },
+      { "key": "code", "label": "Code", "defaultVisible": true },
+      { "key": "name", "label": "Item name", "defaultVisible": true },
+      { "key": "category", "label": "Category", "defaultVisible": true },
+      { "key": "sopNumber", "label": "SOP", "defaultVisible": true },
+      { "key": "tests", "label": "Tests", "defaultVisible": true },
+      { "key": "specs", "label": "Specs", "defaultVisible": true }
+    ],
+    "filters": ["search", "category"]
   },
   {
     "key": "labConfig.labelFormats",
@@ -261,20 +247,18 @@
     "filters": ["search"]
   },
   {
-    "key": "labConfig.fpInstruments",
-    "title": "Physicochemical Instruments",
+    "key": "labConfig.equipmentSettings",
+    "title": "Equipment settings",
     "idColumn": "code",
     "columns": [
+      { "key": "readiness", "label": "Status", "defaultVisible": true },
       { "key": "code", "label": "Code", "defaultVisible": true },
       { "key": "name", "label": "Instrument", "defaultVisible": true },
       { "key": "type", "label": "Type", "defaultVisible": true },
-      { "key": "manufacturer", "label": "Manufacturer", "defaultVisible": true },
-      { "key": "serial", "label": "Serial No.", "defaultVisible": true },
-      { "key": "cdsSoftware", "label": "CDS Software", "defaultVisible": true },
-      { "key": "location", "label": "Location", "defaultVisible": true },
-      { "key": "calibrationDueDate", "label": "Calibration Due", "defaultVisible": true }
+      { "key": "settings", "label": "Settings", "defaultVisible": true },
+      { "key": "calibrationDueDate", "label": "Calibration due", "defaultVisible": true }
     ],
-    "filters": ["search"]
+    "filters": ["search", "status", "type"]
   },
   {
     "key": "labConfig.materialCategories",
@@ -296,6 +280,7 @@
     "title": "Reagents & Reference Standards",
     "idColumn": "code",
     "columns": [
+      { "key": "isActive", "label": "Status", "defaultVisible": true },
       { "key": "code", "label": "Code", "defaultVisible": true },
       { "key": "name", "label": "Name", "defaultVisible": true },
       { "key": "category", "label": "Category", "defaultVisible": true },
@@ -303,8 +288,7 @@
       { "key": "grade", "label": "Grade", "defaultVisible": true },
       { "key": "source", "label": "Source", "defaultVisible": true },
       { "key": "baseUnit", "label": "Base Unit", "defaultVisible": true },
-      { "key": "section", "label": "Owner lab", "defaultVisible": true },
-      { "key": "isActive", "label": "Status", "defaultVisible": true }
+      { "key": "section", "label": "Owner lab", "defaultVisible": true }
     ],
     "filters": ["search", "category", "status", "section"]
   },
@@ -351,15 +335,16 @@
   },
   {
     "key": "labConfig.testMaster",
-    "title": "Test Master",
+    "title": "Test masters",
     "idColumn": "code",
     "columns": [
+      { "key": "isActive", "label": "Status", "defaultVisible": true },
       { "key": "code", "label": "Code", "defaultVisible": true },
-      { "key": "displayName", "label": "Display Name", "defaultVisible": true },
-      { "key": "section", "label": "Section", "defaultVisible": true },
-      { "key": "isActive", "label": "Status", "defaultVisible": true }
+      { "key": "displayName", "label": "Test name", "defaultVisible": true },
+      { "key": "type", "label": "Type", "defaultVisible": true },
+      { "key": "areas", "label": "Areas", "defaultVisible": true }
     ],
-    "filters": ["search"]
+    "filters": ["search", "type"]
   },
   {
     "key": "labConfig.workingStandardCatalog",
@@ -407,13 +392,26 @@
     "title": "Media Lot Register",
     "idColumn": "lotNumber",
     "columns": [
-      { "key": "preparedAt", "label": "Prepared On", "defaultVisible": true },
-      { "key": "material", "label": "Dehydrated Material", "defaultVisible": true },
+      { "key": "status", "label": "Status", "defaultVisible": true },
       { "key": "lotNumber", "label": "Lot Number", "defaultVisible": true },
-      { "key": "expiryDate", "label": "Expiry Date", "defaultVisible": true },
-      { "key": "status", "label": "Status", "defaultVisible": true }
+      { "key": "material", "label": "Dehydrated Material", "defaultVisible": true },
+      { "key": "preparedAt", "label": "Prepared On", "defaultVisible": true },
+      { "key": "expiryDate", "label": "Expiry Date", "defaultVisible": true }
     ],
     "filters": ["search", "materialId", "status"]
+  },
+  {
+    "key": "labConfig.mediaEvaluations",
+    "title": "Media Evaluation Register",
+    "idColumn": "lotNumber",
+    "columns": [
+      { "key": "status", "label": "Status", "defaultVisible": true },
+      { "key": "lotNumber", "label": "Lot Number", "defaultVisible": true },
+      { "key": "media", "label": "Media", "defaultVisible": true },
+      { "key": "evaluationType", "label": "Evaluation Type", "defaultVisible": true },
+      { "key": "outcome", "label": "Outcome", "defaultVisible": true }
+    ],
+    "filters": ["search", "status"]
   },
   {
     "key": "reports.builderPreview",
@@ -575,23 +573,7 @@
       { "key": "tests", "label": "Tests", "defaultVisible": true },
       { "key": "nextAction", "label": "Next Action", "defaultVisible": true }
     ],
-    "filters": []
-  },
-  {
-    "key": "samples.receivingPilot",
-    "title": "Receiving Pilot Sample Register",
-    "idColumn": "item",
-    "columns": [
-      { "key": "item", "label": "Sample / Item", "defaultVisible": true },
-      { "key": "receivedAt", "label": "Received (UTC)", "defaultVisible": true },
-      { "key": "batchControl", "label": "Batch / Control No.", "defaultVisible": true },
-      { "key": "laboratory", "label": "Laboratories (visible to you)", "defaultVisible": true },
-      { "key": "sampleStatus", "label": "Status (laboratories you can see)", "defaultVisible": true },
-      { "key": "tests", "label": "Tests Progress", "defaultVisible": true },
-      { "key": "due", "label": "Due (UTC)", "defaultVisible": true },
-      { "key": "nextAction", "label": "Workflow step", "defaultVisible": true }
-    ],
-    "filters": ["sampleStatus", "laboratory"]
+    "filters": ["type", "laboratory", "status"]
   },
   {
     "key": "testing.gravimetricWeights",

@@ -1,16 +1,8 @@
-import { useState } from "react";
-import {
-  Box,
-  Typography,
-  Button,
-  Accordion,
-  AccordionSummary,
-  AccordionDetails,
-  Snackbar,
-  useTheme
-} from "@mui/material";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import { useId, useState } from "react";
+import { Box, Button, Collapse, Typography } from "@mui/material";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import { toast } from "sonner";
+import { monospaceFontFamily } from "../../../theme/palette";
 import { useTranslation } from "../../../i18n";
 
 interface Props {
@@ -18,117 +10,81 @@ interface Props {
   newValue: string | null;
 }
 
-function formatJsonString(raw: string | null): string {
-  if (!raw) return "null";
+// Parsed JSON objects/arrays go in as JSON; everything else (including "") stays the exact stored string.
+function parsed(raw: string | null): unknown {
+  if (raw === null) return null;
   try {
-    const parsed = JSON.parse(raw);
-    return JSON.stringify(parsed, null, 2);
+    const value: unknown = JSON.parse(raw);
+    return value !== null && typeof value === "object" ? value : raw;
   } catch {
     return raw;
   }
 }
 
+function display(raw: string | null): string {
+  if (raw === null) return "null";
+  const value = parsed(raw);
+  return typeof value === "string" ? value : JSON.stringify(value, null, 2);
+}
+
+// The values exactly as stored, under their technical names.
 export function AuditRawJsonViewer({ previousValue, newValue }: Props) {
-  const theme = useTheme();
   const { t } = useTranslation("auditSearch");
-  const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(false);
+  const regionId = useId();
 
-  const prevFormatted = formatJsonString(previousValue);
-  const newFormatted = formatJsonString(newValue);
-
-  const copyBoth = () => {
-    const payload = JSON.stringify(
-      {
-        previousValue: previousValue ? JSON.parse(previousValue) : null,
-        newValue: newValue ? JSON.parse(newValue) : null
-      },
-      null,
-      2
-    );
-    navigator.clipboard.writeText(payload);
-    setCopied(true);
+  const copyBoth = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        JSON.stringify({ previousValue: parsed(previousValue), newValue: parsed(newValue) }, null, 2)
+      );
+      toast.success(t("raw.copied"));
+    } catch {
+      toast.error(t("raw.copyFailed"), { duration: Infinity });
+    }
   };
 
   return (
-    <Accordion defaultExpanded={false} sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1.5, "&:before": { display: "none" } }}>
-      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", pr: 1 }}>
-          <Typography sx={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "text.secondary" }}>
-            {t("raw.title")}
-          </Typography>
-        </Box>
-      </AccordionSummary>
-
-      <AccordionDetails sx={{ pt: 0 }}>
-        <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 1 }}>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<ContentCopyIcon sx={{ fontSize: 12 }} />}
-            onClick={copyBoth}
-            sx={{ fontSize: 12, textTransform: "none" }}
-          >
-            {t("raw.copy")}
-          </Button>
-        </Box>
-
-        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 1.5 }}>
-          {/* Previous Value */}
-          <Box>
-            <Typography sx={{ fontSize: 12, fontWeight: 700, color: theme.custom.status.detected.text, mb: 0.5 }}>
-              {t("raw.previous")}
-            </Typography>
-            <Box
-              component="pre"
-              sx={{
-                p: 1.5,
-                bgcolor: theme.custom.status.detected.bg,
-                border: "1px solid",
-                borderColor: theme.custom.status.detected.border,
-                borderRadius: 1,
-                fontSize: 12,
-                fontFamily: "monospace",
-                overflowX: "auto",
-                maxHeight: 250,
-                color: theme.custom.status.detected.text
-              }}
-            >
-              {prevFormatted}
+    <Box>
+      <Button size="small" variant="text" aria-expanded={open} aria-controls={open ? regionId : undefined} onClick={() => setOpen((v) => !v)}>
+        {t(open ? "raw.hide" : "raw.show")}
+      </Button>
+      <Collapse in={open} id={regionId} unmountOnExit>
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 1.5, mt: 0.5 }}>
+          {[
+            { label: t("diff.before"), raw: previousValue },
+            { label: t("diff.after"), raw: newValue }
+          ].map((side) => (
+            <Box key={side.label} sx={{ minWidth: 0 }}>
+              <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>{side.label}</Typography>
+              <Box
+                component="pre"
+                dir="ltr"
+                tabIndex={0}
+                aria-label={side.label}
+                role="group"
+                sx={{
+                  m: 0,
+                  p: 1.5,
+                  bgcolor: "background.default",
+                  border: 1,
+                  borderColor: "divider",
+                  borderRadius: 1,
+                  fontSize: 12,
+                  fontFamily: monospaceFontFamily,
+                  overflow: "auto",
+                  maxHeight: 250
+                }}
+              >
+                {display(side.raw)}
+              </Box>
             </Box>
-          </Box>
-
-          {/* New Value */}
-          <Box>
-            <Typography sx={{ fontSize: 12, fontWeight: 700, color: theme.custom.status.notDetected.text, mb: 0.5 }}>
-              {t("raw.current")}
-            </Typography>
-            <Box
-              component="pre"
-              sx={{
-                p: 1.5,
-                bgcolor: theme.custom.status.notDetected.bg,
-                border: "1px solid",
-                borderColor: theme.custom.status.notDetected.border,
-                borderRadius: 1,
-                fontSize: 12,
-                fontFamily: "monospace",
-                overflowX: "auto",
-                maxHeight: 250,
-                color: theme.custom.status.notDetected.text
-              }}
-            >
-              {newFormatted}
-            </Box>
-          </Box>
+          ))}
         </Box>
-
-        <Snackbar
-          open={copied}
-          autoHideDuration={2000}
-          onClose={() => setCopied(false)}
-          message={t("raw.copied")}
-        />
-      </AccordionDetails>
-    </Accordion>
+        <Button size="small" variant="outlined" startIcon={<ContentCopyIcon />} onClick={() => void copyBoth()} sx={{ mt: 1 }}>
+          {t("raw.copy")}
+        </Button>
+      </Collapse>
+    </Box>
   );
 }

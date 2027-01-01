@@ -93,7 +93,9 @@ public static partial class MessageCodes
     public const string MediaProductUsedByStepMedia = "Media.ProductUsedByStepMedia";
     public const string MediaOrganismNotFound = "Media.OrganismNotFound";
     public const string MediaProductNotFound = "Media.ProductNotFound";
+    public const string MediaDecisionCommentTooLong = "Media.DecisionCommentTooLong";
     public const string MediaRecoveryPercentRangeInvalid = "Media.RecoveryPercentRangeInvalid";
+    public const string MediaRejectCommentRequired = "Media.RejectCommentRequired";
     public const string MediaStorageDestinationSameAsSource = "Media.StorageDestinationSameAsSource";
     public const string MediaStorageEntryNotFound = "Media.StorageEntryNotFound";
     public const string MediaStorageFormInvalid = "Media.StorageFormInvalid";
@@ -196,7 +198,9 @@ public static partial class MessageCodes
         [MediaProductUsedByStepMedia] = ["name", "stepMediaCount"],
         [MediaOrganismNotFound] = ["organismId"],
         [MediaProductNotFound] = ["mediaProductId"],
+        [MediaDecisionCommentTooLong] = [],
         [MediaRecoveryPercentRangeInvalid] = [],
+        [MediaRejectCommentRequired] = [],
         [MediaStorageDestinationSameAsSource] = [],
         [MediaStorageEntryNotFound] = ["entryId", "mediaId"],
         [MediaStorageFormInvalid] = ["form"],

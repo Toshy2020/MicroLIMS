@@ -121,7 +121,10 @@
         "requiredFields": "Item Name, Item Code, and at least one assigned test are required.",
         "saveFailed": "Failed to save item.",
         "reloadFailed": "Could not reload the latest record."
-      }
+      },
+      "reloadedNote": "Reloaded with the latest saved version. Changes you made were kept.",
+      "reloadedConflictNote": "Reloaded with the latest saved version. Check the highlighted fields where someone else also changed the value.",
+      "savedByOther": "Saved value: {{value}}"
     },
     "workspace": {
       "sopChip": "SOP: {{sopNumber}}",
@@ -133,9 +136,9 @@
         "tests": "Assigned Tests ({{count}})",
         "specifications": "Specifications ({{count}})",
         "records": "Supporting Records",
-        "documents": "Documents & Attachments ({{count}})",
-        "preparation": "Preparation Configuration",
-        "audit": "Audit History"
+        "documents": "Documents ({{count}})",
+        "preparation": "Preparation",
+        "audit": "History"
       },
       "overview": {
         "itemCode": "Item Code",
@@ -146,7 +149,6 @@
         "frozenStatus": "Frozen (Sample receipt disabled)",
         "minSampleQty": "Min Sample Quantity",
         "minRetestQty": "Min Retest Sample Quantity",
-        "minSampleQtyUnit": "Min Sample Quantity Unit",
         "summaryTitle": "Configuration Summary",
         "assignedTestsLabel": "Assigned Tests:",
         "assignedTestsCount_one": "{{count}} test configured →",
@@ -323,7 +325,9 @@
       },
       "actions": {
         "edit": "Edit",
-        "delete": "Delete"
+        "delete": "Delete",
+        "editFor": "Edit {{name}}",
+        "deleteFor": "Delete {{name}}"
       },
       "dialog": {
         "editTitle": "Edit Supplier Attribute",
@@ -845,6 +849,132 @@
         "loadThawed": "Could not load thawed vials.",
         "assign": "Could not assign the organism source.",
         "thaw": "Could not thaw a vial."
+      },
+      "disksLoadFailed": "Could not load the lyophilized microorganism disks.",
+      "batchesLoadFailed": "Could not load the reference vial batches.",
+      "disksNotPermitted": "Lyophilized disks cannot be listed with your permissions.",
+      "batchesLoading": "Loading cryovial batches…",
+      "batchNotOffered": "The batch chosen earlier is no longer offered (destroyed, expired, used up or no longer approved). Choose another."
+    },
+    "register": {
+      "pageTitle": "Media evaluations",
+      "pageSubtitle": "Created automatically when a media lot is prepared",
+      "searchPlaceholder": "Search lot number",
+      "statusAriaLabel": "Status",
+      "statusTabsAriaLabel": "Media evaluation status",
+      "statuses": {
+        "all": "All",
+        "Assigned": "Assigned",
+        "InProgress": "In progress",
+        "Completed": "Completed"
+      },
+      "columns": {
+        "status": "Status",
+        "lotNumber": "Lot number",
+        "media": "Media",
+        "evaluationType": "Evaluation type",
+        "outcome": "Outcome"
+      },
+      "resultCount_one": "{{count}} result",
+      "resultCount_other": "{{count}} results",
+      "refreshAriaLabel": "Refresh evaluations",
+      "loadError": "Could not load media evaluations.",
+      "emptyFilteredTitle": "No evaluations match this filter",
+      "emptyFilteredDesc": "Clear the search or switch to All to see evaluations.",
+      "emptyTitle": "No media evaluations yet",
+      "emptyDesc": "Evaluations are created automatically when a media lot is prepared.",
+      "actions": {
+        "openEvaluation": "Open evaluation",
+        "openMediaLot": "Open media lot",
+        "history": "History"
+      }
+    },
+    "record": {
+      "backToEvaluations": "Media evaluations",
+      "openMediaLot": "Open media lot",
+      "subtitleMeta": "{{media}} · {{count}} challenge organisms",
+      "subtitleMeta_one": "{{media}} · {{count}} challenge organism",
+      "subtitleMeta_other": "{{media}} · {{count}} challenge organisms",
+      "tabs": {
+        "evaluation": "Evaluation",
+        "history": "History"
+      },
+      "loadError": "Could not load this media evaluation.",
+      "lookupsFailed": {
+        "cryovials": "reference cryovials",
+        "disks": "lyophilized microorganism disks",
+        "incubators": "incubators",
+        "referenceLots": "prior released lots"
+      },
+      "conflictMessage": "Someone else changed this evaluation. The latest version has been loaded — review it before saving again.",
+      "conflictReloadFailed": "Someone else changed this evaluation, and it could not be read again. Choose Retry before saving again.",
+      "historyNoPermission": "You need Audit.View permission to see this evaluation's history.",
+      "fields": {
+        "initialInoculum": "Initial inoculum",
+        "incubator": "Incubator",
+        "earliestReading": "Earliest reading",
+        "readOn": "Read on",
+        "referenceLot": "Reference lot (prior lot or manual text)",
+        "referenceLotHint": "Or switch to manual entry for a prior lot code or description.",
+        "previousCount": "Previous media count",
+        "newCount": "New media count",
+        "recoveryPercent": "Recovery %",
+        "calculatedOnSave": "Calculated when you save",
+        "growthObserved": "Growth observed?",
+        "observedDescription": "Observed description",
+        "expectedDescription": "Expected: {{value}}",
+        "judgement": "Judgement",
+        "turbidOrClear": "Turbid or clear?",
+        "organismSource": "Organism source"
+      },
+      "steps": {
+        "incubationLockedNoSource": "Choose an organism source before recording incubation.",
+        "resultLockedNoIncubation": "Record incubation before entering a result.",
+        "resultLockedNotReady": "Incubation still in progress — earliest reading at {{dateTime}}.",
+        "resultLockedNotReadyNoDate": "Incubation still in progress — not ready to read yet.",
+        "readyToRead": "Ready to read",
+        "saveResult": "Save result",
+        "recordIncubation": "Record incubation",
+        "selectIncubator": "Select incubator"
+      },
+      "validation": {
+        "countRequired": "Enter a whole number.",
+        "countInvalid": "Must be a non-negative whole number.",
+        "choiceRequired": "Select a result before saving.",
+        "descriptionRequired": "Enter the observed description."
+      },
+      "resultCard": {
+        "referenceLot": "Reference lot:",
+        "previousCount": "Previous count:",
+        "newCount": "New count:",
+        "recovery": "Recovery:",
+        "cfuValue": "{{value}} CFU",
+        "recoveryValue": "{{value}} %",
+        "growthObserved": "Growth observed:",
+        "observed": "Observed:",
+        "state": "State:",
+        "yes": "Yes",
+        "no": "No",
+        "turbid": "Turbid",
+        "clear": "Clear"
+      },
+      "sourceLabels": {
+        "thawedVial": "thawed vial",
+        "disk": "lyophilized disk",
+        "notSelected": "Not selected yet"
+      },
+      "noChallenges": "No challenges assigned yet — add Media Challenge Specs for this material under Laboratory Configuration.",
+      "conform": "Conform",
+      "nonConform": "NonConform",
+      "manualEntryOption": "Enter manually…",
+      "manualEntryLabel": "Reference lot code or description",
+      "manualEntryPlaceholder": "Prior lot code or description",
+      "referenceLotOption": "{{lot}}, prepared {{date}}",
+      "referenceNotPermitted": "Prior lots cannot be listed with your permissions. Enter the reference lot code or description.",
+      "leaveWhileSaving": {
+        "title": "Leave while saving?",
+        "message": "A step is still being saved. If you leave now you will not see whether it was recorded.",
+        "confirm": "Leave page"
       }
     }
   },
@@ -891,7 +1021,14 @@
         "statusError": "Could not change the status of this media product.",
         "renamed": "Media product renamed successfully.",
         "codeChanged": "Media product code changed successfully."
-      }
+      },
+      "tabs": {
+        "aria": "Status",
+        "all": "All",
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "emptyStatus": "No media products in this status."
     },
     "evaluationPhotoSettings": {
       "title": "Media Evaluation Photo Requirements",
@@ -962,14 +1099,16 @@
       "batchCount_one": "{{count}} Batch",
       "batchCount_other": "{{count}} Batches",
       "inactive": "Inactive",
-      "editAriaLabel": "Edit media product",
       "editTitle": "Rename Product",
-      "activateAriaLabel": "Activate media product",
-      "deactivateAriaLabel": "Deactivate media product",
       "activateTitle": "Activate Product",
       "deactivateTitle": "Deactivate Product",
-      "deleteAriaLabel": "Delete media product",
-      "deleteTitle": "Delete Product"
+      "deleteTitle": "Delete Product",
+      "editNamed": "Edit media product {{name}}",
+      "activateNamed": "Activate media product {{name}}",
+      "deactivateNamed": "Deactivate media product {{name}}",
+      "deleteNamed": "Delete media product {{name}}",
+      "deactivateConfirmTitle": "Deactivate media product?",
+      "deactivateConfirm": "Deactivate media product \"{{name}}\" ({{code}})? You can activate it again later."
     },
     "additives": {
       "heading": "4. ADDITIVES (OPTIONAL, E.G. NEUTRALIZER)",
@@ -1418,17 +1557,157 @@
       "lifecycleTimelineHeading": "LIFECYCLE TIMELINE",
       "timelineEventBy": "{{event}} by {{user}}",
       "systemUser": "System"
+    },
+    "lotsRegister": {
+      "pageTitle": "Media lots",
+      "tabs": {
+        "lots": "Lots",
+        "approved": "Approved stock"
+      },
+      "prepareButton": "Prepare media lot",
+      "searchPlaceholder": "Search lot, material, batch",
+      "materialFilterLabel": "Material: {{value}}",
+      "allOption": "All",
+      "statusAriaLabel": "Status",
+      "statusTabsAriaLabel": "Media lot status",
+      "statuses": {
+        "all": "All",
+        "Pending Evaluation": "Pending evaluation",
+        "Awaiting Approval": "Waiting for approval",
+        "Released": "Released",
+        "Expired": "Expired",
+        "Rejected": "Rejected",
+        "Out of Stock": "Out of stock"
+      },
+      "columns": {
+        "status": "Status",
+        "lotNumber": "Lot number",
+        "dehydratedMaterial": "Dehydrated material",
+        "prepared": "Prepared",
+        "expiry": "Expiry"
+      },
+      "expiredFlag": "Expired",
+      "batchLine": "Batch {{batchNumber}}",
+      "showingOf": "Showing {{shown}} of {{total}} lots.",
+      "resultCount_one": "{{count}} result",
+      "resultCount_other": "{{count}} results",
+      "refreshAriaLabel": "Refresh media lots",
+      "actions": {
+        "openRecord": "Open lot record",
+        "releaseLot": "Release lot",
+        "rejectLot": "Reject lot",
+        "viewPrintable": "View printable lot record",
+        "history": "History"
+      },
+      "emptyFilteredTitle": "No media lots match this filter",
+      "emptyFilteredDesc": "Reset the filters to see all lots.",
+      "emptyTitle": "No media lots yet",
+      "emptyDesc": "Prepare the first media lot.",
+      "partialOutage": {
+        "awaitingQueue": "approval queue (Waiting for approval and Pending evaluation counts are unknown)",
+        "materials": "dehydrated media materials"
+      },
+      "countsUnknown": "—",
+      "filtersButton": "Filters"
+    },
+    "lotRecord": {
+      "backToLots": "Media lots",
+      "preparedAndExpires": "Prepared {{prepared}} · Expires {{expiry}}",
+      "preparedOnly": "Prepared {{prepared}}",
+      "loadError": "Could not load this media lot.",
+      "summaryLoadError": "Part of this lot's record (preparer, autoclave, additives, evaluation and approval details) could not be loaded. Some fields cannot be shown until you retry.",
+      "decisionBannerAllowed": "Ready for your decision. Evaluation completed with outcome {{outcome}}. Releasing or rejecting requires your electronic signature.",
+      "decisionBannerAllowedGeneric": "Ready for your decision. Releasing or rejecting requires your electronic signature.",
+      "statusUnknown": "Approval status unknown",
+      "evaluationUnknown": "The evaluation of this lot could not be loaded.",
+      "partialOutage": {
+        "awaitingQueue": "approval queue",
+        "evaluation": "media evaluation"
+      },
+      "actions": {
+        "releaseLot": "Release lot",
+        "rejectLot": "Reject lot",
+        "lotRecord": "Lot record",
+        "markOutOfStock": "Mark out of stock",
+        "more": "More"
+      },
+      "tabs": {
+        "overview": "Overview",
+        "evaluation": "Evaluation",
+        "history": "History",
+        "storage": "Storage"
+      },
+      "sections": {
+        "preparation": "Preparation",
+        "sterilisation": "Sterilisation",
+        "additives": "Additives",
+        "evaluation": "Evaluation",
+        "evaluationWithType": "Evaluation · {{type}}",
+        "whereUsed": "Where used",
+        "signaturesAndTimeline": "Release & signatures"
+      },
+      "fields": {
+        "preparedOn": "Prepared on",
+        "preparedBy": "Prepared by",
+        "dehydratedStock": "Dehydrated stock",
+        "manufacturerBatch": "Manufacturer / batch",
+        "totalWeight": "Total weight",
+        "totalVolume": "Total volume",
+        "phAt25": "pH at 25 °C",
+        "expiryDate": "Expiry date",
+        "autoclave": "Autoclave",
+        "programLoad": "Program / load",
+        "loadType": "Load type",
+        "temperature": "Temperature",
+        "cycleTime": "Cycle time",
+        "cycleNumber": "Cycle number",
+        "evaluation": "Evaluation",
+        "status": "Status",
+        "outcome": "Outcome",
+        "challenges": "Challenges"
+      },
+      "openEvaluationLink": "Open evaluation",
+      "noAdditives": "No additives recorded.",
+      "noEvaluation": "No evaluation record linked to this lot.",
+      "conflict": {
+        "nothingSigned": "Someone else changed this lot. Nothing was signed.",
+        "reloaded": "The latest version of the lot has been loaded. Review it before you sign.",
+        "checking": "Reading the lot again. Signing is off until it has been read.",
+        "reloadFailed": "The lot could not be read again, so signing is off.",
+        "decided": "This lot no longer waits for a decision, so it cannot be signed.",
+        "refused": "You can no longer sign a decision for this lot."
+      },
+      "historyNoPermission": "You need Audit.View permission to see this lot's history.",
+      "challengePending": "Pending",
+      "weightUnit": "{{weight}} g",
+      "tempUnit": "{{temp}} °C",
+      "minutesUnit": "{{minutes}} min",
+      "cycleHash": "#{{number}}",
+      "additiveStockLot": "Stock lot",
+      "additivePreparedSolution": "Prepared solution",
+      "atccSuffix": "(ATCC {{atcc}})",
+      "organismSource": "Organism source",
+      "incubationValue": "{{temp}}, {{duration}}h",
+      "notLoaded": "Could not be loaded."
+    },
+    "preparationErrors": {
+      "balancesLoadFailed": "balances",
+      "phMetersLoadFailed": "pH meters",
+      "autoclaves": "autoclaves",
+      "dehydratedStock": "dehydrated media stock",
+      "additiveStock": "additive stock lots",
+      "solutions": "prepared solutions",
+      "programsLoadFailedMessage": "Could not load the autoclave programs.",
+      "retryPrograms": "Retry loading programs"
     }
   },
   "biologicalWaste": {
     "page": {
       "loadError": "Could not load destruction records.",
       "title": "Biological Waste Destruction",
-      "subtitle": "Autoclave destruction of thawed cryovial vials, withdrawn cryovial batches and other waste in the same cycle.",
       "recordCycle": "Record destruction cycle",
       "awaiting_one": "{{count}} cryovial vial is awaiting destruction.",
       "awaiting_other": "{{count}} cryovial vials are awaiting destruction.",
-      "recordsTitle": "Destruction records",
       "columns": {
         "reference": "Reference",
         "cycleStarted": "Cycle started",
@@ -1458,7 +1737,10 @@
         "UnthawedCryovials": "Unthawed vials (withdrawn batch)",
         "Other": "Other waste"
       },
-      "recorded": "Destruction cycle {{reference}} recorded and signed."
+      "recorded": "Destruction cycle {{reference}} recorded and signed.",
+      "search": "Search reference, autoclave, program, cycle, signer",
+      "emptySearch": "No destruction records match your search.",
+      "eligibleFailed": "Could not check whether any vials are waiting for destruction."
     },
     "dialog": {
       "loadError": "Could not load the vials awaiting destruction.",
@@ -1502,7 +1784,13 @@
       "unitPlaceholder": "plates",
       "removeItem": "Remove item",
       "addOther": "Add other waste",
-      "notes": "Notes (optional)"
+      "notes": "Notes (optional)",
+      "loadingVials": "Loading the vials awaiting destruction...",
+      "lists": {
+        "autoclaves": "autoclaves",
+        "programs": "autoclave programs"
+      },
+      "vialGone": "A vial you chose is no longer available for destruction. It was removed from your selection."
     }
   },
   "masterDataWorkbook": {
@@ -1564,6 +1852,7 @@
       "loadError": "Could not load escalation configuration.",
       "rulesLoadError": "Could not load escalation rules.",
       "retired": "Escalation rule retired.",
+      "retireConflict": "Someone else changed this rule. Reloading the list.",
       "retireError": "Could not retire escalation rule.",
       "title": "Escalation Rules",
       "subtitle": "Notify section leads automatically when waiting work exceeds configured working-hours thresholds.",
@@ -1572,17 +1861,22 @@
       "noSections": "You are not assigned to any laboratory sections.",
       "workingHoursFirst": "Working hours must be configured before escalation rules can be added or changed. Set at least one working day on the <lnk>working hours calendar</lnk> first.",
       "section": "Section",
-      "showRetired": "Show retired",
-      "loadingRules": "Loading escalation rules...",
+      "statusFilterAria": "Filter escalation rules by status",
+      "tabs": {
+        "all": "All",
+        "active": "Active",
+        "retired": "Retired"
+      },
       "emptyAll": "No escalation rules configured for this section yet.",
       "emptyActive": "No active escalation rules configured for this section.",
+      "emptyRetired": "No retired or replaced escalation rules for this section.",
       "tableAria": "Escalation rules",
       "columns": {
         "trigger": "Trigger",
         "threshold": "Threshold",
         "notifyRole": "Notify role",
         "status": "Status",
-        "actions": "Actions"
+        "history": "Recorded"
       },
       "statusActive": "Active",
       "statusReplaced": "Replaced",
@@ -1592,6 +1886,8 @@
       "retiredOn": "Retired {{date}}",
       "retiredOnBy": "Retired {{date}} by {{name}}",
       "addedOn": "Added {{date}}",
+      "rowActionsLabel": "{{trigger}} ({{hours}} working hours, {{role}})",
+      "historyAction": "History",
       "edit": "Edit",
       "retire": "Retire",
       "retireTitle": "Retire escalation rule",
@@ -1604,6 +1900,14 @@
       "replaced": "Escalation rule replaced.",
       "created": "Escalation rule created.",
       "saveError": "Could not save escalation rule.",
+      "conflictTitle": "Someone else changed this rule while you were editing it.",
+      "conflictDesc": "Your changes were not saved. Reload the latest version to compare before saving again.",
+      "reloadLatest": "Reload latest",
+      "reloadedNote": "Latest version loaded. Your typed changes were kept. Review and save again.",
+      "reloadedConflictNote": "Latest version loaded. Your typed changes were kept, and fields also changed by someone else are marked below. Review and save again.",
+      "savedByOther": "Saved by someone else: {{value}}",
+      "ruleMissing": "This escalation rule could not be found after reloading.",
+      "ruleNoLongerActive": "This escalation rule is no longer active and cannot be replaced.",
       "titleReplace": "Replace escalation rule",
       "titleAdd": "Add escalation rule",
       "sectionLine": "Section: <bold>{{name}}</bold>",
@@ -1613,7 +1917,6 @@
       "thresholdHelper": "Working hours allowed (1–999) before notifying, counted against the <lnk>working hours calendar</lnk>.",
       "workingHours": "working hours",
       "notifyRole": "Notify role",
-      "cancel": "Cancel",
       "saving": "Saving...",
       "replaceRule": "Replace rule",
       "createRule": "Create rule"
@@ -1634,19 +1937,36 @@
       "validTimes": "Enter valid start and end times for every working day.",
       "saved": "Working hours saved.",
       "saveError": "Could not save working hours.",
-      "title": "Working Hours",
+      "conflictTitle": "Someone else changed the working hours while you were editing them.",
+      "conflictDesc": "Your changes were not saved. Reload the latest version to compare before saving again.",
+      "reloadLatest": "Reload latest",
+      "reloadedNote": "Latest schedule loaded. Your changes were kept. Review and save again.",
+      "reloadedConflictNote": "Latest schedule loaded. Fields you changed were kept, and fields also changed by someone else are listed below. Review and save again.",
+      "savedByOther": "Saved by someone else: {{value}}",
+      "savedByOtherDay": "{{day}} {{field}} — Saved by someone else: {{value}}",
+      "title": "Working hours",
       "subtitle": "Define the weekly working schedule used to calculate escalation thresholds in laboratory time.",
-      "loading": "Loading working hours...",
-      "timeZone": "<bold>Laboratory time zone:</bold>",
+      "timeZoneTitle": "Laboratory time zone",
       "clocksNote": "Escalation clocks count only minutes inside these local windows and skip <lnk>non-working dates</lnk> (public holidays and shutdowns).",
       "notConfigured": "Working hours are not configured yet. Turn on at least one working day and save before creating escalation rules.",
-      "weeklySchedule": "Weekly Schedule",
+      "weeklySchedule": "Weekly schedule",
+      "notSavedYet": "Not saved yet",
+      "unsavedCount_one": "{{count}} unsaved change",
+      "unsavedCount_other": "{{count}} unsaved changes",
+      "unsavedNotice": "Unsaved changes will ask before you leave this page.",
+      "changedFrom": "Changed from {{value}}",
+      "changedFromState": "Changed from {{state}}",
+      "discard": "Discard",
+      "discardTitle": "Discard unsaved changes?",
+      "discardMessage": "Revert the weekly schedule back to the last saved values?",
       "tableAria": "Laboratory working hours",
       "columns": {
         "day": "Day",
         "workingDay": "Working day",
         "start": "Start time",
-        "end": "End time"
+        "end": "End time",
+        "startShort": "Start",
+        "endShort": "End"
       },
       "workingDayAria": "{{day}} working day",
       "startAria": "{{day}} start time",
@@ -1662,22 +1982,29 @@
     "invalidNumber": "Enter a valid number.",
     "invalidWhole": "Enter a valid whole number.",
     "updated": "{{type}} label format updated.",
-    "conflict": "Someone else changed this format. Reload and try again.",
+    "conflict": "Someone else changed this format while you were editing it.",
+    "conflictDesc": "Your changes were not saved. Reload the latest version to compare before saving again.",
+    "reloadLatest": "Reload latest",
+    "reloadedNote": "Latest version loaded. Your typed changes were kept. Review and save again.",
+    "reloadedConflictNote": "Latest version loaded. Your typed changes were kept, and fields also changed by someone else are marked below. Review and save again.",
+    "savedByOther": "Saved by someone else: {{value}}",
+    "reloadFailed": "Could not reload the latest label format.",
+    "formatMissing": "This label format could not be found after reloading.",
     "updateError": "Failed to update label format.",
     "columns": {
       "type": "Label Type",
       "width": "Width",
       "height": "Height",
       "layout": "Layout",
-      "defaultLabels": "Default Labels",
-      "actions": "Actions"
+      "defaultLabels": "Default Labels"
     },
     "mm": "{{value}} mm",
     "layouts": {
       "Standard": "Standard",
       "Small": "Small"
     },
-    "editLabel": "Edit {{type}} label format",
+    "editAction": "Edit",
+    "historyAction": "History",
     "title": "Label Formats",
     "subtitle": "Configure label dimensions, layouts, and default number of labels for each record type.",
     "emptyTitle": "No label formats configured",
@@ -1691,12 +2018,6 @@
     "copiesLabel": "Default number of labels"
   },
   "cryovials": {
-    "kpis": {
-      "totalBatches": "Total Batches",
-      "vialsAvailable": "Vials Available",
-      "expiringSoon": "Expiring Soon (30 d)",
-      "lowStock": "Low Stock (≤ 2 vials)"
-    },
     "move": {
       "moved": "Storage location of cryovial batch {{code}} changed.",
       "error": "Failed to change storage location.",
@@ -1716,13 +2037,6 @@
       "allOrganisms": "All Organisms",
       "status": "Status",
       "allStatuses": "All Statuses",
-      "statuses": {
-        "Approved": "Approved",
-        "PendingReview": "Pending Review",
-        "Rejected": "Rejected",
-        "Destroyed": "Destroyed",
-        "Depleted": "Depleted (0 Vials)"
-      },
       "expiry": "Expiry",
       "allExpiry": "All Expiry",
       "expiryOptions": {
@@ -1730,13 +2044,13 @@
         "expired": "Expired",
         "valid": "Valid / Unexpired"
       },
-      "reset": "Reset"
+      "reset": "Reset",
+      "searchCodeOrganismBatch": "Search code, organism, batch"
     },
     "destroy": {
-      "error": "Failed to destroy cryovial batch.",
+      "reasonLabel": "Reason for destruction",
+      "reasonShort": "Reason must be at least 5 characters.",
       "title": "Confirm Batch Destruction",
-      "cancel": "Cancel",
-      "destroying": "Destroying...",
       "confirm": "Confirm Destruction",
       "warning": "Destroying this cryovial batch withdraws it permanently: no more vials can be thawed from it, and its already-thawed vials can no longer be used in Media Evaluation or GPT. All of its vials (thawed and unthawed) become eligible for destruction straight away; record the autoclave cycle on the Biological Waste Destruction page.",
       "code": "Cryovial Code",
@@ -1764,18 +2078,16 @@
     "table": {
       "columns": {
         "code": "Code",
-        "organismSource": "Organism & Source",
         "status": "Status",
-        "vialsStock": "Vials Stock",
         "prepared": "Prepared",
-        "expiry": "Expiry"
+        "expiry": "Expiry",
+        "organismAndSource": "Organism and source",
+        "vialsLeft": "Vials left"
       },
       "atcc": " (ATCC {{number}})",
       "strain": "Strain {{code}} · {{collection}}{{number}}",
       "materialBatch": "{{name}} · Batch {{batch}}",
-      "destroyed": "Destroyed",
       "depleted": "Depleted",
-      "vialsOf": "{{remaining}} of {{prepared}} vials",
       "expired": "Expired",
       "expiringSoon": "Expiring soon",
       "actions": {
@@ -1789,20 +2101,24 @@
       "emptyFilteredTitle": "No cryovials matching the filter criteria",
       "emptyFilteredDesc": "Reset the filters to see all batches.",
       "emptyTitle": "No cryovial batches yet",
-      "emptyDesc": "Prepare the first working cryovial batch."
+      "emptyDesc": "Prepare the first working cryovial batch.",
+      "vialsLeft": "{{remaining}} of {{prepared}}",
+      "needsApprovalPermission": "Approving and rejecting needs the permission to approve cryovials.",
+      "ownBatch": "You prepared this batch, so another person must approve or reject it."
     },
     "page": {
       "loadError": "Failed to load cryovials register.",
-      "tabRegister": "Cryovials",
-      "tabApproved": "Approved Cryovials",
       "approved": "Cryovial batch {{code}} has been Approved.",
       "rejected": "Cryovial batch {{code}} has been Rejected.",
       "thawed": "Vial from {{code}} successfully thawed and logged.",
       "destroyed": "Batch {{code}} has been decommissioned and destroyed.",
       "title": "Cryovials",
-      "subtitle": "Prepare working cryovial batches from an approved lyophilized microorganism material.",
       "prepare": "Prepare Cryovial Batch",
-      "prepared": "Cryovial batch prepared successfully. Awaiting Section Head approval."
+      "prepared": "Cryovial batch prepared successfully. Awaiting Section Head approval.",
+      "tabBatches": "Batches",
+      "tabStock": "Approved stock",
+      "prepareBatch": "Prepare vial batch",
+      "serverTimeFailed": "The server's time could not be read, so batches that are expiring soon are not marked or filtered."
     },
     "prepare": {
       "errors": {
@@ -1825,7 +2141,6 @@
       "saving": "Saving Batch...",
       "save": "Save Batch",
       "section1": "Section 1: Source & Batch Information",
-      "sourceLabel": "Lyophilized Microorganism Stock (Inventory) *",
       "selectSource": "Select source material",
       "sourceOption": "{{name}}, batch {{batch}} ({{remaining}} {{unit}} left)",
       "organismLabel": "Organism:",
@@ -1834,12 +2149,8 @@
       "manufacturer": "Manufacturer: {{name}}",
       "referenceHeading": "Reference Description (Organism Master Data)",
       "noReference": "No reference description configured for this organism. Add one under Laboratory Configuration → Organisms before confirming the physical check.",
-      "vialsLabel": "Vials Prepared *",
       "vialsPlaceholder": "e.g. 15",
-      "discsLabel": "Discs Used *",
       "discsPlaceholder": "e.g. 1",
-      "expiryLabel": "Expiry Date *",
-      "storageLabel": "Storage Equipment *",
       "loadingEquipment": "Loading equipment...",
       "selectFreezer": "Select freezer / deep freezer...",
       "physicalConfirm": "I confirm the physical characteristics match the reference description above. *",
@@ -1873,14 +2184,41 @@
       "observationPlaceholder": "Observation notes",
       "observationAria": "Row {{row}} observation notes",
       "removeRow": "Remove row {{row}}",
-      "addRow": "Add Media Row"
+      "addRow": "Add Media Row",
+      "sourceStock": "Lyophilized Microorganism Stock (Inventory)",
+      "vials": "Vials Prepared",
+      "discs": "Discs Used",
+      "expiry": "Expiry Date",
+      "storageEquipment": "Storage Equipment",
+      "lists": {
+        "stock": "lyophilized microorganism stock",
+        "media": "released media",
+        "incubators": "incubators",
+        "storage": "storage equipment"
+      }
+    },
+    "statuses": {
+      "ariaLabel": "Batch status",
+      "all": "All",
+      "PendingReview": "Waiting for approval",
+      "Approved": "Approved",
+      "Depleted": "Depleted",
+      "Rejected": "Rejected",
+      "Destroyed": "Destroyed"
+    },
+    "conflict": {
+      "checking": "Someone else changed this batch. Reading it again.",
+      "reloaded": "Someone else changed this batch. It has been read again; check it before you continue.",
+      "reloadFailed": "Someone else changed this batch and it could not be read again. Nothing can be done with it until it is read.",
+      "decided": "Someone else changed this batch and this action is no longer available for it.",
+      "nothingSaved": "Someone else changed this batch. Nothing was saved."
     }
   },
   "water": {
-    "locationCount_one": "{{count}} location",
-    "locationCount_other": "{{count}} locations",
-    "sampleLocationCount_one": "{{count}} sample location",
-    "sampleLocationCount_other": "{{count}} sample locations",
+    "locationCount_one": "{{count}} point",
+    "locationCount_other": "{{count}} points",
+    "sampleLocationCount_one": "{{count}} sampling point",
+    "sampleLocationCount_other": "{{count}} sampling points",
     "pending": {
       "columns": {
         "code": "Point code",
@@ -1889,9 +2227,9 @@
         "frequency": "Frequency",
         "tests": "Assigned tests"
       },
-      "title": "Pending sample locations ({{count}})",
+      "title": "Pending sampling points ({{count}})",
       "subtitle": "Review the {{locations}} below. Nothing is saved until you click Save.",
-      "aria": "Pending sample locations"
+      "aria": "Pending sampling points"
     },
     "deptPanel": {
       "nameRequired": "Name is required.",
@@ -1900,10 +2238,11 @@
       "saveError": "Could not save this water system.",
       "overline": "Water system",
       "rename": "Rename {{name}}",
-      "add": "Add water system",
+      "add": "Add system",
       "saveChanges": "Save changes",
       "nameLabel": "Name",
-      "namePlaceholder": "e.g. Purified Water System"
+      "namePlaceholder": "e.g. Purified Water System",
+      "deletedByOther": "This water system was deleted by someone else."
     },
     "list": {
       "headers": {
@@ -1920,10 +2259,10 @@
       "setLimits": "Set limits",
       "setForAll": "Set for all count tests",
       "noCountTests": "No count tests",
-      "editLocation": "Edit location",
+      "editLocation": "Edit point",
       "editAria": "Edit {{code}}",
-      "cannotDelete": "Cannot delete: location has tests belonging to another laboratory.",
-      "deleteLocation": "Delete location",
+      "cannotDelete": "Cannot delete: point has tests belonging to another laboratory.",
+      "deleteLocation": "Delete point",
       "deleteAria": "Delete {{code}}",
       "hideLimits": "Hide limits",
       "showLimits": "Show limits",
@@ -1934,25 +2273,33 @@
       "limitsNotSetChip": "Limits not set",
       "editLimits": "Edit limits",
       "presence_one": "{{codes}} is a presence/absence test - no numeric limits needed.",
-      "presence_other": "{{codes}} are presence/absence tests - no numeric limits needed."
+      "presence_other": "{{codes}} are presence/absence tests - no numeric limits needed.",
+      "cannotDeleteLabs": "This point cannot be deleted: it has tests of the {{labs}} laboratory.",
+      "presenceShort": "Absent",
+      "presenceSubtitle": "Presence / absence",
+      "testsConfigured_one": "{{count}} test configured",
+      "testsConfigured_other": "{{count}} tests configured",
+      "editPoint": "Edit point",
+      "deleteShort": "Delete",
+      "cannotDeleteLabsAndOther": "This point cannot be deleted: it has tests of the {{labs}} and another laboratory."
     },
     "page": {
       "loadError": "Could not load the water configuration.",
       "addedLocations": "{{locations}} added.",
-      "batchError": "Could not save sample locations. Nothing was created.",
-      "noLocationsYet": "No locations yet",
+      "batchError": "Could not save sampling points. Nothing was created.",
+      "noLocationsYet": "No sampling points yet",
       "needAttention_one": "{{count}} needs attention",
       "needAttention_other": "{{count}} need attention",
       "complete": "Complete",
       "deleted": "\"{{name}}\" deleted.",
       "deleteDeptError": "Could not delete this water system.",
-      "pointDeleted": "Sample location {{code}} deleted.",
-      "deletePointError": "Could not delete this sample location.",
+      "pointDeleted": "Sampling point {{code}} deleted.",
+      "deletePointError": "Could not delete this sampling point.",
       "title": "Water",
-      "subtitle": "Water systems, their sample locations, assigned tests and per-location limits.",
-      "addSystem": "Add water system",
-      "pasteLocations": "Paste locations",
-      "addLocation": "Add sample location",
+      "subtitle": "Water systems, their sampling points, assigned tests and per-point limits.",
+      "addSystem": "Add system",
+      "pasteLocations": "Paste points",
+      "addLocation": "Add sampling point",
       "pasteLabel": "Paste spreadsheet rows",
       "pastePlaceholder": "Paste rows copied from a spreadsheet (Point code, Water system, Point name, Frequency, Assigned tests)",
       "pasteHelper": "Columns in order: Point code, Water system, Point name, Frequency (optional), Assigned tests (optional, comma-separated).",
@@ -1960,14 +2307,14 @@
       "retry": "Retry",
       "tiles": {
         "systems": "Water systems",
-        "locations": "Sample locations",
+        "locations": "Sampling points",
         "missingLimits": "Missing limits",
         "noTests": "No tests assigned"
       },
-      "searchLabel": "Find a system or location",
-      "searchPlaceholder": "e.g. PW-02 or WFI",
+      "searchLabel": "Search systems or points",
+      "searchPlaceholder": "Search systems or points",
       "noMatch": "Nothing matches your search.",
-      "noSystems": "No water systems yet. Use “Add water system” to create one.",
+      "noSystems": "No water systems yet. Use “Add system” to create one.",
       "loading": "Loading...",
       "selectSystem": "Select a water system",
       "rename": "Rename",
@@ -1975,16 +2322,22 @@
       "deleteAria": "Delete {{name}}",
       "filterAll": "All ({{count}})",
       "filterAttention": "Needs attention ({{count}})",
-      "allSet": "Every location here has its tests and limits set.",
-      "noSearchMatch": "No locations here match your search.",
-      "noLocations": "No sample locations yet.",
-      "addLocationTo": "Add sample location to {{name}}",
+      "allSet": "Every sampling point here has its tests and limits set.",
+      "noSearchMatch": "No sampling points here match your search.",
+      "noLocations": "No sampling points yet.",
+      "addLocationTo": "Add sampling point to {{name}}",
       "deleteDeptConfirm": "Delete water system \"{{name}}\"? This cannot be undone.",
-      "deletePointConfirm": "Delete sample location \"{{code}}\"? This cannot be undone."
+      "deletePointConfirm": "Delete sampling point \"{{code}}\"? This cannot be undone.",
+      "renameSystem": "Rename system",
+      "backToSystems": "Back to systems",
+      "failedBanner_one": "Tests and limits could not be loaded for {{count}} sampling point ({{codes}}). This does not mean the point has no tests.",
+      "failedBanner_other": "Tests and limits could not be loaded for {{count}} sampling points ({{codes}}). This does not mean the point has no tests.",
+      "historyNote": "Tests and limits are recorded under SamplingConfiguration; laboratory frequency overrides are recorded under WaterPointLabFrequency."
     },
     "prep": {
       "prepareError": "Could not prepare sample.",
       "loadingPoints": "Loading sampling points...",
+      "testDefsLoadError": "Could not load test definitions.",
       "storageCondition": "Storage Condition *",
       "storageAria": "Storage condition",
       "selectStorage": "Select storage condition",
@@ -1999,31 +2352,31 @@
       "upperRequired": "{{code}}: Upper limit is required for Not More Than.",
       "lowerRequired": "{{code}}: Lower limit is required for Not Less Than.",
       "expectedRequired": "{{code}}: Expected result text is required for Qualitative.",
-      "saveLocationFirst": "Save the location details first to configure frequencies per lab.",
+      "saveLocationFirst": "Save the point details first to configure frequencies per lab.",
       "weeklyNeedsDay": "A weekly frequency needs a sampling weekday.",
       "labSaveError": "Could not save lab frequency override.",
       "labResetError": "Could not reset lab frequency.",
       "otherLab": "Other laboratory",
       "codeAndSystemRequired": "Point code and water system are required.",
-      "saveError": "Could not save this sample location.",
+      "saveError": "Could not save this sampling point.",
       "couldNotBeSaved": "could not be saved",
-      "limitsNotSaved": "The location was saved, but some limits were not. {{failures}}",
-      "updated": "Sample location {{code}} updated.",
-      "added": "Sample location {{code}} added.",
-      "editTitle": "Edit sample location {{code}}",
-      "addTitle": "Add sample location",
+      "limitsNotSaved": "The sampling point was saved, but some limits were not. {{failures}}",
+      "updated": "Sampling point {{code}} updated.",
+      "added": "Sampling point {{code}} added.",
+      "editTitle": "Edit sampling point {{code}}",
+      "addTitle": "Add sampling point",
       "saveChanges": "Save changes",
-      "section1": "1 · Location details",
+      "section1": "1 · Point details",
       "pointCode": "Point code",
       "waterSystem": "Water system",
       "pointName": "Point name",
       "pointNamePlaceholder": "e.g. Manufacturing hall tap",
       "section2": "2 · Assigned tests",
-      "section2Hint": "Every test here is ordered when a sample from this location is received.",
+      "section2Hint": "Every test here is ordered when a sample from this point is received.",
       "assignedTests": "Assigned tests",
       "section3": "3 · Frequency per lab",
       "section3Hint": "Sampling frequency overrides per laboratory section.",
-      "saveFirstNote": "Save the sample location first to configure frequencies per lab.",
+      "saveFirstNote": "Save the sampling point first to configure frequencies per lab.",
       "assignFirstNote": "Assign tests to configure frequencies per lab.",
       "pointDefault": "Point default",
       "edit": "Edit",
@@ -2038,7 +2391,13 @@
       "assignToSetLimits": "Assign tests to set limits.",
       "unitCount": "e.g. CFU/mL",
       "unitChem": "e.g. pH, µS/cm",
-      "labReadOnly": "{{lab}} · Read-only"
+      "labReadOnly": "{{lab}} · Read-only",
+      "invalidNumber": "{{code}}: Enter a valid number.",
+      "savedValue": "Saved value",
+      "deletedByOther": "This sampling point was deleted by someone else.",
+      "partialSavedList": "Saved: {{items}}.",
+      "testListMissingNote": "Test types could not be checked while the test list failed to load.",
+      "labReadOnlyUnknown": "Owned by another laboratory · Read-only"
     }
   },
   "environmentalMonitoring": {
@@ -2090,7 +2449,8 @@
       "saveChanges": "Save changes",
       "name": "Name",
       "class": "Class",
-      "classPlaceholder": "e.g. Grade C"
+      "classPlaceholder": "e.g. Grade C",
+      "deletedByOther": "This department was deleted by someone else."
     },
     "roomPanel": {
       "required": "Room name and department are required.",
@@ -2112,7 +2472,8 @@
       "sitsIn": "Sits in room",
       "sameAsDept": "Same as department",
       "usesDept": "Uses the department's frequency: {{frequency}}.",
-      "noDeptFrequency": "The department has no structured frequency yet."
+      "noDeptFrequency": "The department has no structured frequency yet.",
+      "deletedByOther": "This room was deleted by someone else."
     },
     "testPanel": {
       "chooseTest": "Choose the test to run.",
@@ -2128,7 +2489,9 @@
       "test": "Test",
       "section2": "2 · Limits",
       "hintUnit": "{{type}} reports the unit you enter here, so it is required.",
-      "hintBlank": "Leave a limit blank if it does not apply."
+      "hintBlank": "Leave a limit blank if it does not apply.",
+      "deletedByOther": "This test configuration was deleted by someone else.",
+      "testDefsLoadError": "Could not load the test list."
     },
     "roomCount_one": "{{count}} room",
     "roomCount_other": "{{count}} rooms",
@@ -2195,7 +2558,7 @@
         "roomsWithoutTests": "Rooms without tests"
       },
       "searchLabel": "Find a department or room",
-      "searchPlaceholder": "e.g. Filling",
+      "searchPlaceholder": "Search departments or rooms",
       "noMatch": "Nothing matches your search.",
       "noDepartments": "No departments yet. Use “Add department” to create one.",
       "loading": "Loading...",
@@ -2205,14 +2568,30 @@
       "deleteDepartment": "Delete department",
       "deleteAria": "Delete {{name}}",
       "addRoomTo": "Add room to {{name}}",
-      "noRoomMatch": "No rooms here match your search."
+      "noRoomMatch": "No rooms here match your search.",
+      "backToDepartments": "Back to departments",
+      "allSet": "Every room here has its tests set.",
+      "failedBanner_one": "Tests and limits could not be loaded for {{count}} room ({{names}}). This does not mean the room has no tests.",
+      "failedBanner_other": "Tests and limits could not be loaded for {{count}} rooms ({{names}}). This does not mean the room has no tests.",
+      "historyNote": "Room tests and limits are recorded under RoomTestConfiguration.",
+      "deletedByOther": "This record was deleted by someone else."
     }
   },
   "afterCleaning": {
     "prep": {
       "machinePart": "Machine Part",
       "prepareError": "Could not prepare sample.",
-      "loading": "Loading machine parts..."
+      "loading": "Loading machine parts...",
+      "testDefsLoadError": "Could not load test definitions.",
+      "tickedAtReceipt": "Ticked at receipt:",
+      "notTicked": "Cannot be chosen: \"{{group}}\" was not ticked at receipt.",
+      "notAfterCleaning": "Cannot be chosen: this test is for raw materials and packaging only.",
+      "noGroup": "Cannot be chosen: this test has no group in after cleaning.",
+      "ticksUnknown": "The techniques of this sample are not known, so nothing can be chosen.",
+      "ticksUnknownTest": "Cannot be chosen: the techniques of this sample are not known.",
+      "limitExpectsUv": "Its limit still expects 'No peaks'. Correct it in After Cleaning.",
+      "partWaits": "This part must wait: correct the limit of {{tests}} in After Cleaning, then prepare. A sample can be prepared only once.",
+      "noneChoosable": "No test of this part can be chosen."
     },
     "pathogen": {
       "ownedByOther": "Owned by another laboratory",
@@ -2244,7 +2623,11 @@
       "pathogenAria_add": "Add pathogen tests for {{name}}",
       "pathogenAria_edit": "Edit pathogen tests for {{name}}",
       "addPathogens": "Add pathogen tests",
-      "editPathogens": "Edit pathogen tests"
+      "editPathogens": "Edit pathogen tests",
+      "checkLimit": "Check limit",
+      "checkLimitReason": "An other test cannot expect 'No peaks'. Its part cannot be prepared until this is corrected.",
+      "limitsToCheck_one": "{{count}} limit to check",
+      "limitsToCheck_other": "{{count}} limits to check"
     },
     "sampleTypes": {
       "Swab": "Swab",
@@ -2260,7 +2643,8 @@
       "addTitle": "Add machine",
       "saveChanges": "Save changes",
       "nameLabel": "Machine name",
-      "namePlaceholder": "e.g. Filling line 2"
+      "namePlaceholder": "e.g. Filling line 2",
+      "deletedByOther": "This machine was deleted by someone else."
     },
     "part": {
       "required": "Part name and machine are required.",
@@ -2274,7 +2658,8 @@
       "addPart": "Add part",
       "partName": "Part name",
       "partPlaceholder": "e.g. Filling needles",
-      "machine": "Machine"
+      "machine": "Machine",
+      "deletedByOther": "This machine part was deleted by someone else."
     },
     "count": {
       "chooseTest": "Choose the test to run.",
@@ -2300,7 +2685,10 @@
       "hintCount": "Results for {{type}} samples are reported in {{unit}}.",
       "limitFromMethod": "Limit from the method",
       "limitFromIcp": "Limit from the ICP test",
-      "unitChem": "e.g. ppm, µg/swab"
+      "unitChem": "e.g. ppm, µg/swab",
+      "deletedByOther": "This test configuration was deleted by someone else.",
+      "methodCheckLocked": "Limits are locked until the test list loads to confirm whether this test uses a method limit.",
+      "hintOther": "Nothing is filled in for you. Enter a lower limit, an upper limit, or both."
     },
     "pathogenPanel": {
       "couldNotAdd": "could not be added",
@@ -2312,7 +2700,9 @@
       "sectionTitle": "Pathogens tested on this part",
       "sectionHint": "Choose as many as needed. Each is a presence/absence test with its own test order - no numeric limits.",
       "toAdd": "{{count}} to add",
-      "toRemove": "{{count}} to remove"
+      "toRemove": "{{count}} to remove",
+      "partialSaved": "Saved: {{items}}.",
+      "deletedByOther": "This pathogen configuration was changed or deleted by someone else."
     },
     "partCount_one": "{{count}} part",
     "partCount_other": "{{count}} parts",
@@ -2341,7 +2731,7 @@
         "partsWithoutTests": "Parts without tests"
       },
       "searchLabel": "Find a machine or part",
-      "searchPlaceholder": "e.g. Filling needles",
+      "searchPlaceholder": "Search machines or parts",
       "noMatch": "Nothing matches your search.",
       "noMachines": "No machines yet. Use “Add machine” to create one.",
       "loading": "Loading...",
@@ -2350,7 +2740,26 @@
       "deleteMachineTitle": "Delete machine",
       "deleteAria": "Delete {{name}}",
       "addPartTo": "Add part to {{name}}",
-      "noPartMatch": "No parts here match your search."
+      "noPartMatch": "No parts here match your search.",
+      "backToMachines": "Back to machines",
+      "allSet": "Every part here has its tests set.",
+      "failedBanner_one": "Tests and limits could not be loaded for {{count}} part ({{names}}). This does not mean the part has no tests.",
+      "failedBanner_other": "Tests and limits could not be loaded for {{count}} parts ({{names}}). This does not mean the part has no tests.",
+      "historyNote": "Part tests and limits are recorded under MachinePartConfiguration."
+    },
+    "group": {
+      "label": "Group",
+      "UV": "UV scan",
+      "HPLC": "HPLC",
+      "ICP": "ICP",
+      "Other": "Other test",
+      "setInTestMaster": "Set in Test masters."
+    },
+    "receiptTick": {
+      "UV": "UV",
+      "HPLC": "HPLC",
+      "ICP": "ICP",
+      "Other": "Other tests"
     }
   },
   "signature": {
@@ -2382,5 +2791,141 @@
     "signAndRecord": "Sign and record",
     "signAndApprove": "Sign and approve",
     "signAndReject": "Sign and reject"
+  },
+  "itemsRegister": {
+    "statusTabsAria": "Filter items by status",
+    "statusTabAll": "All",
+    "statusTabActive": "Active",
+    "statusTabFrozen": "Frozen",
+    "searchPlaceholder": "Search by code, name, or SOP...",
+    "searchAria": "Search items",
+    "categoryFilterLabel": "Category",
+    "categoryFilterAll": "All categories",
+    "filtersButton": "Filters",
+    "refreshError": "Could not refresh items. Showing the last loaded list.",
+    "outageItems": "Items",
+    "columns": {
+      "status": "Status",
+      "code": "Code",
+      "name": "Item name",
+      "category": "Category",
+      "sop": "SOP",
+      "tests": "Tests",
+      "specs": "Specs"
+    },
+    "rowActions": {
+      "edit": "Edit",
+      "freeze": "Freeze",
+      "unfreeze": "Unfreeze",
+      "delete": "Delete"
+    },
+    "emptyTitle": "No items found",
+    "emptyDesc": "Add your first item to configure assigned tests and specifications.",
+    "emptyFilteredDesc": "No items match your current filters.",
+    "clearFilters": "Clear filters"
+  },
+  "itemsRecord": {
+    "breadcrumbBack": "Items",
+    "editItem": "Edit item",
+    "moreActions": "More",
+    "copyItem": "Copy item",
+    "freezeItem": "Freeze item",
+    "unfreezeItem": "Unfreeze item",
+    "deleteItem": "Delete item",
+    "assignedTestsMeta_one": "{{count}} assigned test",
+    "assignedTestsMeta_other": "{{count}} assigned tests",
+    "tabsAria": "Item record sections",
+    "loadError": "Could not load item.",
+    "outageDocuments": "Documents",
+    "outagePreparation": "Preparation configuration",
+    "outageNotApplicable": "Not-applicable tests",
+    "documentsLoadError": "Could not load verification reports.",
+    "prepLoadError": "Could not load preparation configuration.",
+    "historySpecNote": "Specification changes are recorded as separate Specification entries in the audit trail.",
+    "historyNoPermission": "You do not have permission to view audit history.",
+    "summaryLoadFailed": "Could not load",
+    "notApplicableApprovedTag": "N/A approved",
+    "specsFooterNote": "Editing or retiring asks for a reason and may ask for a change control number. Tests owned by another laboratory are read-only here."
+  },
+  "itemsSpecs": {
+    "tabsAria": "Filter specifications by status",
+    "tabAll": "All",
+    "tabActive": "Active",
+    "tabRetired": "Retired",
+    "coverage": "Limits set for {{set}} of {{total}} assigned tests",
+    "coverageWithNa_one": "Limits set for {{set}} of {{total}} assigned tests ({{na}} approved as not applicable)",
+    "coverageWithNa_other": "Limits set for {{set}} of {{total}} assigned tests ({{na}} approved as not applicable)",
+    "coveragePartialGrades": "No limit for: {{items}}. The server does not order a test for a grade when its limits are only for other grades.",
+    "addParameter": "Add parameter",
+    "copyFromItem": "Copy from item",
+    "pasteRows": "Paste rows",
+    "moreActions": "More",
+    "colParameter": "Assigned test / parameter",
+    "colLimitType": "Limit type",
+    "colLimit": "Limit",
+    "colUnit": "Unit",
+    "colReference": "Reference standard",
+    "colActions": "Actions",
+    "edit": "Edit",
+    "retire": "Retire",
+    "reinstate": "Reinstate",
+    "readOnly": "Read-only",
+    "emptyFilter": "No specifications match the selected status.",
+    "emptyOnlyRetired": "All specifications are retired. Choose the Retired filter to see them.",
+    "loadError": "Could not load specifications."
+  },
+  "places": {
+    "breadcrumbRoot": "Laboratory configuration",
+    "failedToLoad": "Failed to load",
+    "showTests": "Show tests",
+    "hideTests": "Hide tests",
+    "all": "All",
+    "needsAttention": "Needs attention",
+    "knownCount": "{{count}} known",
+    "couldNotLoadCount": "{{count}} could not load",
+    "history": "History",
+    "menuAria": "More actions for {{name}}",
+    "frozen": "Frozen",
+    "filterAria": "Filter points",
+    "filterRoomsAria": "Filter rooms",
+    "filterPartsAria": "Filter parts",
+    "cardFailedTitle": "Could not load the tests and limits for this sampling point.",
+    "cardFailedBody": "Try again to check its limits. Do not assume this point has no tests.",
+    "roomFailedTitle": "Could not load the tests and limits for this room.",
+    "roomFailedBody": "Try again to check its tests. Do not assume this room has no tests.",
+    "partFailedTitle": "Could not load the tests and limits for this part.",
+    "partFailedBody": "Try again to check its tests. Do not assume this part has no tests.",
+    "staleBanner": "Could not refresh tests and limits. Showing previously loaded values — not current. Edit and delete are locked until a refresh succeeds.",
+    "lockedReason": "Edit and delete are locked until this sampling point loads.",
+    "roomLockedReason": "Edit and delete are locked until this room loads.",
+    "partLockedReason": "Edit and delete are locked until this part loads.",
+    "columns": {
+      "test": "Test",
+      "owner": "Owner",
+      "limit": "Limit",
+      "combinedLimit": "Alert / Action / Limit"
+    },
+    "reloadLatestVersion": "Reload the latest version",
+    "editableCodesUnknown": "Could not check which tests you may change.",
+    "otherLabReadOnly": "Owned by another laboratory · Read-only",
+    "cannotDeleteUnknownLab": "This point cannot be deleted: it has tests owned by another laboratory.",
+    "presenceOnly": "Presence / absence",
+    "unknownTestTypeLocked": "Limits are locked until the test list loads.",
+    "limitRemovedByOther": "Removed by another user.",
+    "cannotJudgeAttention": "Could not check every item because loading failed.",
+    "limitConflictRange": "Range {{low}} – {{high}}{{unit}}",
+    "limitConflictNmt": "Not more than {{high}}{{unit}}",
+    "limitConflictNlt": "Not less than {{low}}{{unit}}",
+    "limitConflictQualitative": "Qualitative: {{text}}{{unit}}"
+  },
+  "register": {
+    "filterValue": "{{name}}: {{value}}",
+    "all": "All",
+    "filters": "Filters",
+    "reset": "Reset",
+    "refresh": "Refresh",
+    "resultCount_one": "{{count}} result",
+    "resultCount_other": "{{count}} results",
+    "statusValue": "Status: {{value}}"
   }
 }

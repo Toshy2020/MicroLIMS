@@ -41,7 +41,7 @@ public class PhyschemAreaRulesTests
     private static TestDefinitionMasterDataService TestSvc(MicroLimsDbContext db) => TestServiceFactory.TestDefinitionMaster(db);
 
     private static CreateTestDefinitionRequest Create(string code, int sectionId, PhyschemArea? area) =>
-        new(Code: code, DisplayName: code, SectionId: sectionId, WorkflowType: WorkflowType.Observation, PhyschemArea: area);
+        new(Code: code, DisplayName: code, SectionId: sectionId, WorkflowType: WorkflowType.Observation, PhyschemArea: area) { CleaningGroup = CleaningGroup.UvScan };
 
     private static async Task<Item> AddItemAsync(MicroLimsDbContext db, string code, SampleCategory category, string testCode)
     {

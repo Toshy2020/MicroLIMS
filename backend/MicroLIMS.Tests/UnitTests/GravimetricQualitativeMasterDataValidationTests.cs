@@ -72,7 +72,7 @@ public class GravimetricQualitativeMasterDataValidationTests
         var colService = new ChromatographyColumnService(db, scope);
         var controller = new MasterDataControllers(
             db,
-            new EquipmentConfigurationService(db),
+            new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock()),
             TestServiceFactory.MediaProduct(db),
             TestServiceFactory.MediaIncubationCondition(db),
             scope,
@@ -133,7 +133,7 @@ public class GravimetricQualitativeMasterDataValidationTests
             EquationType: EquationType.GravimetricResidue,
             ReplicateCount: 1,
             UsesTare: null,
-            PhyschemArea: PhyschemArea.Both);
+            PhyschemArea: PhyschemArea.Both) { CleaningGroup = CleaningGroup.UvScan };
 
         var actionResult = await controller.TestDefinition.CreateTestDefinition(req);
         var okResult = Assert.IsType<OkObjectResult>(actionResult);
@@ -158,7 +158,7 @@ public class GravimetricQualitativeMasterDataValidationTests
             ReplicateCount: 2,
             ConditionFields: "Temperature (°C), Time (h)",
             UsesTare: true,
-            PhyschemArea: PhyschemArea.Both);
+            PhyschemArea: PhyschemArea.Both) { CleaningGroup = CleaningGroup.UvScan };
 
         var actionResult = await controller.TestDefinition.CreateTestDefinition(req);
         var okResult = Assert.IsType<OkObjectResult>(actionResult);
@@ -261,7 +261,7 @@ public class GravimetricQualitativeMasterDataValidationTests
             WorkflowType: WorkflowType.Qualitative,
             EquationType: EquationType.Qualitative,
             PerContainer: true,
-            PhyschemArea: PhyschemArea.Both);
+            PhyschemArea: PhyschemArea.Both) { CleaningGroup = CleaningGroup.UvScan };
 
         var ok = Assert.IsType<OkObjectResult>(await controller.TestDefinition.CreateTestDefinition(req));
         var created = Assert.IsType<TestDefinitionResponse>(Assert.IsType<ApiResponse<object>>(ok.Value).Data);
@@ -323,7 +323,7 @@ public class GravimetricQualitativeMasterDataValidationTests
             EquationType: EquationType.GravimetricLoss,
             ReplicateCount: 1,
             MoistureRole: MoistureRole.LossOnDrying,
-            PhyschemArea: PhyschemArea.Both);
+            PhyschemArea: PhyschemArea.Both) { CleaningGroup = CleaningGroup.UvScan };
 
         var ok = Assert.IsType<OkObjectResult>(await controller.TestDefinition.CreateTestDefinition(req));
         var created = Assert.IsType<TestDefinitionResponse>(Assert.IsType<ApiResponse<object>>(ok.Value).Data);

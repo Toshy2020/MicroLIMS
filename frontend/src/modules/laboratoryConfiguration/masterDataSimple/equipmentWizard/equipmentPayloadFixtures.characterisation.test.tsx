@@ -22,6 +22,7 @@ import { clickSave, fillWizardToReview } from "./equipmentWizard.testUtils";
 vi.mock("../services/EquipmentConfigurationService", () => ({
   EquipmentConfigurationService: {
     getConfiguredSummary: vi.fn(),
+    getEquipmentRules: vi.fn(),
     getEquipmentList: vi.fn(),
     getAutoclavePrograms: vi.fn(),
     getSetPointHistory: vi.fn(),
@@ -86,6 +87,7 @@ describe("equipment wizard payload characterisation", () => {
   beforeEach(async () => {
     await resetDraftDb();
     signInForTest(7);
+    localStorage.setItem("microlims_permissions", JSON.stringify(["MasterData.Manage"]));
     vi.mocked(masterDataUsageService.getUsage).mockResolvedValue({
       type: "Equipment",
       id: 10,
@@ -95,6 +97,9 @@ describe("equipment wizard payload characterisation", () => {
     });
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([microSection]);
     vi.mocked(laboratorySectionService.getMySections).mockResolvedValue([microSection]);
+    vi.mocked(EquipmentConfigurationService.getEquipmentRules).mockResolvedValue({
+      dataSystemRequiredTypes: ["Hplc", "IcpOes"]
+    });
     vi.mocked(EquipmentConfigurationService.getConfiguredSummary).mockResolvedValue([
       {
         id: 10,
@@ -133,9 +138,11 @@ describe("equipment wizard payload characterisation", () => {
         firmwareVersion: null,
         code: "AST-INC-42",
         location: "Room 101",
-        calibrationDueDate: null,
+        // The register's own date: a configured item linked to an instrument can carry no other.
+        calibrationDueDate: "2027-03-15",
         status: "InService",
         isCalibrationOverdue: false,
+        useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
         sectionId: 1,
         codeLocked: false
       }
@@ -156,8 +163,10 @@ describe("equipment wizard payload characterisation", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "Add Equipment" }));
-    const dialog = await screen.findByRole("dialog");
+    await user.click(await screen.findByRole("button", { name: "Configure instrument" }));
+    const picker = await screen.findByRole("dialog");
+    await user.click(within(picker).getByRole("button", { name: "Configure without register link" }));
+    const dialog = await screen.findByRole("dialog", { name: /Add Equipment/i });
     await fillWizardToReview(user, dialog, fixture);
     await clickSave(user, dialog);
 
@@ -173,8 +182,9 @@ describe("equipment wizard payload characterisation", () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole("button", { name: "Edit Equipment" }));
-    const dialog = await screen.findByRole("dialog");
+    await user.click(await screen.findByRole("button", { name: /Row actions for INC-01/i }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit settings" }));
+    const dialog = await screen.findByRole("dialog", { name: /Edit Equipment "INC-01"/i });
     await fillWizardToReview(user, dialog, fixture);
     await clickSave(user, dialog);
 

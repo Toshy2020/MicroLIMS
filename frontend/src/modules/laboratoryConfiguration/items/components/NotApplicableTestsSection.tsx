@@ -11,11 +11,6 @@ import {
   TableHead,
   TableRow,
   Paper,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
   Alert,
   CircularProgress,
 } from "@mui/material";
@@ -29,10 +24,12 @@ import {
 import { useHasPermission } from "../../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../../routes/routes";
 import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import type { SignatureMeaningCode } from "../../../../services/signatureMeaningService";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
 import { ToneBadge } from "../../../../components/StatusBadge";
 import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
+import { NotApplicableDeclareDialog } from "./NotApplicableDeclareDialog";
 
 export interface NotApplicableTestsSectionProps {
   itemId: number;
@@ -40,6 +37,8 @@ export interface NotApplicableTestsSectionProps {
   itemCode?: string;
   assignedTests: { testCode: string; displayName: string }[];
   grades: string[];
+  onDirtyChange?: (dirty: boolean) => void;
+  onChanged?: () => void;
 }
 
 type ActionType = "headApprove" | "finalApprove" | "withdraw";
@@ -56,6 +55,8 @@ export function NotApplicableTestsSection({
   itemCode,
   assignedTests,
   grades,
+  onDirtyChange,
+  onChanged,
 }: NotApplicableTestsSectionProps) {
   const { t } = useTranslation("labConfig");
   const [records, setRecords] = useState<NotApplicableTestDto[]>([]);
@@ -71,6 +72,7 @@ export function NotApplicableTestsSection({
   const [formError, setFormError] = useState<string | null>(null);
 
   const [testCode, setTestCode] = useState("");
+  const [initialTestCode, setInitialTestCode] = useState("");
   const [grade, setGrade] = useState("");
   const [justification, setJustification] = useState("");
   const [criticality, setCriticality] = useState("");
@@ -84,6 +86,27 @@ export function NotApplicableTestsSection({
   const meaning = useSignatureMeaning(signingOpen && signingAction ? ACTION_MEANING_CODE[signingAction] : null);
   const [signingRow, setSigningRow] = useState<NotApplicableTestDto | null>(null);
   const [signingComment, setSigningComment] = useState("");
+
+  const declareDirty =
+    declareOpen &&
+    Boolean(
+      testCode !== initialTestCode ||
+        grade ||
+        justification.trim() ||
+        criticality.trim() ||
+        immediateAction.trim() ||
+        longTermAction.trim() ||
+        reference.trim()
+    );
+  const isDirty = declareDirty || (signingOpen && Boolean(signingComment.trim()));
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  const declareGuard = useDiscardGuard(declareDirty, () => {
+    if (!submitting) setDeclareOpen(false);
+  });
 
   const loadRecords = useCallback(async () => {
     setLoading(true);
@@ -103,7 +126,9 @@ export function NotApplicableTestsSection({
   }, [loadRecords]);
 
   const handleOpenDeclare = () => {
-    setTestCode(assignedTests[0]?.testCode ?? "");
+    const firstCode = assignedTests[0]?.testCode ?? "";
+    setTestCode(firstCode);
+    setInitialTestCode(firstCode);
     setGrade("");
     setJustification("");
     setCriticality("");
@@ -116,7 +141,7 @@ export function NotApplicableTestsSection({
 
   const handleCloseDeclare = () => {
     if (submitting) return;
-    setDeclareOpen(false);
+    declareGuard.requestClose();
   };
 
   const handleSubmitDeclare = async (e: React.FormEvent) => {
@@ -156,8 +181,10 @@ export function NotApplicableTestsSection({
       });
       setDeclareOpen(false);
       await loadRecords();
-    } catch (err: any) {
-      setFormError(err?.response?.data?.message ?? t("items.notApplicable.errors.createFailed"));
+      onChanged?.();
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } } | null | undefined;
+      setFormError(apiErr?.response?.data?.message ?? t("items.notApplicable.errors.createFailed"));
     } finally {
       setSubmitting(false);
     }
@@ -180,8 +207,7 @@ export function NotApplicableTestsSection({
     } else if (signingAction === "withdraw") {
       if (!signingComment.trim()) {
         const msg = t("items.notApplicable.signature.reasonRequiredError");
-        const customErr: any = new Error(msg);
-        customErr.response = { data: { message: msg } };
+        const customErr = Object.assign(new Error(msg), { response: { data: { message: msg } } });
         throw customErr;
       }
       await NotApplicableTestService.withdraw(signingRow.id, password, signingComment.trim());
@@ -192,6 +218,7 @@ export function NotApplicableTestsSection({
     setSigningAction(null);
     setSigningComment("");
     await loadRecords();
+    onChanged?.();
   };
 
   const formatDateTime = (dateStr?: string | null) => {
@@ -217,7 +244,11 @@ export function NotApplicableTestsSection({
 
   return (
     <Box>
-      <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={{ xs: 1.5, sm: 2 }}
+        sx={{ justifyContent: "space-between", alignItems: { xs: "stretch", sm: "center" }, mb: 2 }}
+      >
         <Box>
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
             {t("items.notApplicable.title")}
@@ -232,7 +263,14 @@ export function NotApplicableTestsSection({
             size="small"
             startIcon={<AddIcon />}
             onClick={handleOpenDeclare}
-            sx={{ textTransform: "none", fontWeight: 600 }}
+            sx={{
+              textTransform: "none",
+              fontWeight: 600,
+              minHeight: { xs: 44, sm: "auto" },
+              width: { xs: "100%", sm: "auto" },
+              whiteSpace: "nowrap",
+              flexShrink: 0,
+            }}
           >
             {t("items.notApplicable.declareButton")}
           </Button>
@@ -332,113 +370,29 @@ export function NotApplicableTestsSection({
       )}
 
       {/* Declare Dialog */}
-      <Dialog open={declareOpen} onClose={handleCloseDeclare} maxWidth="sm" fullWidth>
-        <form onSubmit={handleSubmitDeclare}>
-          <DialogTitle sx={{ fontWeight: 700 }}>{t("items.notApplicable.dialog.title")}</DialogTitle>
-          <DialogContent dividers>
-            <Stack spacing={2} sx={{ mt: 0.5 }}>
-              {formError && <Alert severity="error">{formError}</Alert>}
-
-              <TextField
-                select
-                slotProps={{ select: { native: true } }}
-                label={t("items.notApplicable.dialog.testLabel")}
-                value={testCode}
-                onChange={(e) => setTestCode(e.target.value)}
-                required
-                fullWidth
-                size="small"
-              >
-                <option value="" disabled>
-                  {t("items.notApplicable.dialog.selectTest")}
-                </option>
-                {assignedTests.map((tOpt) => (
-                  <option key={tOpt.testCode} value={tOpt.testCode}>
-                    {tOpt.displayName ? `${tOpt.displayName} (${tOpt.testCode})` : tOpt.testCode}
-                  </option>
-                ))}
-              </TextField>
-
-              <TextField
-                select
-                slotProps={{ select: { native: true } }}
-                label={t("items.notApplicable.dialog.gradeLabel")}
-                value={grade}
-                onChange={(e) => setGrade(e.target.value)}
-                fullWidth
-                size="small"
-              >
-                <option value="">{t("items.notApplicable.allGrades")}</option>
-                {grades.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </TextField>
-
-              <TextField
-                label={t("items.notApplicable.dialog.justificationLabel")}
-                value={justification}
-                onChange={(e) => setJustification(e.target.value)}
-                required
-                multiline
-                rows={2}
-                fullWidth
-                size="small"
-              />
-
-              <TextField
-                label={t("items.notApplicable.dialog.criticalityLabel")}
-                value={criticality}
-                onChange={(e) => setCriticality(e.target.value)}
-                required
-                fullWidth
-                size="small"
-                placeholder={t("items.notApplicable.dialog.criticalityPlaceholder")}
-              />
-
-              <TextField
-                label={t("items.notApplicable.dialog.immediateActionLabel")}
-                value={immediateAction}
-                onChange={(e) => setImmediateAction(e.target.value)}
-                required
-                multiline
-                rows={2}
-                fullWidth
-                size="small"
-              />
-
-              <TextField
-                label={t("items.notApplicable.dialog.longTermActionLabel")}
-                value={longTermAction}
-                onChange={(e) => setLongTermAction(e.target.value)}
-                required
-                multiline
-                rows={2}
-                fullWidth
-                size="small"
-              />
-
-              <TextField
-                label={t("items.notApplicable.dialog.referenceLabel")}
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-                fullWidth
-                size="small"
-                placeholder={t("items.notApplicable.dialog.referencePlaceholder")}
-              />
-            </Stack>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={handleCloseDeclare} disabled={submitting}>
-              {t("items.notApplicable.dialog.cancel")}
-            </Button>
-            <Button type="submit" variant="contained" disabled={submitting}>
-              {submitting ? t("items.notApplicable.dialog.submitting") : t("items.notApplicable.dialog.submit")}
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+      <NotApplicableDeclareDialog
+        open={declareOpen}
+        submitting={submitting}
+        formError={formError}
+        testCode={testCode}
+        grade={grade}
+        justification={justification}
+        criticality={criticality}
+        immediateAction={immediateAction}
+        longTermAction={longTermAction}
+        reference={reference}
+        assignedTests={assignedTests}
+        grades={grades}
+        onTestCodeChange={setTestCode}
+        onGradeChange={setGrade}
+        onJustificationChange={setJustification}
+        onCriticalityChange={setCriticality}
+        onImmediateActionChange={setImmediateAction}
+        onLongTermActionChange={setLongTermAction}
+        onReferenceChange={setReference}
+        onClose={handleCloseDeclare}
+        onSubmit={handleSubmitDeclare}
+      />
 
       {/* Signature Dialog */}
       <SignatureDialog
@@ -457,6 +411,7 @@ export function NotApplicableTestsSection({
           ] : []
         }}
         showComment={true}
+        askBeforeDiscard
         commentLabel={signingAction === "withdraw" ? t("items.notApplicable.signature.reasonRequiredLabel") : undefined}
         commentRequired={signingAction === "withdraw"}
         comment={signingComment}
@@ -469,6 +424,7 @@ export function NotApplicableTestsSection({
         }}
         onConfirm={handleSignatureConfirm}
       />
+      {declareGuard.confirmation}
     </Box>
   );
 }

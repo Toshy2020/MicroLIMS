@@ -2,7 +2,7 @@
 
 **Read this first** to answer "what is still there". Update it in the same PR as the work it describes (CLAUDE.md Rule 7.10): one line changes when a PR merges, an item starts or a decision is made. Dates are absolute. History stays in git; this file holds only what is current.
 
-_Last updated: 2026-12-28, `main` at `bf80d574` (merge of #217)._
+_Last updated: 2026-12-29, `main` at `b024e0ec` (merge of #218)._
 
 `I:\` and `briefs\` paths exist only on the owner's Windows PC. A cloud session cannot read them: ask for the content instead of guessing it.
 
@@ -10,7 +10,7 @@ _Last updated: 2026-12-28, `main` at `bf80d574` (merge of #217)._
 
 | Item | Where | State |
 |---|---|---|
-| W5 UI modernization, Phase 3 (module by module): administration, communication, reports and KPI, stability, retention, identification, ERP, signature windows on each signer's own screen, Materials Stock | branch `ui/w5-3-6b-merge-signatures`, plan `docs/ui-modernization/07-implementation-roadmap.md` | Pushed 2026-12-28; not merged. Next: audit history table, equipment pages (W5-3.7b). Before Phase 3 closes: Arabic texts and the user manual |
+| W5 UI modernization, Phase 3 (module by module): equipment pages (W5-3.7b), with a signed service status and due dates that only a signed calibration changes | branch `ui/w5-3-7b-equipment`, plan `docs/ui-modernization/07-implementation-roadmap.md` | Built, committed locally 2026-12-29, not pushed. Next: audit history table, laboratory configuration. Before Phase 3 closes: Arabic texts and the user manual |
 | Protect `main` on GitHub (require a PR and the CI checks) | GitHub settings, owner only | Not done |
 
 ## Open decisions (need the user)
@@ -24,6 +24,7 @@ _Last updated: 2026-12-28, `main` at `bf80d574` (merge of #217)._
 
 | PR | What | Date |
 |---|---|---|
+| #218 | W5 Phase 3 so far: administration, communication, reports and KPI, stability, retention, identification, ERP, signature windows on each signer's own screen, Materials Stock | 2026-12-28 |
 | #217 | Faster tests and CI: PostgreSQL tests in 8 parallel parts, CI test jobs side by side | 2026-12-25 |
 | #216 | W5 UI modernization Phases 0-2 and GMP fixes up to G89 | 2026-12-24 |
 | #215 | Search box no longer erases typed letters; the local gate runs on Linux | 2026-12-22 |

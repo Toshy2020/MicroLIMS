@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-ERP |
 | Title | SAP QM integration user requirements |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Author | AI coding agent, draft from code |
 | Reviewer | To be assigned by QA |
@@ -17,6 +17,7 @@
 |---|---|---|---|
 | 0.1 | 2026-12-02 | AI coding agent | First draft, written from the code as built. |
 | 0.2 | 2026-12-26 | AI coding agent | URS-ERP-006: QA signs on their own screen and SAP messages are held while the change waits (user decision 2026-12-26). |
+| 0.3 | 2026-12-30 | AI coding agent | URS-ERP-003: quantity, expiry and cause rules when an expected sample is received; correction of wrong SAP dates with a reason. |
 
 ## Requirements
 
@@ -31,7 +32,7 @@
 **Status:** Active
 
 ### URS-ERP-003
-**Requirement:** The system shall use SAP materials and inspection lots to prepare laboratory receiving and handle lot cancellation.
+**Requirement:** The system shall use SAP materials and inspection lots to prepare laboratory receiving and handle lot cancellation. Receiving an expected sample shall require the sample quantity and, when both dates are given, an expiry date after the manufacturing date and an active cause of testing. When a date sent by SAP is wrong, the receiver shall be able to enter the right date with a reason; the values SAP sent shall be kept and the change shall be recorded on the audit trail (user decisions 2026-12-30).
 **GxP:** Yes
 **Status:** Active
 

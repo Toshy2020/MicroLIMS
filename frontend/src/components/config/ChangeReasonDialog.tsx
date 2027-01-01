@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Alert, Box, Button, CircularProgress, TextField, Typography } from "@mui/material";
+import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import { useTranslation } from "../../i18n";
 import { FloatingDialog } from "../FloatingDialog";
 
@@ -13,6 +14,7 @@ export interface ChangeReasonDialogProps {
   error?: string | null;
   minLength?: number;
   maxLength?: number;
+  onDirtyChange?: (dirty: boolean) => void;
   onConfirm: (reason: string) => void | Promise<void>;
   onCancel: () => void;
 }
@@ -33,6 +35,7 @@ export function ChangeReasonDialog({
   error = null,
   minLength = DEFAULT_MIN_LENGTH,
   maxLength = DEFAULT_MAX_LENGTH,
+  onDirtyChange,
   onConfirm,
   onCancel,
 }: ChangeReasonDialogProps) {
@@ -50,6 +53,12 @@ export function ChangeReasonDialog({
     }
   }, [open]);
 
+  useEffect(() => {
+    onDirtyChange?.(open && reason.trim().length > 0);
+  }, [open, reason, onDirtyChange]);
+
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
   const trimmed = reason.trim();
   const isTooShort = trimmed.length < minLength;
   const isTooLong = trimmed.length > maxLength;
@@ -66,7 +75,12 @@ export function ChangeReasonDialog({
     void onConfirm(trimmed);
   };
 
+  const guard = useDiscardGuard(open && reason.trim().length > 0 && !loading, () => {
+    if (!loading) onCancel();
+  });
+
   return (
+    <>
     <FloatingDialog
       open={open}
       title={
@@ -74,14 +88,12 @@ export function ChangeReasonDialog({
           {title}
         </Typography>
       }
-      onClose={() => {
-        if (!loading) onCancel();
-      }}
+      onClose={guard.requestClose}
       busy={loading}
       maxWidth="sm"
       actions={
         <>
-          <Button type="button" onClick={onCancel} disabled={loading}>
+          <Button type="button" onClick={guard.requestClose} disabled={loading}>
             {t("components.changeReasonDialog.cancel")}
           </Button>
           <Button
@@ -134,5 +146,7 @@ export function ChangeReasonDialog({
         />
       </Box>
     </FloatingDialog>
+    {guard.confirmation}
+    </>
   );
 }

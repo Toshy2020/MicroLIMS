@@ -120,6 +120,8 @@ public class DocumentControlRestApiUnitTests
 
         var assignment1 = new DocumentTrainingAssignment
         {
+            // The reader has already opened the controlled PDF (FS-1c-005).
+            OpenedAtUtc = DateTime.UtcNow,
             DocumentMasterId = master.Id,
             DocumentRevisionId = rev1.Id,
             AssignedUserId = analyst1.Id,

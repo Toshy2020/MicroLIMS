@@ -3,6 +3,7 @@ import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material"
 import ReportProblemOutlinedIcon from "@mui/icons-material/ReportProblemOutlined";
 import { toast } from "sonner";
 import { FloatingDialog } from "../../../components/FloatingDialog";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { useOptionalAuth } from "../../../contexts/AuthContext";
 import { useTranslation } from "../../../i18n";
 import { PERMISSIONS } from "../../../routes/routes";
@@ -32,6 +33,9 @@ export interface RaiseDeviationButtonProps {
   onRaised?: (deviation: DeviationDto) => void;
   // Reports whether the open form holds unsaved input, for a parent that can close it.
   onDirtyChange?: (dirty: boolean) => void;
+  // For a caller whose own control (a menu item) opens the form: mounted open, with no button of its own,
+  // and told when the form closes so it can unmount it.
+  formOnly?: { onClose: () => void };
 }
 
 function defaultOccurredAtInput(): string {
@@ -60,7 +64,8 @@ export function RaiseDeviationButton({
   size = "small",
   variant = "outlined",
   onRaised,
-  onDirtyChange
+  onDirtyChange,
+  formOnly
 }: RaiseDeviationButtonProps) {
   const { t } = useTranslation("qualityConfig");
 
@@ -78,7 +83,7 @@ export function RaiseDeviationButton({
 
   const allowed = requiredPermissions.some((p) => permissions.includes(p));
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(formOnly !== undefined);
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialDescription);
   const [occurredAt, setOccurredAt] = useState(defaultOccurredAtInput);
@@ -100,6 +105,11 @@ export function RaiseDeviationButton({
   }, [isDirty, onDirtyChange]);
   useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
+  const guard = useDiscardGuard(isDirty, () => {
+    setOpen(false);
+    formOnly?.onClose();
+  });
+
   if (!allowed) return null;
 
   const isFromSource = sourceKind !== undefined;
@@ -117,8 +127,7 @@ export function RaiseDeviationButton({
   };
 
   const handleClose = () => {
-    if (submitting) return;
-    setOpen(false);
+    if (!submitting) guard.requestClose();
   };
 
   const canSubmit =
@@ -178,6 +187,7 @@ export function RaiseDeviationButton({
       toast.success(t("raiseDeviation.success", { number: created.record.number }));
       setOpen(false);
       onRaised?.(created);
+      formOnly?.onClose();
     } catch (e: unknown) {
       setError(serverMessage(e) ?? t("raiseDeviation.error"));
     } finally {
@@ -187,7 +197,7 @@ export function RaiseDeviationButton({
 
   return (
     <>
-      <Button
+      {!formOnly && <Button
         size={size}
         variant={variant}
         aria-label={ariaLabel}
@@ -195,7 +205,7 @@ export function RaiseDeviationButton({
         onClick={handleOpen}
       >
         {label ?? t("raiseDeviation.button")}
-      </Button>
+      </Button>}
 
       <FloatingDialog
         open={open}
@@ -297,6 +307,7 @@ export function RaiseDeviationButton({
           />
         </Stack>
       </FloatingDialog>
+      {guard.confirmation}
     </>
   );
 }

@@ -13,7 +13,8 @@ import {
   useTheme
 } from "@mui/material";
 import { EquipmentInventoryService } from "../services/EquipmentInventoryService";
-import { EquipmentFormState, EquipmentItem, EquipmentStatus } from "../types/equipmentTypes";
+import type { EquipmentFormState, EquipmentItem, UpdateEquipmentRecordRequest } from "../types/equipmentTypes";
+import { serverMessage } from "../../../../utils/errorMessage";
 import { brandColors } from "../../../../theme";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
 import { useMyLabs } from "../../../../hooks/useMyLabs";
@@ -21,8 +22,9 @@ import { useLaboratorySections } from "../../../../hooks/useLaboratorySections";
 import { DateField } from "../../../../components/DateField";
 import { useTranslation } from "../../../../i18n";
 import { DraftGuard } from "../../../../components/DraftGuard";
-
-const STATUS_VALUES: EquipmentStatus[] = ["InService", "OutOfService", "Retired"];
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
+import { useReloadedRecord } from "../../../../hooks/useReloadedRecord";
+import { keepTypedFields } from "../keepTypedFields";
 
 interface RegisterEquipmentDialogProps {
   open: boolean;
@@ -31,6 +33,8 @@ interface RegisterEquipmentDialogProps {
   editingItem: EquipmentItem | null;
   onDirtyChange?: (dirty: boolean) => void;
   guardSearch?: boolean;
+  // Told when the record was read again after a conflict, so the page can read it too.
+  onReloaded?: () => void;
 }
 
 const INITIAL_FORM: EquipmentFormState = {
@@ -41,10 +45,19 @@ const INITIAL_FORM: EquipmentFormState = {
   code: "",
   location: "",
   calibrationDueDate: "",
-  status: "InService",
-  statusChangeComment: "",
   sectionId: ""
 };
+
+const toForm = (item: EquipmentItem): EquipmentFormState => ({
+  instrumentType: item.instrumentType,
+  manufacturerName: item.manufacturerName ?? "",
+  serialNumber: item.serialNumber ?? "",
+  firmwareVersion: item.firmwareVersion ?? "",
+  code: item.code,
+  location: item.location,
+  calibrationDueDate: item.calibrationDueDate?.slice(0, 10) ?? "",
+  sectionId: item.sectionId ?? ""
+});
 
 export function RegisterEquipmentDialog({
   open,
@@ -52,13 +65,18 @@ export function RegisterEquipmentDialog({
   onSuccess,
   editingItem,
   onDirtyChange,
-  guardSearch = true
+  guardSearch = true,
+  onReloaded
 }: RegisterEquipmentDialogProps) {
   const theme = useTheme();
   const { t } = useTranslation("inventory");
   const [form, setForm] = useState<EquipmentFormState>(INITIAL_FORM);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const [reloadedNote, setReloadedNote] = useState(false);
+  // The copy being edited: the one given, or the one read again after a conflict.
+  const { current: record, reload } = useReloadedRecord(editingItem, (item) => EquipmentInventoryService.getById(item.id));
 
   // The laboratory select only offers the labs the caller belongs to (an
   // admin's useMyLabs codes cover both, per-lab users see just their own);
@@ -96,7 +114,6 @@ export function RegisterEquipmentDialog({
   const wasOpenRef = useRef(false);
   const lastEditIdRef = useRef<number | null>(null);
 
-  const isStatusChanged = editingItem != null && form.status !== editingItem.status;
   const isDirty = open && JSON.stringify(form) !== initialSnapshotRef.current;
 
   useEffect(() => {
@@ -106,7 +123,7 @@ export function RegisterEquipmentDialog({
   // Initialize form ONLY when the dialog transitions open or switches record.
   // Never wipe unsaved input when lab/section lookups finish or change mid-edit.
   useEffect(() => {
-    const editId = editingItem?.id ?? null;
+    const editId = record?.id ?? null;
     const justOpened = open && !wasOpenRef.current;
     const switchedRecord = open && editId !== lastEditIdRef.current;
     wasOpenRef.current = open;
@@ -114,19 +131,8 @@ export function RegisterEquipmentDialog({
 
     if (!justOpened && !switchedRecord) return;
 
-    if (editingItem) {
-      const next: EquipmentFormState = {
-        instrumentType: editingItem.instrumentType,
-        manufacturerName: editingItem.manufacturerName ?? "",
-        serialNumber: editingItem.serialNumber ?? "",
-        firmwareVersion: editingItem.firmwareVersion ?? "",
-        code: editingItem.code,
-        location: editingItem.location,
-        calibrationDueDate: editingItem.calibrationDueDate?.slice(0, 10) ?? "",
-        status: editingItem.status,
-        statusChangeComment: "",
-        sectionId: editingItem.sectionId ?? ""
-      };
+    if (record) {
+      const next = toForm(record);
       setForm(next);
       initialSnapshotRef.current = JSON.stringify(next);
     } else {
@@ -138,7 +144,9 @@ export function RegisterEquipmentDialog({
       initialSnapshotRef.current = JSON.stringify(next);
     }
     setError(null);
-  }, [editingItem, open, myLabSections]);
+    setConflict(false);
+    setReloadedNote(false);
+  }, [record, open, myLabSections]);
 
   // For a NEW record only: once sections load, pre-select the single lab if the
   // user has not yet chosen a lab or edited any field.
@@ -150,8 +158,26 @@ export function RegisterEquipmentDialog({
     initialSnapshotRef.current = JSON.stringify(next);
   }, [open, editingItem, form, myLabSections]);
 
+  const handleReload = async () => {
+    const fresh = await reload();
+    if (!fresh) return;
+    const before = JSON.parse(initialSnapshotRef.current) as EquipmentFormState;
+    const next = toForm(fresh);
+    // Fields the user typed in stay; the rest follow the record as it is now.
+    setForm((typed) => keepTypedFields(typed, before, next));
+    initialSnapshotRef.current = JSON.stringify(next);
+    setError(null);
+    setConflict(false);
+    setReloadedNote(true);
+    onReloaded?.();
+  };
+
+  const guard = useDiscardGuard(isDirty, onClose);
+
   const handleSave = async () => {
     setError(null);
+    setConflict(false);
+    setReloadedNote(false);
     if (!form.instrumentType.trim() || !form.code.trim() || !form.location.trim()) {
       setError(t("equipment.registerDialog.errors.requiredFields"));
       return;
@@ -162,38 +188,31 @@ export function RegisterEquipmentDialog({
       return;
     }
 
-    if (isStatusChanged && (!form.statusChangeComment || !form.statusChangeComment.trim())) {
-      setError(t("equipment.registerDialog.errors.statusCommentRequired"));
-      return;
-    }
-
-    const payload = {
+    // The calibration due date and the service status change only by signature, on the instrument's page.
+    const payload: UpdateEquipmentRecordRequest = {
       instrumentType: form.instrumentType.trim(),
       manufacturerName: form.manufacturerName.trim(),
       serialNumber: form.serialNumber.trim() || null,
       firmwareVersion: form.firmwareVersion.trim() || null,
       code: form.code.trim(),
       location: form.location.trim(),
-      calibrationDueDate: form.calibrationDueDate || null,
-      status: form.status,
-      statusChangeComment: isStatusChanged ? form.statusChangeComment?.trim() : undefined,
       sectionId: Number(form.sectionId)
     };
 
     setSaving(true);
     try {
-      if (editingItem) {
-        await EquipmentInventoryService.update(editingItem.id, payload, editingItem.version);
+      if (record) {
+        await EquipmentInventoryService.update(record.id, payload, record.version);
         onSuccess(t("equipment.registerDialog.updatedSuccess"));
       } else {
-        await EquipmentInventoryService.create(payload);
+        await EquipmentInventoryService.create({ ...payload, calibrationDueDate: form.calibrationDueDate || null });
         onSuccess(t("equipment.registerDialog.createdSuccess"));
       }
       onDirtyChange?.(false);
       onClose();
     } catch (err: unknown) {
-      const apiErr = err as { response?: { data?: { message?: string; error?: string } }; message?: string };
-      setError(apiErr?.response?.data?.message ?? apiErr?.response?.data?.error ?? apiErr?.message ?? t("equipment.registerDialog.saveError"));
+      setConflict(Boolean(editingItem) && (err as { response?: { status?: number } }).response?.status === 409);
+      setError(serverMessage(err) || t("equipment.registerDialog.saveError"));
     } finally {
       setSaving(false);
     }
@@ -210,7 +229,7 @@ export function RegisterEquipmentDialog({
     />
     <FloatingDialog
       open={open}
-      onClose={onClose}
+      onClose={guard.requestClose}
       busy={saving}
       maxWidth="md"
       titleSx={{ pb: 1.5 }}
@@ -221,14 +240,14 @@ export function RegisterEquipmentDialog({
       }
       actions={
         <Box sx={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
-          <Button onClick={onClose} disabled={saving} color="inherit">
+          <Button onClick={guard.requestClose} disabled={saving} color="inherit">
             {t("common.cancel")}
           </Button>
           <Button
             id="dialog-equip-save-btn"
             variant="contained"
             onClick={handleSave}
-            disabled={saving || !form.sectionId || (isStatusChanged && (!form.statusChangeComment || !form.statusChangeComment.trim()))}
+            disabled={saving || !form.sectionId}
             sx={{
               bgcolor: brandColors.sectionTitle,
               px: 3,
@@ -241,10 +260,19 @@ export function RegisterEquipmentDialog({
       }
     >
       {error && (
-        <Alert severity="error" sx={{ mb: 2.5 }}>
+        <Alert
+          severity="error"
+          sx={{ mb: 2.5 }}
+          action={conflict ? (
+            <Button color="inherit" size="small" onClick={() => void handleReload()}>
+              {t("components.recordChangedBanner.reload", { ns: "common" })}
+            </Button>
+          ) : undefined}
+        >
           {error}
         </Alert>
       )}
+      {reloadedNote && <Alert severity="info" sx={{ mb: 2.5 }}>{t("equipment.reloadedKept")}</Alert>}
 
       {/* SECTION 1 — Equipment Information */}
       <Typography sx={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "text.secondary", mb: 1.5 }}>
@@ -275,8 +303,8 @@ export function RegisterEquipmentDialog({
           placeholder={t("equipment.registerDialog.equipmentCodePlaceholder")}
           value={form.code}
           onChange={(e) => setForm({ ...form, code: e.target.value })}
-          slotProps={{ input: { readOnly: Boolean(editingItem?.codeLocked) } }}
-          helperText={editingItem?.codeLocked ? t("equipment.registerDialog.codeLocked") : undefined}
+          slotProps={{ input: { readOnly: Boolean(record?.codeLocked) } }}
+          helperText={record?.codeLocked ? t("equipment.registerDialog.codeLocked") : undefined}
         />
 
         <TextField
@@ -330,53 +358,28 @@ export function RegisterEquipmentDialog({
 
       <Divider sx={{ my: 2.5 }} />
 
-      {/* SECTION 2 — Calibration & Operational Status */}
-      <Typography sx={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "text.secondary", mb: 1.5 }}>
-        {t("equipment.registerDialog.section2")}
-      </Typography>
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" }, gap: 2, mb: isStatusChanged ? 2 : 0 }}>
-        <DateField
-          label={t("equipment.registerDialog.calibrationDueDate")}
-          value={form.calibrationDueDate}
-          onChange={(v) => setForm({ ...form, calibrationDueDate: v })}
-        />
-
-        <FormControl size="small" fullWidth required>
-          <InputLabel id="dialog-equip-status-label">{t("equipment.registerDialog.operationalStatus")}</InputLabel>
-          <Select
-            labelId="dialog-equip-status-label"
-            id="dialog-equip-status-select"
-            label={t("equipment.registerDialog.operationalStatus")}
-            value={form.status}
-            onChange={(e) => setForm({ ...form, status: e.target.value as EquipmentStatus })}
-          >
-            {STATUS_VALUES.map((val) => (
-              <MenuItem key={val} value={val}>
-                {t(`equipment.status.${val}`)}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-      </Box>
-
-      {isStatusChanged && (
-        <Box sx={{ mt: 2 }}>
-          <TextField
-            id="equip-status-change-comment"
-            label={t("equipment.registerDialog.statusChangeCommentLabel")}
-            placeholder={t("equipment.registerDialog.statusChangeCommentPlaceholder")}
-            fullWidth
-            size="small"
-            required
-            multiline
-            rows={2}
-            value={form.statusChangeComment || ""}
-            onChange={(e) => setForm({ ...form, statusChangeComment: e.target.value })}
-            helperText={t("equipment.registerDialog.statusChangeCommentHelper")}
-          />
-        </Box>
+      {editingItem ? (
+        <Typography variant="body2" color="text.secondary">
+          {t("equipment.registerDialog.changedOnPage")}
+        </Typography>
+      ) : (
+        <>
+          {/* SECTION 2 — first calibration due date; later ones come from recorded calibrations. */}
+          <Typography sx={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", color: "text.secondary", mb: 1.5 }}>
+            {t("equipment.registerDialog.section2")}
+          </Typography>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" }, gap: 2 }}>
+            <DateField
+              label={t("equipment.registerDialog.calibrationDueDate")}
+              value={form.calibrationDueDate}
+              onChange={(v) => setForm({ ...form, calibrationDueDate: v })}
+              helperText={t("equipment.registerDialog.calibrationDueHint")}
+            />
+          </Box>
+        </>
       )}
     </FloatingDialog>
+    {guard.confirmation}
     </>
   );
 }

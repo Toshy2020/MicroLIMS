@@ -10,6 +10,10 @@ interface FormDialogProps {
   onClose: () => void;
   onSubmit: () => void | Promise<void>;
   submitLabel: string;
+  // Where "Cancel" would read as the action itself (cancelling a draft), the window says "Close".
+  cancelLabel?: string;
+  // A read-only view of the form: only the closing button.
+  hideSubmit?: boolean;
   submitting?: boolean;
   // Non-field errors only (server failures); field errors go on the inputs as helperText.
   error?: string | null;
@@ -23,7 +27,12 @@ interface FormDialogProps {
   initialFocusRef?: RefObject<HTMLElement | null>;
   // Destructive/irreversible forms auto-focus Cancel and suppress implicit Enter submit.
   destructive?: boolean;
+  // Runs after the dialog exit transition completes.
+  onExited?: () => void;
 }
+
+// Footer buttons are at least 44 px high on a phone.
+const phoneTarget = { minHeight: { xs: 44, sm: "auto" } } as const;
 
 function findFirstEmptyRequired(form: HTMLElement): HTMLElement | null {
   const candidates = form.querySelectorAll<HTMLElement>(
@@ -65,6 +74,8 @@ export function FormDialog({
   onClose,
   onSubmit,
   submitLabel,
+  cancelLabel,
+  hideSubmit = false,
   submitting = false,
   error,
   children,
@@ -72,7 +83,8 @@ export function FormDialog({
   submitDisabled,
   initialFocus = "firstEmptyRequired",
   initialFocusRef,
-  destructive = false
+  destructive = false,
+  onExited
 }: FormDialogProps) {
   const { t } = useTranslation();
   const formId = useId();
@@ -112,7 +124,7 @@ export function FormDialog({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (submitting || submitDisabled || inFlightRef.current) return;
+    if (hideSubmit || submitting || submitDisabled || inFlightRef.current) return;
     const result = onSubmit();
     if (result && typeof (result as Promise<void>).then === "function") {
       inFlightRef.current = true;
@@ -138,6 +150,7 @@ export function FormDialog({
       maxWidth={maxWidth}
       busy={submitting}
       initialFocusRef={initialFocusRef}
+      onExited={onExited}
       onEntered={
         destructive
           ? () => {
@@ -150,17 +163,18 @@ export function FormDialog({
       }
       actions={
         <>
-          <Button ref={cancelRef} autoFocus={destructive && !initialFocusRef} onClick={onClose} disabled={submitting}>{t("actions.cancel")}</Button>
-          <Button
+          <Button ref={cancelRef} autoFocus={destructive && !initialFocusRef} onClick={onClose} disabled={submitting} sx={phoneTarget}>{cancelLabel ?? t("actions.cancel")}</Button>
+          {!hideSubmit && <Button
             type="submit"
             form={formId}
             variant="contained"
             color={destructive ? "error" : "primary"}
             disabled={submitting || submitDisabled}
+            sx={phoneTarget}
             startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
           >
             {submitLabel}
-          </Button>
+          </Button>}
         </>
       }
     >

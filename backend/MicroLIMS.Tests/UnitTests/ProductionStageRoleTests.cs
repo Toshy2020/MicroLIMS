@@ -45,7 +45,7 @@ public class ProductionStageRoleTests
         var colService = new ChromatographyColumnService(db, scope);
         var controller = new MasterDataControllers(
             db,
-            new EquipmentConfigurationService(db),
+            new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock()),
             TestServiceFactory.MediaProduct(db),
             TestServiceFactory.MediaIncubationCondition(db),
             scope,

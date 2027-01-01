@@ -147,7 +147,7 @@ public sealed class IcpSampleEntryContext
         }
         else if (order.Sample?.Category == SampleCategory.AfterCleaning)
         {
-            specs = definition.IcpElements
+            specs = await FirstResultLimits.ForSampleTestAsync(db, order.SampleId, order.TestCode, ct) ?? definition.IcpElements
                 .Where(e => e.CleaningLimitPpm.HasValue)
                 .OrderBy(e => e.DisplayOrder)
                 .Select(e => new Specification

@@ -1,5 +1,6 @@
 export interface CryovialItem {
   id: number;
+  version?: number;
   code: string;
   materialId: number;
   material?: {
@@ -39,6 +40,7 @@ export interface CryovialItem {
   approvedByName?: string | null;
   approvedAt?: string | null;
   isDestroyed: boolean;
+  isExpired?: boolean;
   identityConfirmations?: {
     id?: number;
     mediaId: number;
@@ -50,13 +52,6 @@ export interface CryovialItem {
 }
 
 export type CryovialKpiFilter = "all" | "approved" | "pending" | "rejected";
-
-export interface CryovialFilterState {
-  search: string;
-  status: string; // "" | "Approved" | "PendingReview" | "Rejected" | "Destroyed" | "Depleted"
-  organism: string;
-  expiryRange: string; // "" | "expiring_30" | "expired" | "valid"
-}
 
 export interface PanelRow {
   mediaId: string;

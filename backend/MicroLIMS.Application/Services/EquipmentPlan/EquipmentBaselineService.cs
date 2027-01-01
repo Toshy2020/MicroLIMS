@@ -16,7 +16,8 @@ public record SaveEquipmentScheduleRequest(
     DateOnly? LastCalibratedOn,
     int? PmIntervalValue,
     IntervalUnit? PmIntervalUnit,
-    DateOnly? LastPmOn);
+    DateOnly? LastPmOn,
+    string Reason);
 
 public record EquipmentScheduleResponse(
     int Id,
@@ -45,11 +46,13 @@ public class EquipmentBaselineService
 {
     private readonly IMicroLimsDbContext _db;
     private readonly ILabClock _clock;
+    private readonly IUserSectionScopeService _scope;
 
-    public EquipmentBaselineService(IMicroLimsDbContext db, ILabClock clock)
+    public EquipmentBaselineService(IMicroLimsDbContext db, ILabClock clock, IUserSectionScopeService scope)
     {
         _db = db;
         _clock = clock;
+        _scope = scope;
     }
 
     public async Task<EquipmentScheduleResponse> SaveScheduleAsync(
@@ -58,7 +61,13 @@ public class EquipmentBaselineService
         uint version,
         int userId)
     {
+        await _scope.EnsureEquipmentInventoryAccessAsync(userId, equipmentId);
         ValidateScheduleRequest(r);
+        if (string.IsNullOrWhiteSpace(r.Reason))
+            throw new BusinessRuleException(MessageCodes.EquipmentPlanScheduleReasonRequired,
+                "A reason for changing the calibration and maintenance plan is required.");
+        var reason = r.Reason.Trim();
+        EquipmentInventoryService.EnsureReasonLength(reason);
 
         var entity = await _db.EquipmentInventories.FirstOrDefaultAsync(e => e.Id == equipmentId)
             ?? throw new NotFoundException(
@@ -119,10 +128,12 @@ public class EquipmentBaselineService
             Action = "Update",
             PreviousValue = previousSchedule,
             NewValue = newSchedule,
+            Reason = reason,
             UserId = userId,
             Timestamp = _clock.UtcNow.UtcDateTime
         });
 
+        _db.SetNextAuditReason(entity, reason);
         _db.CurrentUserId = userId;
         await _db.SaveChangesAsync();
 

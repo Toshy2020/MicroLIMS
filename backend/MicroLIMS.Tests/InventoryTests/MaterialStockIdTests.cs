@@ -73,8 +73,9 @@ public class MaterialStockIdTests
         Assert.Matches(@"^STK-\d{4}-\d{5}$", b.StockId);
         Assert.NotEqual(a.StockId, b.StockId);
         Assert.Equal(a.StockId, (await db.Materials.SingleAsync(m => m.Id == a.Id)).StockId);
-        // One running number: the second lot's number is the first's plus one.
-        Assert.Equal(long.Parse(a.StockId![^5..]) + 1, long.Parse(b.StockId![^5..]));
+        // One running number: the later lot has the higher one. Not exactly one higher: without a database the
+        // counter is shared by every test that runs at the same moment.
+        Assert.True(long.Parse(b.StockId![^5..]) > long.Parse(a.StockId![^5..]));
     }
 
     [Fact]

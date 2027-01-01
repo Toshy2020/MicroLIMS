@@ -32,9 +32,9 @@ public class DocumentControlController : ControllerBase
     }
 
     [HttpGet("documents/{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    public async Task<IActionResult> GetById(int id, CancellationToken cancellationToken)
     {
-        var doc = await _masterService.GetByIdAsync(id, CurrentUserId);
+        var doc = await _masterService.GetByIdAsync(id, CurrentUserId, cancellationToken: cancellationToken);
         return Ok(ApiResponse<DocumentMasterDto>.Ok(doc));
     }
 
@@ -57,11 +57,11 @@ public class DocumentControlController : ControllerBase
     }
 
     [HttpPut("documents/{id:int}/metadata")]
-    public async Task<IActionResult> UpdateDraftMetadata(int id, [FromBody] UpdateDocumentMasterDraftRequest request)
+    public async Task<IActionResult> UpdateDraftMetadata(int id, [FromBody] UpdateDocumentMasterDraftRequest request, CancellationToken cancellationToken)
     {
         try
         {
-            var result = await _masterService.UpdateDraftMetadataAsync(id, request, CurrentUserId);
+            var result = await _masterService.UpdateDraftMetadataAsync(id, request, CurrentUserId, cancellationToken: cancellationToken);
             return Ok(ApiResponse<DocumentMasterDto>.Ok(result));
         }
         catch (ArgumentException ex)
@@ -75,11 +75,11 @@ public class DocumentControlController : ControllerBase
     }
 
     [HttpPost("documents/{id:int}/void")]
-    public async Task<IActionResult> VoidMaster(int id, [FromBody] VoidDocumentMasterRequest request)
+    public async Task<IActionResult> VoidMaster(int id, [FromBody] VoidDocumentMasterRequest request, CancellationToken cancellationToken)
     {
         try
         {
-            var result = await _masterService.VoidMasterAsync(id, request, CurrentUserId);
+            var result = await _masterService.VoidMasterAsync(id, request, CurrentUserId, cancellationToken: cancellationToken);
             return Ok(ApiResponse<DocumentMasterDto>.Ok(result));
         }
         catch (ArgumentException ex)
@@ -89,11 +89,11 @@ public class DocumentControlController : ControllerBase
     }
 
     [HttpPost("revisions/{revisionId:int}/cancel")]
-    public async Task<IActionResult> CancelDraftRevision(int revisionId, [FromBody] CancelDraftRevisionRequest request)
+    public async Task<IActionResult> CancelDraftRevision(int revisionId, [FromBody] CancelDraftRevisionRequest request, CancellationToken cancellationToken)
     {
         try
         {
-            var result = await _masterService.CancelDraftRevisionAsync(revisionId, request, CurrentUserId);
+            var result = await _masterService.CancelDraftRevisionAsync(revisionId, request, CurrentUserId, cancellationToken: cancellationToken);
             return Ok(ApiResponse<DocumentRevisionDto>.Ok(result));
         }
         catch (ArgumentException ex)
@@ -103,9 +103,9 @@ public class DocumentControlController : ControllerBase
     }
 
     [HttpPost("documents/{id:int}/assignments")]
-    public async Task<IActionResult> AddAssignment(int id, [FromBody] CreateAssignmentRequest request)
+    public async Task<IActionResult> AddAssignment(int id, [FromBody] CreateAssignmentRequest request, CancellationToken cancellationToken)
     {
-        var result = await _masterService.AddOrUpdateAssignmentAsync(id, request, CurrentUserId);
+        var result = await _masterService.AddOrUpdateAssignmentAsync(id, request, CurrentUserId, cancellationToken: cancellationToken);
         return Ok(ApiResponse<DocumentMasterAssignmentDto>.Ok(result));
     }
 
@@ -114,9 +114,9 @@ public class DocumentControlController : ControllerBase
     // requires that no delete endpoint exist for controlled records - a DELETE
     // verb here advertised a capability the system must not offer.
     [HttpPost("documents/{id:int}/assignments/{assignmentId:int}/deactivate")]
-    public async Task<IActionResult> RemoveAssignment(int id, int assignmentId)
+    public async Task<IActionResult> RemoveAssignment(int id, int assignmentId, CancellationToken cancellationToken)
     {
-        await _masterService.RemoveAssignmentAsync(id, assignmentId, CurrentUserId);
+        await _masterService.RemoveAssignmentAsync(id, assignmentId, CurrentUserId, cancellationToken: cancellationToken);
         return Ok(ApiResponse<bool>.Ok(true, "Assignment removed successfully."));
     }
 }

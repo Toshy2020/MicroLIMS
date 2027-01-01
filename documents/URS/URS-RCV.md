@@ -4,7 +4,7 @@
 |---|---|
 | Document number | URS-RCV |
 | Title | Sample receiving user requirements |
-| Version | 0.5 |
+| Version | 0.8 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -20,6 +20,9 @@
 | 0.3 | 2026-11-17 | AI coding agent, draft from code | Added bulk analyst assignment requirement (URS-RCV-015). |
 | 0.4 | 2026-11-18 | AI coding agent, draft from code | Restricted analyst assignment, reassignment and unassignment to tests whose result has not yet been submitted (URS-RCV-011). |
 | 0.5 | 2026-12-26 | AI coding agent | URS-RCV-008 and URS-RCV-010: QA signs on their own screen for a decided SAP-linked sample (user decision 2026-12-26). |
+| 0.6 | 2026-12-30 | AI coding agent | URS-RCV-004: expiry must be after manufacturing date; URS-RCV-014 rewritten for the New samples page (user approval 2026-12-30). |
+| 0.7 | 2026-12-31 | AI coding agent | Added choosing locations at receipt with unassigned tests (URS-RCV-016) and the first recorder becoming the analyst (URS-RCV-017); user approval 2026-12-30. |
+| 0.8 | 2026-12-31 | AI coding agent | Receiving sample register: search, filters and status counts over every matching sample (URS-RCV-018); user approval 2026-12-30. |
 
 ## Requirements
 
@@ -44,7 +47,7 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Status:** Active
 
 ### URS-RCV-004
-**Requirement:** The system shall refuse to receive a sample when the mandatory receipt data (item, cause of testing, batch number, control number, sampled by, and for a finished product the production stage) is missing or the production stage is unknown.
+**Requirement:** The system shall refuse to receive a sample when the mandatory receipt data (item, cause of testing, batch number, control number, sampled by, and for a finished product the production stage) is missing or the production stage is unknown, shall refuse a cause of testing that is inactive or unknown, and shall refuse an expiry date that is not after the manufacturing date, at receipt and at correction (user decisions 2026-12-30).
 **GxP:** Yes
 **Serves:** 21 CFR 211.188; ALCOA+ complete (to be confirmed by QA)
 **Status:** Active
@@ -104,7 +107,7 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Status:** Active
 
 ### URS-RCV-014
-**Requirement:** The multi-sample receiving grid shall support keyboard cell navigation, copy-down from the row above (`Ctrl+D`), positional spreadsheet paste with a preview that requires user acceptance before populating the grid (and nothing saved until the user saves), and pre-filling `Sampled By` and active `Cause of Testing` on the first row from the acting user's latest receipt when last-choice defaults are enabled.
+**Requirement:** The receiving entry page shall let the user type once, for all samples, the cause of testing, sampled by and customer or sampling time, and give any one sample its own value; shall ask before a changed shared value alters samples already typed; shall add, duplicate, remove and undo samples without copying batch number, control number, certificate or cleaning techniques into a new sample; shall take a spreadsheet paste only after a preview the user accepts (nothing saved until the user saves); shall support keyboard entry (`Enter`, `Ctrl+D`, `Ctrl+Enter`); shall ask before typed samples are left or discarded; shall keep the saved samples read only when a supplier certificate fails to attach; and shall pre-fill `Sampled By` and active `Cause of Testing` from the acting user's latest receipt when last-choice defaults are enabled.
 **GxP:** No
 **Serves:** Operational usability and entry-error reduction during multi-sample receiving
 **Status:** Active
@@ -113,4 +116,22 @@ Each requirement is a need that the code as built serves. Gaps found in the code
 **Requirement:** The system shall let a user with the sample-assignment permission assign one analyst to up to 200 selected samples in one action; shall check each sample against the usual assignment rules when the request is processed; shall assign the samples that pass and report each refused sample with its reason; and shall record each change to a test order in the audit trail.
 **GxP:** Yes
 **Serves:** 21 CFR 11.10(d), 11.10(g) (to be confirmed by QA)
+**Status:** Active
+
+### URS-RCV-016
+**Requirement:** The system shall let a receiver choose, while receiving a water, environmental monitoring or after-cleaning sample, the sampling points, rooms or machine parts of that sample, under the same rules as preparation, or leave the choice for later. A sample received with its choice shall be ready for testing with its test orders assigned to no analyst. A batch with any refused choice shall save nothing and name each refused sample.
+**GxP:** Yes
+**Serves:** 21 CFR 11.10(f); ALCOA+ accurate and attributable (to be confirmed by QA)
+**Status:** Active
+
+### URS-RCV-017
+**Requirement:** When a person records on a test order that has no analyst, the system shall, in the same transaction and after the competency check, make that person the analyst and record the assignment in the audit trail, if that person may be assigned as analyst. It shall never replace an analyst already assigned.
+**GxP:** Yes
+**Serves:** 21 CFR 11.10(e), 11.10(g); ALCOA+ attributable (to be confirmed by QA)
+**Status:** Active
+
+### URS-RCV-018
+**Requirement:** The system shall let a user find received product, raw material and packaging material samples in one register by searching and filtering by status, type and laboratory, with the number of samples of each status counted over every matching sample and not only the page shown. The list, the counts and the export shall contain only the samples and tests of the laboratories the user may read.
+**GxP:** Yes
+**Serves:** 21 CFR 11.10(b), 11.10(d); ALCOA+ complete and available (to be confirmed by QA)
 **Status:** Active

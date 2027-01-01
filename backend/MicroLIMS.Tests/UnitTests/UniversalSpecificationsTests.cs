@@ -381,7 +381,7 @@ public class UniversalSpecificationsTests
 
         var controller = new MasterDataControllers(
             db,
-            new EquipmentConfigurationService(db),
+            new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock()),
             TestServiceFactory.MediaProduct(db),
             TestServiceFactory.MediaIncubationCondition(db),
             new UserSectionScopeService(db),

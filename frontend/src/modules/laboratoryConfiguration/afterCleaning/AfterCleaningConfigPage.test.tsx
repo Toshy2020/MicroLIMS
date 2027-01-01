@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../../contexts/AuthContext";
 import { renderWithTheme } from "../../../components/bench/benchTestUtils";
 import { i18n } from "../../../i18n";
 import { AfterCleaningConfigPage } from "./AfterCleaningConfigPage";
@@ -19,9 +20,11 @@ vi.mock("../../../services/masterDataOptions", () => ({ masterDataOptions: maste
 
 const renderPage = () =>
   renderWithTheme(
-    <MemoryRouter>
-      <AfterCleaningConfigPage />
-    </MemoryRouter>,
+    <AuthProvider>
+      <MemoryRouter>
+        <AfterCleaningConfigPage />
+      </MemoryRouter>
+    </AuthProvider>,
     { bench: false }
   );
 

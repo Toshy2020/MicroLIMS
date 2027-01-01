@@ -1793,14 +1793,14 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int?>("StorageEquipmentId")
                         .HasColumnType("integer");
 
-                    b.Property<int>("VialsRemaining")
-                        .HasColumnType("integer");
-
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
                         .HasColumnName("xmin");
+
+                    b.Property<int>("VialsRemaining")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
@@ -2297,6 +2297,11 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int?>("GeneratedControlledPdfId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Purpose")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -2307,7 +2312,7 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<DateTime?>("TargetEffectiveDate")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
@@ -2328,6 +2333,10 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasIndex("GeneratedControlledPdfId");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex(new[] { "DocumentRevisionId" }, "IX_DocumentApprovalTasks_OpenObsolescence")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 1 AND \"Purpose\" = 2");
 
                     b.ToTable("DocumentApprovalTasks", (string)null);
                 });
@@ -2844,7 +2853,7 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
@@ -2942,7 +2951,7 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int?>("RevisionType")
                         .HasColumnType("integer");
 
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
@@ -3153,6 +3162,9 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.Property<int?>("ModifiedByUserId")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("OpenedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("SourceAssignmentId")
                         .HasColumnType("integer");
@@ -4334,6 +4346,9 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<int?>("ElectronicSignatureId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("EquipmentInventoryId")
                         .HasColumnType("integer");
 
@@ -4353,6 +4368,8 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.HasIndex("ChangedByUserId");
 
+                    b.HasIndex("ElectronicSignatureId");
+
                     b.HasIndex("EquipmentInventoryId");
 
                     b.HasIndex("EquipmentInventoryId", "ChangedAt");
@@ -4370,6 +4387,9 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.Property<int?>("CalibrationDocumentId")
                         .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("CalibrationNextDue")
+                        .HasColumnType("date");
 
                     b.Property<DateOnly?>("CompletedOn")
                         .HasColumnType("date");
@@ -5263,7 +5283,7 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int>("Trigger")
                         .HasColumnType("integer");
 
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
@@ -9469,7 +9489,7 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<decimal>("TotalWeight")
                         .HasColumnType("numeric");
 
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
@@ -9741,7 +9761,7 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int?>("ThawEventId")
                         .HasColumnType("integer");
 
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
@@ -11685,7 +11705,7 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
-                    b.Property<uint>("xmin")
+                    b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("xid")
@@ -14347,6 +14367,9 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<DateTime?>("ModifiedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("OriginatingPeriodicReviewFindingId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("OriginatingReviewFindingId")
                         .HasColumnType("integer");
 
@@ -14378,6 +14401,8 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("DocumentRevisionId");
+
+                    b.HasIndex("OriginatingPeriodicReviewFindingId");
 
                     b.HasIndex("OriginatingReviewFindingId");
 
@@ -15133,6 +15158,27 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Property<int?>("EnteredByUserId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("JudgedExpectedResultText")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("JudgedLimitType")
+                        .HasColumnType("integer");
+
+                    b.Property<bool?>("JudgedLowerInclusive")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("JudgedLowerLimit")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("JudgedUnit")
+                        .HasColumnType("text");
+
+                    b.Property<bool?>("JudgedUpperInclusive")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal?>("JudgedUpperLimit")
+                        .HasColumnType("numeric");
+
                     b.Property<int>("LocationType")
                         .HasColumnType("integer");
 
@@ -15140,6 +15186,9 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int?>("MonitoringOccurrenceId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("OriginLocationId")
                         .HasColumnType("integer");
 
                     b.Property<bool>("PhotoRequiredAtReading")
@@ -15186,6 +15235,8 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasIndex("MachinePartConfigurationId");
 
                     b.HasIndex("MonitoringOccurrenceId");
+
+                    b.HasIndex("OriginLocationId");
 
                     b.HasIndex("RoomTestConfigurationId");
 
@@ -17719,6 +17770,9 @@ namespace MicroLIMS.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("CleaningGroup")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("CoaDisplayOrder")
                         .HasColumnType("integer");
 
@@ -18079,6 +18133,12 @@ namespace MicroLIMS.Persistence.Migrations
 
                     b.Property<bool>("IsSuperseded")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("JudgedLimitsJson")
+                        .HasColumnType("text");
+
+                    b.Property<string>("JudgedSettingsJson")
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("OutsourcedAt")
                         .HasColumnType("timestamp with time zone");
@@ -20958,6 +21018,11 @@ namespace MicroLIMS.Persistence.Migrations
                         .HasForeignKey("ChangedByUserId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("MicroLIMS.Domain.Entities.ElectronicSignature", "ElectronicSignature")
+                        .WithMany()
+                        .HasForeignKey("ElectronicSignatureId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MicroLIMS.Domain.Entities.EquipmentInventory", "EquipmentInventory")
                         .WithMany()
                         .HasForeignKey("EquipmentInventoryId")
@@ -20965,6 +21030,8 @@ namespace MicroLIMS.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("ChangedByUser");
+
+                    b.Navigation("ElectronicSignature");
 
                     b.Navigation("EquipmentInventory");
                 });
@@ -24160,6 +24227,11 @@ namespace MicroLIMS.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("MicroLIMS.Domain.Entities.PeriodicReviewFinding", "OriginatingPeriodicReviewFinding")
+                        .WithMany()
+                        .HasForeignKey("OriginatingPeriodicReviewFindingId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MicroLIMS.Domain.Entities.DocumentReviewFinding", "OriginatingReviewFinding")
                         .WithMany()
                         .HasForeignKey("OriginatingReviewFindingId")
@@ -24168,6 +24240,8 @@ namespace MicroLIMS.Persistence.Migrations
                     b.Navigation("CreatedByUser");
 
                     b.Navigation("DocumentRevision");
+
+                    b.Navigation("OriginatingPeriodicReviewFinding");
 
                     b.Navigation("OriginatingReviewFinding");
                 });
@@ -24449,6 +24523,11 @@ namespace MicroLIMS.Persistence.Migrations
                     b.HasOne("MicroLIMS.Domain.Entities.MonitoringOccurrence", "MonitoringOccurrence")
                         .WithMany()
                         .HasForeignKey("MonitoringOccurrenceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MicroLIMS.Domain.Entities.SampleLocation", null)
+                        .WithMany()
+                        .HasForeignKey("OriginLocationId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MicroLIMS.Domain.Entities.RoomTestConfiguration", "RoomTestConfiguration")

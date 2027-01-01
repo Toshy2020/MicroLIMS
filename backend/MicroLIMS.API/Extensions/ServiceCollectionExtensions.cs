@@ -77,7 +77,8 @@ public static class ServiceCollectionExtensions
                       // client-side error reports cannot be tied to the backend
                       // error from the same action. Content-Disposition carries
                       // the server's name for a downloaded file (exports, reports).
-                      .WithExposedHeaders(MicroLIMS.API.Middleware.CorrelationIdMiddleware.HeaderName, "Content-Disposition", MicroLIMS.API.Middleware.MaintenanceModeMiddleware.HeaderName));
+                      .WithExposedHeaders(MicroLIMS.API.Middleware.CorrelationIdMiddleware.HeaderName, "Content-Disposition", MicroLIMS.API.Middleware.MaintenanceModeMiddleware.HeaderName,
+                          MicroLIMS.API.Controllers.DocumentControl.DocumentAuditController.TruncatedHeader));
         });
         return services;
     }
@@ -326,6 +327,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MediaProductService>();
         services.AddScoped<MediaIncubationConditionService>();
         services.AddScoped<EquipmentInventoryService>();
+        services.AddScoped<EquipmentUseService>();
         services.AddScoped<EquipmentConfigurationService>();
         services.AddScoped<ChromatographyColumnService>();
         services.AddScoped<MicroLIMS.Application.Labels.ILabelDataSource, MicroLIMS.Application.Labels.LabelDataSource>();
@@ -340,6 +342,7 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<Microsoft.Extensions.Configuration.IConfiguration>()));
 
         services.AddScoped<PathogenSessionService>();
+        services.AddScoped<ReceiptChoicesService>();
         services.AddScoped<LocationPathogenObservationService>();
         services.AddScoped<ConfirmationAgreementEvaluator>();
         // Material & Equipment document subsystems

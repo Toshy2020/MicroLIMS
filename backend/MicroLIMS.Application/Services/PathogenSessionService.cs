@@ -1,6 +1,7 @@
 using MicroLIMS.Shared.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Helpers;
+using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Application.Services.Competency;
 using MicroLIMS.Application.Services.EvidencePhotos;
 using MicroLIMS.Application.Workflows;
@@ -30,11 +31,13 @@ public partial class PathogenSessionService
     private readonly IncubatorEligibilityService _incubatorEligibility;
     private readonly TimeProvider _time;
     private readonly PhotoRequirementService _photoRequirement;
+    private readonly IUserSectionScopeService _scope;
 
     public PathogenSessionService(
         IMicroLimsDbContext db,
         ICompetencyGuard competency,
         ISopRevisionCapture sopCapture,
+        IUserSectionScopeService scope,
         MediaAppearanceSnapshotService? appearanceSnapshot = null,
         ConfirmationAgreementEvaluator? agreementEvaluator = null,
         IncubatorEligibilityService? incubatorEligibility = null,
@@ -45,6 +48,7 @@ public partial class PathogenSessionService
         _db = db;
         _competency = competency;
         _sopCapture = sopCapture;
+        _scope = scope;
         _appearanceSnapshot = appearanceSnapshot;
         _agreementEvaluator = agreementEvaluator ?? new ConfirmationAgreementEvaluator();
         _incubatorEligibility = incubatorEligibility ?? new IncubatorEligibilityService(db);
@@ -54,10 +58,14 @@ public partial class PathogenSessionService
     // The first recorded step of an order stores the SOP revision in force: called right after the competency
     // guard and before the step's first write, for every order the step actually writes for (never for a refused or
     // skipped one). Ordered by id so two batches over the same orders take their row locks in the same order.
-    private async Task CaptureSopRevisionAsync(IEnumerable<TestOrder> orders, CancellationToken cancellationToken)
+    // Every order the step writes for also gets the recorder as its analyst if nobody holds it.
+    private async Task CaptureSopRevisionAsync(IEnumerable<TestOrder> orders, int userId, CancellationToken cancellationToken)
     {
         foreach (var order in orders.DistinctBy(order => order.Id).OrderBy(order => order.Id))
+        {
             await _sopCapture.CaptureIfNeededAsync(order, cancellationToken);
+            await FirstRecorderAssignment.ApplyAsync(_db, _scope, order, userId, _time.GetUtcNow().UtcDateTime, cancellationToken);
+        }
     }
 
     // GMP gate: a shared TSB start is refused (and the refusal audited) until
@@ -255,7 +263,7 @@ public partial class PathogenSessionService
 
         using var recording = AuditReasonScope.Append(_db, competency.RecordingAuditReason);
         await EnsurePreparedAsync(sample, userId, cancellationToken);
-        await CaptureSopRevisionAsync(joining.Select(j => j.Order), cancellationToken);
+        await CaptureSopRevisionAsync(joining.Select(j => j.Order), userId, cancellationToken);
 
         var startUtc = request.IncubationStartUtc ?? _time.GetUtcNow().UtcDateTime;
 
@@ -460,7 +468,7 @@ public partial class PathogenSessionService
         var competency = await _competency.FilterAsync(userId, touched, cancellationToken);
         competency.ThrowIfAllRefused();
         using var recording = AuditReasonScope.Append(_db, competency.RecordingAuditReason);
-        await CaptureSopRevisionAsync(touched.Where(o => competency.Allowed.Contains(o.Id)), cancellationToken);
+        await CaptureSopRevisionAsync(touched.Where(o => competency.Allowed.Contains(o.Id)), userId, cancellationToken);
 
         var changedPrimaries = new List<LocationPathogenObservation>();
         foreach (var obs in effective)
@@ -622,7 +630,7 @@ public partial class PathogenSessionService
         var decision = await _competency.EvaluateAsync(userId, testOrder.Id, cancellationToken);
         decision.ToActionCheck().ThrowIfRefused();
         using var recording = AuditReasonScope.Append(_db, decision.RecordingAuditReason);
-        await CaptureSopRevisionAsync([testOrder], cancellationToken);
+        await CaptureSopRevisionAsync([testOrder], userId, cancellationToken);
 
         var testDef = await _db.TestDefinitions
             .Include(d => d.Steps)
@@ -912,7 +920,7 @@ public partial class PathogenSessionService
         competency.ThrowIfAllRefused();
         effectiveObs.RemoveAll(o => !competency.Allowed.Contains(o.TestOrderId));
         using var recording = AuditReasonScope.Append(_db, competency.RecordingAuditReason);
-        await CaptureSopRevisionAsync(effectiveObs.Select(o => o.TestOrder).OfType<TestOrder>().Distinct(), cancellationToken);
+        await CaptureSopRevisionAsync(effectiveObs.Select(o => o.TestOrder).OfType<TestOrder>().Distinct(), userId, cancellationToken);
 
         var testCodes = effectiveObs.Select(o => o.TestOrder?.TestCode ?? "").Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
         var testDefs = await _db.TestDefinitions
@@ -1136,7 +1144,7 @@ public partial class PathogenSessionService
         var competency = await _competency.FilterAsync(userId, touched, cancellationToken);
         competency.ThrowIfAllRefused();
         using var recording = AuditReasonScope.Append(_db, competency.RecordingAuditReason);
-        await CaptureSopRevisionAsync(touched.Where(o => competency.Allowed.Contains(o.Id)), cancellationToken);
+        await CaptureSopRevisionAsync(touched.Where(o => competency.Allowed.Contains(o.Id)), userId, cancellationToken);
         var primaryObservations = await LoadPrimaryObservationsAsync(locationsById.Keys, cancellationToken);
         var matrixTestCodes = request.Cells.Select(c => c.TestCode).Distinct().ToList();
         var matrixTestDefs = await _db.TestDefinitions.AsNoTracking()
@@ -1144,6 +1152,7 @@ public partial class PathogenSessionService
             .Where(d => matrixTestCodes.Contains(d.Code))
             .ToDictionaryAsync(d => d.Code, cancellationToken);
 
+        var limits = await FirstResultLimits.ForLocationsAsync(_db, sample.Locations.ToList(), cancellationToken);
         foreach (var cell in request.Cells)
         {
             if (!testOrdersByCode.TryGetValue(cell.TestCode, out var order) || !competency.Allowed.Contains(order.Id))
@@ -1176,9 +1185,8 @@ public partial class PathogenSessionService
                     // against a limit at all. Mirrors
                     // TestWorkflowEngine.RecordWaterBatchReadingsAsync's
                     // Compare(...) + limit-snapshot pattern.
-                    var alertLimit = loc.SamplingConfiguration?.AlertLimit;
-                    var actionLimit = loc.SamplingConfiguration?.ActionLimit;
-                    var specLimit = loc.SamplingConfiguration?.SpecLimit;
+                    var limit = limits[loc.Id];
+                    var (alertLimit, actionLimit, specLimit) = (limit.AlertLimit, limit.ActionLimit, limit.SpecText);
                     loc.AlertLimit = alertLimit;
                     loc.ActionLimit = actionLimit;
                     loc.SpecLimit = specLimit;
@@ -1277,7 +1285,7 @@ public partial class PathogenSessionService
         }
 
         using var recording = AuditReasonScope.Append(_db, competency.RecordingAuditReason);
-        await CaptureSopRevisionAsync(eligibleOrders, cancellationToken);
+        await CaptureSopRevisionAsync(eligibleOrders, userId, cancellationToken);
 
         // 3. Mark TestOrders as completed / ready for review
         foreach (var order in eligibleOrders)

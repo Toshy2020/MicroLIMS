@@ -1,5 +1,6 @@
 import {
   Alert,
+  AlertTitle,
   FormControl,
   FormHelperText,
   InputLabel,
@@ -13,7 +14,9 @@ import { useTranslation } from "react-i18next";
 import { i18n } from "../../../../i18n";
 import type { WizardStep } from "../../../../components/config/useWizard";
 import { WORKFLOW_TYPES_BY_LAB, WORKFLOW_TYPE_LABELS } from "../testMaster/testMasterConstants";
-import { TestFormModel, validateStep, withWorkflowType } from "./testFormModel";
+import { TestFormModel, hasCleaningGroup, validateStep, withWorkflowType } from "./testFormModel";
+import type { CleaningGroup } from "../../../../services/masterDataOptions";
+import { CleaningGroupField } from "./CleaningGroupField";
 import { sectionLabel, type TestWizardLookupData } from "./testHelpers";
 
 interface BasicsViewProps {
@@ -30,6 +33,11 @@ function BasicsStepView({ model, set, errors, mode, lookup }: BasicsViewProps) {
   const selectableSections = lookup.mySections.length > 0 ? lookup.mySections : lookup.sections;
   const workflowTypes = WORKFLOW_TYPES_BY_LAB[model.lab];
   const distinctErrors = Array.from(new Set(Object.values(errors)));
+  const groupLocked = model.workflowType === "UvSpectrophotometry";
+  const storedGroup = model.editingTest?.cleaningGroup;
+  // What will be saved: a UV spectrophotometry test is a UV scan whatever was chosen before.
+  const effectiveGroup = groupLocked ? UV_SCAN : model.cleaningGroup;
+  const groupChanged = Boolean(model.editingId && storedGroup && effectiveGroup && effectiveGroup !== storedGroup);
 
   return (
     <Stack spacing={2}>
@@ -149,9 +157,20 @@ function BasicsStepView({ model, set, errors, mode, lookup }: BasicsViewProps) {
           </Select>
         </FormControl>
       </Stack>
+
+      {hasCleaningGroup(model) && <CleaningGroupField model={model} set={set} error={errors.cleaningGroup} />}
+
+      {hasCleaningGroup(model) && groupChanged && (
+        <Alert severity="warning">
+          <AlertTitle>{t("testWizard.basics.cleaningGroup.warningTitle")}</AlertTitle>
+          {t("testWizard.basics.cleaningGroup.warning")}
+        </Alert>
+      )}
     </Stack>
   );
 }
+
+const UV_SCAN: CleaningGroup = "UvScan";
 
 export function createBasicsStep(
   getLookup: () => TestWizardLookupData,
@@ -186,7 +205,21 @@ export function createBasicsStep(
             defaultValue: WORKFLOW_TYPE_LABELS[model.workflowType] ?? model.workflowType
           }),
           field: "workflowType"
-        }
+        },
+        ...(hasCleaningGroup(model)
+          ? [
+              {
+                label: t("testWizard.basics.cleaningGroup.label"),
+                value:
+                  model.workflowType === "UvSpectrophotometry"
+                    ? t("testWizard.basics.cleaningGroup.UvScan")
+                    : model.cleaningGroup
+                      ? t(`testWizard.basics.cleaningGroup.${model.cleaningGroup}`)
+                      : "—",
+                field: "cleaningGroup"
+              }
+            ]
+          : [])
       ];
     }
   };

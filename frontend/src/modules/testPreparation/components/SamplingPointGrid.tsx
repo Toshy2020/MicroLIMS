@@ -23,6 +23,9 @@ export interface SamplingPointGridItem {
   subtitle?: string;
   assignedTests: string[];
   disabled?: boolean;
+  // Per-test lines in place of the code chips, with why a test cannot be chosen.
+  tests?: { code: string; group?: string; blockedReason?: React.ReactNode }[];
+  note?: React.ReactNode;
 }
 
 interface Props {
@@ -30,7 +33,10 @@ interface Props {
   selectedIds: Record<number, boolean>;
   onToggle: (id: number) => void;
   onSelectAll: (select: boolean) => void;
-  onConfirm: () => void;
+  // Omitted where a surrounding window has its own buttons.
+  onConfirm?: () => void;
+  // Everything ticked, when only part of the items is shown (a search).
+  selectedTotal?: number;
   confirmLabel?: string;
   loading?: boolean;
   errorMessage?: string | null;
@@ -48,7 +54,8 @@ export function SamplingPointGrid({
   confirmLabel,
   loading = false,
   errorMessage = null,
-  confirmDisabled = false
+  confirmDisabled = false,
+  selectedTotal
 }: Props) {
   const { t } = useTranslation("testPreparation");
   const theme = useTheme();
@@ -109,7 +116,7 @@ export function SamplingPointGrid({
             <Trans
               i18nKey="samplingPointGrid.selectedCount"
               ns="testPreparation"
-              values={{ count: selectedCount }}
+              values={{ count: selectedTotal ?? selectedCount }}
               components={{ ltr: <Ltr>{null}</Ltr> }}
             />
           }
@@ -134,8 +141,8 @@ export function SamplingPointGrid({
             md: "repeat(3, 1fr)"
           },
           gap: 1.5,
-          maxHeight: "52vh",
-          overflowY: "auto",
+          // Inside a window the window scrolls.
+          ...(onConfirm ? { maxHeight: "52vh", overflowY: "auto" } : {}),
           p: 0.5
         }}
       >
@@ -151,7 +158,8 @@ export function SamplingPointGrid({
                 borderRadius: 2,
                 transition: "all 0.15s ease",
                 bgcolor: isDisabled
-                  ? "action.disabledBackground"
+                  // A card with reasons to read keeps an opaque, quiet surface (4.5:1).
+                  ? item.tests ? "background.default" : "action.disabledBackground"
                   : isSelected
                   ? theme.custom.status.purple.bg
                   : "background.paper",
@@ -161,7 +169,8 @@ export function SamplingPointGrid({
                 boxShadow: isSelected
                   ? `0 0 0 1px ${theme.palette.primary.main}`
                   : "none",
-                opacity: isDisabled ? 0.6 : 1,
+                // A card that explains why it is off stays at full contrast.
+                opacity: isDisabled && !item.tests ? 0.6 : 1,
                 cursor: isDisabled ? "not-allowed" : "pointer"
               }}
             >
@@ -233,7 +242,22 @@ export function SamplingPointGrid({
                     >
                       {t("samplingPointGrid.assignedTests")}
                     </Typography>
-                    {item.assignedTests.length > 0 ? (
+                    {item.tests && item.tests.length > 0 ? (
+                      // Spans only: the card is a button, which may not hold a list.
+                      <Box component="span" sx={{ display: "block" }}>
+                        {item.tests.map((test) => (
+                          <Box component="span" key={test.code} sx={{ display: "block", py: 0.5, color: test.blockedReason ? "text.secondary" : "text.primary" }}>
+                            <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, alignItems: "baseline" }}>
+                              <Typography component="span" sx={{ fontSize: 12.5, fontWeight: 700 }}>{test.code}</Typography>{" "}
+                              {test.group && <Typography component="span" sx={{ fontSize: 12 }}>{test.group}</Typography>}
+                            </Box>{" "}
+                            {test.blockedReason && (
+                              <Typography component="span" sx={{ display: "block", fontSize: 12 }}>{test.blockedReason}</Typography>
+                            )}
+                          </Box>
+                        ))}
+                      </Box>
+                    ) : item.assignedTests.length > 0 ? (
                       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
                         {item.assignedTests.map((testCode) => (
                           <Chip
@@ -256,6 +280,9 @@ export function SamplingPointGrid({
                         {t("samplingPointGrid.noTestsConfigured")}
                       </Typography>
                     )}
+                    {item.note && (
+                      <Typography sx={{ fontSize: 12, fontWeight: 700, mt: 0.75, color: "text.primary" }}>{item.note}</Typography>
+                    )}
                   </Box>
                 </CardContent>
               </CardActionArea>
@@ -265,6 +292,7 @@ export function SamplingPointGrid({
       </Box>
 
       {/* Bottom Actions: Start Testing Button */}
+      {onConfirm && (
       <Box sx={{ display: "flex", justifyContent: "flex-end", alignItems: "center", pt: 1 }}>
         <Button
           variant="contained"
@@ -284,6 +312,7 @@ export function SamplingPointGrid({
           {loading ? t("actions.starting") : (confirmLabel ?? t("actions.startTesting"))}
         </Button>
       </Box>
+      )}
     </Box>
   );
 }

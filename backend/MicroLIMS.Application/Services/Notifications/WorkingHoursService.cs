@@ -1,5 +1,7 @@
+using System.Buffers.Binary;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Shared.Constants;
@@ -18,7 +20,12 @@ public sealed record WorkingHoursDto(
     string TimeZoneId,
     string TimeZoneDisplayName,
     bool IsConfigured,
-    IReadOnlyList<WorkingHoursDayDto> Days);
+    IReadOnlyList<WorkingHoursDayDto> Days)
+{
+    // Stable content hash (FNV-1a 32-bit) over all saved days ordered by DayOfWeek.
+    // Returns 0 only when no rows are saved yet; a non-empty schedule never hashes to 0.
+    public uint Version { get; init; }
+}
 
 public sealed record UpdateWorkingHoursDayRequest(
     DayOfWeek DayOfWeek,
@@ -141,36 +148,56 @@ public sealed class WorkingHoursService
         if (errors.Count > 0)
             throw new FieldValidationException(errors[0].Message, errors);
 
-        var existingByDay = await _db.LabWorkingHours
-            .ToDictionaryAsync(w => w.DayOfWeek, ct);
-
-        foreach (var dayOfWeek in AllDaysOfWeek)
+        return await UnitOfWork.RunAsync(_db, async () =>
         {
-            var incoming = validated[dayOfWeek];
-            if (existingByDay.TryGetValue(dayOfWeek, out var entity))
+            if (_db.Database.IsRelational())
             {
-                entity.IsWorkingDay = incoming.IsWorkingDay;
-                entity.StartMinute = incoming.StartMinute;
-                entity.EndMinute = incoming.EndMinute;
+                await _db.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT pg_advisory_xact_lock({AdvisoryLockKeys.WorkingHours})", ct);
             }
-            else
+
+            var existingByDay = await _db.LabWorkingHours
+                .ToDictionaryAsync(w => w.DayOfWeek, ct);
+
+            var currentVersion = ComputeScheduleVersion(existingByDay.Values);
+            if (_db.ExpectedVersion is uint expected && expected != currentVersion)
             {
-                var created = new LabWorkingHours
+                throw new DbUpdateConcurrencyException(
+                    $"LabWorkingHours changed after the form was loaded (version {expected}, now {currentVersion}).");
+            }
+
+            foreach (var dayOfWeek in AllDaysOfWeek)
+            {
+                var incoming = validated[dayOfWeek];
+                if (existingByDay.TryGetValue(dayOfWeek, out var entity))
                 {
-                    DayOfWeek = dayOfWeek,
-                    IsWorkingDay = incoming.IsWorkingDay,
-                    StartMinute = incoming.StartMinute,
-                    EndMinute = incoming.EndMinute
-                };
-                _db.LabWorkingHours.Add(created);
-                existingByDay[dayOfWeek] = created;
+                    entity.IsWorkingDay = incoming.IsWorkingDay;
+                    entity.StartMinute = incoming.StartMinute;
+                    entity.EndMinute = incoming.EndMinute;
+                }
+                else
+                {
+                    var created = new LabWorkingHours
+                    {
+                        DayOfWeek = dayOfWeek,
+                        IsWorkingDay = incoming.IsWorkingDay,
+                        StartMinute = incoming.StartMinute,
+                        EndMinute = incoming.EndMinute
+                    };
+                    _db.LabWorkingHours.Add(created);
+                    existingByDay[dayOfWeek] = created;
+                }
             }
-        }
 
-        _db.CurrentUserId = actorUserId;
-        await _db.SaveChangesAsync(ct);
+            _db.CurrentUserId = actorUserId;
+            await _db.SaveChangesAsync(ct);
 
-        return BuildDto(existingByDay);
+            var persistedByDay = await _db.LabWorkingHours
+                .AsNoTracking()
+                .ToDictionaryAsync(w => w.DayOfWeek, ct);
+
+            return BuildDto(persistedByDay);
+        }, ct);
     }
 
     private WorkingHoursDto BuildDto(IReadOnlyDictionary<DayOfWeek, LabWorkingHours> byDay)
@@ -196,6 +223,37 @@ public sealed class WorkingHoursService
             _clock.LabTimeZone.Id,
             _clock.LabTimeZone.DisplayName,
             WorkingTimeCalculator.IsConfigured(calculatorWeek),
-            days);
+            days)
+        {
+            Version = ComputeScheduleVersion(byDay.Values)
+        };
+    }
+
+    // Deterministic FNV-1a 32-bit hash over the saved rows sorted by DayOfWeek.
+    // Independent of PostgreSQL xmin (cannot shift on VACUUM/freeze) and returns 0 only when empty.
+    public static uint ComputeScheduleVersion(IEnumerable<LabWorkingHours> rows)
+    {
+        var ordered = rows.OrderBy(r => (int)r.DayOfWeek).ToList();
+        if (ordered.Count == 0)
+            return 0u;
+
+        const uint offsetBasis = 2166136261u;
+        const uint prime = 16777619u;
+        uint hash = offsetBasis;
+        Span<byte> intBuf = stackalloc byte[4];
+
+        foreach (var row in ordered)
+        {
+            hash = (hash ^ (byte)(int)row.DayOfWeek) * prime;
+            hash = (hash ^ (byte)(row.IsWorkingDay ? 1 : 0)) * prime;
+            BinaryPrimitives.WriteInt32LittleEndian(intBuf, row.StartMinute);
+            foreach (var b in intBuf)
+                hash = (hash ^ b) * prime;
+            BinaryPrimitives.WriteInt32LittleEndian(intBuf, row.EndMinute);
+            foreach (var b in intBuf)
+                hash = (hash ^ b) * prime;
+        }
+
+        return hash == 0u ? 1u : hash;
     }
 }

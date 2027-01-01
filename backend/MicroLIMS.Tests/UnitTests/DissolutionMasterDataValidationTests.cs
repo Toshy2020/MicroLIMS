@@ -72,7 +72,7 @@ public class DissolutionMasterDataValidationTests
         var colService = new ChromatographyColumnService(db, scope);
         var controller = new MasterDataControllers(
             db,
-            new EquipmentConfigurationService(db),
+            new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock()),
             TestServiceFactory.MediaProduct(db),
             TestServiceFactory.MediaIncubationCondition(db),
             scope,
@@ -152,7 +152,7 @@ public class DissolutionMasterDataValidationTests
             PhyschemArea: PhyschemArea.Both,
             WorkflowType: WorkflowType.Dissolution,
             EquationType: EquationType.Dissolution,
-            RequiresSystemSuitability: true, MethodAbbreviation: "DIS", SstMaxRsdPercent: 2.0m);
+            RequiresSystemSuitability: true, MethodAbbreviation: "DIS", SstMaxRsdPercent: 2.0m) { CleaningGroup = CleaningGroup.UvScan };
 
         var actionResult = await controller.TestDefinition.CreateTestDefinition(req);
         var okResult = Assert.IsType<OkObjectResult>(actionResult);
@@ -413,7 +413,7 @@ public class DissolutionMasterDataValidationTests
         var (fpSec, _, controller) = SetupController(db);
 
         var testDef = new TestDefinition
-        {
+        { CleaningGroup = CleaningGroup.UvScan,
             Code = "OBS-OLD",
             DisplayName = "Observation",
             SectionId = fpSec.Id,

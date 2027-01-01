@@ -4,7 +4,7 @@ import type { PasteAcceptedRow, PasteColumn, PasteMatchRow, PastePlan } from "..
 import { i18n } from "../../../i18n";
 import type { LaboratorySection } from "../../../services/laboratorySectionService";
 import type { MaterialUnit } from "../../inventory/materials/types/materialTypes";
-import { CATEGORY_OPTIONS, MATERIAL_UNITS } from "./MaterialMasterPage";
+import { CATEGORY_OPTIONS, MATERIAL_UNITS } from "./materials/materialOptions";
 import type { MaterialCategory } from "./services/MaterialCategoryService";
 import type {
   MaterialMasterCategory,

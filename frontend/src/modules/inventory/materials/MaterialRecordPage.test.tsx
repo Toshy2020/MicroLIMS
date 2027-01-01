@@ -325,7 +325,7 @@ describe("MaterialRecordPage", () => {
     await ready();
     const [update, create] = (await screen.findByText("Shelf moved")).closest("ol")!.children;
     expect(within(update as HTMLElement).getByText("Reason:")).toBeTruthy();
-    expect(within(update as HTMLElement).getByText("26 Dec 2026, 18:47 UTC")).toBeTruthy();
+    expect(within(update as HTMLElement).getByText("26 Dec 2026, 18:47:00 UTC")).toBeTruthy();
     expect(within(create as HTMLElement).queryByText("Reason:")).toBeNull();
   });
 

@@ -759,19 +759,26 @@ deciding a media lot release.
 **Before you start:** Have the equipment status or the
 batch's preparation and quality evidence.
 
-1. Open the equipment record and check its calibration or
-   qualification status.
+1. Open **Equipment Inventory** and click the instrument's
+   code. Its page shows its status, its next calibration
+   and what is in it now.
 
-2. Record any authorised equipment update from the
-   relevant screen.
+2. When a calibration is done, click **Record calibration**,
+   choose the certificate and sign. This is the only way to
+   move the calibration due date.
 
-3. Open the media lot and inspect its traceability and
+3. To take an instrument out of service, put it back or
+   retire it, click **Change status**, give the reason and
+   sign. An instrument with an overdue calibration cannot go
+   back in service.
+
+4. Open the media lot and inspect its traceability and
    test records.
 
-4. Use the release action when the lot meets the approved
+5. Use the release action when the lot meets the approved
    criteria.
 
-5. Verify the resulting lot status.
+6. Verify the resulting lot status.
 
 **The system checks:** The seed grants `Equipment.Manage`
 , `Media.Prepare` and `Media.Release`. The backend checks
@@ -889,7 +896,7 @@ archived when the sample is approved or rejected.
 #### 3.1 Raise a deviation from a sample, test or equipment screen
 
 [Reference chapter](reference/46-quality-events.md).
-1. Open the sample in the **Analyst Testing Workspace**, the assigned test card, or the equipment details dialog.
+1. Open the sample in the **Analyst Testing Workspace**, the assigned test card, or the instrument's page (**More**).
 2. Click **Raise deviation**.
 3. Enter **Title**, **Description** (required for these screens), **Immediate action**, **Occurred at (UTC)** and optionally a **Location**. Click **Raise deviation**.
 4. The new deviation is listed under **Quality records** on the same screen. QA then assesses it.

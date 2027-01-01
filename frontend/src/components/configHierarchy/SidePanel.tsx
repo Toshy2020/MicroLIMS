@@ -10,15 +10,17 @@ interface Props {
   onClose: () => void;
   onSave: () => void;
   saving?: boolean;
+  saveDisabled?: boolean;
   saveLabel?: string;
   error?: string | null;
+  errorAction?: ReactNode;
   children: ReactNode;
 }
 
 // Right-hand drawer used for every add/edit form on the configuration
 // pages, so editing happens next to the record instead of in a form at
 // the top of the page.
-export function SidePanel({ open, overline, title, onClose, onSave, saving, saveLabel, error, children }: Props) {
+export function SidePanel({ open, overline, title, onClose, onSave, saving, saveDisabled, saveLabel, error, errorAction, children }: Props) {
   const { t } = useTranslation();
   return (
     <Drawer
@@ -47,18 +49,18 @@ export function SidePanel({ open, overline, title, onClose, onSave, saving, save
         id="config-side-panel-form"
         onSubmit={(e) => {
           e.preventDefault();
-          onSave();
+          if (!saveDisabled) onSave();
         }}
         sx={{ flexGrow: 1, overflowY: "auto", px: 3, py: 2.5, display: "flex", flexDirection: "column", gap: 3 }}
       >
-        {error && <Alert severity="error">{error}</Alert>}
+        {error && <Alert severity="error" action={errorAction}>{error}</Alert>}
         {children}
       </Box>
       <Stack direction="row" spacing={1.25} sx={{ px: 3, py: 2, borderTop: "1px solid", borderColor: "divider", justifyContent: "flex-end" }}>
         <Button onClick={onClose} disabled={saving}>
           {t("components.sidePanel.cancel")}
         </Button>
-        <Button type="submit" form="config-side-panel-form" variant="contained" disabled={saving} sx={{ textTransform: "none", fontWeight: 700 }}>
+        <Button type="submit" form="config-side-panel-form" variant="contained" disabled={saving || saveDisabled} sx={{ textTransform: "none", fontWeight: 700 }}>
           {saving ? t("components.sidePanel.saving") : (saveLabel ?? t("components.sidePanel.save"))}
         </Button>
       </Stack>

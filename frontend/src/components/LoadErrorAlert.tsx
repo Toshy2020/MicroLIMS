@@ -24,10 +24,12 @@ export function LoadErrorAlert({ message, onRetry, sx }: { message: string; onRe
 export function LoadFailuresAlert({
   failed,
   retryHint,
+  onRetry,
   sx
 }: {
   failed: string[];
   retryHint?: string;
+  onRetry?: () => void;
   sx?: SxProps<Theme>;
 }) {
   const { t } = useTranslation();
@@ -35,6 +37,7 @@ export function LoadFailuresAlert({
   return (
     <LoadErrorAlert
       sx={sx}
+      onRetry={onRetry}
       message={t("components.loadErrorAlert.message", {
         count: failed.length,
         lists: failed.join(t("listSeparator", { defaultValue: ", " })),

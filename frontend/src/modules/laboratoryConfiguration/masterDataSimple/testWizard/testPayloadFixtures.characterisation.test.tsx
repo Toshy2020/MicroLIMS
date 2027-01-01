@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router-dom";
 import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../../../contexts/AuthContext";
 import { resetDraftDb, signInForTest } from "../../../../services/drafts/draftTestUtils";
+import { PERMISSIONS } from "../../../../routes/routes";
 import { TestMasterPage } from "../TestMasterPage";
 import * as laboratorySectionService from "../../../../services/laboratorySectionService";
 import { masterDataOptions } from "../../../../services/masterDataOptions";
@@ -193,6 +194,9 @@ async function selectInDialog(
 }
 
 async function clickNextStep(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
+  // A physicochemical test needs its group in after cleaning; choose it while on Basics.
+  const uvScan = within(dialog).queryByRole<HTMLInputElement>("radio", { name: /^UV scan/ });
+  if (uvScan && !uvScan.disabled && !uvScan.checked) await user.click(uvScan);
   await user.click(within(dialog).getByRole("button", { name: /^Next$/i }));
 }
 
@@ -210,6 +214,7 @@ describe("TestMasterPage payload characterisation", () => {
     vi.clearAllMocks();
     await resetDraftDb();
     signInForTest(7);
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.MASTER_DATA_MANAGE]));
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([fpSection, microSection]);
     vi.mocked(laboratorySectionService.getMySections).mockResolvedValue([fpSection]);
     vi.mocked(masterDataOptions.getTestDefinitions).mockResolvedValue([]);
@@ -583,6 +588,7 @@ describe("TestMasterPage payload characterisation", () => {
       coaDisplayOrder: 4,
       sectionId: 1,
       workflowType: "Measurement",
+      cleaningGroup: "UvScan",
       equationType: "Measurement",
       replicateCount: 2,
       evaluationBasis: "Mean",
@@ -620,6 +626,7 @@ describe("TestMasterPage payload characterisation", () => {
       displayName: "Ascorbic Acid Titration",
       sectionId: 1,
       workflowType: "Titration",
+      cleaningGroup: "UvScan",
       equationType: "Titration",
       replicateCount: 3,
       titrationType: "AcidBase",

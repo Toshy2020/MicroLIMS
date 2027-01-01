@@ -108,7 +108,7 @@ function ReviewDetail() {
   const [closingFinding, setClosingFinding] = useState<AuditTrailReviewFindingDto | null>(null);
   // The entry stays while the panel closes, so focus can return to the button that opened it.
   const [panel, setPanel] = useState<{ entry: AuditLogItem | null; open: boolean }>({ entry: null, open: false });
-  const [historyTarget, setHistoryTarget] = useState<{ entityName: string; entityId: string | number } | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<{ entityName: string; entityId: string | number; recordName?: string | null } | null>(null);
 
   const [signing, setSigning] = useState<SigningSnapshot | null>(null);
   const [preparingSign, setPreparingSign] = useState(false);
@@ -550,7 +550,7 @@ function ReviewDetail() {
             <Button
               variant="outlined"
               startIcon={<HistoryOutlinedIcon />}
-              onClick={() => setHistoryTarget({ entityName: "AuditTrailReview", entityId: review.id })}
+              onClick={() => setHistoryTarget({ entityName: "AuditTrailReview", entityId: review.id, recordName: review.title })}
             >
               {t("detail.history")}
             </Button>
@@ -800,7 +800,7 @@ function ReviewDetail() {
         open={panel.open}
         event={panel.entry}
         onClose={() => setPanel((p) => ({ ...p, open: false }))}
-        onViewRecordHistory={(entityName, entityId) => setHistoryTarget({ entityName, entityId })}
+        onViewRecordHistory={(entityName, entityId, recordName) => setHistoryTarget({ entityName, entityId, recordName })}
         actions={
           panel.entry && canMark ? (
             <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
@@ -816,6 +816,7 @@ function ReviewDetail() {
           open
           entityName={historyTarget.entityName}
           entityId={historyTarget.entityId}
+          recordName={historyTarget.recordName}
           note={historyTarget.entityName === "AuditTrailReview" ? t("detail.historyNote") : undefined}
           onClose={() => setHistoryTarget(null)}
         />

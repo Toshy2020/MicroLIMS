@@ -1,30 +1,25 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
   Box,
   Typography,
   TextField,
   MenuItem,
-  Alert,
   CircularProgress,
   Autocomplete
 } from "@mui/material";
-import PersonAddOutlinedIcon from "@mui/icons-material/PersonAddOutlined";
 import { documentControlService } from "../services/documentControlService";
 import { apiClient } from "../../../services/apiClient";
 import type { AssignmentRole, CreateAssignmentRequest } from "../types/documentControlTypes";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
-import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
+import { formError, toActionError, type DocumentActionError } from "../documentActionError";
+import { DocumentFormDialog } from "./DocumentFormDialog";
 
 interface AssignmentDialogProps {
   open: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  onReload?: () => void;
   documentMasterId: number;
   companyDocumentCode: string;
 }
@@ -46,6 +41,7 @@ export function AssignmentDialog({
   open,
   onClose,
   onSuccess,
+  onReload,
   documentMasterId,
   companyDocumentCode
 }: AssignmentDialogProps) {
@@ -55,12 +51,12 @@ export function AssignmentDialog({
   const [users, setUsers] = useState<UserDirectoryOption[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<DocumentActionError | null>(null);
 
   useEffect(() => {
     if (open) {
       setSelectedUser(null);
-      setError(null);
+      setFailure(null);
     }
   }, [open]);
 
@@ -79,17 +75,24 @@ export function AssignmentDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, requiredPermission]);
 
+  const usersRef = useRef(0);
   const fetchUsers = async () => {
+    // The people offered must be those for the role chosen last.
+    const load = ++usersRef.current;
+    const show = (list: UserDirectoryOption[]) => {
+      if (load === usersRef.current) setUsers(list);
+    };
+    setUsers([]);
     setLoadingUsers(true);
     try {
       const res = await apiClient.get("/users/directory", requiredPermission ? { params: { permission: requiredPermission } } : undefined);
       const list: UserDirectoryOption[] = res.data?.data || res.data || [];
-      setUsers(list.filter((u) => u.isActive !== false));
+      show(list.filter((u) => u.isActive !== false));
     } catch {
       try {
         const fallbackRes = await apiClient.get("/users");
         const fallbackList: FallbackUserOption[] = fallbackRes.data?.data || fallbackRes.data || [];
-        setUsers(
+        show(
           fallbackList.filter((u) => u.isActive !== false).map((u) => ({
             id: u.id,
             fullName: u.fullName,
@@ -100,21 +103,21 @@ export function AssignmentDialog({
           }))
         );
       } catch {
-        setError(t("assignmentDialog.loadError"));
+        if (load === usersRef.current) setFailure(formError(t("assignmentDialog.loadError")));
       }
     } finally {
-      setLoadingUsers(false);
+      if (load === usersRef.current) setLoadingUsers(false);
     }
   };
 
   const handleSave = async () => {
     if (!selectedUser || !selectedUser.id || selectedUser.id <= 0) {
-      setError(t("assignmentDialog.selectPersonnelError"));
+      setFailure(formError(t("assignmentDialog.selectPersonnelError")));
       return;
     }
 
     setLoading(true);
-    setError(null);
+    setFailure(null);
 
     const req: CreateAssignmentRequest = {
       userId: selectedUser.id,
@@ -127,43 +130,26 @@ export function AssignmentDialog({
       onSuccess();
       onClose();
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("assignmentDialog.addError")));
+      setFailure(toActionError(err, t("assignmentDialog.addError")));
     } finally {
       setLoading(false);
     }
   };
 
-  const handleClose = () => {
-    if (!loading) {
-      setSelectedUser(null);
-      setError(null);
-      onClose();
-    }
-  };
-
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ pb: 1, display: "flex", alignItems: "center", gap: 1 }}>
-        <PersonAddOutlinedIcon color="primary" />
-        <Typography variant="h6" sx={{ fontWeight: 700 }}>
-          {t("assignmentDialog.title")}
-        </Typography>
-      </DialogTitle>
-
-      <DialogContent dividers sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
-        <Typography variant="caption" sx={{
-          color: "text.secondary"
-        }}>
-          <Trans
-            i18nKey="assignmentDialog.documentLine"
-            ns="documentControl"
-            values={{ code: companyDocumentCode }}
-            components={{ strong: <strong /> }}
-          />
-        </Typography>
-
-        {error && <Alert severity="error">{error}</Alert>}
-
+    <DocumentFormDialog
+      open={open}
+      title={t("assignmentDialog.title")}
+      subtitle={companyDocumentCode}
+      onClose={onClose}
+      onSubmit={handleSave}
+      submitLabel={loading ? t("assignmentDialog.assigning") : t("assignmentDialog.submit")}
+      submitting={loading}
+      submitDisabled={!selectedUser}
+      dirty={selectedUser !== null}
+      failure={failure}
+      onReload={onReload}
+    >
         <TextField
           select
           label={t("assignmentDialog.roleLabel")}
@@ -250,21 +236,6 @@ export function AssignmentDialog({
             </Typography>
           </Box>
         )}
-      </DialogContent>
-
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={handleClose} disabled={loading} color="inherit">
-          {t("common.cancel")}
-        </Button>
-        <Button
-          onClick={handleSave}
-          variant="contained"
-          disabled={loading || !selectedUser}
-          startIcon={loading ? <CircularProgress size={16} color="inherit" /> : null}
-        >
-          {loading ? t("assignmentDialog.assigning") : t("assignmentDialog.submit")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    </DocumentFormDialog>
   );
 }

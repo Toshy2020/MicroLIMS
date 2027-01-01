@@ -33,7 +33,6 @@ import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
 import ListAltOutlinedIcon from "@mui/icons-material/ListAltOutlined";
 import LocalLibraryOutlinedIcon from "@mui/icons-material/LocalLibraryOutlined";
 import LocalShippingOutlinedIcon from "@mui/icons-material/LocalShippingOutlined";
-import MemoryOutlinedIcon from "@mui/icons-material/MemoryOutlined";
 import MenuBookOutlinedIcon from "@mui/icons-material/MenuBookOutlined";
 import OpacityOutlinedIcon from "@mui/icons-material/OpacityOutlined";
 import PrecisionManufacturingOutlinedIcon from "@mui/icons-material/PrecisionManufacturingOutlined";
@@ -152,10 +151,10 @@ function buildLandingSections(role: Role | null, permissions: string[]): MenuIte
       icon: BiotechOutlinedIcon,
       lab: "MICRO",
       children: [
-        { label: "Test Master", path: "/laboratory-configuration/test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Microbiology test definitions, steps, media and limits." },
+        { label: "Test masters", path: "/laboratory-configuration/test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: ["MICRO", "FP"], description: "Test definitions, workflow steps, media, and physicochemical settings." },
         { label: "Environmental Monitoring", path: "/laboratory-configuration/environmental-monitoring", icon: AirOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "EM locations, sampling methods and alert/action limits." },
         { label: "Solutions", path: "/laboratory-configuration/solution-master?lab=MICRO", icon: WaterOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Diluent, reagent and neutralizer recipes." },
-        { label: "Equipment", path: "/laboratory-configuration/equipment", icon: SettingsOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Equipment types and settings used by microbiology tests." },
+        { label: "Equipment settings", path: "/laboratory-configuration/equipment", icon: SettingsOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Equipment settings, set points, autoclave programs and data systems." },
         labelFormatsMenuItem
       ]
     },
@@ -185,11 +184,10 @@ function buildLandingSections(role: Role | null, permissions: string[]): MenuIte
       icon: MedicationOutlinedIcon,
       lab: "FP",
       children: [
-        { label: "FP Test Master", path: "/laboratory-configuration/fp-test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Finished product test definitions and specifications." },
-        { label: "RM & PM Test Master", path: "/laboratory-configuration/rm-pm-test-master", icon: FactCheckOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Raw material and packaging test definitions." },
+        { label: "Test masters", path: "/laboratory-configuration/test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: ["MICRO", "FP"], description: "Test definitions, workflow steps, media, and physicochemical settings." },
         { label: "Equation Types", path: "/laboratory-configuration/equation-types", icon: FunctionsOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Calculation equations used by physicochemical tests." },
-        { label: "Physicochemical Instruments", path: "/laboratory-configuration/fp-instruments", icon: MemoryOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Instrument types available to physicochemical tests." },
-        { label: "Chromatography Columns", path: "/laboratory-configuration/columns", icon: ViewColumnOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Chromatography columns and their usage history." },
+        { label: "Equipment settings", path: "/laboratory-configuration/equipment", icon: SettingsOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: ["MICRO", "FP"], description: "Equipment settings, set points, autoclave programs and data systems." },
+        { label: "Chromatography Columns", path: "/laboratory-configuration/columns", icon: ViewColumnOutlinedIcon, permission: PERMISSIONS.EQUIPMENT_MANAGE, description: "Chromatography columns and their usage history." },
         { label: "Solutions", path: "/laboratory-configuration/solution-master", icon: WaterOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Solution recipes and standardization rules." },
         { label: "HPLC Methods", path: "/laboratory-configuration/hplc-methods", icon: BubbleChartOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "HPLC methods: conditions, analytes and suitability criteria." },
         labelFormatsMenuItem
@@ -202,11 +200,11 @@ function buildLandingSections(role: Role | null, permissions: string[]): MenuIte
       counterSource: "document-control",
       icon: DescriptionOutlinedIcon,
       children: [
-        { label: "Document Control Dashboard", path: "/document-control", icon: DashboardOutlinedIcon, description: "Overview of documents due for review, approval and training." },
+        { label: "Document control dashboard", path: "/document-control", icon: DashboardOutlinedIcon, description: "Overview of documents due for review, approval and training." },
         { label: "My Reading List", path: "/document-control/my-reading-list", icon: MenuBookOutlinedIcon, counterKey: "reading-list", description: "SOPs and documents you must read and acknowledge." },
         { label: "Training Matrix", path: "/document-control/training-matrix", icon: SchoolOutlinedIcon, description: "Who is trained on which document, and what is outstanding." },
         { label: "Compliance Dashboard", path: "/document-control/compliance-dashboard", icon: InsightsOutlinedIcon, description: "Training and document compliance across sections." },
-        { label: "Document Library", path: "/document-control/library", icon: LocalLibraryOutlinedIcon, description: "Search and open every controlled document and its versions." },
+        { label: "Document library", path: "/document-control/library", icon: LocalLibraryOutlinedIcon, description: "Search and open every controlled document and its versions." },
         ...(canQueryDocumentAudit(role, permissions) ? [{ label: "Document Audit Trail", path: "/document-control/audit", icon: HistoryOutlinedIcon, description: "Audit trail of all document actions and signatures." }] : []),
         { label: "Needs Reassignment", path: "/document-control/reassignments", icon: SwapHorizOutlinedIcon, permission: [PERMISSIONS.DOCUMENTS_CONFIG_MANAGE, PERMISSIONS.DOCUMENTS_REASSIGN], counterKey: "reassignments", description: "Document responsibilities held by deactivated users, waiting for a new owner." },
         { label: "Document Control Configuration", path: "/document-control/configuration", icon: TuneOutlinedIcon, permission: PERMISSIONS.DOCUMENTS_CONFIG_MANAGE, description: "Document types, sections and workflow settings." }
@@ -338,8 +336,8 @@ function buildSidebarItems(role: Role | null, permissions: string[]): MenuItem[]
     { label: "My Qualifications", path: "/competency/my", description: "Your test qualifications, expiry dates and SOPs to read.", icon: WorkspacePremiumOutlinedIcon, group: REVIEW_QUALITY, permission: PERMISSIONS.COMPETENCY_VIEW },
 
     // DOCUMENTS
-    { label: "Document Control Dashboard", path: "/document-control", icon: DashboardOutlinedIcon, group: DOCUMENTS, description: "Overview of documents due for review, approval and training." },
-    { label: "Document Library", path: "/document-control/library", icon: LocalLibraryOutlinedIcon, group: DOCUMENTS, description: "Search and open every controlled document and its versions." },
+    { label: "Document control dashboard", path: "/document-control", icon: DashboardOutlinedIcon, group: DOCUMENTS, description: "Overview of documents due for review, approval and training." },
+    { label: "Document library", path: "/document-control/library", icon: LocalLibraryOutlinedIcon, group: DOCUMENTS, description: "Search and open every controlled document and its versions." },
     { label: "My Reading List", path: "/document-control/my-reading-list", icon: MenuBookOutlinedIcon, group: DOCUMENTS, description: "SOPs and documents you must read and acknowledge." },
     { label: "Training Matrix", path: "/document-control/training-matrix", icon: SchoolOutlinedIcon, group: DOCUMENTS, description: "Who is trained on which document, and what is outstanding." },
     { label: "Compliance Dashboard", path: "/document-control/compliance-dashboard", icon: InsightsOutlinedIcon, group: DOCUMENTS, description: "Training and document compliance across sections." },
@@ -363,9 +361,7 @@ function buildSidebarItems(role: Role | null, permissions: string[]): MenuItem[]
       group: LAB_CONFIGURATION,
       children: [
         { label: "Items", path: "/laboratory-configuration/items", description: "Items the labs test and the tests auto-assigned on receipt.", icon: Inventory2OutlinedIcon, permission: [PERMISSIONS.ITEMS_MANAGE, PERMISSIONS.NOT_APPLICABLE_TESTS_FINAL_APPROVE] },
-        { label: "Test Master", path: "/laboratory-configuration/test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: "MICRO", description: "Microbiology test definitions, steps, media and limits." },
-        { label: "FP Test Master", path: "/laboratory-configuration/fp-test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: "FP", description: "Finished product test definitions and specifications." },
-        { label: "RM & PM Test Master", path: "/laboratory-configuration/rm-pm-test-master", icon: FactCheckOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: "FP", description: "Raw material and packaging test definitions." },
+        { label: "Test masters", path: "/laboratory-configuration/test-master", icon: ListAltOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: ["MICRO", "FP"], description: "Test definitions, workflow steps, media, and physicochemical settings." },
         { label: "Organisms", path: "/laboratory-configuration/organisms", icon: BiotechOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, description: "Reference and environmental organism master list." },
         { label: "Master Testing Materials", description: "Reagents, standards, culture media, reference organisms and other materials the labs receive into stock.", path: "/laboratory-configuration/master-testing-materials", icon: GrainOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE },
         { label: "Master Data Workbook", description: "Load master data and specifications from one Excel workbook.", path: "/laboratory-configuration/master-data-workbook", icon: TableViewOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE }
@@ -386,9 +382,8 @@ function buildSidebarItems(role: Role | null, permissions: string[]): MenuItem[]
       icon: SettingsOutlinedIcon,
       group: LAB_CONFIGURATION,
       children: [
-        { label: "Equipment", path: "/laboratory-configuration/equipment", icon: SettingsOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: "MICRO", description: "Equipment types and settings used by microbiology tests." },
-        { label: "Physicochemical Instruments", path: "/laboratory-configuration/fp-instruments", icon: MemoryOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: "FP", description: "Instrument types available to physicochemical tests." },
-        { label: "Chromatography Columns", path: "/laboratory-configuration/columns", icon: ViewColumnOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: "FP", description: "Chromatography columns and their usage history." },
+        { label: "Equipment settings", path: "/laboratory-configuration/equipment", icon: SettingsOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE, lab: ["MICRO", "FP"], description: "Equipment settings, set points, autoclave programs and data systems." },
+        { label: "Chromatography Columns", path: "/laboratory-configuration/columns", icon: ViewColumnOutlinedIcon, permission: PERMISSIONS.EQUIPMENT_MANAGE, lab: "FP", description: "Chromatography columns and their usage history." },
         labelFormatsMenuItem,
         { label: "Receiving Configuration", description: "Reference lists offered on the sample receiving form.", path: "/laboratory-configuration/receiving-configuration", icon: FactCheckOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE },
         { label: "Water", path: "/laboratory-configuration/water", description: "Water systems, sampling points and each lab's tests and limits.", icon: WaterDropOutlinedIcon, permission: PERMISSIONS.MASTER_DATA_MANAGE },

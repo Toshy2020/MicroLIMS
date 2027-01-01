@@ -28,7 +28,7 @@ internal sealed class StubSectionScope : IUserSectionScopeService
     public Task EnsureMediaEvaluationAccessAsync(int userId, int evaluationId, CancellationToken ct = default, SectionAccess access = SectionAccess.Write) => throw new NotSupportedException();
     public Task EnsureMediaEvaluationChallengeAccessAsync(int userId, int challengeId, CancellationToken ct = default, SectionAccess access = SectionAccess.Write) => throw new NotSupportedException();
     public Task EnsureEquipmentAccessAsync(int userId, int equipmentId, CancellationToken ct = default, SectionAccess access = SectionAccess.Write) => throw new NotSupportedException();
-    public Task EnsureEquipmentInventoryAccessAsync(int userId, int inventoryId, CancellationToken ct = default, SectionAccess access = SectionAccess.Write) => throw new NotSupportedException();
+    public Task EnsureEquipmentInventoryAccessAsync(int userId, int inventoryId, CancellationToken ct = default, SectionAccess access = SectionAccess.Write) => _ids(userId) is null ? Task.CompletedTask : throw new NotSupportedException();
     public Task EnsureColumnAccessAsync(int userId, int columnId, CancellationToken ct = default, SectionAccess access = SectionAccess.Write) => throw new NotSupportedException();
     public Task EnsureOosGroupAccessAsync(int userId, string oosGroupCode, CancellationToken ct = default, SectionAccess access = SectionAccess.Write) => throw new NotSupportedException();
 }

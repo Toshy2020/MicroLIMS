@@ -33,7 +33,9 @@ describe("MediaProductList activation", () => {
     const onSetActive = vi.fn();
     renderList([product({})], onSetActive);
     expect(screen.queryByText("Inactive")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Deactivate media product" }));
+    await userEvent.click(screen.getByRole("button", { name: "Deactivate media product Tryptic Soy Agar" }));
+    expect(onSetActive).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Deactivate Product" }));
     expect(onSetActive).toHaveBeenCalledWith(expect.objectContaining({ code: "TSA" }), false);
   });
 
@@ -41,7 +43,7 @@ describe("MediaProductList activation", () => {
     const onSetActive = vi.fn();
     renderList([product({ isActive: false })], onSetActive);
     expect(screen.getByText("Inactive")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Activate media product" }));
+    await userEvent.click(screen.getByRole("button", { name: "Activate media product Tryptic Soy Agar" }));
     expect(onSetActive).toHaveBeenCalledWith(expect.objectContaining({ code: "TSA" }), true);
   });
 

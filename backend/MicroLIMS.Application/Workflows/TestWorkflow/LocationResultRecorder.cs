@@ -22,7 +22,7 @@ public sealed class LocationResultRecorder : TestWorkflowSupport
 
         var order = await WorkflowStateMachine.LoadOrThrowAsync(_db, testOrderId);
         using var recording = await RequireCompetentAsync(userId, order.Id, cancellationToken);
-        await CaptureSopRevisionAsync(order, cancellationToken);
+        await CaptureSopRevisionAsync(order, userId, cancellationToken);
         RequireOrderNotFinalized(order);
         if (order.Status is ApprovalStatus.Voided or ApprovalStatus.Cancelled or ApprovalStatus.Rejected or ApprovalStatus.Approved or ApprovalStatus.Reviewed or ApprovalStatus.ResultEntered)
             throw new BusinessRuleException(
@@ -107,13 +107,15 @@ public sealed class LocationResultRecorder : TestWorkflowSupport
         var photoRequired = photoStep?.PhotoRequired ?? false;
         var photoStepName = photoStep?.StepName;
 
+        var limits = await FirstResultLimits.ForLocationsAsync(_db, sampleLocations, cancellationToken);
         var worstStatus = ResultStatus.WithinLimits;
         var conformCount = 0;
 
         foreach (var location in sampleLocations)
         {
             var pointName = LocationName(location);
-            var limitType = location.SamplingConfiguration?.LimitType ?? location.MachinePartConfiguration?.LimitType;
+            var limit = limits[location.Id];
+            var limitType = limit.LimitType;
             if (!limitType.HasValue)
                 throw new BusinessRuleException(
                     MessageCodes.TestLocationLimitsNotConfigured,
@@ -121,12 +123,12 @@ public sealed class LocationResultRecorder : TestWorkflowSupport
                     new Dictionary<string, string> { ["point"] = pointName, ["testCode"] = order.TestCode });
 
             var input = submitted[location.Id];
-            decimal? lowerLimit = location.SamplingConfiguration?.LowerLimit ?? location.MachinePartConfiguration?.LowerLimit;
-            decimal? upperLimit = location.SamplingConfiguration?.UpperLimit ?? location.MachinePartConfiguration?.UpperLimit;
-            bool lowerInclusive = location.SamplingConfiguration?.LowerInclusive ?? location.MachinePartConfiguration?.LowerInclusive ?? true;
-            bool upperInclusive = location.SamplingConfiguration?.UpperInclusive ?? location.MachinePartConfiguration?.UpperInclusive ?? true;
-            string? expectedResultText = location.SamplingConfiguration?.ExpectedResultText ?? location.MachinePartConfiguration?.ExpectedResultText;
-            string unit = location.SamplingConfiguration?.Unit ?? location.MachinePartConfiguration?.Unit ?? string.Empty;
+            decimal? lowerLimit = limit.LowerLimit;
+            decimal? upperLimit = limit.UpperLimit;
+            bool lowerInclusive = limit.LowerInclusive;
+            bool upperInclusive = limit.UpperInclusive;
+            string? expectedResultText = limit.ExpectedResultText;
+            string unit = limit.Unit ?? string.Empty;
 
             ResultStatus status;
             string specLimitSnapshot;
@@ -175,6 +177,13 @@ public sealed class LocationResultRecorder : TestWorkflowSupport
             location.Status = status;
             location.SpecLimit = specLimitSnapshot;
             location.Unit = unit;
+            location.JudgedLimitType = limitType.Value;
+            location.JudgedLowerLimit = lowerLimit;
+            location.JudgedUpperLimit = upperLimit;
+            location.JudgedLowerInclusive = lowerInclusive;
+            location.JudgedUpperInclusive = upperInclusive;
+            location.JudgedExpectedResultText = expectedResultText;
+            location.JudgedUnit = unit;
             location.EnteredAt = _clock.UtcNow.UtcDateTime;
             location.EnteredByUserId = userId;
             location.PhotoRequiredAtReading = photoRequired;

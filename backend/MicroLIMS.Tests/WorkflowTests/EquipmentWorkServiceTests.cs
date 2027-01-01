@@ -158,7 +158,7 @@ public class EquipmentWorkServiceTests
         await db.SaveChangesAsync();
 
         var signatures = new ElectronicSignatureService(db);
-        var service = new EquipmentWorkService(db, clock, signatures, new DatabaseSequenceHelper(db));
+        var service = new EquipmentWorkService(db, clock, signatures, new DatabaseSequenceHelper(db), new UserSectionScopeService(db));
 
         return new World
         {
@@ -613,20 +613,10 @@ public class EquipmentWorkServiceTests
         Assert.NotNull(eq);
         Assert.Equal(today, eq.AutoOutOfServiceSince);
 
-        // Manual status update through EquipmentInventoryService.UpdateAsync
-        var inventoryService = new EquipmentInventoryService(w.Db, new UserSectionScopeService(w.Db));
-        var updateRequest = new SaveEquipmentInventoryRequest(
-            eq.InstrumentType,
-            eq.ManufacturerName,
-            eq.SerialNumber,
-            eq.FirmwareVersion,
-            eq.Code,
-            eq.Location,
-            eq.CalibrationDueDate,
-            EquipmentOperationalStatus.OutOfService,
-            StatusChangeComment: "Manual confirmation: keeping out of service for repair",
-            SectionId: eq.SectionId);
-        await inventoryService.UpdateAsync(eq.Id, updateRequest, w.Analyst.Id);
+        // A person confirms, with a signature, that it stays out of service
+        await EquipmentServices.Inventory(w.Db, new FixedTimeProvider(Now)).ChangeStatusAsync(eq.Id,
+            new ChangeEquipmentStatusRequest(EquipmentOperationalStatus.OutOfService, "Keeping out of service for repair", Password),
+            w.Analyst.Id, null);
 
         // AutoOutOfServiceSince is now cleared
         eq = await w.Db.EquipmentInventories.FindAsync(w.Equipment.Id);

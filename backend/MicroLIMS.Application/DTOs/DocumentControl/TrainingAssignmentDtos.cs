@@ -61,7 +61,11 @@ public record DocumentTrainingAssignmentDto(
     DateTime CreatedAtUtc,
     bool IsOverdue,
     double DaysRemainingOrOverdue
-);
+)
+{
+    // When the assigned person first opened the controlled PDF (FS-1c-005).
+    public DateTime? OpenedAtUtc { get; init; }
+}
 
 public record DocumentTrainingAssignmentFilter(
     int? DocumentMasterId = null,

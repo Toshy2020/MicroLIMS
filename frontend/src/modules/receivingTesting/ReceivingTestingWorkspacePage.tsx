@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { RecordChangedBanner } from "../../components/RecordChangedBanner";
 import { noteOwnSave } from "../../hooks/useRecordChanged";
 import {
@@ -30,7 +30,7 @@ import { LabScopeIndicator } from "../../components/LabScopeIndicator";
 import { LoadingSpinner } from "../../components/LoadingSpinner";
 import { TableSkeleton } from "../../components/TableSkeleton";
 import { AuditHistoryDialog } from "../../components/AuditHistoryDialog";
-import { useAuth } from "../../contexts/AuthContext";
+import { useAuth, useHasPermission } from "../../contexts/AuthContext";
 import { PERMISSIONS } from "../../routes/routes";
 import { tableHeadSx } from "../../theme";
 import { getTable } from "../../components/lab/table/tableRegistry";
@@ -44,7 +44,7 @@ import type { LabelTarget } from "../../services/labelService";
 import { getErrorMessage, serverMessage } from "../../utils/errorMessage";
 
 // Receiving Components & Dialogs
-import { CreatedSampleRef, SampleRecord, SampleCategoryKey, TestOrderSummary as ReceivingTestOrderSummary } from "../receiving/types/receivingTypes";
+import { SampleRecord, SampleCategoryKey, TestOrderSummary as ReceivingTestOrderSummary } from "../receiving/types/receivingTypes";
 import { ReceiveService, TestingWorkspaceFilter, WorkspaceTileCounts } from "../receiving/services/ReceiveService";
 import {
   SampleStatusKpiCards,
@@ -58,7 +58,9 @@ import { exportRegisterRows } from "../../components/lab/table/exportRows";
 import { Trans } from "react-i18next";
 import { Ltr } from "../../components/Ltr";
 import { i18n, useTranslation } from "../../i18n";
-import { NewSampleDialog } from "../receiving/dialogs/NewSampleDialog";
+import { ReceivedBanner } from "../receiving/newSamples/ReceivedBanner";
+import { labelTargets as receivedLabelTargets, useReceivedSamples, type Received } from "../receiving/newSamples/received";
+import { newSamplesPath, workspaceCategories } from "../receiving/newSamples/origins";
 import { EditSampleDetailsDialog } from "../receiving/dialogs/EditSampleDetailsDialog";
 import { AssignAnalystDialog } from "../receiving/dialogs/AssignAnalystDialog";
 import { BulkAssignDialog, bulkAssignAction } from "../receiving/dialogs/BulkAssignDialog";
@@ -102,13 +104,7 @@ export interface WorkspaceLab {
 // Microbiology keeps all six categories it has today.
 // For Physicochemical: area fp gives ["product", "ac"], area rmpm gives ["rm", "pm", "water"].
 export function getAllowedCategories(lab: WorkspaceLab): SampleCategoryKey[] {
-  if (lab.code === "MICRO") {
-    return ["product", "rm", "pm", "water", "em", "ac"];
-  }
-  if (lab.area === "rmpm") {
-    return ["rm", "pm", "water"];
-  }
-  return ["product", "ac"];
+  return workspaceCategories(lab.code, lab.area);
 }
 
 interface Props {
@@ -447,7 +443,6 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
   }, [search, debouncedSearch, setTableSearch]);
 
   // Dialogs State
-  const [newSampleDialogOpen, setNewSampleDialogOpen] = useState(false);
   const [editSample, setEditSample] = useState<SampleRecord | null>(null);
   const [assigningSample, setAssigningSample] = useState<SampleRecord | null>(null);
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
@@ -462,6 +457,11 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
   const [auditSampleId, setAuditSampleId] = useState<number | null>(null);
   const [voidingSample, setVoidingSample] = useState<SampleRecord | null>(null);
   const postCreatePrint = usePostCreateLabelPrint();
+  const { offerPrint } = postCreatePrint;
+  const offerReceived = useCallback((received: Received) => offerPrint(receivedLabelTargets(received)), [offerPrint]);
+  const arrived = useReceivedSamples(offerReceived);
+  const navigate = useNavigate();
+  const mayReceive = useHasPermission(PERMISSIONS.SAMPLES_RECEIVE_OWN_LAB);
 
   const processedDeepLinkKeyRef = useRef<string | null>(null);
   const processedOpenKeyRef = useRef<string | null>(null);
@@ -1051,31 +1051,6 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
     setPreparingSample(sample as SampleRecord);
   };
 
-  const handleReceiveSuccess = (created: CreatedSampleRef[]) => {
-    const count = created.length;
-    setNotification({
-      text: (
-        <Trans
-          i18nKey="toast.received"
-          ns="receiving"
-          count={count}
-          values={{ count }}
-          components={{ ltr: <Ltr>{null}</Ltr> }}
-        />
-      ),
-      severity: "success"
-    });
-    loadRecords();
-    postCreatePrint.offerPrint(
-      created.map((sample) => ({
-        entityType: "Sample",
-        entityId: sample.id,
-        code: sample.referenceNumber,
-        displayName: "Sample"
-      }))
-    );
-  };
-
   const handleEditSuccess = () => {
     setNotification({
       text: t("toast.corrected"),
@@ -1227,20 +1202,22 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
             {t("workspace.refresh")}
           </Button>
 
-          <Button
-            variant="contained"
-            color="primary"
-            size="medium"
-            onClick={() => setNewSampleDialogOpen(true)}
-            disabled={Boolean(scopeRefused)}
-            startIcon={<AddIcon />}
-            sx={{
-              fontWeight: 600,
-              px: 2.5
-            }}
-          >
-            {t("workspace.newSample")}
-          </Button>
+          {mayReceive && (
+            <Button
+              variant="contained"
+              color="primary"
+              size="medium"
+              onClick={() => navigate(newSamplesPath(lab.code, lab.area))}
+              disabled={Boolean(scopeRefused)}
+              startIcon={<AddIcon />}
+              sx={{
+                fontWeight: 600,
+                px: 2.5
+              }}
+            >
+              {t("workspace.newSample")}
+            </Button>
+          )}
         </Box>
       </Box>
 
@@ -1251,6 +1228,11 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
           code={lab.code}
         />
       </Box>
+
+      {arrived.received && (
+        <ReceivedBanner received={arrived.received} onClose={arrived.clear}
+          onPrint={() => arrived.received && offerReceived(arrived.received)} />
+      )}
 
       {scopeRefused && (
         <Alert severity="error" sx={{ mb: 2 }}>
@@ -1560,15 +1542,6 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
 
       {/* Dialogs Ecosystem */}
 
-      {/* 1. New Sample Wizard Dialog */}
-      <NewSampleDialog
-        open={newSampleDialogOpen}
-        onClose={() => setNewSampleDialogOpen(false)}
-        onSuccess={handleReceiveSuccess}
-        allowedCategories={getAllowedCategories(lab)}
-        labMode={{ kind: "fixed", sectionId: lab.sectionId, code: lab.code }}
-      />
-
       {/* 2. Signed Sample Details Correction Dialog */}
       <EditSampleDetailsDialog
         open={Boolean(editSample)}
@@ -1639,6 +1612,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
           machineId: preparingSample.machineId,
           waterDepartmentId: preparingSample.waterDepartmentId,
           labSectionId: preparingSample.labSectionId,
+          cleaningTechniques: preparingSample.cleaningTechniques ?? null,
           assignedAnalystIds: Array.from(new Set((preparingSample.assignedTests ?? [])
             .map((t) => t.assignedAnalystId)
             .filter((id): id is number => id != null))),
@@ -1655,6 +1629,7 @@ export function ReceivingTestingWorkspacePage({ lab }: Props) {
         open={Boolean(auditSampleId)}
         entityName="Sample"
         entityId={auditSampleId}
+        recordName={(records?.find((r) => r.sampleId === auditSampleId) ?? (selectedSample?.sampleId === auditSampleId ? selectedSample : undefined))?.referenceNumber}
         onClose={() => setAuditSampleId(null)}
       />
 

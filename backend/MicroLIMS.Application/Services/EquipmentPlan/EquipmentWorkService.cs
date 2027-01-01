@@ -68,17 +68,20 @@ public class EquipmentWorkService
     private readonly ILabClock _clock;
     private readonly IElectronicSignatureService _signatures;
     private readonly IDatabaseSequenceHelper _sequences;
+    private readonly IUserSectionScopeService _scope;
 
     public EquipmentWorkService(
         IMicroLimsDbContext db,
         ILabClock clock,
         IElectronicSignatureService signatures,
-        IDatabaseSequenceHelper sequences)
+        IDatabaseSequenceHelper sequences,
+        IUserSectionScopeService scope)
     {
         _db = db;
         _clock = clock;
         _signatures = signatures;
         _sequences = sequences;
+        _scope = scope;
     }
 
     public async Task<EquipmentTaskResponse> RecordCalibrationAsync(
@@ -87,6 +90,8 @@ public class EquipmentWorkService
         int userId,
         string? ip)
     {
+        await _scope.EnsureEquipmentInventoryAccessAsync(userId, equipmentId);
+
         var equipment = await _db.EquipmentInventories.FirstOrDefaultAsync(e => e.Id == equipmentId)
             ?? throw new NotFoundException(
                 MessageCodes.EquipmentPlanEquipmentNotFound,
@@ -149,6 +154,14 @@ public class EquipmentWorkService
         {
             throw new BusinessRuleException(MessageCodes.EquipmentPlanCertificateDueAfterCalibration,
                 "Certificate next due date must be after the calibration date.");
+        }
+
+        // Without an interval and without a date from the certificate the old due date would silently stay.
+        if (equipment.CalibrationDueDate.HasValue && !r.CertificateNextDue.HasValue
+            && !(equipment.CalibrationIntervalValue.HasValue && equipment.CalibrationIntervalUnit.HasValue))
+        {
+            throw new BusinessRuleException(MessageCodes.EquipmentPlanCalibrationNextDueRequired,
+                "Enter the next due date from the certificate: this instrument has no calibration interval to work it out.");
         }
 
         return await UnitOfWork.RunAsync(_db, async () =>
@@ -254,7 +267,8 @@ public class EquipmentWorkService
                     workingWeekdays,
                     nonWorking);
 
-                nextDueDate = firstDue;
+                // Moving a weekend date to the next working day must not make an expired calibration valid again.
+                nextDueDate = firstRaw < _clock.LabToday ? firstRaw : firstDue;
 
                 for (int i = 0; i < followingOpenTasks.Count; i++)
                 {
@@ -297,20 +311,31 @@ public class EquipmentWorkService
                 nextDueDate = r.CertificateNextDue.Value;
             }
 
+            taskToComplete.CalibrationNextDue = nextDueDate;
+
             if (nextDueDate.HasValue)
             {
                 var newDateTime = new DateTime(nextDueDate.Value.Year, nextDueDate.Value.Month, nextDueDate.Value.Day, 0, 0, 0, DateTimeKind.Utc);
                 equipment.CalibrationDueDate = newDateTime;
 
                 var normalizedCode = equipment.Code.Trim().ToLower();
-                var matchingEquipment = await _db.Equipment.FirstOrDefaultAsync(e => e.Code.ToLower() == normalizedCode);
-                if (matchingEquipment != null)
+                var matching = await _db.Equipment.Where(e => e.EquipmentInventoryId == equipmentId).ToListAsync();
+                if (matching.Count == 0)
                 {
-                    matchingEquipment.CalibrationDueDate = newDateTime;
+                    // No recorded link: every item with the same code in the same laboratory.
+                    matching = await _db.Equipment
+                        .Where(e => e.EquipmentInventoryId == null && e.Code.Trim().ToLower() == normalizedCode
+                            && (equipment.SectionId == null || e.SectionId == equipment.SectionId))
+                        .ToListAsync();
                 }
+                foreach (var item in matching)
+                    item.CalibrationDueDate = newDateTime;
             }
 
-            if (equipment.AutoOutOfServiceSince != null && equipment.Status == EquipmentOperationalStatus.OutOfService)
+            // An old certificate can give a date that has already passed: the instrument then stays out.
+            if (equipment.AutoOutOfServiceSince != null
+                && equipment.Status == EquipmentOperationalStatus.OutOfService
+                && !equipment.IsCalibrationOverdueOn(_clock.LabToday))
             {
                 var prevStatus = equipment.Status;
                 equipment.Status = EquipmentOperationalStatus.InService;
@@ -323,7 +348,8 @@ public class EquipmentWorkService
                     NewStatus = EquipmentOperationalStatus.InService,
                     Comment = "Calibration recorded; returned to service",
                     ChangedByUserId = userId,
-                    ChangedAt = now
+                    ChangedAt = now,
+                    ElectronicSignature = signature
                 });
             }
 
@@ -342,6 +368,8 @@ public class EquipmentWorkService
         int userId,
         string? ip)
     {
+        await _scope.EnsureEquipmentInventoryAccessAsync(userId, equipmentId);
+
         var equipment = await _db.EquipmentInventories.FirstOrDefaultAsync(e => e.Id == equipmentId)
             ?? throw new NotFoundException(
                 MessageCodes.EquipmentPlanEquipmentNotFound,
@@ -601,6 +629,8 @@ public class EquipmentWorkService
                 MessageCodes.EquipmentPlanLogEntryNotFound,
                 $"Maintenance log entry {entryId} not found.",
                 new Dictionary<string, string> { ["entryId"] = entryId.ToString(CultureInfo.InvariantCulture) });
+
+        await _scope.EnsureEquipmentInventoryAccessAsync(userId, entry.EquipmentInventoryId);
 
         if (entry.VoidedAt.HasValue)
             throw new BusinessRuleException(MessageCodes.EquipmentPlanLogEntryAlreadyVoided,

@@ -100,7 +100,7 @@ describe("TestItemsPanel", () => {
 
     const items = await screen.findAllByRole("listitem");
     expect(within(items[0]).getByRole("link", { name: "Item documents for ITM-001" }).getAttribute("href")).toBe(
-      "/laboratory-configuration/items?item=1&tab=documents"
+      "/laboratory-configuration/items/1?tab=documents"
     );
     expect(within(items[0]).getByRole("link", { name: "Open SOP for ITM-001" }).getAttribute("href")).toBe("/document-control/documents/901");
     for (const i of [1, 2]) {

@@ -109,6 +109,36 @@ describe("CryovialReportPage reference strain", () => {
     );
   });
 
+  it("shows the destruction, its reason and its signature, and keeps them in the browser print", async () => {
+    get.mockResolvedValue({
+      data: {
+        data: summary({
+          isDestroyed: true,
+          timeline: [{
+            eventType: "BatchDestroyed", comment: "Contamination found", performedByName: "Sami Head",
+            timestamp: "2026-11-17T09:41:07Z", decision: null
+          }],
+          signatures: [{
+            role: "SectionHead", printedName: "Sami Head", username: "sami", meaning: "CryovialBatchWithdrawn",
+            meaningText: "I withdraw this cryovial batch from use.", signedAt: "2026-11-17T09:41:07Z", comment: "Contamination found"
+          }]
+        })
+      }
+    });
+    renderReport();
+
+    const meaning = await screen.findByText(/I withdraw this cryovial batch from use\./);
+    const card = meaning.closest(".signature-card") as HTMLElement;
+    for (const shown of ["Sami Head", "@sami", "Section head", "17 Nov 2026, 09:41 UTC", "Contamination found"]) {
+      expect(card.textContent).toContain(shown);
+    }
+    const destroyed = screen.getByText("Batch destroyed", { exact: false }).closest(".observation-item")!;
+    expect(destroyed.textContent).toContain("Contamination found");
+    // Nothing above them is left out of the printed page.
+    expect(card.closest(".no-print")).toBeNull();
+    expect(destroyed.closest(".no-print")).toBeNull();
+  });
+
   it("renders electronic signature times in UTC under Asia/Tokyo while leaving preparedAt local", async () => {
     vi.stubEnv("TZ", "Asia/Tokyo");
     expect(formatDateTimeWithTimeZone("2026-11-17T09:41:07Z")).toBe("17 Nov 2026, 18:41 GMT+9");

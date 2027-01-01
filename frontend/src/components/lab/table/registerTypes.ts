@@ -26,7 +26,7 @@ export interface RegisterColumn<T> {
 
 export interface RegisterRowAction {
   label: string;
-  onClick: () => void;
+  onClick: (anchor?: HTMLElement) => void;
   disabled?: boolean;
   // Destructive actions render in the error color.
   danger?: boolean;
@@ -59,6 +59,8 @@ export interface RegisterTableProps<T> {
   // A mouse click also reports its event, so a caller can ignore clicks that landed on a control inside the row.
   onRowClick?: (row: T, event?: SyntheticEvent<HTMLElement>) => void;
   rowActions?: (row: T) => RegisterRowAction[];
+  /** Accessible record name used inside the row actions button label (default: row id). */
+  rowActionsLabel?: (row: T) => string;
   // The row whose actions menu is open, or null when it closes - for a caller that asks the server about the
   // row's actions only when someone looks at them.
   onRowActionsOpen?: (row: T | null) => void;
@@ -94,6 +96,8 @@ export interface RegisterTableProps<T> {
   expandLabel?(row: T): { expand: string; collapse: string };
   // Optional secondary details rendered after the core fields inside phone cards.
   renderPhoneDetails?(row: T): ReactNode;
+  // Optional full phone card body replacing the default title/dl layout inside <li>.
+  renderPhoneCard?(row: T, menuButton: ReactNode): ReactNode;
   // Accessible name of the table (the list on phones).
   label?: string;
   // Optional label making the horizontal scroll container keyboard-reachable (tabIndex={0}, role="region").

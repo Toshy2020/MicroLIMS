@@ -4,6 +4,8 @@ namespace MicroLIMS.Application.DTOs.DocumentControl;
 
 public class DocumentReviewTaskDto
 {
+    // Row version, sent back as If-Match with a review decision.
+    public uint Version { get; set; }
     public int Id { get; set; }
     public int DocumentMasterId { get; set; }
     public string MicroLimsDocumentId { get; set; } = string.Empty;
@@ -39,4 +41,8 @@ public class DocumentReviewTaskDto
     public int OpenMandatoryFindingsCount { get; set; }
 
     public List<DocumentReviewFindingDto> Findings { get; set; } = new();
+
+    // What the reader may do, filled when one task is read: add findings and decide; answer findings.
+    public bool CanDecide { get; set; }
+    public bool CanAnswer { get; set; }
 }

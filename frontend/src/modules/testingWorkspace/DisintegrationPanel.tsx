@@ -36,6 +36,7 @@ import { SpecificationService, SpecificationDto } from "../laboratoryConfigurati
 import { ItemService } from "../laboratoryConfiguration/items/services/ItemService";
 import { masterDataOptions } from "../../services/masterDataOptions";
 import { TestDefinitionOption } from "../../hooks/useTestDefinitions";
+import type { FirstResultSettings } from "./types/testWorkflowTypes";
 import { EquipmentConfigurationService, ConfiguredEquipmentSummary } from "../laboratoryConfiguration/masterDataSimple/services/EquipmentConfigurationService";
 import { getSections, LaboratorySection } from "../../services/laboratorySectionService";
 import {
@@ -63,6 +64,7 @@ interface Props {
     allStepsComplete?: boolean;
     finalResult?: string | null;
     returnInfo?: { reason?: string | null } | null;
+    firstResultSettings?: FirstResultSettings | null;
   };
   onRecorded: () => Promise<void> | void;
   onClose?: () => void;
@@ -133,7 +135,9 @@ export function DisintegrationPanel({
     try {
       // 1. Fetch test definitions
       const defs: TestDefinitionOption[] = await masterDataOptions.getTestDefinitions();
-      const matchedDef = defs.find((d) => d.code === effectiveTestCode) ?? null;
+      // A retest shows the stage rules and counts kept with the first result, not today's.
+      const configured = defs.find((d) => d.code === effectiveTestCode) ?? null;
+      const matchedDef = configured && { ...configured, ...current.firstResultSettings };
 
       const s1UnitsCount = matchedDef?.disintegrationStage1Units ?? 6;
       const s2UnitsCount = matchedDef?.disintegrationStage2Units ?? 12;

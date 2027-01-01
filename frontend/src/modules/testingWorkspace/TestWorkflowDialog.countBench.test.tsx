@@ -221,7 +221,7 @@ describe("TestWorkflowDialog count reading in bench mode", () => {
     expect(await within(dialog).findByRole("button", { name: "Keep draft" })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Save" })).toBeNull();
     expect((within(dialog).getByLabelText("Plate 1") as HTMLInputElement).value).toBe("12");
-    expect(within(dialog).getByRole("alert").textContent).toContain("not saved to MicroLIMS");
+    expect(within(dialog).getByRole("alert").textContent).toContain("recorded only when MicroLIMS confirms it");
     expect(toast.success).not.toHaveBeenCalled();
     await waitFor(async () => expect((await storedCountDraft())?.values.readings).toEqual(["12", ""]));
     expect((await rawStoredDrafts()).length).toBe(1);

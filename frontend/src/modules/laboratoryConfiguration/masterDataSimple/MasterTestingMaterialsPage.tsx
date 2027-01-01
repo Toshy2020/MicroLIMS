@@ -1,11 +1,9 @@
-import { Button, Stack, Tab, Tabs } from "@mui/material";
+import { Button, Stack, Tab, Tabs, Typography } from "@mui/material";
 import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import { PageHeader } from "../../../components/PageHeader";
 import { useTranslation } from "../../../i18n";
-import { useOrganisms } from "../../../hooks/useOrganisms";
 import { MaterialMasterPage } from "./MaterialMasterPage";
 import { MediaConfigurationPage } from "../media/MediaConfigurationPage";
-import { ReferenceOrganismsSection } from "./ReferenceOrganismsSection";
 import { WorkingStandardCatalogSection } from "./WorkingStandardCatalogSection";
 import type { MaterialMasterCategory } from "./services/MaterialMasterService";
 
@@ -25,17 +23,21 @@ const REAGENT_CATEGORIES: MaterialMasterCategory[] = ["Reagent", "Indicator"];
 const STANDARD_CATEGORIES: MaterialMasterCategory[] = ["ReferenceStandard", "PrimaryStandard"];
 const OTHER_CATEGORIES: MaterialMasterCategory[] = ["Other"];
 
+// Species and strains are kept on the organisms page; this tab only leads there.
 function ReferenceOrganismsTab() {
   const { t } = useTranslation("masterData");
-  const { options } = useOrganisms();
+  const link = { fontWeight: 600, textTransform: "none", minHeight: { xs: 44, sm: undefined } } as const;
   return (
-    <Stack spacing={2}>
-      <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
-        <Button component={RouterLink} to="/laboratory-configuration/organisms" variant="outlined" sx={{ fontWeight: 600, textTransform: "none" }}>
+    <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
+      <Typography variant="body2">{t("masterTestingMaterials.organismsNote")}</Typography>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+        <Button component={RouterLink} to="/laboratory-configuration/organisms?tab=strains" variant="contained" sx={link}>
+          {t("masterTestingMaterials.strainsButton")}
+        </Button>
+        <Button component={RouterLink} to="/laboratory-configuration/organisms" variant="outlined" sx={link}>
           {t("masterTestingMaterials.speciesListButton")}
         </Button>
       </Stack>
-      <ReferenceOrganismsSection species={options} />
     </Stack>
   );
 }

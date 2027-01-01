@@ -64,6 +64,11 @@ export interface UseTableStateOptions {
    * already supplies filter parameters of its own in the URL).
    */
   skipDefaultView?: boolean;
+  /**
+   * Waits with the saved view while true (a tab of the host page that does not show this table),
+   * then applies it as on mount.
+   */
+  holdDefaultView?: boolean;
 }
 
 interface StoredTablePrefs {
@@ -208,6 +213,7 @@ export function useTableState(
   locationStateRef.current = location.state;
   const skipDefaultViewRef = useRef(Boolean(options?.skipDefaultView));
   skipDefaultViewRef.current = Boolean(options?.skipDefaultView);
+  const holdDefaultView = Boolean(options?.holdDefaultView);
   const [views, setViews] = useState<TableViewDto[]>([]);
   const [viewsLoading, setViewsLoading] = useState(true);
   const [viewsNotice, setViewsNotice] = useState<string | null>(null);
@@ -421,7 +427,7 @@ export function useTableState(
         setViews(loaded);
         setViewsLoading(false);
 
-        if (initializedTableRef.current === tableKey) return;
+        if (holdDefaultView || initializedTableRef.current === tableKey) return;
         initializedTableRef.current = tableKey;
 
         const currentParams = searchParamsRef.current;
@@ -456,7 +462,7 @@ export function useTableState(
     return () => {
       controller.abort();
     };
-  }, [tableKey, def, prefix, ignoreParams]);
+  }, [tableKey, def, prefix, ignoreParams, holdDefaultView]);
 
   const refreshViews = useCallback(async () => {
     try {

@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "../../../../i18n";
 import {
   Alert, Box, Button, Checkbox, IconButton, MenuItem, Select, Stack, Table, TableBody, TableCell, TableHead,
-  TableRow, TextField, Typography
+  TableContainer, TableRow, TextField, Typography
 } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
 import AddIcon from "@mui/icons-material/Add";
@@ -14,6 +14,9 @@ import { masterDataOptions } from "../../../../services/masterDataOptions";
 import { EquipmentConfigurationService, type AutoclaveProgram } from "../../masterDataSimple/services/EquipmentConfigurationService";
 import { BiologicalWasteService } from "../services/BiologicalWasteService";
 import { serverMessage } from "../../../../utils/errorMessage";
+import { LoadFailuresAlert } from "../../../../components/LoadErrorAlert";
+import { DraftGuard } from "../../../../components/DraftGuard";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import { tableHeadSx } from "../../../../theme";
 import type { BiologicalWasteEligible } from "../types/biologicalWasteTypes";
 import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
@@ -44,13 +47,25 @@ const localNow = () => {
 // same load. Signed electronically; eligibility is enforced server-side.
 export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
   const { t } = useTranslation("labConfig");
-  const [eligible, setEligible] = useState<BiologicalWasteEligible>({ thawedVials: [], withdrawnBatches: [] });
+  // null until loaded: a list that is loading or failed is never "no vials".
+  const [loadedVials, setEligible] = useState<BiologicalWasteEligible | null>(null);
+  const eligible = loadedVials ?? { thawedVials: [], withdrawnBatches: [] };
+  const [vialsError, setVialsError] = useState<string | null>(null);
+  const [autoclavesFailed, setAutoclavesFailed] = useState(false);
+  const [programsFailed, setProgramsFailed] = useState(false);
+  const loadRef = useRef<AbortController | null>(null);
+  // A chosen vial or batch that a later reading no longer offers is taken out, and said so.
+  const [dropped, setDropped] = useState(false);
+  const selectionRef = useRef<{ thawIds: number[]; batchIds: number[] }>({ thawIds: [], batchIds: [] });
+  // The autoclave whose programs are wanted: a late answer for another one is ignored.
+  const wantedAutoclave = useRef<number | "">("");
   const [autoclaves, setAutoclaves] = useState<{ id: number; name: string; code?: string }[]>([]);
   const [programs, setPrograms] = useState<AutoclaveProgram[]>([]);
   const [autoclaveId, setAutoclaveId] = useState<number | "">("");
   const [programId, setProgramId] = useState<number | "">("");
   const [cycleNumber, setCycleNumber] = useState("");
   const [cycleStartedAt, setCycleStartedAt] = useState(localNow());
+  const [openedAt, setOpenedAt] = useState(cycleStartedAt);
   const [thawIds, setThawIds] = useState<number[]>([]);
   const [batchIds, setBatchIds] = useState<number[]>([]);
   const [others, setOthers] = useState<OtherRow[]>([]);
@@ -59,26 +74,79 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
   const [signing, setSigning] = useState(false);
   const meaning = useSignatureMeaning(signing ? "BiologicalWasteDestroyed" : null);
 
+  const loadLists = useCallback(() => {
+    loadRef.current?.abort();
+    const controller = new AbortController();
+    loadRef.current = controller;
+    const { signal } = controller;
+    setVialsError(null);
+    setAutoclavesFailed(false);
+    BiologicalWasteService.getEligible(signal)
+      .then((data) => {
+        if (signal.aborted) return;
+        setEligible(data);
+        const chosen = selectionRef.current;
+        const thaws = chosen.thawIds.filter((id) => data.thawedVials.some((v) => v.thawEventId === id));
+        const batches = chosen.batchIds.filter((id) => data.withdrawnBatches.some((b) => b.cryovialId === id));
+        if (thaws.length === chosen.thawIds.length && batches.length === chosen.batchIds.length) return;
+        setThawIds(thaws);
+        setBatchIds(batches);
+        setDropped(true);
+      })
+      .catch((e) => { if (!signal.aborted) setVialsError(serverMessage(e) ?? t("biologicalWaste.dialog.loadError")); });
+    masterDataOptions.getEquipment("Autoclave", signal)
+      .then((data) => { if (!signal.aborted) setAutoclaves(data); })
+      .catch(() => { if (!signal.aborted) setAutoclavesFailed(true); });
+  }, [t]);
+
   useEffect(() => {
     if (!open) return;
-    setAutoclaveId(""); setProgramId(""); setPrograms([]); setCycleNumber(""); setCycleStartedAt(localNow());
-    setThawIds([]); setBatchIds([]); setOthers([]); setNotes(""); setError(null);
-    BiologicalWasteService.getEligible().then(setEligible)
-      .catch((e) => setError(serverMessage(e) ?? t("biologicalWaste.dialog.loadError")));
-    masterDataOptions.getEquipment("Autoclave").then(setAutoclaves).catch(() => setAutoclaves([]));
-  }, [open]);
+    const now = localNow();
+    setAutoclaveId(""); setProgramId(""); setPrograms([]); setCycleNumber(""); setCycleStartedAt(now); setOpenedAt(now);
+    setThawIds([]); setBatchIds([]); setOthers([]); setNotes(""); setError(null); setProgramsFailed(false);
+    setEligible(null);
+    setDropped(false);
+    selectionRef.current = { thawIds: [], batchIds: [] };
+    wantedAutoclave.current = "";
+    loadLists();
+    return () => loadRef.current?.abort();
+  }, [open, loadLists]);
 
-  const changeAutoclave = async (id: number | "") => {
+  const loadPrograms = async (id: number) => {
+    setProgramsFailed(false);
+    try {
+      const data = await EquipmentConfigurationService.getAutoclavePrograms(id, true);
+      if (wantedAutoclave.current === id) setPrograms(data);
+    } catch {
+      if (wantedAutoclave.current === id) setProgramsFailed(true);
+    }
+  };
+
+  const changeAutoclave = (id: number | "") => {
+    wantedAutoclave.current = id;
     setAutoclaveId(id);
     setProgramId("");
     setPrograms([]);
-    if (id === "") return;
-    try {
-      setPrograms(await EquipmentConfigurationService.getAutoclavePrograms(id, true));
-    } catch {
-      setPrograms([]);
-    }
+    setProgramsFailed(false);
+    if (id !== "") void loadPrograms(id);
   };
+
+  const dirty =
+    open &&
+    (autoclaveId !== "" || cycleNumber !== "" || cycleStartedAt !== openedAt || thawIds.length > 0 ||
+      batchIds.length > 0 || others.length > 0 || notes !== "");
+  const guard = useDiscardGuard(dirty, onClose);
+
+  const failedLists = [
+    ...(autoclavesFailed ? [t("biologicalWaste.dialog.lists.autoclaves")] : []),
+    ...(programsFailed ? [t("biologicalWaste.dialog.lists.programs")] : [])
+  ];
+  const retryLists = () => {
+    if (autoclavesFailed) loadLists();
+    if (programsFailed && autoclaveId !== "") void loadPrograms(autoclaveId);
+  };
+
+  selectionRef.current = { thawIds, batchIds };
 
   const toggle = (list: number[], set: (v: number[]) => void, id: number) =>
     set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -126,13 +194,13 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
     <>
       <FloatingDialog
         open={open && !signing}
-        onClose={onClose}
+        onClose={guard.requestClose}
         maxWidth="md"
         title={t("biologicalWaste.dialog.title")}
         actions={
           <>
-            <Button onClick={onClose}>{t("biologicalWaste.dialog.cancel")}</Button>
-            <Button variant="contained" color="error" onClick={startSigning}>
+            <Button onClick={guard.requestClose} sx={{ minHeight: { xs: 44, sm: undefined } }}>{t("biologicalWaste.dialog.cancel")}</Button>
+            <Button variant="contained" color="error" onClick={startSigning} sx={{ minHeight: { xs: 44, sm: undefined } }}>
               {t("biologicalWaste.dialog.signRecord", { count: itemCount })}
             </Button>
           </>
@@ -140,9 +208,16 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
       >
         <Stack spacing={2}>
           {error && <Alert severity="error">{error}</Alert>}
+          {vialsError && (
+            <Alert severity="error" action={<Button color="inherit" size="small" onClick={loadLists}>{t("common:actions.retry")}</Button>}>
+              {vialsError}
+            </Alert>
+          )}
+          <LoadFailuresAlert failed={failedLists} onRetry={retryLists} />
+          {dropped && <Alert severity="warning">{t("biologicalWaste.dialog.vialGone")}</Alert>}
 
           <Typography sx={{ fontSize: 12, fontWeight: 700, color: "text.secondary" }}>{t("biologicalWaste.dialog.cycleHeading")}</Typography>
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)" }, gap: 1.5 }}>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 1.5, "& > *": { minWidth: 0 } }}>
             <Select size="small" displayEmpty value={autoclaveId}
               onChange={(e) => changeAutoclave(e.target.value)}
               inputProps={{ "aria-label": t("biologicalWaste.dialog.autoclave") }}>
@@ -162,6 +237,8 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
               label={t("biologicalWaste.dialog.cycleStarted")}
               value={cycleStartedAt}
               onChange={setCycleStartedAt}
+              // Where the column is too narrow for both (320 px), the time goes under the date.
+              sx={{ flexWrap: "wrap", "& > :first-of-type": { minWidth: 170, flex: "1 1 0" }, "& > :last-of-type": { flexGrow: 1 } }}
             />
           </Box>
           {program && (
@@ -177,12 +254,18 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
           <Typography sx={{ fontSize: 12, fontWeight: 700, color: "text.secondary" }}>
             {t("biologicalWaste.dialog.vialsHeading")}
           </Typography>
-          {eligible.thawedVials.length === 0 ? (
+          {loadedVials === null ? (
+            !vialsError && (
+              <Typography role="status" variant="body2" sx={{ color: "text.secondary" }}>
+                {t("biologicalWaste.dialog.loadingVials")}
+              </Typography>
+            )
+          ) : eligible.thawedVials.length === 0 ? (
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
               {t("biologicalWaste.dialog.noEligible")}
             </Typography>
           ) : (
-            <Table size="small">
+            <TableContainer><Table size="small">
               <TableHead>
                 <TableRow sx={tableHeadSx}>
                   <TableCell padding="checkbox">
@@ -210,7 +293,7 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+            </Table></TableContainer>
           )}
 
           {eligible.withdrawnBatches.length > 0 && (
@@ -218,7 +301,7 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
               <Typography sx={{ fontSize: 12, fontWeight: 700, color: "text.secondary" }}>
                 {t("biologicalWaste.dialog.withdrawnHeading")}
               </Typography>
-              <Table size="small">
+              <TableContainer><Table size="small">
                 <TableHead>
                   <TableRow sx={tableHeadSx}>
                     <TableCell padding="checkbox" />
@@ -238,7 +321,7 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
                     </TableRow>
                   ))}
                 </TableBody>
-              </Table>
+              </Table></TableContainer>
             </>
           )}
 
@@ -246,20 +329,20 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
             {t("biologicalWaste.dialog.otherHeading")}
           </Typography>
           {others.map((o, i) => (
-            <Stack key={i} direction="row" spacing={1} sx={{ alignItems: "center" }}>
+            <Stack key={i} direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { sm: "center" } }}>
               <TextField size="small" label={t("biologicalWaste.dialog.description")} placeholder={t("biologicalWaste.dialog.descriptionPlaceholder")} value={o.description} sx={{ flex: 1 }}
                 onChange={(e) => setOthers(others.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
-              <TextField size="small" label={t("biologicalWaste.dialog.quantity")} type="number" value={o.quantity} sx={{ width: 110 }}
+              <TextField size="small" label={t("biologicalWaste.dialog.quantity")} type="number" value={o.quantity} sx={{ width: { sm: 110 } }}
                 onChange={(e) => setOthers(others.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)))} />
-              <TextField size="small" label={t("biologicalWaste.dialog.unit")} placeholder={t("biologicalWaste.dialog.unitPlaceholder")} value={o.unit} sx={{ width: 120 }}
+              <TextField size="small" label={t("biologicalWaste.dialog.unit")} placeholder={t("biologicalWaste.dialog.unitPlaceholder")} value={o.unit} sx={{ width: { sm: 120 } }}
                 onChange={(e) => setOthers(others.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} />
-              <IconButton aria-label={t("biologicalWaste.dialog.removeItem")} onClick={() => setOthers(others.filter((_, j) => j !== i))}>
+              <IconButton aria-label={t("biologicalWaste.dialog.removeItem")} sx={{ minWidth: { xs: 44, sm: undefined }, minHeight: { xs: 44, sm: undefined } }} onClick={() => setOthers(others.filter((_, j) => j !== i))}>
                 <DeleteOutlineIcon fontSize="small" />
               </IconButton>
             </Stack>
           ))}
           <Box>
-            <Button size="small" startIcon={<AddIcon />} onClick={() => setOthers([...others, { description: "", quantity: "", unit: "" }])}>
+            <Button size="small" sx={{ minHeight: { xs: 44, sm: undefined } }} startIcon={<AddIcon />} onClick={() => setOthers([...others, { description: "", quantity: "", unit: "" }])}>
               {t("biologicalWaste.dialog.addOther")}
             </Button>
           </Box>
@@ -267,6 +350,9 @@ export function RecordDestructionDialog({ open, onClose, onRecorded }: Props) {
           <TextField size="small" label={t("biologicalWaste.dialog.notes")} multiline minRows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </Stack>
       </FloatingDialog>
+
+      {dirty && <DraftGuard dirty />}
+      {guard.confirmation}
 
       <SignatureDialog
         open={signing}

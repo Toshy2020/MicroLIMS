@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Chip, Stack, Typography } from "@mui/material";
+import { Button, Chip, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import { RegisterTable } from "../../../components/lab";
 import type { RegisterColumn } from "../../../components/lab";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { useTranslation } from "../../../i18n";
 import { monospaceFontFamily } from "../../../theme/palette";
 import { TestingMaterialCatalogService, TestingMaterialCatalogItem } from "./services/TestingMaterialCatalogService";
@@ -19,12 +20,15 @@ const getColumns = (t: ReturnType<typeof useTranslation>["t"]): RegisterColumn<T
 export function WorkingStandardCatalogSection() {
   const { t } = useTranslation("masterData");
   const columns = useMemo(() => getColumns(t), [t]);
-  const [rows, setRows] = useState<TestingMaterialCatalogItem[]>([]);
+  const [rows, setRows] = useState<TestingMaterialCatalogItem[] | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     TestingMaterialCatalogService.getAll({ group: "Standards" })
       .then((items) => { if (!cancelled) setRows(items.filter((r) => r.sourceType === "WorkingStandard")); })
       .catch((err: unknown) => {
@@ -33,7 +37,7 @@ export function WorkingStandardCatalogSection() {
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [t]);
+  }, [t, attempt]);
 
   return (
     <Stack spacing={1.5}>
@@ -46,14 +50,14 @@ export function WorkingStandardCatalogSection() {
           {t("workingStandardCatalog.openButton")}
         </Button>
       </Stack>
-      {error && <Alert severity="error">{error}</Alert>}
-      <RegisterTable
+      {error && <LoadErrorAlert message={error} onRetry={() => setAttempt((n) => n + 1)} />}
+      {!(error && rows === null) && <RegisterTable
         columns={columns}
-        rows={rows}
+        rows={rows ?? []}
         getRowId={(r) => r.id}
         loading={loading}
         empty={{ title: t("workingStandardCatalog.emptyTitle"), description: t("workingStandardCatalog.emptyDesc") }}
-      />
+      />}
     </Stack>
   );
 }

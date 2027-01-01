@@ -268,6 +268,8 @@ public class ChromatographyColumnService
                 $"Chromatography column {id} not found.",
                 new Dictionary<string, string> { ["columnId"] = id.ToString(CultureInfo.InvariantCulture) });
 
+        RecordVersion.EnsureCurrent(_db, column);
+
         column.IsActive = false;
         column.LastModifiedByUserId = currentUserId;
         column.LastModifiedAt = _time.GetUtcNow().UtcDateTime;

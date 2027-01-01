@@ -64,11 +64,11 @@ export const MATERIAL_MASTER_CODE_PREFIX: Record<Exclude<MaterialMasterCategory,
 };
 
 export const MaterialMasterService = {
-  getAll: async (category?: MaterialMasterCategory, activeOnly?: boolean): Promise<MaterialMasterEntry[]> => {
+  getAll: async (category?: MaterialMasterCategory, activeOnly?: boolean, signal?: AbortSignal): Promise<MaterialMasterEntry[]> => {
     const params: Record<string, boolean | string> = {};
     if (category) params.category = category;
     if (activeOnly !== undefined) params.activeOnly = activeOnly;
-    const res = await apiClient.get<ApiResponse<MaterialMasterEntry[]>>("/masterdata/material-masters", { params });
+    const res = await apiClient.get<ApiResponse<MaterialMasterEntry[]>>("/masterdata/material-masters", { params, signal });
     const data = res.data?.data;
     return Array.isArray(data) ? data : [];
   },

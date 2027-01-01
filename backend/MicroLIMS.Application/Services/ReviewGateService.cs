@@ -32,11 +32,12 @@ public class ReviewGateService
     public async Task<ElectronicSignature> SignAndLogAsync(
         string entityType, int entityId, int userId, string password,
         SignatureMeaning meaning, ReviewWorkflowEventType eventType,
-        string? comment, string? ipAddress, ApprovalDecision? decision = null, int? sectionId = null)
+        string? comment, string? ipAddress, ApprovalDecision? decision = null, int? sectionId = null,
+        DateTime? timestamp = null)
     {
         var signature = await _signatureService.SignAsync(userId, password, meaning, entityType, entityId, comment, ipAddress);
 
-        _db.ReviewWorkflowEvents.Add(new ReviewWorkflowEvent
+        var entry = new ReviewWorkflowEvent
         {
             EntityType = entityType,
             EntityId = entityId,
@@ -46,7 +47,9 @@ public class ReviewGateService
             Comment = comment,
             Decision = decision,
             SectionId = sectionId
-        });
+        };
+        if (timestamp is not null) entry.Timestamp = timestamp.Value;
+        _db.ReviewWorkflowEvents.Add(entry);
 
         return signature;
     }
@@ -56,8 +59,9 @@ public class ReviewGateService
     // "all tests complete, submitted for review" hop.
     public Task LogEventAsync(
         string entityType, int entityId, int userId,
-        ReviewWorkflowEventType eventType, string? comment, ApprovalDecision? decision = null, int? sectionId = null) =>
-        ReviewEventLog.LogAsync(_db, entityType, entityId, userId, eventType, comment, decision, sectionId);
+        ReviewWorkflowEventType eventType, string? comment, ApprovalDecision? decision = null, int? sectionId = null,
+        DateTime? timestamp = null) =>
+        ReviewEventLog.LogAsync(_db, entityType, entityId, userId, eventType, comment, decision, sectionId, timestamp);
 
     public Task<List<ReviewWorkflowEvent>> GetTimelineAsync(string entityType, int entityId, CancellationToken ct = default) =>
         _db.ReviewWorkflowEvents
@@ -75,14 +79,15 @@ public static class ReviewEventLog
 {
     public static async Task LogAsync(
         IMicroLimsDbContext db, string entityType, int entityId, int userId,
-        ReviewWorkflowEventType eventType, string? comment, ApprovalDecision? decision = null, int? sectionId = null)
+        ReviewWorkflowEventType eventType, string? comment, ApprovalDecision? decision = null, int? sectionId = null,
+        DateTime? timestamp = null)
     {
         var performedByName = await db.Users
             .Where(u => u.Id == userId)
             .Select(u => u.FullName)
             .FirstOrDefaultAsync() ?? "Unknown";
 
-        db.ReviewWorkflowEvents.Add(new ReviewWorkflowEvent
+        var entry = new ReviewWorkflowEvent
         {
             EntityType = entityType,
             EntityId = entityId,
@@ -92,7 +97,9 @@ public static class ReviewEventLog
             Comment = comment,
             Decision = decision,
             SectionId = sectionId
-        });
+        };
+        if (timestamp is not null) entry.Timestamp = timestamp.Value;
+        db.ReviewWorkflowEvents.Add(entry);
     }
 }
 

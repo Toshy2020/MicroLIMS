@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { AuthProvider } from "../../../contexts/AuthContext";
 import { renderWithTheme } from "../../../components/bench/benchTestUtils";
 import { i18n } from "../../../i18n";
 import type { TestDefinitionOption } from "../../../hooks/useTestDefinitions";
@@ -123,9 +124,11 @@ function makeBatchError(fieldErrors: Array<{ field: string; message: string; row
 
 async function renderPage() {
   renderWithTheme(
-    <MemoryRouter>
-      <WaterConfigPage />
-    </MemoryRouter>,
+    <AuthProvider>
+      <MemoryRouter>
+        <WaterConfigPage />
+      </MemoryRouter>
+    </AuthProvider>,
     { bench: false }
   );
   await screen.findByRole("heading", { name: "Purified Water System" });
@@ -206,7 +209,7 @@ describe("WaterConfigPage paste", () => {
     await waitFor(() => expect(screen.queryByRole("table", { name: /paste preview/i })).toBeNull());
     expect(waterServiceMock.createSamplingPointsBatch).not.toHaveBeenCalled();
 
-    const pendingTable = screen.getByRole("table", { name: /pending sample locations/i });
+    const pendingTable = screen.getByRole("table", { name: /pending sampling points/i });
     expect(within(pendingTable).getByText("PW-10")).toBeTruthy();
     expect(within(pendingTable).getByText("PW-11")).toBeTruthy();
     expect(within(pendingTable).getByText("PH")).toBeTruthy();
@@ -268,7 +271,7 @@ describe("WaterConfigPage paste", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
     expect(screen.getByRole("alert").textContent).toMatch(/2 problems in 2 rows/i);
 
-    const pendingTable = screen.getByRole("table", { name: /pending sample locations/i });
+    const pendingTable = screen.getByRole("table", { name: /pending sampling points/i });
     const rows = within(pendingTable).getAllByRole("row");
     expect(within(rows[1]).getByText("Code 'PW-10' already exists.")).toBeTruthy();
     expect(within(rows[2]).getByText("Belongs to Physicochemical section.")).toBeTruthy();
@@ -285,11 +288,11 @@ describe("WaterConfigPage paste", () => {
     expect(acceptButton().disabled).toBe(true);
   });
 
-  it("can paste via the Paste locations button and Cancel creates nothing", async () => {
+  it("can paste via the Paste points button and Cancel creates nothing", async () => {
     const user = userEvent.setup();
     await renderPage();
 
-    await user.click(screen.getByRole("button", { name: "Paste locations" }));
+    await user.click(screen.getByRole("button", { name: "Paste points" }));
     const pasteBox = screen.getByLabelText("Paste spreadsheet rows");
     await user.click(pasteBox);
     await user.paste("PW-10\tPurified Water System\tLoop A\tDaily\tTAMC-Water\n");
@@ -298,7 +301,7 @@ describe("WaterConfigPage paste", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(screen.queryByRole("table", { name: /paste preview/i })).toBeNull());
-    expect(screen.queryByRole("table", { name: /pending sample locations/i })).toBeNull();
+    expect(screen.queryByRole("table", { name: /pending sampling points/i })).toBeNull();
     expect(waterServiceMock.createSamplingPointsBatch).not.toHaveBeenCalled();
   });
 });

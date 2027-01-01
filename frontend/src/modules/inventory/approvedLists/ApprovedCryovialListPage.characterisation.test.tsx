@@ -19,6 +19,11 @@ vi.mock("../../../components/lab/table/services/tableViewService", () => ({
   tableViewService: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), setDefault: vi.fn() }
 }));
 
+// Expiry "today" comes from the server's time.
+vi.mock("../../../services/healthService", () => ({
+  healthService: { check: vi.fn(), serverTime: vi.fn(async () => new Date()) }
+}));
+
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString();
 
 const vial = (over: Partial<CryovialItem>): CryovialItem => ({
@@ -39,6 +44,7 @@ const vial = (over: Partial<CryovialItem>): CryovialItem => ({
   preparedByUserId: 5,
   approvalStatus: "Approved",
   isDestroyed: false,
+  isExpired: Date.parse(over.expiryDate ?? day(200)) <= Date.now(),
   ...over
 });
 
@@ -107,7 +113,7 @@ describe("ApprovedCryovialListPage register", () => {
     renderPage();
     await ready();
     expect(CryovialService.getAll).toHaveBeenCalledTimes(1);
-    expect(CryovialService.getAll).toHaveBeenCalledWith();
+    expect(CryovialService.getAll).toHaveBeenCalledWith(expect.any(AbortSignal));
     expect(registerRoot().getAllByRole("columnheader").map((h) => h.textContent?.trim())).toEqual([
       "Cryovial Code", "Organism", "ATCC No.", "Manufacturer", "Storage", "Vials Remaining", "Expiry", "Status", "Actions"
     ]);
@@ -126,7 +132,8 @@ describe("ApprovedCryovialListPage register", () => {
     expect(first).not.toContain("Expiring soon");
     expect(second).toContain("Microbiologics");
     expect(second).toContain("0 of 10");
-    expect(second).toContain("Expiring soon");
+    // It expires in 10 days, but with no vials left nothing is "expiring soon".
+    expect(second).not.toContain("Expiring soon");
     expect(second).toContain("Depleted");
     expect(third).toContain("Candida albicans");
     expect(registerRoot().getByText("3 approved cryovials found")).toBeTruthy();
@@ -162,7 +169,7 @@ describe("ApprovedCryovialListPage register", () => {
     await user.type(within(dialog).getByRole("textbox", { name: "Enter reason for thawing this cryovial" }), "de");
     expect(confirm.disabled).toBe(false);
     await user.click(confirm);
-    await waitFor(() => expect(CryovialService.thawVial).toHaveBeenCalledWith(1, "abcde"));
+    await waitFor(() => expect(CryovialService.thawVial).toHaveBeenCalledWith(1, "abcde", undefined));
     expect(await screen.findByText("Vial from batch CV-001 successfully thawed and recorded.")).toBeTruthy();
     await waitFor(() => expect(CryovialService.getAll).toHaveBeenCalledTimes(2));
   });
@@ -242,18 +249,16 @@ describe("ApprovedCryovialListPage register", () => {
     await user.click(screen.getByRole("button", { name: "Reset" }));
     await waitFor(() => expect(registerRows()).toHaveLength(3), { timeout: 5000 });
 
+    // CV-002 expires in 10 days but has no vials left, so nothing is expiring in 30.
     await pick(user, "Expiry Date", "Expiring in 30 Days");
-    await waitFor(() => {
-      expect(registerRows()).toHaveLength(1);
-      expect(hasCode("CV-002")).toBe(true);
-    }, { timeout: 5000 });
+    expect(await screen.findByText("No approved cryovials match the selected filters.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Reset" }));
     await waitFor(() => expect(registerRows()).toHaveLength(3), { timeout: 5000 });
 
     await pick(user, "Expiry Date", "Expiring in 60 Days");
     await waitFor(() => {
-      expect(registerRows()).toHaveLength(2);
-      expect(hasCode("CV-001")).toBe(false);
+      expect(registerRows()).toHaveLength(1);
+      expect(hasCode("CV-003")).toBe(true);
     }, { timeout: 5000 });
   });
 

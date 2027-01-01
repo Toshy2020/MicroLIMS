@@ -40,21 +40,25 @@ const MessagesPage = lazy(() => import("../modules/messages/MessagesPage").then(
 const LabWorkspaceRoute = lazy(() => import("../modules/receivingTesting/LabWorkspaceRoute").then((m) => ({ default: m.LabWorkspaceRoute })));
 const FirstLabWorkspaceRedirect = lazy(() => import("../modules/receivingTesting/LabWorkspaceRoute").then((m) => ({ default: m.FirstLabWorkspaceRedirect })));
 const ReceivingPage = lazy(() => import("../modules/receiving/ReceivingPage").then((m) => ({ default: m.ReceivingPage })));
-const ReceivingPilotPage = lazy(() => import("../modules/receiving/pilot/ReceivingPilotPage").then((m) => ({ default: m.ReceivingPilotPage })));
+const NewSamplesPage = lazy(() => import("../modules/receiving/newSamples/NewSamplesPage").then((m) => ({ default: m.NewSamplesPage })));
 const TrackingBoardPage = lazy(() => import("../modules/receiving/TrackingBoardPage").then((m) => ({ default: m.TrackingBoardPage })));
 const SampleReportPage = lazy(() => import("../modules/testingWorkspace/SampleReportPage").then((m) => ({ default: m.SampleReportPage })));
 const SampleCoaPage = lazy(() => import("../modules/testingWorkspace/SampleCoaPage").then((m) => ({ default: m.SampleCoaPage })));
 const MediaReportPage = lazy(() => import("../modules/laboratoryConfiguration/media/MediaReportPage").then((m) => ({ default: m.MediaReportPage })));
 const CryovialReportPage = lazy(() => import("../modules/laboratoryConfiguration/cryovials/CryovialReportPage").then((m) => ({ default: m.CryovialReportPage })));
 const ItemsPage = lazy(() => import("../modules/laboratoryConfiguration/items/ItemsPage").then((m) => ({ default: m.ItemsPage })));
+const ItemRecordPage = lazy(() => import("../modules/laboratoryConfiguration/items/record/ItemRecordPage").then((m) => ({ default: m.ItemRecordPage })));
 const TestMasterPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/TestMasterPage").then((m) => ({ default: m.TestMasterPage })));
+const TestMasterRecordPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/testMaster/TestMasterRecordPage").then((m) => ({ default: m.TestMasterRecordPage })));
 const EquationTypesPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/EquationTypesPage").then((m) => ({ default: m.EquationTypesPage })));
 const OrganismsPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/OrganismsPage").then((m) => ({ default: m.OrganismsPage })));
 const MasterDataWorkbookPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataWorkbook/MasterDataWorkbookPage").then((m) => ({ default: m.MasterDataWorkbookPage })));
 const SpecificationsPage = lazy(() => import("../modules/laboratoryConfiguration/specifications/SpecificationsPage").then((m) => ({ default: m.SpecificationsPage })));
 const MediaPage = lazy(() => import("../modules/laboratoryConfiguration/media/MediaPage").then((m) => ({ default: m.MediaPage })));
+const MediaLotRecordPage = lazy(() => import("../modules/laboratoryConfiguration/media/MediaLotRecordPage").then((m) => ({ default: m.MediaLotRecordPage })));
 const MasterTestingMaterialsPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/MasterTestingMaterialsPage").then((m) => ({ default: m.MasterTestingMaterialsPage })));
 const MediaEvaluationPage = lazy(() => import("../modules/laboratoryConfiguration/mediaEvaluation/MediaEvaluationPage").then((m) => ({ default: m.MediaEvaluationPage })));
+const MediaEvaluationRecordPage = lazy(() => import("../modules/laboratoryConfiguration/mediaEvaluation/MediaEvaluationRecordPage").then((m) => ({ default: m.MediaEvaluationRecordPage })));
 const WaterConfigPage = lazy(() => import("../modules/laboratoryConfiguration/water/WaterConfigPage").then((m) => ({ default: m.WaterConfigPage })));
 const EMConfigPage = lazy(() => import("../modules/laboratoryConfiguration/environmentalMonitoring/EMConfigPage").then((m) => ({ default: m.EMConfigPage })));
 const AfterCleaningConfigPage = lazy(() => import("../modules/laboratoryConfiguration/afterCleaning/AfterCleaningConfigPage").then((m) => ({ default: m.AfterCleaningConfigPage })));
@@ -62,7 +66,7 @@ const BiologicalWasteDestructionPage = lazy(() => import("../modules/laboratoryC
 const CryovialsPage = lazy(() => import("../modules/laboratoryConfiguration/cryovials/CryovialsPage").then((m) => ({ default: m.CryovialsPage })));
 const ReceivingConfigurationPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/ReceivingConfigurationPage").then((m) => ({ default: m.ReceivingConfigurationPage })));
 const EquipmentPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/EquipmentPage").then((m) => ({ default: m.EquipmentPage })));
-const FpInstrumentsPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/FpInstrumentsPage").then((m) => ({ default: m.FpInstrumentsPage })));
+const EquipmentSettingsRecordPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/equipment/EquipmentRecordPage").then((m) => ({ default: m.EquipmentRecordPage })));
 const ChromatographyColumnsPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/ChromatographyColumnsPage").then((m) => ({ default: m.ChromatographyColumnsPage })));
 const SolutionMasterPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/SolutionMasterPage").then((m) => ({ default: m.SolutionMasterPage })));
 const HplcMethodsPage = lazy(() => import("../modules/laboratoryConfiguration/masterDataSimple/HplcMethodsPage").then((m) => ({ default: m.HplcMethodsPage })));
@@ -146,6 +150,7 @@ const OosTemplatesPage = lazy(() => import("../modules/oosTracking/OosTemplatesP
 const MaterialsPage = lazy(() => import("../modules/inventory/materials/MaterialsPage").then((m) => ({ default: m.MaterialsPage })));
 const MaterialRecordPage = lazy(() => import("../modules/inventory/materials/MaterialRecordPage").then((m) => ({ default: m.MaterialRecordPage })));
 const EquipmentInventoryPage = lazy(() => import("../modules/inventory/equipment/EquipmentInventoryPage").then((m) => ({ default: m.EquipmentInventoryPage })));
+const EquipmentRecordPage = lazy(() => import("../modules/inventory/equipment/EquipmentRecordPage").then((m) => ({ default: m.EquipmentRecordPage })));
 const DocumentControlDashboardPage = lazy(() => import("../modules/documentControl/pages/DocumentControlDashboardPage").then((m) => ({ default: m.DocumentControlDashboardPage })));
 const DocumentLibraryPage = lazy(() => import("../modules/documentControl/pages/DocumentLibraryPage").then((m) => ({ default: m.DocumentLibraryPage })));
 const MyReadingListPage = lazy(() => import("../modules/documentControl/pages/MyReadingListPage").then((m) => ({ default: m.MyReadingListPage })));
@@ -174,6 +179,27 @@ const HelpPage = lazy(() => import("../modules/help/HelpPage").then((m) => ({ de
 function LegacyRedirect({ to }: { to: string }) {
   const location = useLocation();
   return <Navigate to={`${to}${location.search}`} replace />;
+}
+
+export function LegacyFpInstrumentsRedirect() {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  if (!params.has("lab")) params.set("lab", "FP");
+  return <Navigate to={`/laboratory-configuration/equipment?${params.toString()}`} replace />;
+}
+
+export function LegacyTestMasterRedirect({ area }: { area: "fp" | "rmpm" }) {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const testId = params.get("test");
+  params.set("lab", "FP");
+  params.set("area", area);
+  if (testId && /^\d+$/.test(testId)) {
+    params.delete("test");
+    const from = `/laboratory-configuration/test-master?${params.toString()}`;
+    return <Navigate to={`/laboratory-configuration/test-master/${testId}`} state={{ from }} replace />;
+  }
+  return <Navigate to={`/laboratory-configuration/test-master?${params.toString()}`} replace />;
 }
 
 export function AppRoutes() {
@@ -276,9 +302,14 @@ export function AppRoutes() {
                 Samples.Receive or Samples.ReceiveOwnLab / Samples.TrackAll privileges, not role or
                 lab membership. /receiving used to redirect into the
                 workspace; it now owns the Receiving page itself. */}
+            {/* New samples: the receive endpoint requires the own-lab permission. */}
+            <Route element={<PermissionRoute code={PERMISSIONS.SAMPLES_RECEIVE_OWN_LAB} />}>
+              <Route path="/receiving/new" element={<NewSamplesPage />} />
+            </Route>
             <Route element={<PermissionRoute code={[PERMISSIONS.SAMPLES_RECEIVE, PERMISSIONS.SAMPLES_RECEIVE_OWN_LAB]} />}>
               <Route path="/receiving" element={<ReceivingPage />} />
-              <Route path="/receiving/pilot" element={<ReceivingPilotPage />} />
+              {/* The retired pilot register: old links land on the register. */}
+              <Route path="/receiving/pilot" element={<Navigate to="/receiving" replace />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.SAMPLES_TRACK_ALL} />}>
               <Route path="/receiving/tracking" element={<TrackingBoardPage />} />
@@ -296,9 +327,11 @@ export function AppRoutes() {
                 on its own. */}
             <Route element={<PermissionRoute code={PERMISSIONS.MEDIA_PREPARE} />}>
               <Route path="/laboratory-configuration/media" element={<MediaPage />} />
+              <Route path="/laboratory-configuration/media/:id" element={<MediaLotRecordPage />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.TEST_WORKFLOW_EXECUTE} />}>
               <Route path="/laboratory-configuration/media-evaluation" element={<MediaEvaluationPage />} />
+              <Route path="/laboratory-configuration/media-evaluation/:id" element={<MediaEvaluationRecordPage />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.CRYOVIALS_MANAGE} />}>
               <Route path="/laboratory-configuration/cryovials" element={<CryovialsPage />} />
@@ -415,11 +448,13 @@ export function AppRoutes() {
             </Route>
             <Route element={<PermissionRoute code={[PERMISSIONS.ITEMS_MANAGE, PERMISSIONS.NOT_APPLICABLE_TESTS_FINAL_APPROVE]} />}>
               <Route path="/laboratory-configuration/items" element={<ItemsPage />} />
+              <Route path="/laboratory-configuration/items/:id" element={<ItemRecordPage />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.MASTER_DATA_MANAGE} />}>
-              <Route path="/laboratory-configuration/test-master" element={<TestMasterPage lab="micro" />} />
-              <Route path="/laboratory-configuration/fp-test-master" element={<TestMasterPage key="fp" lab="fp" area="fp" />} />
-              <Route path="/laboratory-configuration/rm-pm-test-master" element={<TestMasterPage key="rmpm" lab="fp" area="rmpm" />} />
+              <Route path="/laboratory-configuration/test-master" element={<TestMasterPage />} />
+              <Route path="/laboratory-configuration/test-master/:id" element={<TestMasterRecordPage />} />
+              <Route path="/laboratory-configuration/fp-test-master" element={<LegacyTestMasterRedirect area="fp" />} />
+              <Route path="/laboratory-configuration/rm-pm-test-master" element={<LegacyTestMasterRedirect area="rmpm" />} />
               <Route path="/laboratory-configuration/equation-types" element={<EquationTypesPage />} />
               <Route path="/laboratory-configuration/organisms" element={<OrganismsPage />} />
               <Route path="/laboratory-configuration/master-data-workbook" element={<MasterDataWorkbookPage />} />
@@ -433,8 +468,8 @@ export function AppRoutes() {
               <Route path="/laboratory-configuration/receiving-configuration" element={<ReceivingConfigurationPage />} />
               <Route path="/laboratory-configuration/cause-of-testing" element={<LegacyRedirect to="/laboratory-configuration/receiving-configuration" />} />
               <Route path="/laboratory-configuration/equipment" element={<EquipmentPage />} />
-              <Route path="/laboratory-configuration/fp-instruments" element={<FpInstrumentsPage />} />
-              <Route path="/laboratory-configuration/columns" element={<ChromatographyColumnsPage />} />
+              <Route path="/laboratory-configuration/equipment/:id" element={<EquipmentSettingsRecordPage />} />
+              <Route path="/laboratory-configuration/fp-instruments" element={<LegacyFpInstrumentsRedirect />} />
               <Route path="/laboratory-configuration/material-master" element={<Navigate to="/laboratory-configuration/master-testing-materials?tab=reagents" replace />} />
               <Route path="/laboratory-configuration/solution-master" element={<SolutionMasterPage />} />
               <Route path="/laboratory-configuration/hplc-methods" element={<HplcMethodsPage />} />
@@ -466,7 +501,9 @@ export function AppRoutes() {
               <Route path="/inventory/materials/:materialId" element={<MaterialRecordPage />} />
             </Route>
             <Route element={<PermissionRoute code={PERMISSIONS.EQUIPMENT_MANAGE} />}>
+              <Route path="/laboratory-configuration/columns" element={<ChromatographyColumnsPage />} />
               <Route path="/inventory/equipment" element={<EquipmentInventoryPage />} />
+              <Route path="/inventory/equipment/:equipmentId" element={<EquipmentRecordPage />} />
             </Route>
             {/* Old bookmarks: the approved lists now live as tabs on their host pages. */}
             <Route path="/inventory/approved-media" element={<Navigate to="/laboratory-configuration/media?tab=approved" replace />} />

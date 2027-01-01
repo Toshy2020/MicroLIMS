@@ -33,7 +33,22 @@ export type EquipmentType =
   | "Gc"
   | "Aas"
   | "DigestionMicrowave"
-  | "Caliper";
+  | "Caliper"
+  | "StabilityChamber";
+
+export type EquipmentSetupState = "Ready" | "NeedsSetup";
+export type EquipmentSetupMissing = "SetPoint" | "ActiveProgram" | "DataSystem";
+export type EquipmentReadiness =
+  | "OutOfService"
+  | "CalibrationOverdue"
+  | "NeedsSetup"
+  | "Ready"
+  | "NotLinked"
+  | "Retired";
+
+export interface EquipmentRulesResponse {
+  dataSystemRequiredTypes: string[];
+}
 
 export type CdsSoftware =
   | "ShimadzuLabSolutions"
@@ -103,12 +118,25 @@ export interface ConfiguredEquipmentSummary {
   inventoryStatus?: string | null;
   inventoryLocation?: string | null;
   configuredProgramCount: number;
+  activeProgramCount?: number;
   serialNumber?: string | null;
   manufacturerName?: string | null;
   vendor?: string | null;
   cdsSoftware?: string | null;
   connectionSettings?: string | null;
   sectionId?: number | null;
+  sectionCode?: string | null;
+  sectionName?: string | null;
+  firmwareVersion?: string | null;
+  setupState?: EquipmentSetupState;
+  setupMissing?: EquipmentSetupMissing | null;
+  readiness?: EquipmentReadiness;
+  registerUseStatus?: "CalibrationOverdue" | "OutOfService" | "ReadyToUse" | "Retired" | null;
+  isLinkedToRegister?: boolean;
+  registerLaboratoryMissing?: boolean;
+  calibrationOverdueDays?: number | null;
+  requiresDataSystem?: boolean;
+  isAutoOutOfService?: boolean;
   section?: {
     id?: number;
     sectionId?: number;
@@ -188,31 +216,40 @@ export interface SaveAutoclaveProgramRequest {
 }
 
 export const EquipmentConfigurationService = {
-  getConfiguredSummary: async (): Promise<ConfiguredEquipmentSummary[]> => {
-    const res = await apiClient.get<ApiResponse<ConfiguredEquipmentSummary[]>>("/masterdata/equipment/configured-summary");
+  getConfiguredSummary: async (signal?: AbortSignal): Promise<ConfiguredEquipmentSummary[]> => {
+    const res = await apiClient.get<ApiResponse<ConfiguredEquipmentSummary[]>>("/masterdata/equipment/configured-summary", { signal });
     const data = res.data?.data;
     return Array.isArray(data) ? data : [];
+  },
+
+  getEquipmentRules: async (signal?: AbortSignal): Promise<EquipmentRulesResponse> => {
+    const res = await apiClient.get<ApiResponse<EquipmentRulesResponse>>("/masterdata/equipment/rules", { signal });
+    const data = res.data?.data;
+    return {
+      dataSystemRequiredTypes: Array.isArray(data?.dataSystemRequiredTypes) ? data.dataSystemRequiredTypes : []
+    };
   },
 
   linkInventory: async (inventoryId: number): Promise<void> => {
     await apiClient.post(`/masterdata/equipment/link-inventory/${inventoryId}`);
   },
 
-  updateSetPoint: async (id: number, req: UpdateIncubatorSetPointRequest): Promise<void> => {
-    await apiClient.put(`/masterdata/equipment/${id}/set-point`, req);
+  updateSetPoint: async (id: number, req: UpdateIncubatorSetPointRequest, version?: number): Promise<EquipmentResponse> => {
+    const res = await apiClient.put<ApiResponse<EquipmentResponse>>(`/masterdata/equipment/${id}/set-point`, req, ifMatch(version));
+    return res.data?.data;
   },
 
-  getSetPointHistory: async (id: number): Promise<IncubatorSetPointHistory[]> => {
-    const res = await apiClient.get<ApiResponse<IncubatorSetPointHistory[]>>(`/masterdata/equipment/${id}/set-point-history`);
+  getSetPointHistory: async (id: number, signal?: AbortSignal): Promise<IncubatorSetPointHistory[]> => {
+    const res = await apiClient.get<ApiResponse<IncubatorSetPointHistory[]>>(`/masterdata/equipment/${id}/set-point-history`, { signal });
     const data = res.data?.data;
     return Array.isArray(data) ? data : [];
   },
 
-  getAutoclavePrograms: async (id?: number, activeOnly?: boolean): Promise<AutoclaveProgram[]> => {
+  getAutoclavePrograms: async (id?: number, activeOnly?: boolean, signal?: AbortSignal): Promise<AutoclaveProgram[]> => {
     const params: Record<string, boolean> = {};
     if (activeOnly !== undefined) params.activeOnly = activeOnly;
     const url = id ? `/masterdata/equipment/${id}/autoclave-programs` : "/masterdata/equipment/autoclave-programs/all";
-    const res = await apiClient.get<ApiResponse<AutoclaveProgram[]>>(url, { params });
+    const res = await apiClient.get<ApiResponse<AutoclaveProgram[]>>(url, { params, signal });
     const data = res.data?.data;
     return Array.isArray(data) ? data : [];
   },
@@ -226,24 +263,24 @@ export const EquipmentConfigurationService = {
     return res.data?.data;
   },
 
-  setAutoclaveProgramStatus: async (programId: number, isActive: boolean, comment: string): Promise<void> => {
-    await apiClient.put(`/masterdata/equipment/autoclave-programs/${programId}/status`, { isActive, comment });
+  setAutoclaveProgramStatus: async (programId: number, isActive: boolean, comment: string, version?: number): Promise<void> => {
+    await apiClient.put(`/masterdata/equipment/autoclave-programs/${programId}/status`, { isActive, comment }, ifMatch(version));
   },
 
-  getAutoclaveProgramHistory: async (programId: number): Promise<AutoclaveProgramHistory[]> => {
-    const res = await apiClient.get<ApiResponse<AutoclaveProgramHistory[]>>(`/masterdata/equipment/autoclave-programs/${programId}/history`);
+  getAutoclaveProgramHistory: async (programId: number, signal?: AbortSignal): Promise<AutoclaveProgramHistory[]> => {
+    const res = await apiClient.get<ApiResponse<AutoclaveProgramHistory[]>>(`/masterdata/equipment/autoclave-programs/${programId}/history`, { signal });
     const data = res.data?.data;
     return Array.isArray(data) ? data : [];
   },
 
-  getEquipmentList: async (type?: string): Promise<EquipmentResponse[]> => {
-    const res = await apiClient.get<ApiResponse<EquipmentResponse[]>>("/masterdata/equipment", { params: type ? { type } : {} });
+  getEquipmentList: async (type?: string, signal?: AbortSignal): Promise<EquipmentResponse[]> => {
+    const res = await apiClient.get<ApiResponse<EquipmentResponse[]>>("/masterdata/equipment", { params: type ? { type } : {}, signal });
     const data = res.data?.data;
     return Array.isArray(data) ? data : [];
   },
 
-  getEquipmentById: async (id: number): Promise<EquipmentResponse> => {
-    const res = await apiClient.get<ApiResponse<EquipmentResponse>>(`/masterdata/equipment/${id}`);
+  getEquipmentById: async (id: number, signal?: AbortSignal): Promise<EquipmentResponse> => {
+    const res = await apiClient.get<ApiResponse<EquipmentResponse>>(`/masterdata/equipment/${id}`, { signal });
     return res.data?.data;
   },
 

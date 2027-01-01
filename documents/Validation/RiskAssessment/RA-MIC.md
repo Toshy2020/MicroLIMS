@@ -4,7 +4,7 @@
 |---|---|
 | Document number | RA-MIC |
 | Title | Microbiology Enumeration and Incubation Risk Assessment |
-| Version | 0.1 |
+| Version | 0.2 |
 | Status | Draft |
 | Author | AI coding agent |
 | Reviewer | To be assigned by QA |
@@ -16,6 +16,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 2026-12-14 | AI coding agent | Initial risk assessment for URS-MIC. |
+| 0.2 | 2026-12-30 | AI coding agent | Added URS-MIC-017 (limit of a retest). Scores pending QA review. |
 
 ## Risk assessment
 
@@ -39,3 +40,4 @@ Scores proposed — pending QA review. Severity (S), probability (P) and detecta
 | URS-MIC-014 | A stale or another user's suggested lot can misattribute the material used. | 3 | 2 | 2 | 12 | High | Defaults are scoped to the user and current eligibility and require explicit lot confirmation, while a wrong lot can appear usable on screen. | OQ-MIC-05 — Challenge user isolation, stale choices and confirmation. |
 | URS-MIC-015 | Keyboard or paste errors can put data on the wrong row before submission. | 2 | 2 | 2 | 8 | Medium | Name matching and a paste preview allow checks before save, while subtle swaps can escape visual review. | Challenge unmatched names, navigation and copy-down boundaries. |
 | URS-MIC-016 | A missed competency gate can let an unqualified analyst record or receive regulated work. | 3 | 2 | 3 | 18 | High | Assignment and recording services evaluate qualification, SOP status and overrides when the gate is on, while a missed entry point may be visible only in persisted outcomes. | OQ-MIC-06 — Challenge assignment and recording with known eligibility fixtures. |
+| URS-MIC-017 | A limit changed after a failure lets the retest pass only because of the new limit. | 3 | 2 | 3 | 18 | High | The server keeps the judged limit with the first result and judges a retest against it, while a wrong limit would look like a normal pass. | OQ-MIC-07 — Verify that a retest is judged against the limit of the first result. |

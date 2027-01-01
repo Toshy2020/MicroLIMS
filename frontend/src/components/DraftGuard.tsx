@@ -10,6 +10,8 @@ export interface DraftGuardProps {
   confirmText?: string;
   /** When false, only pathname changes trigger the route blocker (used when the host page handles ?lab= itself). */
   guardSearch?: boolean;
+  /** Called right before navigation proceeds after the user confirms Discard. */
+  onDiscard?: () => void;
 }
 
 export function DraftGuard({
@@ -17,7 +19,8 @@ export function DraftGuard({
   title,
   message,
   confirmText,
-  guardSearch = true
+  guardSearch = true,
+  onDiscard
 }: DraftGuardProps) {
   // useBlocker throws outside a data router, and this guard is also mounted by
   // components that tests (and any future memory-router host) render under a
@@ -41,6 +44,7 @@ export function DraftGuard({
       message={message}
       confirmText={confirmText}
       guardSearch={guardSearch}
+      onDiscard={onDiscard}
     />
   ) : null;
 }
@@ -50,7 +54,8 @@ function RouteGuard({
   title,
   message,
   confirmText,
-  guardSearch = true
+  guardSearch = true,
+  onDiscard
 }: DraftGuardProps) {
   const { t } = useTranslation("common");
   const blocker = useBlocker(
@@ -63,7 +68,10 @@ function RouteGuard({
     <ConfirmationDialog
       open={blocker.state === "blocked"}
       onCancel={() => blocker.reset?.()}
-      onConfirm={() => blocker.proceed?.()}
+      onConfirm={() => {
+        onDiscard?.();
+        blocker.proceed?.();
+      }}
       title={title ?? t("scope.discardTitle")}
       message={message ?? t("scope.discardMessage")}
       confirmText={confirmText ?? t("scope.discardConfirm")}

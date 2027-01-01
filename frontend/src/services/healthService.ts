@@ -8,5 +8,14 @@ import { apiOrigin } from "./apiBaseUrl";
 export const healthService = {
   async check(signal?: AbortSignal): Promise<void> {
     await axios.get(`${apiOrigin}/health`, { signal, timeout: 5000 });
+  },
+
+  // The server's own time, for date rules that must not follow the browser's
+  // clock. Rejects when the answer carries no readable time.
+  async serverTime(signal?: AbortSignal): Promise<Date> {
+    const response = await axios.get<{ timestamp?: string }>(`${apiOrigin}/health`, { signal, timeout: 5000 });
+    const time = new Date(response.data?.timestamp ?? "");
+    if (Number.isNaN(time.getTime())) throw new Error("The health answer carries no time.");
+    return time;
   }
 };

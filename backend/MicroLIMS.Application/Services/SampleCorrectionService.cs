@@ -1,3 +1,4 @@
+using MicroLIMS.Shared.Responses;
 using MicroLIMS.Application.Services.Competency;
 using MicroLIMS.Application.Services.Erp;
 using MicroLIMS.Application.Services.SignatureRequests;
@@ -7,6 +8,7 @@ using MicroLIMS.Shared.Messages;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.DTOs;
 using MicroLIMS.Application.Interfaces;
+using MicroLIMS.Application.Validators;
 using MicroLIMS.Application.Workflows;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
@@ -140,6 +142,9 @@ public class SampleCorrectionService
                 throw new BusinessRuleException(
                     MessageCodes.SampleRetestCauseSystemAssigned,
                     "The \"Retest\" cause of testing is assigned by the system to retest samples and cannot be set or changed here.");
+            // A change to a switched-off cause is refused, as at receipt. An unchanged one stays.
+            if (await MonitoringReceiptRules.CheckCauseAsync(_db, newCause.Id, ct) is { } refusal)
+                throw BusinessRuleException.FromDetails(new List<ApiError> { refusal.Error });
             changes.Add(new AuditFieldChange("Cause of Testing", sample.CauseOfTesting?.Name, newCause.Name));
             applies.Add(() =>
             {
@@ -153,10 +158,11 @@ public class SampleCorrectionService
             var batch = Required(request.BatchNumber, "Batch number");
             var mfg = AsDate(request.MfgDate);
             var exp = AsDate(request.ExpDate);
-            if (mfg is not null && exp is not null && exp < mfg)
+            // The same rule as at receipt: the expiry date is a later day than the manufacturing date.
+            if (mfg is not null && exp is not null && exp <= mfg)
                 throw new BusinessRuleException(
-                    MessageCodes.SampleExpiryBeforeMfg,
-                    "The expiry date cannot be before the manufacturing date.");
+                    MessageCodes.ReceivingExpiryNotAfterManufacturing,
+                    ReceiveSampleValidator.ExpiryNotAfterManufacturing.Message);
 
             Track("Batch Number", Optional(sample.BatchNumber), batch, v => v, v => sample.BatchNumber = v);
             Track("Mfg Date", AsDate(sample.MfgDate), mfg, FormatDate, v => sample.MfgDate = v);

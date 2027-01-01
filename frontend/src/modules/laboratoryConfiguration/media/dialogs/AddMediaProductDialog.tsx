@@ -5,6 +5,8 @@ import { masterDataOptions, MediaProductOption } from "../../../../services/mast
 import { monospaceFontFamily } from "../../../../theme/palette";
 import { FieldHint, describedByWithHint } from "../../../../components/FieldHint";
 import { getMediaHints } from "../hints";
+import { DraftGuard } from "../../../../components/DraftGuard";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import { useTranslation } from "../../../../i18n";
 
 interface AddMediaProductDialogProps {
@@ -52,63 +54,70 @@ export function AddMediaProductDialog({ open, onClose, onSuccess }: AddMediaProd
     }
   };
 
+  const dirty = open && Boolean(name || code);
+  const guard = useDiscardGuard(dirty, onClose);
+
   return (
-    <FloatingDialog
-      open={open}
-      busy={submitting}
-      title={t("media.addProductDialog.title")}
-      onClose={onClose}
-      maxWidth="xs"
-      actions={
-        <>
-          <Button onClick={onClose} disabled={submitting}>
-            {t("media.addProductDialog.cancel")}
-          </Button>
-          <Button
-            variant="contained"
-            onClick={handleAdd}
-            disabled={!name.trim() || !code.trim() || submitting}
-          >
-            {submitting ? t("media.addProductDialog.adding") : t("media.addProductDialog.add")}
-          </Button>
-        </>
-      }
-    >
-      <Stack spacing={2} sx={{ mt: 1 }}>
-        {error && <Alert severity="error">{error}</Alert>}
-        <TextField
-          label={t("media.addProductDialog.nameLabel")}
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={t("media.addProductDialog.namePlaceholder")}
-          autoFocus
-          size="small"
-        />
-        <Stack direction="row" spacing={0.5} sx={{ alignItems: "flex-start" }}>
-        <TextField
-          label={t("media.addProductDialog.codeLabel")}
-          required
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder={t("media.addProductDialog.codePlaceholder")}
-          helperText={t("media.addProductDialog.codeHelper")}
-          size="small"
-          fullWidth
-          id="media-product-code"
-          slotProps={{ input: { "aria-describedby": describedByWithHint("media-product-code", "media-product-code") } }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && name.trim() && code.trim() && !submitting) {
-              handleAdd();
-            }
-          }}
-        />
-          <FieldHint id="media-product-code" label={t("media.addProductDialog.codeLabel")} hint={hints.productCode} />
+    <>
+      <FloatingDialog
+        open={open}
+        busy={submitting}
+        title={t("media.addProductDialog.title")}
+        onClose={guard.requestClose}
+        maxWidth="xs"
+        actions={
+          <>
+            <Button onClick={guard.requestClose} disabled={submitting}>
+              {t("media.addProductDialog.cancel")}
+            </Button>
+            <Button
+              variant="contained"
+              onClick={handleAdd}
+              disabled={!name.trim() || !code.trim() || submitting}
+            >
+              {submitting ? t("media.addProductDialog.adding") : t("media.addProductDialog.add")}
+            </Button>
+          </>
+        }
+      >
+        <Stack spacing={2} sx={{ mt: 1 }}>
+          {error && <Alert severity="error">{error}</Alert>}
+          <TextField
+            label={t("media.addProductDialog.nameLabel")}
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t("media.addProductDialog.namePlaceholder")}
+            autoFocus
+            size="small"
+          />
+          <Stack direction="row" spacing={0.5} sx={{ alignItems: "flex-start" }}>
+          <TextField
+            label={t("media.addProductDialog.codeLabel")}
+            required
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder={t("media.addProductDialog.codePlaceholder")}
+            helperText={t("media.addProductDialog.codeHelper")}
+            size="small"
+            fullWidth
+            id="media-product-code"
+            slotProps={{ input: { "aria-describedby": describedByWithHint("media-product-code", "media-product-code") } }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && name.trim() && code.trim() && !submitting) {
+                handleAdd();
+              }
+            }}
+          />
+            <FieldHint id="media-product-code" label={t("media.addProductDialog.codeLabel")} hint={hints.productCode} />
+          </Stack>
+          <Typography variant="body2" sx={{ fontFamily: monospaceFontFamily, color: "text.secondary", fontSize: 13 }}>
+            {t("media.addProductDialog.lotsNumberedPreview", { code: displayCode, yy })}
+          </Typography>
         </Stack>
-        <Typography variant="body2" sx={{ fontFamily: monospaceFontFamily, color: "text.secondary", fontSize: 13 }}>
-          {t("media.addProductDialog.lotsNumberedPreview", { code: displayCode, yy })}
-        </Typography>
-      </Stack>
-    </FloatingDialog>
+      </FloatingDialog>
+      {dirty && <DraftGuard dirty />}
+      {guard.confirmation}
+    </>
   );
 }

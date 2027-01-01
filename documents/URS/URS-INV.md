@@ -71,13 +71,13 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Status:** Active
 
 ### URS-INV-009
-**Requirement:** The system shall require a comment when the operational status of an equipment item changes, shall keep each status change in a history with user and time, and shall refuse an edit from an out-of-date form.
+**Requirement:** The system shall change the service status of an equipment item (out of service, back in service, retired) only with a reason and the electronic signature of the user who makes the change, shall refuse to return an item to service while its calibration is overdue, shall keep each status change in a history with user, time and signature that cannot be altered or deleted, and shall refuse a change from an out-of-date form.
 **GxP:** Yes
 **Serves:** 21 CFR 11.10(e); ALCOA+ (to be confirmed by QA)
 **Status:** Active
 
 ### URS-INV-010
-**Requirement:** The system shall show, for an equipment item in the user's sections, the incubations currently or previously held in it, and shall let the user find where a sample or media lot is or was incubated.
+**Requirement:** The system shall show, for an equipment item in the user's sections, what is currently in use in it (incubations, identity confirmations, stored media lots and vial batches, instrument runs) and the incubations, confirmations and runs previously held in it, shall state when the removal of an incubation whose planned end has passed is not recorded, shall not show a name, date or end that was not recorded, and shall let the user find where a sample, media lot, vial batch or run is or was.
 **GxP:** Yes
 **Serves:** Traceability of equipment use (reference to be confirmed by QA)
 **Status:** Active

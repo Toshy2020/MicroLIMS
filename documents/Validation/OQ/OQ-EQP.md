@@ -47,9 +47,9 @@ Record any failed step on the deviation form and retain the original result.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | In Equipment change the incubator set point using the dedicated action. Try a blank reason, then save with a reason and review history. | The blank reason is refused and the saved event shows previous and new values, actor, time and reason. | | | |
-| 2 | Use Add Autoclave Program / Load. Repeat its exact code on the same autoclave, then edit and deactivate the original. | The duplicate is refused. Create, update and status events show the actor and time, and the active list excludes the deactivated program. | | | |
-| 3 | In Laboratory Configuration: Equipment use Select Equipment from Master Inventory and Configure for Lab on the unlinked asset. Review the prefilled identity, enter the approved settings and save. Reopen the selector. | The saved configuration links the chosen asset and uses the reviewed values. The selector shows it as configured and prevents a second link. Hold acceptance of defaults on the separate legacy link endpoint. | | | |
+| 1 | Open the incubator record (`/laboratory-configuration/equipment/{id}`) and click Change set point. Try a blank reason, then advance to step 2 (Check your changes), confirm Before / After, save with a reason and review History. | The blank reason is refused, step 2 displays Before and After with the reason, and the saved event shows previous and new values, actor, time and reason. | | | |
+| 2 | Open the autoclave record (`/laboratory-configuration/equipment/{id}`) and use Add program. Repeat its exact code on the same autoclave, then edit and deactivate the original with a typed reason. | The duplicate is refused. Create, update and status events show the actor and time, and the Active tab excludes the deactivated program. | | | |
+| 3 | In Equipment settings (`/laboratory-configuration/equipment`) click Configure instrument, select the unlinked asset and choose the matching settings form. Review the prefilled identity, enter the approved settings and save. Reopen the selector. | The saved configuration links the chosen asset and uses the reviewed values. The selector shows it as configured and prevents a second link. Hold acceptance of defaults on the separate legacy link endpoint. | | | |
 
 **Actual result:**
 
@@ -75,7 +75,7 @@ Record any failed step on the deviation form and retain the original result.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | In Equipment Register edit the schedule. Try an incomplete interval, an out-of-range value, a future baseline and a change to a completed calibration baseline. Save valid values and inspect the audit. | Invalid inputs leave the schedule intact. Valid saves show old and new schedules with attribution. | | | |
+| 1 | In Equipment Register edit the schedule. Try a missing reason, an incomplete interval, an out-of-range value, a future baseline and a change to a completed calibration baseline. Save valid values and inspect the audit. | Invalid inputs leave the schedule intact. Valid saves show old and new schedules with attribution and the reason. | | | |
 | 2 | Generate a draft in Equipment Calibration & Maintenance Plan and compare tasks and exceptions with the approved fixture dates and equipment list. | Dates follow the configured working days, and excluded assets have an explanation. | | | |
 | 3 | Attempt self-approval, a revision without a reason and approval after altering a baseline that changes draft additions. Regenerate and approve with independent credentials and a reason. | The three invalid approvals are refused. The approved revision and affected retirement or reschedule events reference the signature, and the prior revision is superseded. | | | |
 
@@ -103,7 +103,7 @@ Record any failed step on the deviation form and retain the original result.
 
 | Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
 |---|---|---|---|---|---|
-| 1 | Open Record Calibration. Challenge a wrong-asset or superseded certificate, a non-increasing or future actual date, and an invalid password. Then record the valid event. | Invalid attempts leave the register and task unchanged. The valid event retains its certificate and signature, completes the task and updates the next due date on the linked records. | | | |
+| 1 | Open Record Calibration. Challenge a wrong-asset or superseded certificate, a non-increasing or future actual date, a missing next due date on an instrument without an interval, and an invalid password. Try to change the due date in the register and in the configuration item. Then record the valid event. | Invalid attempts leave the register and task unchanged. The valid event retains its certificate and signature, completes the task and updates the next due date on the linked records. | | | |
 | 2 | Allow the equipment overdue worker to process the overdue fixture and inspect Equipment Register and history. | The overdue asset becomes out of service with an automatic history event. | | | |
 | 3 | Open the test workflow media selection for the approved fixture and compare incubators with future, missing and clearly past due dates and inside or outside set points. | In-range incubators with a future or missing due date are offered. A past due date or out-of-range set point excludes the incubator. Hold date-boundary and register-precedence cases. | | | |
 

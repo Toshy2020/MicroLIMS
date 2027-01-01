@@ -25,6 +25,12 @@ public class EquipmentStatusHistoryConfiguration : IEntityTypeConfiguration<Equi
             .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(h => h.ElectronicSignature)
+            .WithMany()
+            .HasForeignKey(h => h.ElectronicSignatureId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(h => h.EquipmentInventoryId);
         builder.HasIndex(h => new { h.EquipmentInventoryId, h.ChangedAt });
     }

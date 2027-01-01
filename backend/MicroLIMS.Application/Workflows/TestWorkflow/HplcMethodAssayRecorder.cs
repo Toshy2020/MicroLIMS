@@ -28,7 +28,13 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
         var c = await HplcSampleEntryContext.LoadAsync(_db, runSampleId);
         await _sectionScope.EnsureTestOrderAccessAsync(userId, c.Order.Id);
         using var recording = await RequireCompetentAsync(userId, c.Order.Id, cancellationToken);
-        await CaptureSopRevisionAsync(c.Order, cancellationToken);
+        await CaptureSopRevisionAsync(c.Order, userId, cancellationToken);
+
+        if (c.Editable && c.FailedNotInVersion.Count > 0)
+            throw new BusinessRuleException(
+                MessageCodes.HplcRetestFailedSubstanceMissing,
+                c.RetestBlockedProblem()!,
+                new Dictionary<string, string> { ["names"] = string.Join(", ", c.FailedNotInVersion) });
 
         var problem = c.SubmitProblem();
         if (problem != null)
@@ -39,6 +45,13 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
 
         var (order, _, _, analysedAtUtc) = await ValidateTestAnalysisOrderAsync(
             c.Order.Id, _clock.UtcNow.UtcDateTime, null, null, password, WorkflowType.HplcMethodAssay, userId, cancellationToken: cancellationToken);
+
+        // Kept here, over what the validation kept: exactly the rows that judge this run (on a retest they
+        // point at this method version), and the method's acceptance settings.
+        FirstResultLimits.Keep(order, c.Specs);
+        var definitionKept = FirstResultLimits.ReadSettings(order.JudgedSettingsJson)?.DefinitionOver(c.Definition)
+            ?? DefinitionAcceptance.From(c.Definition);
+        FirstResultLimits.KeepSettings(order, new AcceptanceSettings(definitionKept, MethodAcceptance.From(c.Snapshot)));
 
         SampleMoisture? moisture = null;
         if (c.Snapshot.ResultMode == HplcResultMode.Assay && c.MoistureRole != MoistureRole.None)
@@ -131,6 +144,7 @@ public sealed class HplcMethodAssayRecorder : TestWorkflowSupport
                     swabAreaCm2 = cr.SwabAreaCm2,
                     macoLimit = cr.MacoLimit,
                     macoUnit = cr.MacoUnit.ToString(),
+                    limitOfFirstResult = c.IsRetestOfKeptMethod ? !c.NotInFirstResult.Contains(cr.Name) : (bool?)null,
                     standardMeanResponse = cr.StandardMeanResponse,
                     replicates = row.Readings.Select(r => new
                     {

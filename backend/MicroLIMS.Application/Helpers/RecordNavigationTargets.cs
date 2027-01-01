@@ -14,7 +14,7 @@ public static class RecordNavigationTargets
 
     public static string Material() => "/inventory/materials";
 
-    public static string EquipmentAsset() => "/inventory/equipment";
+    public static string EquipmentAsset(int id) => $"/inventory/equipment/{id}";
 
     public static string MediaLot() => "/laboratory-configuration/media";
 
@@ -50,7 +50,7 @@ public static class RecordNavigationTargets
         LabelEntityType.SolutionPreparation => SolutionPreparation(id),
         LabelEntityType.Cryovial => Cryovial(id),
         LabelEntityType.MaterialStockLot => Material(),
-        LabelEntityType.EquipmentAsset => EquipmentAsset(),
+        LabelEntityType.EquipmentAsset => EquipmentAsset(id),
         LabelEntityType.StorageLocation => StorageLocation(id),
         LabelEntityType.RetainedSample => RetainedSample(id),
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unsupported label entity type.")

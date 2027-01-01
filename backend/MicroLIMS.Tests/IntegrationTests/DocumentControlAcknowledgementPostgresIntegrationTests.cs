@@ -111,6 +111,8 @@ public class DocumentControlAcknowledgementPostgresIntegrationTests
 
         var assignment = new DocumentTrainingAssignment
         {
+            // The reader has already opened the controlled PDF (FS-1c-005).
+            OpenedAtUtc = DateTime.UtcNow,
             DocumentMasterId = master.Id,
             DocumentRevisionId = rev.Id,
             AssignedUserId = _fixture.SeededUserId,
@@ -318,7 +320,10 @@ public class DocumentControlAcknowledgementPostgresIntegrationTests
         Assert.Equal(TrainingAssignmentStatus.Assigned, rev2Assignment.Status);
         Assert.Equal(assignment1Id, rev2Assignment.SourceAssignmentId);
 
-        // Acknowledge Rev 02
+        // Acknowledge Rev 02, after opening it
+        // Through the context the service uses, which already tracks the cascade's assignment.
+        (await db.DocumentTrainingAssignments.FindAsync(rev2Assignment.Id))!.OpenedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
         var ackResult2 = await ackService.AcknowledgeAssignmentAsync(
             new AcknowledgementSubmissionRequest(rev2Assignment.Id, rev2.Id, ConfirmedLegalStatement: true),
             actingUserId: _fixture.SeededUserId);

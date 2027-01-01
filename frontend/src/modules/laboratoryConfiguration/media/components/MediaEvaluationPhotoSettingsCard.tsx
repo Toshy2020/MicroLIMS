@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
-  Box,
   Card,
   CardContent,
   FormControlLabel,
@@ -15,6 +14,7 @@ import {
   type MediaEvaluationPhotoSettingItem,
   type MediaEvaluationType
 } from "../../../../services/evidencePhotoService";
+import { LoadErrorAlert } from "../../../../components/LoadErrorAlert";
 import { getErrorMessage } from "../../../../utils/errorMessage";
 
 const EVALUATION_TYPES: MediaEvaluationType[] = [
@@ -37,11 +37,14 @@ export function MediaEvaluationPhotoSettingsCard({
   const { t } = useTranslation("labConfig");
   const [settings, setSettings] = useState<MediaEvaluationPhotoSettingItem[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [savingKeys, setSavingKeys] = useState<ReadonlySet<string>>(new Set());
   const [feedback, setFeedback] = useState<{ text: string; severity: "success" | "error" } | null>(null);
 
   useEffect(() => {
     const ac = new AbortController();
+    setLoadFailed(null);
     evidencePhotoService
       .getMediaEvaluationPhotoSettings(undefined, ac.signal)
       .then((rows) => {
@@ -52,12 +55,11 @@ export function MediaEvaluationPhotoSettingsCard({
       })
       .catch((err: unknown) => {
         if (!ac.signal.aborted) {
-          setFeedback({ text: getErrorMessage(err, t("media.evaluationPhotoSettings.loadError")), severity: "error" });
-          setLoaded(true);
+          setLoadFailed(getErrorMessage(err, t("media.evaluationPhotoSettings.loadError")));
         }
       });
     return () => ac.abort();
-  }, [t]);
+  }, [t, attempt]);
 
   const groups = useMemo<SectionGroup[]>(() => {
     const bySection = new Map<number, SectionGroup>();
@@ -148,6 +150,8 @@ export function MediaEvaluationPhotoSettingsCard({
             {feedback.text}
           </Alert>
         )}
+
+        {loadFailed && <LoadErrorAlert message={loadFailed} onRetry={() => setAttempt((n) => n + 1)} />}
 
         {loaded && groups.length === 0 ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }}>

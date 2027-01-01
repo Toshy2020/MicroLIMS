@@ -409,7 +409,7 @@ public class ScanResolvePostgresTests
             (LabelEntityType.SolutionPreparation, w.SolutionId, w.SolutionCode, $"/preparation/{w.SolutionId}", null),
             (LabelEntityType.Cryovial, w.CryovialId, w.CryovialCode, $"/cryovials/{w.CryovialId}/report", null),
             (LabelEntityType.MaterialStockLot, w.MaterialId, w.MaterialStockId, "/inventory/materials", null),
-            (LabelEntityType.EquipmentAsset, w.EquipmentInventoryId, w.EquipmentCode, "/inventory/equipment", w.LinkedEquipmentId)
+            (LabelEntityType.EquipmentAsset, w.EquipmentInventoryId, w.EquipmentCode, $"/inventory/equipment/{w.EquipmentInventoryId}", w.LinkedEquipmentId)
         };
 
         foreach (var c in cases)

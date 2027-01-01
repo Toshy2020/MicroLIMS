@@ -17,6 +17,8 @@ interface TimeField24Props {
   value: string;
   /** Called with "HH:mm" as soon as a complete, valid time is typed. */
   onChange: (value: string) => void;
+  /** Given: a half-typed time stays in the field and is reported, instead of being dropped on blur. */
+  onIncompleteChange?: (incomplete: boolean) => void;
   ariaLabel: string;
   disabled?: boolean;
   error?: boolean;
@@ -29,7 +31,7 @@ function autoColon(raw: string): string {
   return digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
 }
 
-export function TimeField24({ value, onChange, ariaLabel, disabled, error, helperText, sx }: TimeField24Props) {
+export function TimeField24({ value, onChange, onIncompleteChange, ariaLabel, disabled, error, helperText, sx }: TimeField24Props) {
   // The draft is what is typed; it follows the value again whenever the field is not being edited.
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? value;
@@ -46,9 +48,13 @@ export function TimeField24({ value, onChange, ariaLabel, disabled, error, helpe
       onChange={(e) => {
         const next = autoColon(e.target.value);
         setDraft(next);
+        onIncompleteChange?.(next !== "" && !isValidTime24(next));
         if (isValidTime24(next)) onChange(next);
       }}
-      onBlur={() => setDraft(null)}
+      onBlur={() => {
+        if (onIncompleteChange && draft !== null && draft !== "" && !isValidTime24(draft)) return;
+        setDraft(null);
+      }}
       slotProps={{
         htmlInput: {
           "aria-label": ariaLabel,

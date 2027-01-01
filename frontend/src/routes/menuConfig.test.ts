@@ -39,13 +39,10 @@ describe("menuConfig area filtering", () => {
     expect(fpWorkspace?.label).toBe("FP Workspace");
     expect(rmpmWorkspace).toBeUndefined();
 
-    // Configuration retains both Test Masters
-    const fpTestMaster = findItemByPath(configItems, "/laboratory-configuration/fp-test-master");
-    const rmpmTestMaster = findItemByPath(configItems, "/laboratory-configuration/rm-pm-test-master");
-    expect(fpTestMaster).toBeDefined();
-    expect(fpTestMaster?.label).toBe("FP Test Master");
-    expect(rmpmTestMaster).toBeDefined();
-    expect(rmpmTestMaster?.label).toBe("RM & PM Test Master");
+    // Configuration retains unified Test masters entry
+    const testMasters = findItemByPath(configItems, "/laboratory-configuration/test-master");
+    expect(testMasters).toBeDefined();
+    expect(testMasters?.label).toBe("Test masters");
   });
 
   it("shows only RM & PM Workspace when physchemAreas is rmpm only", () => {
@@ -65,8 +62,7 @@ describe("menuConfig area filtering", () => {
     expect(rmpmWorkspace).toBeDefined();
     expect(rmpmWorkspace?.label).toBe("RM & PM Workspace");
 
-    expect(findItemByPath(configItems, "/laboratory-configuration/fp-test-master")).toBeDefined();
-    expect(findItemByPath(configItems, "/laboratory-configuration/rm-pm-test-master")).toBeDefined();
+    expect(findItemByPath(configItems, "/laboratory-configuration/test-master")?.label).toBe("Test masters");
   });
 
   it("shows both FP Workspace and RM & PM Workspace when physchemAreas includes both", () => {
@@ -81,8 +77,7 @@ describe("menuConfig area filtering", () => {
     const configItems = getGroupItems(groups, "LABORATORY CONFIGURATION");
     expect(findItemByPath(labItems, "/physicochemical/workspace")?.label).toBe("FP Workspace");
     expect(findItemByPath(labItems, "/physicochemical/rm-pm-workspace")?.label).toBe("RM & PM Workspace");
-    expect(findItemByPath(configItems, "/laboratory-configuration/fp-test-master")).toBeDefined();
-    expect(findItemByPath(configItems, "/laboratory-configuration/rm-pm-test-master")).toBeDefined();
+    expect(findItemByPath(configItems, "/laboratory-configuration/test-master")?.label).toBe("Test masters");
   });
 
   it("omits both workspaces when physchemAreas is empty", () => {
@@ -114,13 +109,9 @@ describe("menuConfig area filtering", () => {
     expect(rmpmWorkspaceTrail?.item.label).toBe("RM & PM Workspace");
     expect(rmpmWorkspaceTrail?.exact).toBe(true);
 
-    const fpTestMasterTrail = findNavTrail(groups, "/laboratory-configuration/fp-test-master", "");
-    expect(fpTestMasterTrail?.item.label).toBe("FP Test Master");
-    expect(fpTestMasterTrail?.exact).toBe(true);
-
-    const rmpmTestMasterTrail = findNavTrail(groups, "/laboratory-configuration/rm-pm-test-master", "");
-    expect(rmpmTestMasterTrail?.item.label).toBe("RM & PM Test Master");
-    expect(rmpmTestMasterTrail?.exact).toBe(true);
+    const testMastersTrail = findNavTrail(groups, "/laboratory-configuration/test-master", "");
+    expect(testMastersTrail?.item.label).toBe("Test masters");
+    expect(testMastersTrail?.exact).toBe(true);
   });
 
   it("places Water and After Cleaning in Laboratory Configuration > Laboratory Setup and keeps them out of Microbiology Configuration landing page", () => {

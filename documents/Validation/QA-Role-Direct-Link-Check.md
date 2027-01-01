@@ -42,8 +42,10 @@ How to run each row: paste the address (host and port of the test system, then t
 |---|---|---|---|---|---|
 | 1 | `/receiving` | `Samples.Receive` or `Samples.ReceiveOwnLab` | Redirect to `/dashboard` | | |
 | 2 | `/laboratory-configuration/media` | `Media.Prepare` | Redirect to `/dashboard` | | |
+| 2a | `/laboratory-configuration/media/{id}` | `Media.Prepare` | Redirect to `/dashboard` | | |
 | 3 | `/inventory/approved-media` | `Media.Prepare` (redirects to media page, then guarded) | Ends on `/dashboard` | | |
 | 4 | `/laboratory-configuration/media-evaluation` | `TestWorkflow.Execute` | Redirect to `/dashboard` | | |
+| 4a | `/laboratory-configuration/media-evaluation/{id}` | `TestWorkflow.Execute` | Redirect to `/dashboard` | | |
 | 5 | `/laboratory-configuration/cryovials` | `Cryovials.Manage` | Redirect to `/dashboard` | | |
 | 6 | `/inventory/approved-cryovials` | `Cryovials.Manage` (redirects, then guarded) | Ends on `/dashboard` | | |
 | 7 | `/laboratory-configuration/biological-waste` | `Cryovials.Manage` | Redirect to `/dashboard` | | |
@@ -52,10 +54,10 @@ How to run each row: paste the address (host and port of the test system, then t
 | 10 | `/preparation/{solution preparation id}/edit` | `Solutions.Prepare` | Redirect to `/dashboard` | | |
 | 11 | `/preparation/{solution preparation id}` | `Solutions.Prepare` | Redirect to `/dashboard` | | |
 | 12 | `/oos-tracking` | `Oos.Manage` | Redirect to `/dashboard` | | |
-| 13 | `/laboratory-configuration/items` | `Items.Manage` or `tests.not-applicable.final-approve` | Redirect to `/dashboard` | | |
-| 14 | `/laboratory-configuration/test-master` | `MasterData.Manage` | Redirect to `/dashboard` | | |
-| 15 | `/laboratory-configuration/fp-test-master` | `MasterData.Manage` | Redirect to `/dashboard` | | |
-| 16 | `/laboratory-configuration/rm-pm-test-master` | `MasterData.Manage` | Redirect to `/dashboard` | | |
+| 13 | `/laboratory-configuration/items` (and `/laboratory-configuration/items/{id}`) | `Items.Manage` or `tests.not-applicable.final-approve` | Redirect to `/dashboard` | | |
+| 14 | `/laboratory-configuration/test-master` (and `/laboratory-configuration/test-master/{id}`) | `MasterData.Manage` | Redirect to `/dashboard` | | |
+| 15 | `/laboratory-configuration/fp-test-master` | `MasterData.Manage` (checked first by `PermissionRoute`, then redirects to `/laboratory-configuration/test-master?lab=FP&area=fp`) | Redirect to `/dashboard` | | |
+| 16 | `/laboratory-configuration/rm-pm-test-master` | `MasterData.Manage` (checked first by `PermissionRoute`, then redirects to `/laboratory-configuration/test-master?lab=FP&area=rmpm`) | Redirect to `/dashboard` | | |
 | 17 | `/laboratory-configuration/equation-types` | `MasterData.Manage` | Redirect to `/dashboard` | | |
 | 18 | `/laboratory-configuration/organisms` | `MasterData.Manage` | Redirect to `/dashboard` | | |
 | 19 | `/laboratory-configuration/master-data-workbook` | `MasterData.Manage` | Redirect to `/dashboard` | | |
@@ -69,8 +71,9 @@ How to run each row: paste the address (host and port of the test system, then t
 | 27 | `/laboratory-configuration/receiving-configuration` | `MasterData.Manage` | Redirect to `/dashboard` | | |
 | 28 | `/laboratory-configuration/cause-of-testing` | `MasterData.Manage` (redirects, then guarded) | Ends on `/dashboard` | | |
 | 29 | `/laboratory-configuration/equipment` | `MasterData.Manage` | Redirect to `/dashboard` | | |
-| 30 | `/laboratory-configuration/fp-instruments` | `MasterData.Manage` | Redirect to `/dashboard` | | |
-| 31 | `/laboratory-configuration/columns` | `MasterData.Manage` | Redirect to `/dashboard` | | |
+| 29a | `/laboratory-configuration/equipment/1` | `MasterData.Manage` | Redirect to `/dashboard` | | |
+| 30 | `/laboratory-configuration/fp-instruments` | `MasterData.Manage` (redirects to `/laboratory-configuration/equipment?lab=FP`, then guarded) | Ends on `/dashboard` | | |
+| 31 | `/laboratory-configuration/columns` | `Equipment.Manage` | Redirect to `/dashboard` | | |
 | 32 | `/laboratory-configuration/solution-master` | `MasterData.Manage` | Redirect to `/dashboard` | | |
 | 33 | `/laboratory-configuration/hplc-methods` | `MasterData.Manage` | Redirect to `/dashboard` | | |
 | 34 | `/laboratory-configuration/label-formats` | `Labels.Configure` | Redirect to `/dashboard` | | |

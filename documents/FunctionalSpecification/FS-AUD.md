@@ -4,7 +4,7 @@
 |---|---|
 | Document number | FS-AUD |
 | Title | Audit trail functional specification |
-| Version | 0.4 |
+| Version | 0.5 |
 | Status | Draft |
 | Author | Claude (AI agent), draft from code |
 | Reviewer | To be assigned by QA |
@@ -19,6 +19,7 @@
 | 0.2 | 2026-11-13 | AI coding agent, draft from code | Added periodic audit trail review workflow and immutability triggers (FS-AUD-011, FS-AUD-012). |
 | 0.3 | 2026-11-17 | AI coding agent, draft from code | Added table export log, bench draft source context and interface-settings exclusion specifications (FS-AUD-013 to FS-AUD-015). |
 | 0.4 | 2026-12-25 | AI coding agent, draft from code | FS-AUD-011: described the review pages (entry panel with old and new values, signature window with the review facts and the open-findings notice, UTC times, paging). A recorded or closed finding now makes an older signature form out of date (W5-3.4c). |
+| 0.5 | 2026-12-29 | AI coding agent, draft from code | FS-AUD-007: described how the screens show recorded values (Field / Before / After table, W5 history tables). Display only; stored rows and endpoints are unchanged. |
 
 ## Scope and reading notes
 
@@ -70,9 +71,9 @@
 
 ### FS-AUD-007
 **Satisfies:** URS-AUD-005
-**Function:** History of one record (`GET api/admin/audit?entityName=…&entityId=…`; permission `Audit.View`). `GetForEntityAsync` returns every audit row with that record type and record ID text, newest first by time, with no page limit. No section scope check is made. Not audited.
+**Function:** History of one record (`GET api/admin/audit?entityName=…&entityId=…`; permission `Audit.View`). `GetForEntityAsync` returns every audit row with that record type and record ID text, newest first by time, with no page limit. No section scope check is made. Not audited. Display (`AuditDiffViewer`, `auditDiffUtils.ts`, used by the record history window, the audit entry panel and the audit trail list): a change is a table Field / Before / After, a created record Field / Value, a deleted record Field / Deleted value. Times are shown in UTC with seconds; a time stored without a time zone is shown as stored and marked "no time zone recorded"; only listed calendar-day fields stored at midnight UTC lose the time. An impossible date is shown as stored. If two different stored values would look the same, the stored text of both is shown. The stored field name is shown beside a field that has no agreed name, or when two fields of one entry read the same. Empty fields are counted, never left out silently. The values as stored are always available under "Show raw values".
 **Code:** `backend/MicroLIMS.API/Controllers/AuditController.cs` — `Get`; `backend/MicroLIMS.Application/Services/AuditSearchService.cs` — `GetForEntityAsync`
-**Verified by:** reading (not run)
+**Verified by:** reading (not run); the display: `auditDiff.test.tsx`, `auditHistory.behaviour.test.tsx` (run 2026-12-29)
 **Conflicts:** CONF-035
 
 ### FS-AUD-008

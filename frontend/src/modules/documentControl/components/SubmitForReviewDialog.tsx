@@ -1,25 +1,15 @@
 import React, { useState, useEffect } from "react";
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  TextField,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  Alert,
-  Box,
-  CircularProgress
-} from "@mui/material";
-import { documentReviewService } from "../services/documentReviewService";
+import { TextField, MenuItem, Select, FormControl, InputLabel, Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
+import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
+import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
 import { apiClient } from "../../../services/apiClient";
+import { documentReviewService } from "../services/documentReviewService";
+import { documentRevisionService } from "../services/documentRevisionService";
 import { DateField } from "../../../components/DateField";
-import { Trans } from "react-i18next";
 import { useTranslation } from "../../../i18n";
-import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
+import { formError, toActionError, type DocumentActionError } from "../documentActionError";
+import type { RevisionFileDto } from "../types/documentControlTypes";
+import { DocumentFormDialog } from "./DocumentFormDialog";
 
 interface SubmitForReviewDialogProps {
   open: boolean;
@@ -27,6 +17,19 @@ interface SubmitForReviewDialogProps {
   onSubmitted: () => void;
   revisionId: number;
   authorUserId: number;
+  revisionNumber: string;
+  revisionSequence: number;
+  companyDocumentCode: string;
+  documentTitle: string;
+  // The revision's row version as loaded.
+  version?: number;
+  files: RevisionFileDto[];
+  // Raised by the page after a file, the impact assessment or the change items are saved.
+  checkKey?: number;
+  onAttachFile: () => void;
+  onOpenImpact: () => void;
+  onOpenChangeItems: () => void;
+  onReload?: () => void;
   currentUserId: number;
 }
 
@@ -43,7 +46,18 @@ export const SubmitForReviewDialog: React.FC<SubmitForReviewDialogProps> = ({
   onSubmitted,
   revisionId,
   authorUserId,
-  currentUserId
+  currentUserId,
+  revisionNumber,
+  revisionSequence,
+  companyDocumentCode,
+  documentTitle,
+  version,
+  files,
+  checkKey = 0,
+  onAttachFile,
+  onOpenImpact,
+  onOpenChangeItems,
+  onReload
 }) => {
   const { t } = useTranslation("documentControl");
   const [reviewerUserId, setReviewerUserId] = useState<number | "">("");
@@ -52,17 +66,48 @@ export const SubmitForReviewDialog: React.FC<SubmitForReviewDialogProps> = ({
   const [users, setUsers] = useState<UserOption[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<DocumentActionError | null>(null);
+  // null: not read yet, or could not be read - the server then decides.
+  const [impactDone, setImpactDone] = useState<boolean | null>(null);
+  const [findingsDone, setFindingsDone] = useState<boolean | null>(null);
+  const [checkFailed, setCheckFailed] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setError(null);
+      setFailure(null);
       setReviewerUserId("");
       setSubmissionNotes("");
       setDueDate("");
       fetchEligibleReviewers();
     }
+    // Filled when the window opens only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setCheckFailed(false);
+    Promise.all([
+      documentRevisionService.getImpactAssessment(revisionId),
+      documentRevisionService.getChangeItems(revisionId)
+    ])
+      .then(([impact, items]) => {
+        if (cancelled) return;
+        // The server asks for the assessment from the second revision on, and whenever one was started.
+        setImpactDone(impact ? impact.isComplete : revisionSequence <= 1);
+        setFindingsDone(!items.some((i) => (i.originatingReviewFindingId || i.originatingPeriodicReviewFindingId) && i.status !== "Addressed"));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setImpactDone(null);
+        setFindingsDone(null);
+        setCheckFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, revisionId, revisionSequence, checkKey]);
 
   const fetchEligibleReviewers = async () => {
     setLoading(true);
@@ -76,7 +121,7 @@ export const SubmitForReviewDialog: React.FC<SubmitForReviewDialogProps> = ({
       );
       setUsers(eligible);
     } catch (_err: unknown) {
-      setError(t("submitForReview.loadError"));
+      setFailure(formError(t("submitForReview.loadError")));
     } finally {
       setLoading(false);
     }
@@ -84,47 +129,75 @@ export const SubmitForReviewDialog: React.FC<SubmitForReviewDialogProps> = ({
 
   const handleSubmit = async () => {
     if (!reviewerUserId) {
-      setError(t("submitForReview.selectError"));
+      setFailure(formError(t("submitForReview.selectError")));
       return;
     }
 
     if (reviewerUserId === authorUserId) {
-      setError(t("submitForReview.sodError"));
+      setFailure(formError(t("submitForReview.sodError")));
       return;
     }
 
     setSubmitting(true);
-    setError(null);
+    setFailure(null);
 
     try {
       await documentReviewService.submitForReview(revisionId, {
         reviewerUserId: Number(reviewerUserId),
         submissionNotes: submissionNotes.trim() || undefined,
         dueDate: dueDate ? new Date(dueDate).toISOString() : undefined
-      });
+      }, version);
       onSubmitted();
       onClose();
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("submitForReview.submitError")));
+      setFailure(toActionError(err, t("submitForReview.submitError")));
     } finally {
       setSubmitting(false);
     }
   };
 
-  return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle sx={{ fontWeight: 600 }}>{t("submitForReview.title")}</DialogTitle>
-      <DialogContent dividers>
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5, mt: 1 }}>
-          <Alert severity="info" sx={{ fontSize: "0.85rem" }}>
-            <Trans
-              i18nKey="submitForReview.sodInfo"
-              ns="documentControl"
-              components={{ strong: <strong /> }}
-            />
-          </Alert>
+  // The server refuses a submission without the controlled PDF; the Word source is optional.
+  const hasFile = files.some((file) => file.isActive && file.fileRole === "ControlledPdf");
+  const checks = [
+    { key: "file", label: t("submitForReview.checks.file"), done: hasFile, action: t("submitForReview.checks.attach"), open: onAttachFile },
+    { key: "impact", label: t("submitForReview.checks.impact"), done: impactDone, action: t("submitForReview.checks.openImpact"), open: onOpenImpact },
+    { key: "findings", label: t("submitForReview.checks.findings"), done: findingsDone, action: t("submitForReview.checks.openChangeItems"), open: onOpenChangeItems }
+  ];
+  const missing = checks.filter((c) => c.done === false);
 
-          {error && <Alert severity="error">{error}</Alert>}
+  return (
+    <DocumentFormDialog
+      open={open}
+      title={t("submitForReview.title")}
+      subtitle={`${companyDocumentCode} · ${t("common.rev", { number: revisionNumber })} · ${documentTitle}`}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      submitLabel={submitting ? t("submitForReview.submitting") : t("submitForReview.submit")}
+      submitting={submitting}
+      submitDisabled={loading || !reviewerUserId || missing.length > 0}
+      dirty={Boolean(reviewerUserId || dueDate || submissionNotes)}
+      failure={failure}
+      onReload={onReload}
+    >
+      <Box component="section" aria-label={t("submitForReview.checks.heading")}>
+        <Typography variant="body2" sx={{ fontWeight: 700, mb: 1 }}>{t("submitForReview.checks.heading")}</Typography>
+        <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 0.5 }}>
+          {checks.map((check) => (
+            <Box component="li" key={check.key} sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", minHeight: 36 }}>
+              {check.done ? <CheckCircleOutlinedIcon fontSize="small" color="success" aria-hidden="true" /> : <RadioButtonUncheckedIcon fontSize="small" color="action" aria-hidden="true" />}
+              <Typography variant="body2" sx={{ flex: 1 }}>{check.label}</Typography>
+              <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                {check.done === null ? t("submitForReview.checks.unknown") : check.done ? t("submitForReview.checks.done") : t("submitForReview.checks.notDone")}
+              </Typography>
+              <Button type="button" size="small" onClick={check.open} sx={{ minHeight: { xs: 44, sm: 30 } }}>{check.action}</Button>
+            </Box>
+          ))}
+        </Box>
+      </Box>
+
+      {checkFailed && <Alert severity="warning">{t("submitForReview.checks.failed")}</Alert>}
+      {missing.length > 0 && <Alert severity="warning">{t("submitForReview.checks.missing", { items: missing.map((c) => c.label).join(", ") })}</Alert>}
+      <Alert severity="info">{t("submitForReview.sodInfo")}</Alert>
 
           {loading ? (
             <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
@@ -165,20 +238,6 @@ export const SubmitForReviewDialog: React.FC<SubmitForReviewDialogProps> = ({
             placeholder={t("submitForReview.notesPlaceholder")}
             fullWidth
           />
-        </Box>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={submitting}>
-          {t("common.cancel")}
-        </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          disabled={submitting || loading || !reviewerUserId}
-        >
-          {submitting ? <CircularProgress size={24} /> : t("submitForReview.submit")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    </DocumentFormDialog>
   );
 };

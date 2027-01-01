@@ -476,6 +476,8 @@ public class DocumentControlReviewUnitTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             _reviewService.DecideReviewAsync(task.Id, new ReviewDecisionRequest { Decision = ReviewDecision.CompleteReview }, _adminUserId));
 
+        await _reviewService.RespondToFindingAsync(finding.Id, new RespondToFindingRequest { Response = "Answered" }, _authorUserId);
+
         var verified = await _reviewService.VerifyFindingAsync(finding.Id, new VerifyFindingRequest { VerificationNotes = "Controller verified" }, _controllerUserId);
         Assert.Equal(ReviewFindingStatus.ReviewerVerified, verified.Status);
     }

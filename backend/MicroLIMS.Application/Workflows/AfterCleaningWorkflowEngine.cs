@@ -13,6 +13,8 @@ using MicroLIMS.Application.Abstractions.Persistence;
 
 namespace MicroLIMS.Application.Workflows;
 
+public record PartTestRefusal(MachinePartConfiguration Config, BusinessRuleException Refusal);
+
 public record AfterCleaningReceiveRequest(
     int MachineId,
     int CauseOfTestingId,
@@ -36,6 +38,18 @@ public interface IAfterCleaningWorkflowEngine : IStatefulWorkflowEngine
     // TestCode across the selected parts' configurations) and the
     // SampleLocation rows (one per selected MachinePartConfiguration).
     Task<Sample> PrepareAsync(int sampleId, List<int> machinePartConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds = null, CancellationToken ct = default);
+
+    // Receipt with chosen locations: the same preparation as "Prepare", but the tests start unassigned, so the
+    // receiver's competency is not checked (it is checked on taking or assigning a test and at every recording).
+    Task<Sample> PrepareAtReceiptAsync(int sampleId, List<int> machinePartConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct = default);
+
+    // Every refusal PrepareAtReceiptAsync would give for this sample, on an unsaved draft of it: nothing is written.
+    Task CheckPreparationAsync(Sample draft, List<int> machinePartConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct = default);
+
+    // The part tests preparing would refuse, with the reason of each.
+    Task<List<PartTestRefusal>> RefusedPartTestsAsync(
+        Sample sample, IReadOnlyList<MachinePartConfiguration> configs, IReadOnlyList<TestDefinition> testDefs,
+        int labId, bool isPhyschem, CancellationToken ct = default);
 }
 
 public class AfterCleaningWorkflowEngine : IAfterCleaningWorkflowEngine
@@ -221,10 +235,16 @@ public class AfterCleaningWorkflowEngine : IAfterCleaningWorkflowEngine
 
     public Task<Sample> PrepareAsync(int sampleId, List<int> machinePartConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds = null, CancellationToken ct = default) =>
         monitoringOccurrenceIds is { Count: > 0 }
-            ? UnitOfWork.RunAsync(_db, () => PrepareCoreAsync(sampleId, machinePartConfigurationIds, userId, monitoringOccurrenceIds, ct), ct)
-            : PrepareCoreAsync(sampleId, machinePartConfigurationIds, userId, null, ct);
+            ? UnitOfWork.RunAsync(_db, () => PrepareCoreAsync(sampleId, machinePartConfigurationIds, userId, monitoringOccurrenceIds, false, ct), ct)
+            : PrepareCoreAsync(sampleId, machinePartConfigurationIds, userId, null, false, ct);
 
-    private async Task<Sample> PrepareCoreAsync(int sampleId, List<int> machinePartConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct)
+    public Task<Sample> PrepareAtReceiptAsync(int sampleId, List<int> machinePartConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct = default) =>
+        UnitOfWork.RunAsync(_db, () => PrepareCoreAsync(sampleId, machinePartConfigurationIds, userId, monitoringOccurrenceIds, true, ct), ct);
+
+    public Task CheckPreparationAsync(Sample draft, List<int> machinePartConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct = default) =>
+        ApplyPreparationAsync(draft, machinePartConfigurationIds, userId, monitoringOccurrenceIds, atReceipt: true, record: false, ct);
+
+    private async Task<Sample> PrepareCoreAsync(int sampleId, List<int> machinePartConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, bool atReceipt, CancellationToken ct)
     {
         var sample = await _db.Samples
             .Include(s => s.TestOrders)
@@ -241,6 +261,17 @@ public class AfterCleaningWorkflowEngine : IAfterCleaningWorkflowEngine
                 MessageCodes.SampleAlreadyPrepared,
                 "This sample has already been prepared.");
 
+        await ApplyPreparationAsync(sample, machinePartConfigurationIds, userId, monitoringOccurrenceIds, atReceipt, record: true, ct);
+
+        sample.PreparationStatus = SamplePreparationStatus.Ready;
+        await _db.SaveChangesAsync(ct);
+        return sample;
+    }
+
+    // What preparing an after-cleaning sample does, on the sample in memory: checks, the test orders, one location
+    // row per part and test, and the plan links. Shared by "Prepare", receipt and the check before receipt.
+    private async Task ApplyPreparationAsync(Sample sample, List<int> machinePartConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, bool atReceipt, bool record, CancellationToken ct)
+    {
         if (machinePartConfigurationIds.Count == 0)
             throw new BusinessRuleException(
                 MessageCodes.MonitoringMachinePartRequired,
@@ -293,67 +324,16 @@ public class AfterCleaningWorkflowEngine : IAfterCleaningWorkflowEngine
             .Include(t => t.HplcMethod)
             .Where(t => allCodes.Contains(t.Code))
             .ToListAsync(ct);
-
-        var allowedDefs = testDefs.Where(t =>
-            t.SectionId == labId &&
-            (!isPhyschem || PhyschemAreas.Includes(t.PhyschemArea, PhyschemAreas.OfCategory(sample.Category)))
-        ).ToList();
-        var allowedCodes = allowedDefs.Select(t => t.Code).ToHashSet(StringComparer.Ordinal);
-
-        foreach (var config in configs)
-        {
-            if (!allowedCodes.Contains(config.TestCode))
-            {
-                throw new BusinessRuleException(
-                    MessageCodes.MonitoringPartTestWrongLab,
-                    $"Part test {config.TestCode} belongs to another laboratory.",
-                    new Dictionary<string, string> { ["testCode"] = config.TestCode });
-            }
-        }
-
         var defsByCode = testDefs.ToDictionary(t => t.Code, StringComparer.Ordinal);
 
-        if (isPhyschem)
-        {
-            var chosenTechniques = (sample.CleaningTechniques ?? "")
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var config in configs)
-            {
-                if (defsByCode.TryGetValue(config.TestCode, out var testDef))
-                {
-                    var technique = CleaningTechniques.Of(testDef.WorkflowType);
-                    if (!chosenTechniques.Contains(technique))
-                    {
-                        throw new BusinessRuleException(
-                            MessageCodes.MonitoringPartTestTechniqueNotChosen,
-                            $"Part test {config.TestCode} is {technique}, which was not chosen at receipt.",
-                            new Dictionary<string, string> { ["testCode"] = config.TestCode, ["technique"] = technique });
-                    }
-
-                    if (testDef.WorkflowType == WorkflowType.HplcMethodAssay)
-                    {
-                        var method = testDef.HplcMethod;
-                        if (method == null || method.ResultMode != HplcResultMode.CleaningResidue || method.ProductItemId != sample.PreviousProductItemId)
-                        {
-                            var productName = sample.PreviousProductItem?.Name
-                                ?? (await _db.Items.Where(i => i.Id == sample.PreviousProductItemId).Select(i => i.Name).FirstOrDefaultAsync(ct))
-                                ?? "the previous product";
-                            throw new BusinessRuleException(
-                                MessageCodes.MonitoringNoCleaningHplcMethod,
-                                $"No cleaning HPLC method for {productName} on test {testDef.Code}.",
-                                new Dictionary<string, string> { ["productName"] = productName, ["testCode"] = testDef.Code });
-                        }
-                    }
-                }
-            }
-        }
+        var refusals = await RefusedPartTestsAsync(sample, configs, testDefs, labId, isPhyschem, ct);
+        if (refusals.Count > 0)
+            throw refusals[0].Refusal;
 
         if (_scope is not null)
             await _scope.EnsureSectionsAccessAsync(userId, new[] { labId }, ct: ct);
 
-        if (_competency is not null)
+        if (_competency is not null && !atReceipt)
             await _competency.EnsureSubjectsAllowedAsync(userId, configs.Select(config => new CompetencySubject(config.TestCode, labId, sample.ItemId)).ToArray(), ct);
 
         var testOrdersByCode = new Dictionary<string, TestOrder>();
@@ -371,7 +351,7 @@ public class AfterCleaningWorkflowEngine : IAfterCleaningWorkflowEngine
                     SectionId = labId,
                     Status = ApprovalStatus.Pending,
                     CurrentStep = WorkflowStep.Waiting,
-                    AssignedAnalystId = userId
+                    AssignedAnalystId = atReceipt ? null : userId
                 };
                 sample.TestOrders.Add(order);
 
@@ -392,7 +372,7 @@ public class AfterCleaningWorkflowEngine : IAfterCleaningWorkflowEngine
                         SectionId = labId,
                         Status = ApprovalStatus.Pending,
                         CurrentStep = WorkflowStep.Waiting,
-                        AssignedAnalystId = userId
+                        AssignedAnalystId = atReceipt ? null : userId
                     };
                     sample.TestOrders.Add(order);
                     testOrdersByCode[config.TestCode] = order;
@@ -413,12 +393,103 @@ public class AfterCleaningWorkflowEngine : IAfterCleaningWorkflowEngine
                 throw new BusinessRuleException(
                     MessageCodes.MonitoringPlanLinkingNotAvailable,
                     "Monitoring plan linking is not available.");
-            await _monitoring.LinkAsync(sample, monitoringOccurrenceIds, userId);
+            await _monitoring.LinkAsync(sample, monitoringOccurrenceIds, userId, record);
+        }
+    }
+
+    // A sample is prepared once, so leaving such a test out of a chosen part would drop it for
+    // good: the whole part waits until the limit is corrected. All tests of the part are checked,
+    // not only the submitted ones.
+    // Why part tests cannot be prepared for this sample, in the order preparing refuses them: another laboratory's
+    // test, then technique and HPLC cleaning method, then a part limit awaiting correction (only when "Other tests"
+    // is ticked). Preparing gives the first; the chooser at receipt shows each on its part test.
+    public async Task<List<PartTestRefusal>> RefusedPartTestsAsync(
+        Sample sample, IReadOnlyList<MachinePartConfiguration> configs, IReadOnlyList<TestDefinition> testDefs,
+        int labId, bool isPhyschem, CancellationToken ct = default)
+    {
+        var refusals = new List<PartTestRefusal>();
+        var allowedCodes = testDefs
+            .Where(t => t.SectionId == labId &&
+                (!isPhyschem || PhyschemAreas.Includes(t.PhyschemArea, PhyschemAreas.OfCategory(sample.Category))))
+            .Select(t => t.Code)
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var config in configs.Where(c => !allowedCodes.Contains(c.TestCode)))
+            refusals.Add(new(config, new BusinessRuleException(
+                MessageCodes.MonitoringPartTestWrongLab,
+                $"Part test {config.TestCode} belongs to another laboratory.",
+                new Dictionary<string, string> { ["testCode"] = config.TestCode })));
+
+        if (!isPhyschem) return refusals;
+
+        var defsByCode = testDefs.ToDictionary(t => t.Code, StringComparer.Ordinal);
+        var chosenTechniques = (sample.CleaningTechniques ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var config in configs.Where(c => allowedCodes.Contains(c.TestCode)))
+        {
+            if (!defsByCode.TryGetValue(config.TestCode, out var testDef)) continue;
+
+            var technique = CleaningTechniques.Of(testDef.WorkflowType, testDef.CleaningGroup);
+            if (!chosenTechniques.Contains(technique))
+            {
+                refusals.Add(new(config, new BusinessRuleException(
+                    MessageCodes.MonitoringPartTestTechniqueNotChosen,
+                    $"Part test {config.TestCode} is {technique}, which was not chosen at receipt.",
+                    new Dictionary<string, string> { ["testCode"] = config.TestCode, ["technique"] = technique })));
+                continue;
+            }
+
+            if (testDef.WorkflowType != WorkflowType.HplcMethodAssay) continue;
+            var method = testDef.HplcMethod;
+            if (method == null || method.ResultMode != HplcResultMode.CleaningResidue || method.ProductItemId != sample.PreviousProductItemId)
+            {
+                var productName = sample.PreviousProductItem?.Name
+                    ?? (await _db.Items.Where(i => i.Id == sample.PreviousProductItemId).Select(i => i.Name).FirstOrDefaultAsync(ct))
+                    ?? "the previous product";
+                refusals.Add(new(config, new BusinessRuleException(
+                    MessageCodes.MonitoringNoCleaningHplcMethod,
+                    $"No cleaning HPLC method for {productName} on test {testDef.Code}.",
+                    new Dictionary<string, string> { ["productName"] = productName, ["testCode"] = testDef.Code })));
+            }
         }
 
-        sample.PreparationStatus = SamplePreparationStatus.Ready;
-        await _db.SaveChangesAsync(ct);
-        return sample;
+        if (chosenTechniques.Contains(CleaningTechniques.Other))
+            refusals.AddRange(await PartLimitsAwaitingCorrectionAsync(configs, labId, sample.Category, ct));
+
+        return refusals;
+    }
+
+    // A part waits as a whole while one of its limits still has to be corrected: each of its given part tests is refused.
+    private async Task<List<PartTestRefusal>> PartLimitsAwaitingCorrectionAsync(IReadOnlyList<MachinePartConfiguration> selected, int labId, SampleCategory category, CancellationToken ct)
+    {
+        var partIds = selected.Select(c => c.MachinePartId).Distinct().ToList();
+        var partConfigs = await _db.MachinePartConfigurations.AsNoTracking()
+            .Include(c => c.MachinePart)
+            .Where(c => partIds.Contains(c.MachinePartId) && c.IsActive)
+            .OrderBy(c => c.MachinePartId).ThenBy(c => c.TestCode)
+            .ToListAsync(ct);
+        var codes = partConfigs.Select(c => c.TestCode).Distinct().ToList();
+        var defs = (await _db.TestDefinitions.AsNoTracking()
+                .Where(t => codes.Contains(t.Code) && t.SectionId == labId)
+                .ToListAsync(ct))
+            .Where(t => PhyschemAreas.Includes(t.PhyschemArea, PhyschemAreas.OfCategory(category)))
+            .ToDictionary(t => t.Code, StringComparer.Ordinal);
+
+        var refusals = new List<PartTestRefusal>();
+        foreach (var waiting in partConfigs.Where(c =>
+            defs.TryGetValue(c.TestCode, out var def) && CleaningTechniques.StillExpectsUvScanResult(c, def.WorkflowType, def.CleaningGroup)))
+        {
+            var part = waiting.MachinePart?.Name ?? string.Empty;
+            var refusal = new BusinessRuleException(
+                MessageCodes.MonitoringPartTestLimitExpectsUvResult,
+                $"{waiting.TestCode} on part {part} is an Other test but its limit still expects 'No peaks'. Correct the limit in After Cleaning before preparing this part.",
+                new Dictionary<string, string> { ["testCode"] = waiting.TestCode, ["part"] = part });
+            refusals.AddRange(selected.Where(c => c.MachinePartId == waiting.MachinePartId)
+                .Select(c => new PartTestRefusal(c, refusal)));
+        }
+        return refusals;
     }
 
     public async Task<WorkflowStep> AdvanceAsync(int testOrderId, int performedByUserId, string? note = null)

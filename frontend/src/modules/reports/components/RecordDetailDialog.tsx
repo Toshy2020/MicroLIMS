@@ -303,6 +303,7 @@ export function RecordDetailDialog({ open, onClose, record }: RecordDetailDialog
         onClose={() => setAuditOpen(false)}
         entityName="ResultRecord"
         entityId={record.id}
+        recordName={record.referenceNumber}
       />
 
       <FormDialog

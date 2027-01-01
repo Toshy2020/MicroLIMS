@@ -102,13 +102,29 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
     for (const [key, frozen] of Object.entries(legacyFixture.baseRoleCases)) {
       const scenario = LAB_SCENARIOS.find((s) => s.name === frozen.labScenario)!;
       const role = frozen.role as Role;
+      const rolePermissions = BASE_ROLE_PERMISSIONS[role];
       const next = getGroupedMenu({
         role,
-        permissions: [...BASE_ROLE_PERMISSIONS[role]],
+        permissions: [...rolePermissions],
         labCodes: scenario.labCodes,
         physchemAreas: scenario.physchemAreas
       });
-      const oldBase = new Set(frozen.paths.map(stripQuery).filter((p) => !DETACHED_LANDING_PAGES.has(p)));
+      // Columns now requires Equipment.Manage (matching the server write endpoints).
+      // Physicochemical Instruments (/laboratory-configuration/fp-instruments) merged into Equipment settings.
+      const movedFromMasterData = !rolePermissions.includes(PERMISSIONS.EQUIPMENT_MANAGE)
+        ? new Set(["/laboratory-configuration/columns"])
+        : new Set<string>();
+      const mergedPaths: Record<string, string> = {
+        "/laboratory-configuration/fp-instruments": "/laboratory-configuration/equipment",
+        "/laboratory-configuration/fp-test-master": "/laboratory-configuration/test-master",
+        "/laboratory-configuration/rm-pm-test-master": "/laboratory-configuration/test-master"
+      };
+      const oldBase = new Set(
+        frozen.paths
+          .map(stripQuery)
+          .filter((p) => !DETACHED_LANDING_PAGES.has(p) && !movedFromMasterData.has(p))
+          .map((p) => mergedPaths[p] ?? p)
+      );
       const newBase = collectBasePaths(next);
       const missing = [...oldBase].filter((p) => !newBase.has(p));
       expect(missing, `Missing pages for base role case ${key}`).toEqual([]);
@@ -126,10 +142,23 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
       });
       // Stability.Approve without Stability.View is refused by AppRoutes (/stability/dashboard);
       // W5-1.5 fixes that known mismatch (04 §4) so the menu no longer advertises a refused route.
+      // Columns now requires Equipment.Manage instead of MasterData.Manage (matches server write endpoints).
       const refusedByRoute =
-        frozen.permission === PERMISSIONS.STABILITY_APPROVE ? new Set(["/stability/dashboard"]) : new Set<string>();
+        frozen.permission === PERMISSIONS.STABILITY_APPROVE
+          ? new Set(["/stability/dashboard"])
+          : frozen.permission === PERMISSIONS.MASTER_DATA_MANAGE
+            ? new Set(["/laboratory-configuration/columns"])
+            : new Set<string>();
+      const mergedPaths: Record<string, string> = {
+        "/laboratory-configuration/fp-instruments": "/laboratory-configuration/equipment",
+        "/laboratory-configuration/fp-test-master": "/laboratory-configuration/test-master",
+        "/laboratory-configuration/rm-pm-test-master": "/laboratory-configuration/test-master"
+      };
       const oldBase = new Set(
-        frozen.paths.map(stripQuery).filter((p) => !DETACHED_LANDING_PAGES.has(p) && !refusedByRoute.has(p))
+        frozen.paths
+          .map(stripQuery)
+          .filter((p) => !DETACHED_LANDING_PAGES.has(p) && !refusedByRoute.has(p))
+          .map((p) => mergedPaths[p] ?? p)
       );
       const newBase = collectBasePaths(next);
       const missing = [...oldBase].filter((p) => !newBase.has(p));
@@ -169,7 +198,14 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
       const added = [...newLabConfig].filter((p) => !oldAll.has(p));
       // Organisms (/laboratory-configuration/organisms) is explicitly requested in the brief under
       // Master Data with route guard MasterData.Manage (which SystemAdministrator holds).
-      expect(added.filter((p) => p !== "/laboratory-configuration/organisms"), `Unexpected new LAB CONFIG entries for SA (${scenario.name})`).toEqual([]);
+      // Physicochemical Instruments merged into Equipment settings (/laboratory-configuration/equipment).
+      // FP and RM & PM Test Master merged into Test masters (/laboratory-configuration/test-master).
+      const expectedMerged = new Set<string>(["/laboratory-configuration/organisms"]);
+      if (oldAll.has("/laboratory-configuration/fp-instruments")) expectedMerged.add("/laboratory-configuration/equipment");
+      if (oldAll.has("/laboratory-configuration/fp-test-master") || oldAll.has("/laboratory-configuration/rm-pm-test-master")) {
+        expectedMerged.add("/laboratory-configuration/test-master");
+      }
+      expect(added.filter((p) => !expectedMerged.has(p)), `Unexpected new LAB CONFIG entries for SA (${scenario.name})`).toEqual([]);
     }
   });
 
@@ -367,9 +403,12 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
   it("F2: getLandingSections cards match the frozen fixture (paths incl. query, labels apart from approved renames)", () => {
     const approvedRenames: Record<string, string> = {
       Workspace: "Microbiology Workspace",
-      Dashboard: "Document Control Dashboard",
+      Dashboard: "Document control dashboard",
+      "Document Library": "Document library",
       "Audit Trail": "Document Audit Trail",
-      Configuration: "Document Control Configuration"
+      Configuration: "Document Control Configuration",
+      Equipment: "Equipment settings",
+      "Test Master": "Test masters"
     };
     const frozenSections: FrozenItem[] = [];
     for (const g of legacyFixture.fullSectionHead) {
@@ -386,10 +425,20 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
     expect(currentSections.map((s) => s.path).sort()).toEqual(frozenSections.map((s) => s.path).sort());
     for (const frozen of frozenSections) {
       const curr = currentSections.find((s) => s.path === frozen.path)!;
-      const expectedChildren = (frozen.children ?? []).map((c) => ({
-        path: c.path,
-        label: approvedRenames[c.label] ?? c.label
-      }));
+      const seenPaths = new Set<string>();
+      const expectedChildren = (frozen.children ?? [])
+        .map((c) =>
+          c.path === "/laboratory-configuration/fp-instruments"
+            ? { path: "/laboratory-configuration/equipment", label: "Equipment settings" }
+            : c.path === "/laboratory-configuration/fp-test-master" || c.path === "/laboratory-configuration/rm-pm-test-master"
+              ? { path: "/laboratory-configuration/test-master", label: "Test masters" }
+              : { path: c.path, label: approvedRenames[c.label] ?? c.label }
+        )
+        .filter((c): c is { path: string; label: string } => {
+          if (!c.path || seenPaths.has(c.path)) return false;
+          seenPaths.add(c.path);
+          return true;
+        });
       const actualChildren = (curr.children ?? []).map((c) => ({
         path: c.path,
         label: c.label
@@ -474,7 +523,10 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
       "/inventory/equipment?lab=MICRO": "/inventory/equipment",
       "/inventory/equipment?lab=FP": "/inventory/equipment",
       "/preparation?lab=MICRO": "/preparation",
-      "/laboratory-configuration/solution-master?lab=MICRO": "/laboratory-configuration/solution-master"
+      "/laboratory-configuration/solution-master?lab=MICRO": "/laboratory-configuration/solution-master",
+      "/laboratory-configuration/fp-instruments": "/laboratory-configuration/equipment",
+      "/laboratory-configuration/fp-test-master": "/laboratory-configuration/test-master",
+      "/laboratory-configuration/rm-pm-test-master": "/laboratory-configuration/test-master"
     };
     const collectExactPaths = (groups: MenuGroup[]) => new Set(collectItems(groups).map((i) => i.path).filter((p): p is string => Boolean(p)));
 
@@ -490,6 +542,7 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
       for (const oldPath of frozen.paths) {
         if (DETACHED_LANDING_PAGES.has(oldPath)) continue;
         if (frozen.permission === PERMISSIONS.STABILITY_APPROVE && oldPath === "/stability/dashboard") continue;
+        if (frozen.permission === PERMISSIONS.MASTER_DATA_MANAGE && oldPath === "/laboratory-configuration/columns") continue;
         const mapped = consolidated[oldPath] ?? oldPath;
         expect(exactNext.has(mapped), `Case ${key}: old path "${oldPath}" -> "${mapped}" missing`).toBe(true);
       }
@@ -497,13 +550,20 @@ describe("W5-1.5 menu restructure (superset & invariants)", () => {
     for (const [key, frozen] of Object.entries(legacyFixture.baseRoleCases)) {
       const scenario = LAB_SCENARIOS.find((s) => s.name === frozen.labScenario)!;
       const role = frozen.role as Role;
+      const rolePermissions = BASE_ROLE_PERMISSIONS[role];
       const exactNext = collectExactPaths(getGroupedMenu({
         role,
-        permissions: [...BASE_ROLE_PERMISSIONS[role]],
+        permissions: [...rolePermissions],
         labCodes: scenario.labCodes,
         physchemAreas: scenario.physchemAreas
       }));
-      const missing = frozen.paths.filter((p) => !DETACHED_LANDING_PAGES.has(p)).map((p) => consolidated[p] ?? p).filter((p) => !exactNext.has(p));
+      const movedFromMasterData = !rolePermissions.includes(PERMISSIONS.EQUIPMENT_MANAGE)
+        ? new Set(["/laboratory-configuration/columns"])
+        : new Set<string>();
+      const missing = frozen.paths
+        .filter((p) => !DETACHED_LANDING_PAGES.has(p) && !movedFromMasterData.has(p))
+        .map((p) => consolidated[p] ?? p)
+        .filter((p) => !exactNext.has(p));
       expect(missing, `Base role case ${key}`).toEqual([]);
     }
   });

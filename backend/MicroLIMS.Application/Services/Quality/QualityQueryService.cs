@@ -762,6 +762,14 @@ public sealed class QualityQueryService(
             .ToListAsync(ct);
         var equipByRecord = equipLinks.GroupBy(e => e.RecordId).ToDictionary(g => g.Key, g => g.ToList());
 
+        var registeredLinks = await (
+            from l in db.QualityRecordLinks.AsNoTracking()
+            join e in db.EquipmentInventories.AsNoTracking() on l.TargetId equals e.Id
+            where recordIds.Contains(l.RecordId) && l.TargetType == QualityLinkTargetType.RegisteredInstrument && l.TargetId != null
+            select new { l.RecordId, e.Id, e.Code, e.InstrumentType, e.SectionId })
+            .ToListAsync(ct);
+        var registeredByRecord = registeredLinks.GroupBy(e => e.RecordId).ToDictionary(g => g.Key, g => g.ToList());
+
         var pairs = new List<(int CauseId, string CauseName, QualityLinkTargetType TargetType, int TargetId, string TargetLabel, RepeatCauseRecordRow Record)>();
         foreach (var r in candidates)
         {
@@ -784,6 +792,16 @@ public sealed class QualityQueryService(
                 {
                     var label = access.ReadsSection(eq.SectionId) ? eq.Name : $"{eq.Code} (Restricted)";
                     pairs.Add((r.CauseCategoryId, causeName, QualityLinkTargetType.Equipment, eq.Id, label, r));
+                }
+            }
+
+            if (registeredByRecord.TryGetValue(r.Id, out var registered))
+            {
+                foreach (var eq in registered.DistinctBy(e => e.Id))
+                {
+                    var readable = access.Sections is null || (eq.SectionId.HasValue && access.ReadsSection(eq.SectionId));
+                    var label = readable ? eq.InstrumentType : $"{eq.Code} (Restricted)";
+                    pairs.Add((r.CauseCategoryId, causeName, QualityLinkTargetType.RegisteredInstrument, eq.Id, label, r));
                 }
             }
         }

@@ -66,20 +66,20 @@ it("enables photo requirements for reading steps and clears them when switching 
   const user = userEvent.setup();
   setup([{ ...step(5, 1, 3, "Reading"), photoRequired: true }]);
   expect(await screen.findByText("Photo required")).toBeTruthy();
-  await user.click(screen.getByRole("button", { name: "Edit step" }));
+  await user.click(screen.getByRole("button", { name: "Edit step: Reading" }));
   const label = "Photo required at reading";
   const selectType = async (type: string) => {
     await user.click(screen.getByRole("combobox", { name: /step type/i }));
     await user.click(await screen.findByRole("option", { name: type }));
   };
-  for (const type of ["PlateCount", "SelectivePlating", "ConfirmatoryPlating", "BiochemicalTest"]) {
+  for (const type of ["Plate count", "Selective plating", "Confirmatory plating", "Biochemical test"]) {
     await selectType(type);
     expect(screen.getByRole("checkbox", { name: label })).toHaveProperty("checked", true);
   }
-  for (const type of ["BrothEnrichment", "SelectiveBroth"]) {
+  for (const type of ["Broth enrichment", "Selective broth"]) {
     await selectType(type);
     expect(screen.queryByRole("checkbox", { name: label })).toBeNull();
-    await selectType("PlateCount");
+    await selectType("Plate count");
     const requirement = screen.getByRole("checkbox", { name: label });
     expect(requirement).toHaveProperty("checked", false);
     await user.click(requirement);
@@ -131,7 +131,7 @@ describe("WorkflowStepsSection step media", () => {
       id: 5, stepName: "TAMC", stepOrder: 1, isFinalStep: true, stepType: "PlateCount", version: 3,
       stepMedia: [{ mediaProductId: 2, mediaProductName: "Retired agar", mediaIncubationConditionId: 20, isRequired: true, displayOrder: 0 }]
     }]);
-    await user.click(await screen.findByRole("button", { name: "Edit step" }));
+    await user.click(await screen.findByRole("button", { name: "Edit step: TAMC" }));
 
     expect(await screen.findByDisplayValue(/MP2: Retired agar/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
@@ -159,7 +159,7 @@ describe("WorkflowStepsSection version handling", () => {
   it("move sends the step version", async () => {
     const user = userEvent.setup();
     setup(twoSteps());
-    await user.click((await screen.findAllByRole("button", { name: "Move down" }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: /^Move down: / }))[0]);
 
     await waitFor(() => expect(api.moveTestWorkflowStep).toHaveBeenCalledTimes(1));
     expect(api.moveTestWorkflowStep).toHaveBeenCalledWith(5, "down", 3);
@@ -173,10 +173,10 @@ describe("WorkflowStepsSection version handling", () => {
       [step(6, 1, 4, "Plating"), step(5, 2, 5, "TAMC")],
       [step(6, 1, 4, "Plating"), step(5, 2, 5, "TAMC")]
     ]);
-    await user.click((await screen.findAllByRole("button", { name: "Move down" }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: /^Move down: / }))[0]);
     await waitFor(() => expect(api.moveTestWorkflowStep).toHaveBeenCalledTimes(1));
 
-    await user.click((await screen.findAllByRole("button", { name: "Move up" }))[1]);
+    await user.click((await screen.findAllByRole("button", { name: /^Move up: / }))[1]);
 
     await waitFor(() => expect(api.moveTestWorkflowStep).toHaveBeenCalledTimes(2));
     expect(api.moveTestWorkflowStep.mock.calls[0]).toEqual([5, "down", 3]);
@@ -186,7 +186,7 @@ describe("WorkflowStepsSection version handling", () => {
   it("delete sends the step version", async () => {
     const user = userEvent.setup();
     setup([step(5, 1, 3, "TAMC")]);
-    await user.click(await screen.findByRole("button", { name: "Delete step" }));
+    await user.click(await screen.findByRole("button", { name: "Delete step: TAMC" }));
     await user.click(await screen.findByRole("button", { name: "Delete Step" }));
 
     await waitFor(() => expect(api.deleteTestWorkflowStep).toHaveBeenCalledTimes(1));
@@ -197,7 +197,7 @@ describe("WorkflowStepsSection version handling", () => {
     const user = userEvent.setup();
     setup(twoSteps());
     api.moveTestWorkflowStep.mockRejectedValue({ response: { data: { message: "This step was changed by someone else. Reload and try again." } } });
-    await user.click((await screen.findAllByRole("button", { name: "Move down" }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: /^Move down: / }))[0]);
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("This step was changed by someone else. Reload and try again.");

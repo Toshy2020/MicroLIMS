@@ -71,6 +71,13 @@ public static partial class MessageCodes
     public const string EquipmentPlanVoidedDocumentCannotBeSuperseded = "EquipmentPlan.VoidedDocumentCannotBeSuperseded";
     public const string EquipmentPlanWebpInvalid = "EquipmentPlan.WebpInvalid";
     public const string EquipmentPlanWorkDoneRequired = "EquipmentPlan.WorkDoneRequired";
+    public const string EquipmentPlanCalibrationDueDateFromCalibration = "EquipmentPlan.CalibrationDueDateFromCalibration";
+    public const string EquipmentPlanCalibrationNextDueRequired = "EquipmentPlan.CalibrationNextDueRequired";
+    public const string EquipmentPlanChangeReasonTooLong = "EquipmentPlan.ChangeReasonTooLong";
+    public const string EquipmentPlanScheduleReasonRequired = "EquipmentPlan.ScheduleReasonRequired";
+    public const string EquipmentPlanServiceBlockedByCalibration = "EquipmentPlan.ServiceBlockedByCalibration";
+    public const string EquipmentPlanStatusUnchanged = "EquipmentPlan.StatusUnchanged";
+    public const string EquipmentPlanStatusUnknown = "EquipmentPlan.StatusUnknown";
 
     private static Dictionary<string, string[]> EquipmentPlanParameters() => new()
     {
@@ -142,5 +149,12 @@ public static partial class MessageCodes
         [EquipmentPlanVoidedDocumentCannotBeSuperseded] = [],
         [EquipmentPlanWebpInvalid] = [],
         [EquipmentPlanWorkDoneRequired] = [],
+        [EquipmentPlanCalibrationDueDateFromCalibration] = [],
+        [EquipmentPlanCalibrationNextDueRequired] = [],
+        [EquipmentPlanChangeReasonTooLong] = ["max"],
+        [EquipmentPlanScheduleReasonRequired] = [],
+        [EquipmentPlanServiceBlockedByCalibration] = [],
+        [EquipmentPlanStatusUnchanged] = [],
+        [EquipmentPlanStatusUnknown] = [],
     };
 }

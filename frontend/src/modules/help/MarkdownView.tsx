@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import Markdown from "react-markdown";
 import type { Components } from "react-markdown";
@@ -94,7 +94,8 @@ function ScrollRegion({ kind, children }: { kind: "table" | "code"; children: Re
   );
 }
 
-export function MarkdownView({ markdown, onNavigate }: MarkdownViewProps) {
+// memo: the guide search sits beside a chapter, and a long chapter must not be parsed again on every key.
+export const MarkdownView = memo(function MarkdownView({ markdown, onNavigate }: MarkdownViewProps) {
   const { t } = useTranslation("help");
   const components = useMemo<Components>(
     () => ({
@@ -167,4 +168,4 @@ export function MarkdownView({ markdown, onNavigate }: MarkdownViewProps) {
       <Markdown remarkPlugins={REMARK_PLUGINS} components={components}>{markdown}</Markdown>
     </Box>
   );
-}
+});

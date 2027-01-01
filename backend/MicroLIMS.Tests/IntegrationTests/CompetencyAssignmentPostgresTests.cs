@@ -605,6 +605,32 @@ public class CompetencyAssignmentPostgresTests(PostgresTestFixture fixture)
         Assert.False(await verify.AuditLogs.AsNoTracking().AnyAsync(a => a.SampleId == origin.Sample.Id && a.UserId == head.Id));
     }
 
+    [PostgresFact]
+    public async Task Requesting_new_samples_refuses_someone_who_recorded_the_original_without_being_assigned()
+    {
+        var (origin, section, head) = await ArrangeApprovalAsync(gate: false);
+        var recorder = await _seed.AnalystAsync(section);
+        var other = await _seed.AnalystAsync(section);
+        await using (var arrange = fixture.CreateDbContext())
+        {
+            arrange.SamplePreparations.Add(new() { SampleId = origin.Sample.Id, PreparedByUserId = recorder.Id });
+            await arrange.SaveChangesAsync();
+        }
+
+        await using (var act = fixture.CreateDbContext())
+        {
+            act.CurrentUserId = head.Id;
+            var error = await Assert.ThrowsAsync<BusinessRuleException>(() => Approval(act).DecideAsync(
+                origin.Sample.Id, head.Id, ActionGuardScenarios.Password, ApprovalDecision.NewSampleRequest, null, null,
+                selectedTestOrderIds: [origin.Orders[0].Id], newSampleAnalystOneId: recorder.Id, newSampleAnalystTwoId: other.Id, sectionId: section.Id));
+            Assert.Equal(MicroLIMS.Shared.Messages.MessageCodes.SampleNewSampleAnalystCannotBeOriginal, error.Code);
+        }
+
+        await using var verify = fixture.CreateDbContext();
+        Assert.False(await verify.Samples.AsNoTracking().AnyAsync(s => s.OriginSampleId == origin.Sample.Id));
+        Assert.False(await verify.ElectronicSignatures.AsNoTracking().AnyAsync(s => s.EntityType == "Sample" && s.EntityId == origin.Sample.Id));
+    }
+
     private async Task<(ActionGuardScenarios.SampleSeed Origin, DocumentSection Section, User Head)> ArrangeApprovalAsync(bool gate = true)
     {
         var section = await _seed.SectionAsync();

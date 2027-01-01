@@ -68,6 +68,8 @@ public static partial class MessageCodes
     public const string ErpExpectedSampleAlreadyReceived = "Erp.ExpectedSampleAlreadyReceived";
     public const string ErpExpectedSampleChanged = "Erp.ExpectedSampleChanged";
     public const string ErpExpectedSampleControlNumberConflict = "Erp.ExpectedSampleControlNumberConflict";
+    public const string ErpExpectedSampleDateReasonRequired = "Erp.ExpectedSampleDateReasonRequired";
+    public const string ErpExpectedSampleQuantityRequired = "Erp.ExpectedSampleQuantityRequired";
 
     public const string ErpLinkedSampleLotNumberRequired = "Erp.LinkedSampleLotNumberRequired";
     public const string ErpDecisionMappingMissing = "Erp.DecisionMappingMissing";
@@ -153,6 +155,8 @@ public static partial class MessageCodes
         [ErpExpectedSampleAlreadyReceived] = [],
         [ErpExpectedSampleChanged] = [],
         [ErpExpectedSampleControlNumberConflict] = [],
+        [ErpExpectedSampleDateReasonRequired] = [],
+        [ErpExpectedSampleQuantityRequired] = [],
         [ErpLinkedSampleLotNumberRequired] = [],
         [ErpDecisionMappingMissing] = ["decision"],
         [ErpResultsNoMappedResults] = [],

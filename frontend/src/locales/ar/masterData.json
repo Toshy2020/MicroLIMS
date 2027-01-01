@@ -265,7 +265,6 @@
   },
   "chromatographyColumns": {
     "title": "أعمدة الكروماتوغرافيا",
-    "subtitle": "إدارة السجلات الرئيسية لأعمدة كروماتوغرافيا HPLC وGC ومعلمات العمود وتوافق الأجهزة.",
     "loadError": "تعذّر تحميل أعمدة الكروماتوغرافيا.",
     "addColumn": "إضافة عمود",
     "searchPlaceholder": "ابحث بالرمز أو الاسم أو الرقم التسلسلي أو USP...",
@@ -274,7 +273,6 @@
       "name": "اسم العمود",
       "usp": "USP",
       "serialNumber": "الرقم التسلسلي",
-      "section": "القسم",
       "compatibleEquipment": "الأجهزة المتوافقة (HPLC / GC)",
       "status": "الحالة"
     },
@@ -284,22 +282,18 @@
     "emptyFilteredDesc": "جرّب تعديل البحث أو عوامل التصفية.",
     "emptyTitle": "لم يتم العثور على أعمدة كروماتوغرافيا",
     "emptyDesc": "سجّل أول عمود كروماتوغرافيا.",
-    "editDialogTitle": "تعديل العمود: {{code}}",
     "addDialogTitle": "إضافة عمود كروماتوغرافيا",
     "createColumn": "إنشاء عمود",
     "saving": "جارٍ الحفظ...",
     "form": {
       "codeLabel": "رمز العمود",
       "codePlaceholder": "مثال: COL-C18-01",
-      "codeHelper": "معرّف أبجدي رقمي فريد (مثال: COL-C18-01)",
       "codeRequired": "رمز العمود مطلوب.",
       "nameLabel": "اسم العمود",
       "namePlaceholder": "مثال: Hypersil BDS C18 5um 4.6x250mm",
-      "nameHelper": "الاسم الوصفي الكامل شاملًا الطور الثابت والأبعاد",
       "nameRequired": "اسم العمود مطلوب.",
       "serialLabel": "الرقم التسلسلي",
       "serialPlaceholder": "مثال: SN-09823481",
-      "serialHelper": "الرقم التسلسلي للشركة المصنعة (بحد أقصى 100 حرف)",
       "serialMax": "لا يمكن أن يتجاوز الرقم التسلسلي 100 حرف.",
       "uspLabel": "تصنيف USP",
       "uspPlaceholder": "L1",
@@ -309,8 +303,7 @@
       "sectionRequired": "قسم المختبر مطلوب.",
       "compatibleLabel": "الأجهزة المتوافقة (HPLC / GC)",
       "noInstrumentsInSection": "لم يتم العثور على أجهزة HPLC أو GC في هذا القسم",
-      "locationSecondary": "الموقع: {{location}}",
-      "isActiveLabel": "العمود نشط"
+      "locationSecondary": "الموقع: {{location}}"
     },
     "updatedToast": "تم تحديث عمود الكروماتوغرافيا \"{{code}}\".",
     "createdToast": "تم إنشاء عمود الكروماتوغرافيا \"{{code}}\".",
@@ -319,72 +312,6 @@
     "deactivateError": "تعذّر إيقاف تفعيل العمود.",
     "deactivateTitle": "إيقاف تفعيل عمود الكروماتوغرافيا",
     "deactivateMessage": "هل أنت متأكد من إيقاف تفعيل عمود الكروماتوغرافيا \"{{code}} - {{name}}\"؟"
-  },
-  "fpInstruments": {
-    "title": "الأجهزة الفيزيوكيميائية",
-    "subtitle": "أجهزة المختبر الفيزيوكيميائي (HPLC، ICP-OES، مقاييس pH، الموازين). تأتي الأصول من مخزون المعدات.",
-    "fpSectionNotFound": "لم يتم العثور على قسم المختبر الفيزيوكيميائي (الرمز FP).",
-    "loadError": "تعذّر تحميل الأجهزة الفيزيوكيميائية.",
-    "addInstrument": "إضافة جهاز",
-    "searchPlaceholder": "ابحث بالرمز أو الجهاز أو الشركة المصنعة أو الرقم التسلسلي",
-    "types": {
-      "Hplc": "HPLC",
-      "IcpOes": "ICP-OES",
-      "PhMeter": "مقياس pH",
-      "Balance": "ميزان",
-      "UvVis": "UV-Vis",
-      "DissolutionTester": "جهاز اختبار الذوبان",
-      "DisintegrationTester": "جهاز اختبار التفكك",
-      "KarlFischer": "كارل فيشر",
-      "Titrator": "جهاز المعايرة الحجمية",
-      "Viscometer": "مقياس اللزوجة",
-      "Refractometer": "مقياس الانكسار",
-      "Polarimeter": "مقياس الاستقطاب",
-      "ConductivityMeter": "مقياس الموصلية",
-      "MeltingPoint": "جهاز نقطة الانصهار",
-      "Oven": "فرن",
-      "Furnace": "فرن حرق",
-      "Gc": "GC",
-      "Aas": "AAS",
-      "DigestionMicrowave": "ميكروويف الهضم",
-      "Caliper": "فرجار"
-    },
-    "columns": {
-      "code": "الرمز",
-      "name": "الجهاز",
-      "type": "النوع",
-      "manufacturer": "الشركة المصنعة",
-      "serial": "الرقم التسلسلي",
-      "cdsSoftware": "برنامج CDS",
-      "location": "الموقع",
-      "calibrationDueDate": "استحقاق المعايرة"
-    },
-    "emptyFilteredTitle": "لا توجد أجهزة مطابقة",
-    "emptyFilteredDesc": "جرّب عبارة بحث مختلفة.",
-    "emptyTitle": "لا توجد أجهزة فيزيوكيميائية بعد",
-    "emptyDesc": "أضف جهازًا من مخزون المعدات.",
-    "editDialogTitle": "تعديل الجهاز: {{code}}",
-    "addDialogTitle": "إضافة جهاز فيزيوكيميائي",
-    "form": {
-      "inventoryLabel": "أصل مخزون المعدات",
-      "inventoryRequired": "اختر الجهاز من مخزون المعدات.",
-      "noUnconfiguredAssets": "لا توجد أصول غير مهيأة في المخزون",
-      "fromInventoryTitle": "من مخزون المعدات",
-      "serialLine": "{{manufacturer}} · الرقم التسلسلي {{serial}} · {{location}}",
-      "firmwareLine": "البرنامج/البرنامج الثابت: {{firmware}} · استحقاق المعايرة {{date}}",
-      "typeLabel": "نوع الجهاز",
-      "cdsLabel": "برنامج CDS",
-      "cdsRequired": "برنامج CDS مطلوب لجهاز {{instrumentType}}.",
-      "nameLabel": "اسم الجهاز",
-      "nameRequired": "اسم الجهاز مطلوب.",
-      "nameHelper": "كما يجب أن يظهر في تشغيلات ملاءمة النظام، مثال: Agilent HPLC 1"
-    },
-    "updatedToast": "تم تحديث الجهاز.",
-    "createdToast": "تمت إضافة الجهاز إلى المختبر الفيزيوكيميائي.",
-    "saveError": "تعذّر حفظ الجهاز.",
-    "reasonDialogTitle": "السبب مطلوب لتحديث الجهاز",
-    "reasonDialogMessage": "هذا الجهاز مرتبط بأعمال مختبرية نشطة. أدخل سببًا لتطبيق التغييرات.",
-    "reasonDialogConfirm": "حفظ التغيير"
   },
   "hplcMethods": {
     "title": "دليل طرق الكروماتوغرافيا",
@@ -597,7 +524,6 @@
     "deleteError": "تعذّر حذف هذا الإدخال.",
     "renameLabel": "إعادة تسمية \"{{name}}\"",
     "add": "إضافة",
-    "loading": "جارٍ التحميل…",
     "emptyList": "لا توجد عناصر مهيأة بعد. أضف أول عنصر أعلاه.",
     "renameTooltip": "إعادة تسمية",
     "renameAria": "إعادة تسمية {{name}}",
@@ -621,7 +547,6 @@
     "productionStages": {
       "title": "مراحل الإنتاج",
       "loadError": "تعذّر تحميل مراحل الإنتاج. حدّث الصفحة للمحاولة مرة أخرى.",
-      "subtitle": "قائمة المرحلة المنسدلة عند استلام منتج نهائي. لا تظهر للفئات الأخرى.",
       "inputLabel": "مرحلة الإنتاج",
       "placeholder": "مثال: التغليف",
       "roleLabel": "الدور",
@@ -741,7 +666,6 @@
   },
   "materialMaster": {
     "title": "الكواشف والمعايير المرجعية",
-    "subtitle": "التعريفات الرئيسية للكواشف والمؤشرات والمعايير المرجعية. يمكن لكل مختبر رؤية كل إدخال واستخدامه؛ ويمكن للمختبر المالك فقط تعديله.",
     "loadError": "تعذّر تحميل إدخالات دليل المواد.",
     "reloadError": "تعذّر إعادة تحميل أحدث سجل.",
     "categories": {
@@ -855,8 +779,7 @@
       "colourChangeLabel": "تغير اللون",
       "colourChangePlaceholder": "مثال: عديم اللون إلى وردي",
       "indicatorUseLabel": "استخدام المؤشر",
-      "indicatorUsePlaceholder": "مثال: معايرة حمض-قاعدة",
-      "isActiveLabel": "الإدخال نشط"
+      "indicatorUsePlaceholder": "مثال: معايرة حمض-قاعدة"
     }
   },
   "materialMasterPaste": {

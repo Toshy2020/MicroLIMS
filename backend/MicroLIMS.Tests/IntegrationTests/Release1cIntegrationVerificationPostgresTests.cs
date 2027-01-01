@@ -172,6 +172,9 @@ public class Release1cIntegrationVerificationPostgresTests
         master.CurrentEffectiveRevisionId = rev1.Id;
         await db.SaveChangesAsync();
 
+        // A department curriculum reaches the department's members only.
+        db.UserOrgMemberships.Add(new UserOrgMembership { UserId = trainee.Id, DepartmentId = dept.Id });
+
         // Seed Role Curriculum mapping trainee's Analyst role AND matching department to this Master
         var curriculum = new DocumentRoleCurriculum
         {
@@ -251,6 +254,10 @@ public class Release1cIntegrationVerificationPostgresTests
 
         var assignment = await db.DocumentTrainingAssignments
             .FirstAsync(a => a.DocumentRevisionId == rev1.Id && a.AssignedUserId == trainee.Id);
+
+        // The trainee has opened the controlled PDF (FS-1c-005).
+        assignment!.OpenedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
 
         var trainingController = new DocumentTrainingAssignmentController(trainingService)
         {
@@ -354,6 +361,9 @@ public class Release1cIntegrationVerificationPostgresTests
         Assert.Equal(2, postCount); // Zero duplicate records created
 
         // 3. Acknowledge assignment -> ensures future cycles ignore it
+        // The trainee has opened the controlled PDF (FS-1c-005).
+        assignment.OpenedAtUtc = now;
+        await db.SaveChangesAsync();
         var ackService = new DocumentAcknowledgementService(db, audit, NullLogger<DocumentAcknowledgementService>.Instance);
         await ackService.AcknowledgeAssignmentAsync(
             new AcknowledgementSubmissionRequest(assignment.Id, rev1.Id, ConfirmedLegalStatement: true),
@@ -384,6 +394,10 @@ public class Release1cIntegrationVerificationPostgresTests
         await trainingService.ProcessEffectiveRevisionCascadeAsync(rev1.Id, null);
         var assignment1 = await db.DocumentTrainingAssignments
             .FirstAsync(a => a.DocumentRevisionId == rev1.Id && a.AssignedUserId == trainee.Id);
+
+        // The trainee has opened the controlled PDF (FS-1c-005).
+        assignment1!.OpenedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
 
         await ackService.AcknowledgeAssignmentAsync(
             new AcknowledgementSubmissionRequest(assignment1.Id, rev1.Id, ConfirmedLegalStatement: true),
@@ -422,6 +436,10 @@ public class Release1cIntegrationVerificationPostgresTests
         // 5. Verify Rev 02 assignment has SourceAssignmentId pointer to assignment 1
         var assignment2 = await db.DocumentTrainingAssignments
             .FirstOrDefaultAsync(a => a.DocumentRevisionId == rev2.Id && a.AssignedUserId == trainee.Id);
+
+        // The trainee has opened the controlled PDF (FS-1c-005).
+        assignment2!.OpenedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
         Assert.NotNull(assignment2);
         Assert.Equal(assignment1.Id, assignment2.SourceAssignmentId);
         Assert.Equal(TrainingAssignmentStatus.Assigned, assignment2.Status);
@@ -542,6 +560,10 @@ public class Release1cIntegrationVerificationPostgresTests
         await trainingService.ProcessEffectiveRevisionCascadeAsync(rev1.Id, null);
         var assignment = await db.DocumentTrainingAssignments
             .FirstAsync(a => a.DocumentRevisionId == rev1.Id && a.AssignedUserId == trainee.Id);
+
+        // The trainee has opened the controlled PDF (FS-1c-005).
+        assignment!.OpenedAtUtc = DateTime.UtcNow;
+        await db.SaveChangesAsync();
 
         await ackService.AcknowledgeAssignmentAsync(
             new AcknowledgementSubmissionRequest(assignment.Id, rev1.Id, ConfirmedLegalStatement: true),

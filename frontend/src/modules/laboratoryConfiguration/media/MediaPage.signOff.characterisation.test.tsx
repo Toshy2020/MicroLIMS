@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders, type AxiosResponse } from "axios";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { startNewLabsSession } from "../../../hooks/myLabsCache";
@@ -14,6 +14,7 @@ import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import type { MediaLot } from "../mediaEvaluation/types/mediaEvaluationTypes";
 import type { MediaSummary } from "./types/mediaSummaryTypes";
 import { MediaPage } from "./MediaPage";
+import { MediaLotRecordPage } from "./MediaLotRecordPage";
 
 interface CapturedRequest {
   method: string | undefined;
@@ -46,6 +47,7 @@ const DEHYDRATED_MATERIAL = {
 function makeLot(id: number, over: Partial<MediaLot> = {}): MediaLot {
   return {
     id,
+    version: 3,
     materialId: 301,
     material: DEHYDRATED_MATERIAL as unknown as MediaLot["material"],
     lotNumber: `ML-${id}`,
@@ -233,8 +235,11 @@ function mountMediaPage({
   render(
     <PinnedLightTheme>
       <AuthProvider>
-        <MemoryRouter>
-          <MediaPage />
+        <MemoryRouter initialEntries={["/laboratory-configuration/media"]}>
+          <Routes>
+            <Route path="/laboratory-configuration/media" element={<MediaPage />} />
+            <Route path="/laboratory-configuration/media/:id" element={<MediaLotRecordPage />} />
+          </Routes>
         </MemoryRouter>
       </AuthProvider>
     </PinnedLightTheme>
@@ -262,6 +267,12 @@ async function advancePastDismissal() {
   });
 }
 
+// Release and reject are off until the server has said whether they are allowed.
+async function clickRowDecision(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await waitFor(() => expect(screen.getByRole("menuitem", { name }).getAttribute("aria-disabled")).toBeNull());
+  await user.click(screen.getByRole("menuitem", { name }));
+}
+
 async function waitForLoadedLot(lotId: number) {
   expect(await screen.findByText(`ML-${lotId}`)).toBeTruthy();
 }
@@ -276,11 +287,9 @@ function lotRow(lotId: number): HTMLElement {
 }
 
 function workspaceHeader(lotId: number): HTMLElement {
-  const heading = screen
-    .getAllByText(`ML-${lotId}`)
-    .find((el) => !el.closest('[role="dialog"]'));
-  if (!heading?.parentElement) throw new Error(`Missing workspace header for ML-${lotId}`);
-  return heading.parentElement;
+  // The page is this lot's (its h1), and the status badges are on the line under the title.
+  screen.getByRole("heading", { level: 1, name: new RegExp(`ML-${lotId}`), hidden: true });
+  return screen.getByTestId("lot-status-line");
 }
 
 const RELEASE_CASES = [
@@ -316,7 +325,7 @@ const RELEASE_CASES = [
     entry: "workspace" as const,
     action: "release" as const,
     lotId: 203,
-    menuOrButton: "Release Lot",
+    menuOrButton: "Release lot",
     approved: true,
     stepName: "Approve media lot release",
     confirmLabel: "Sign and approve",
@@ -330,7 +339,7 @@ const RELEASE_CASES = [
     entry: "workspace" as const,
     action: "reject" as const,
     lotId: 204,
-    menuOrButton: "Reject Lot",
+    menuOrButton: "Reject lot",
     approved: false,
     stepName: "Reject media lot release",
     confirmLabel: "Sign and reject",
@@ -357,9 +366,9 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
       if (c.entry === "row menu") {
         await user.click(screen.getByRole("button", { name: `Row actions for ${c.lotId}` }));
         await waitFor(() => expect(getAvailabilityReads()).toBe(1));
-        await user.click(await screen.findByRole("menuitem", { name: c.menuOrButton }));
+        await clickRowDecision(user, c.menuOrButton);
       } else {
-        await user.click(screen.getByText(`ML-${c.lotId}`));
+        await user.click(screen.getByRole("link", { name: `ML-${c.lotId}` }));
         await waitFor(() => expect(getSummaryReads()).toBe(1));
         await waitFor(() => expect(getAvailabilityReads()).toBe(1));
         await user.click(screen.getByRole("button", { name: c.menuOrButton }));
@@ -373,29 +382,35 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
       expect(dialog.textContent).not.toContain(c.oldContext);
       expect(modal.getByText("Nadia Head")).toBeTruthy();
       expect(modal.getByText("Section Head")).toBeTruthy();
-      // N1: MediaPage release SignatureDialog has no comment field.
-      expect(modal.queryByRole("textbox", { name: /Comment/i })).toBeNull();
-
       await user.type(modal.getByLabelText(/^Password/), "head-pass");
+      // MediaPage shows the comment field (optional on release, required on reject).
+      const commentBox = modal.getByRole("textbox", { name: /Comment/i });
+      if (!c.approved) {
+        expect(modal.getByRole("button", { name: c.confirmLabel })).toHaveProperty("disabled", true);
+        await user.type(commentBox, "pH out of range");
+        expect(modal.getByRole("button", { name: c.confirmLabel })).toHaveProperty("disabled", false);
+      }
+
       await user.click(modal.getByRole("button", { name: c.confirmLabel }));
 
       await waitFor(() => expect(requests).toHaveLength(1));
       expect(requests[0]).toStrictEqual({
         method: "post",
         url: `/media/${c.lotId}/release`,
-        headers: STANDARD_HEADERS,
-        body: { password: "head-pass", approved: c.approved }
+        headers: { ...STANDARD_HEADERS, "If-Match": '"3"' },
+        body: c.approved
+          ? { password: "head-pass", approved: true }
+          : { password: "head-pass", approved: false, comment: "pH out of range" }
       });
-      // GMP RISK (pinned): POST /media/{id}/release omits If-Match concurrency precondition.
-      expect(requests[0].headers["If-Match"]).toBeUndefined();
 
       // Pending state: no optimistic close, no optimistic status change, submit disabled.
       expect(screen.getByRole("dialog", { name: new RegExp(`^Electronic signature\\s*${c.stepName}$`) })).toBeTruthy();
       expect(modal.getByRole("button", { name: "Signing..." })).toHaveProperty("disabled", true);
       expect(screen.queryByText(c.successAlert)).toBeNull();
-      expect(within(lotRow(c.lotId)).getByText("Awaiting Approval")).toBeTruthy();
       if (c.entry === "workspace") {
-        expect(within(workspaceHeader(c.lotId)).getByText("Awaiting Approval")).toBeTruthy();
+        expect(within(workspaceHeader(c.lotId)).getByText("Waiting for approval")).toBeTruthy();
+      } else {
+        expect(within(lotRow(c.lotId)).getByText("Waiting for approval")).toBeTruthy();
       }
 
       writes[0](200, { data: { id: c.lotId, ...c.nextLot } }, c.nextLot);
@@ -405,13 +420,14 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
       );
       expect((await screen.findByRole("alert")).textContent).toContain(c.successAlert);
       await waitFor(() => {
-        const row = lotRow(c.lotId);
-        expect(within(row).getByText(c.nextBadge)).toBeTruthy();
-        expect(within(row).queryByText("Awaiting Approval")).toBeNull();
         if (c.entry === "workspace") {
           const header = workspaceHeader(c.lotId);
           expect(within(header).getByText(c.nextBadge)).toBeTruthy();
-          expect(within(header).queryByText("Awaiting Approval")).toBeNull();
+          expect(within(header).queryByText("Waiting for approval")).toBeNull();
+        } else {
+          const row = lotRow(c.lotId);
+          expect(within(row).getByText(c.nextBadge)).toBeTruthy();
+          expect(within(row).queryByText("Waiting for approval")).toBeNull();
         }
       });
       expect(requests).toHaveLength(1);
@@ -422,7 +438,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
     { entry: "row menu" as const, lotId: 205 },
     { entry: "workspace" as const, lotId: 206 }
   ])(
-    "pins release gate refusal from GET /actions/media/{id} and GMP RISK (pinned): Reject ignores the availability answer ($entry)",
+    "enforces media.release gate refusal on BOTH Release and Reject (D12 fixed) ($entry)",
     async ({ entry, lotId }) => {
       const reason = "You cannot approve a media lot you prepared or evaluated.";
       const { user, requests, getAvailabilityReads, getSummaryReads } = mountMediaPage({
@@ -436,43 +452,27 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
         await waitFor(() => expect(getAvailabilityReads()).toBe(1));
 
         const releaseItem = await screen.findByRole("menuitem", { name: /Release lot/ });
+        const rejectItem = screen.getByRole("menuitem", { name: /Reject lot/ });
         expect(releaseItem.getAttribute("aria-disabled")).toBe("true");
-        expect(document.getElementById(releaseItem.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-          reason
-        );
+        expect(rejectItem.getAttribute("aria-disabled")).toBe("true");
         await user.click(releaseItem);
+        await user.click(rejectItem);
         expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull();
         expect(requests).toEqual([]);
-
-        // GMP RISK (pinned): Reject row action checks Awaiting Approval + MEDIA_RELEASE, but ignores the availability answer.
-        const rejectItem = screen.getByRole("menuitem", { name: "Reject lot" });
-        expect(rejectItem.getAttribute("aria-disabled")).toBeNull();
-        await user.click(rejectItem);
       } else {
-        await user.click(screen.getByText(`ML-${lotId}`));
+        await user.click(screen.getByRole("link", { name: `ML-${lotId}` }));
         await waitFor(() => expect(getSummaryReads()).toBe(1));
         await waitFor(() => expect(getAvailabilityReads()).toBe(1));
 
-        const releaseBtn = screen.getByRole("button", { name: "Release Lot" });
+        const releaseBtn = screen.getByRole("button", { name: "Release lot" });
+        const rejectBtn = screen.getByRole("button", { name: "Reject lot" });
         expect(releaseBtn.getAttribute("aria-disabled")).toBe("true");
-        expect(document.getElementById(releaseBtn.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
-          reason
-        );
+        expect(rejectBtn.getAttribute("aria-disabled")).toBe("true");
         await user.click(releaseBtn);
+        await user.click(rejectBtn);
         expect(screen.queryByRole("dialog", { name: /Electronic signature/i })).toBeNull();
         expect(requests).toEqual([]);
-
-        // GMP RISK (pinned): Reject workspace button checks Awaiting Approval + MEDIA_RELEASE, but ignores the availability answer.
-        const rejectBtn = screen.getByRole("button", { name: "Reject Lot" });
-        expect(rejectBtn.getAttribute("aria-disabled")).toBeNull();
-        await user.click(rejectBtn);
       }
-
-      const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Reject media lot release$/ });
-      await waitFor(() =>
-        expect(meaningCardText(within(dialog))).toBe(`Signature meaning${DEFAULT_MEANINGS["Rejected:Media"]}`)
-      );
-      expect(requests).toEqual([]);
     }
   );
 
@@ -488,20 +488,20 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
 
     await user.click(screen.getByRole("button", { name: `Row actions for ${lotId}` }));
     await waitFor(() => expect(getAvailabilityReads()).toBe(1));
-    expect(await screen.findByRole("menuitem", { name: "View lot record (printable)" })).toBeTruthy();
+    expect(await screen.findByRole("menuitem", { name: "View printable lot record" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: /Release lot/ })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /Reject lot/ })).toBeNull();
 
     await user.keyboard("{Escape}");
-    await user.click(screen.getByText(`ML-${lotId}`));
+    await user.click(screen.getByRole("link", { name: `ML-${lotId}` }));
     await waitFor(() => expect(getSummaryReads()).toBe(1));
     expect(within(workspaceHeader(lotId)).getByText("Released")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Release Lot" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Reject Lot" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Release lot" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reject lot" })).toBeNull();
     expect(requests).toEqual([]);
   });
 
-  it("without MEDIA_RELEASE, Release is server-gated (aria-disabled with reason) while Reject is hidden", async () => {
+  it("without MEDIA_RELEASE, Release and Reject are both server-gated (aria-disabled with reason)", async () => {
     const lotId = 207;
     const roleReason = "Your role does not include this action.";
     const { user, requests, getAvailabilityReads, getSummaryReads } = mountMediaPage({
@@ -518,21 +518,27 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
     expect(document.getElementById(releaseItem.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
       roleReason
     );
-    expect(screen.queryByRole("menuitem", { name: "Reject lot" })).toBeNull();
+    const rejectItem = screen.getByRole("menuitem", { name: /Reject lot/ });
+    expect(rejectItem.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(rejectItem.getAttribute("aria-describedby") ?? "")?.textContent).toBe(roleReason);
+    await user.click(rejectItem);
     await user.click(releaseItem);
     expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
     expect(requests).toEqual([]);
 
     await user.keyboard("{Escape}");
-    await user.click(screen.getByText(`ML-${lotId}`));
+    await user.click(screen.getByRole("link", { name: `ML-${lotId}` }));
     await waitFor(() => expect(getSummaryReads()).toBe(1));
     await waitFor(() => expect(getAvailabilityReads()).toBe(2));
-    const releaseBtn = screen.getByRole("button", { name: "Release Lot" });
+    const releaseBtn = screen.getByRole("button", { name: "Release lot" });
     expect(releaseBtn.getAttribute("aria-disabled")).toBe("true");
     expect(document.getElementById(releaseBtn.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
       roleReason
     );
-    expect(screen.queryByRole("button", { name: "Reject Lot" })).toBeNull();
+    const rejectBtn = screen.getByRole("button", { name: "Reject lot" });
+    expect(rejectBtn.getAttribute("aria-disabled")).toBe("true");
+    expect(document.getElementById(rejectBtn.getAttribute("aria-describedby") ?? "")?.textContent).toBe(roleReason);
+    await user.click(rejectBtn);
     await user.click(releaseBtn);
     expect(screen.queryByRole("dialog", { name: "Electronic Signature" })).toBeNull();
     expect(requests).toEqual([]);
@@ -567,7 +573,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
 
       await user.click(screen.getByRole("button", { name: `Row actions for ${lotId}` }));
       await waitFor(() => expect(getAvailabilityReads()).toBe(1));
-      await user.click(await screen.findByRole("menuitem", { name: "Release lot" }));
+      await clickRowDecision(user, "Release lot");
 
       const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve media lot release$/ });
       const modal = within(dialog);
@@ -582,7 +588,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
       expect(requests[0]).toStrictEqual({
         method: "post",
         url: `/media/${lotId}/release`,
-        headers: STANDARD_HEADERS,
+        headers: { ...STANDARD_HEADERS, "If-Match": '"3"' },
         body: { password: "head-pass", approved: true }
       });
 
@@ -619,7 +625,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
       expect(meaningCardText(afterAdvanceModal)).toBe(`Signature meaning${DEFAULT_MEANINGS.Approved}`);
 
       expect(screen.getAllByText(refusalText)).toHaveLength(1);
-      expect(within(lotRow(lotId)).getByText("Awaiting Approval")).toBeTruthy();
+      expect(within(lotRow(lotId)).getByText("Waiting for approval")).toBeTruthy();
       expect(requests).toHaveLength(1);
     }
   );
@@ -635,7 +641,7 @@ describe("MediaPage media lot release and reject sign-off (row 34)", () => {
 
     await user.click(screen.getByRole("button", { name: `Row actions for ${lotId}` }));
     await waitFor(() => expect(getAvailabilityReads()).toBe(1));
-    await user.click(await screen.findByRole("menuitem", { name: "Release lot" }));
+    await clickRowDecision(user, "Release lot");
 
     const dialog = await screen.findByRole("dialog", { name: /^Electronic signature\s*Approve media lot release$/ });
     const modal = within(dialog);

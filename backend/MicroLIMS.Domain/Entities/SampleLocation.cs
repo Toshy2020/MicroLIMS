@@ -57,6 +57,19 @@ public class SampleLocation
     // instead, per QC Microbiology Supervisor sign-off (2026-08-22).
     public string? Unit { get; set; }
 
+    // The location of the original test this retest location repeats; null on a first test.
+    public int? OriginLocationId { get; set; }
+
+    // The complete limit a chemistry result was judged against, kept so that a retest is judged
+    // against the limit of the first result. Null for counts and for older records.
+    public LimitType? JudgedLimitType { get; set; }
+    public decimal? JudgedLowerLimit { get; set; }
+    public decimal? JudgedUpperLimit { get; set; }
+    public bool? JudgedLowerInclusive { get; set; }
+    public bool? JudgedUpperInclusive { get; set; }
+    public string? JudgedExpectedResultText { get; set; }
+    public string? JudgedUnit { get; set; }
+
     public DateTime? EnteredAt { get; set; }
     public int? EnteredByUserId { get; set; }
     public bool PhotoRequiredAtReading { get; set; }

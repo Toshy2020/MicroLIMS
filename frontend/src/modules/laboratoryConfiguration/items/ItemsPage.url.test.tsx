@@ -1,18 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
-import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
+import { createMemoryRouter, RouterProvider, useLocation } from "react-router-dom";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { resetUiStateCache } from "../../../hooks/useUiState";
 import { uiStateService } from "../../../services/uiStateService";
-import { ItemsPage } from "./ItemsPage";
-import { ItemService, type Item } from "./services/ItemService";
-import { ItemDocumentService } from "./services/ItemDocumentService";
+import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { ItemPreparationConfigurationService } from "../../testPreparation/services/ItemPreparationConfigurationService";
+import { ItemsPage } from "./ItemsPage";
+import { ItemRecordPage } from "./record/ItemRecordPage";
+import { ItemDocumentService } from "./services/ItemDocumentService";
+import { ItemService, type Item } from "./services/ItemService";
 
-// Only the HTTP service layer is mocked; the real page, table, workspace and
-// tabs run inside the real AuthProvider and router (CLAUDE.md Rule 4.5).
 vi.mock("../../../services/uiStateService", () => ({
   uiStateService: { getAll: vi.fn(), set: vi.fn(), remove: vi.fn() }
 }));
@@ -28,6 +27,10 @@ vi.mock("./services/ItemDocumentService", async (importOriginal) => {
 
 vi.mock("../../testPreparation/services/ItemPreparationConfigurationService", () => ({
   ItemPreparationConfigurationService: { get: vi.fn(), getUnmapped: vi.fn() }
+}));
+
+vi.mock("./services/NotApplicableTestService", () => ({
+  NotApplicableTestService: { listForItem: vi.fn().mockResolvedValue([]) }
 }));
 
 vi.mock("../../../services/masterDataOptions", async (importOriginal) => {
@@ -58,41 +61,48 @@ const makeItem = (id: number, name: string, code: string): Item => ({
 const riboflavin = makeItem(1, "Riboflavin", "RM-1");
 const zinc = makeItem(2, "Zinc Oxide", "RM-2");
 
-// Unsigned dummy token (test data only) so AuthProvider parses the Items.Manage claim.
 function seedToken(permissions: string[]) {
   const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "");
   const token = `${b64({ alg: "none" })}.${b64({ role: "SectionHead", permission: permissions })}.x`;
   localStorage.setItem("microlims_token", token);
 }
 
-function LocationProbe() {
-  return <div data-testid="search">{useLocation().search}</div>;
+function LocProbe() {
+  const loc = useLocation();
+  const from = (loc.state as { from?: string } | null)?.from ?? "";
+  return (
+    <>
+      <div data-testid="loc">{loc.pathname + loc.search}</div>
+      <div data-testid="from">{from}</div>
+    </>
+  );
 }
 
 function renderAt(url: string) {
-  render(
+  const router = createMemoryRouter(
+    [
+      { path: "/laboratory-configuration/items", element: <><ItemsPage /><LocProbe /></> },
+      { path: "/laboratory-configuration/items/:id", element: <><ItemRecordPage /><LocProbe /></> }
+    ],
+    { initialEntries: [url] }
+  );
+  return render(
     <PinnedLightTheme>
       <AuthProvider>
-        <MemoryRouter initialEntries={[url]}>
-          <ItemsPage />
-          <LocationProbe />
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </AuthProvider>
     </PinnedLightTheme>
   );
 }
 
-const search = () => new URLSearchParams(screen.getByTestId("search").textContent ?? "");
-const tab = (name: RegExp) => screen.getByRole("tab", { name });
-
-describe("ItemsPage selected item and tab in the URL", () => {
+describe("ItemsPage redirects and ItemRecordPage URL tabs", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
     resetUiStateCache();
     vi.mocked(uiStateService.getAll).mockResolvedValue({});
     vi.mocked(uiStateService.set).mockResolvedValue(undefined);
-    seedToken(["Items.Manage"]);
+    seedToken(["Items.Manage", "MasterData.Manage"]);
     vi.mocked(ItemService.getAll).mockResolvedValue([riboflavin, zinc]);
     vi.mocked(ItemDocumentService.getDocumentsForItem).mockResolvedValue([]);
     vi.mocked(ItemPreparationConfigurationService.get).mockResolvedValue(null);
@@ -105,113 +115,34 @@ describe("ItemsPage selected item and tab in the URL", () => {
     localStorage.clear();
   });
 
-  it("opens the workspace and writes ?item= when an item is clicked", async () => {
+  it("navigates to /laboratory-configuration/items/:id when an item code link is clicked", async () => {
     const user = userEvent.setup();
-    renderAt("/laboratory-configuration/items");
-
-    await user.click(await screen.findByText("Riboflavin"));
-
-    expect(await screen.findByRole("button", { name: "Close workspace" })).toBeTruthy();
-    expect(search().get("item")).toBe("1");
-    expect(search().has("tab")).toBe(false);
+    renderAt("/laboratory-configuration/items?status=active");
+    await user.click(await screen.findByRole("link", { name: "RM-1" }));
+    await waitFor(() => expect(screen.getByTestId("loc").textContent).toBe("/laboratory-configuration/items/1"));
+    expect(screen.getByTestId("from").textContent).toBe("/laboratory-configuration/items?status=active");
   });
 
-  it("opens the workspace on the Specifications tab for a deep link", async () => {
-    renderAt("/laboratory-configuration/items?item=2&tab=specifications");
-
-    expect(await screen.findByRole("button", { name: "Close workspace" })).toBeTruthy();
-    expect(tab(/^Specifications/).getAttribute("aria-selected")).toBe("true");
-    expect(tab(/^Overview/).getAttribute("aria-selected")).toBe("false");
-    expect(search().get("item")).toBe("2");
+  it("redirects legacy ?item=<id>&tab=<tab> preserving remaining query params in state.from", async () => {
+    renderAt("/laboratory-configuration/items?item=2&tab=specifications&foo=1");
+    await waitFor(() =>
+      expect(screen.getByTestId("loc").textContent).toBe("/laboratory-configuration/items/2?tab=specifications")
+    );
+    expect(screen.getByTestId("from").textContent).toBe("/laboratory-configuration/items?foo=1");
+    expect(await screen.findByRole("heading", { name: "RM-2 · Zinc Oxide", level: 1 })).toBeTruthy();
   });
 
-  it("writes tab= when the tab changes, including Overview so it is not replaced by the remembered tab", async () => {
-    const user = userEvent.setup();
-    renderAt("/laboratory-configuration/items?item=1");
-    await screen.findByRole("button", { name: "Close workspace" });
+  it("maps legacy ?tab=audit and ?tab=history to the History tab, and falls back to Overview for unknown tab", async () => {
+    renderAt("/laboratory-configuration/items/1?tab=audit");
+    expect(await screen.findByRole("tab", { name: /^History$/ })).toHaveProperty("ariaSelected", "true");
+    cleanup();
 
-    await user.click(tab(/^Audit History/));
-    expect(search().get("tab")).toBe("audit");
-    expect(tab(/^Audit History/).getAttribute("aria-selected")).toBe("true");
-
-    await user.click(tab(/^Overview/));
-    expect(search().get("tab")).toBe("overview");
-    expect(search().get("item")).toBe("1");
-    expect(tab(/^Overview/).getAttribute("aria-selected")).toBe("true");
+    renderAt("/laboratory-configuration/items/1?tab=nonsense");
+    expect(await screen.findByRole("tab", { name: /^Overview/i })).toHaveProperty("ariaSelected", "true");
   });
 
-  it("removes item and tab when the workspace is closed", async () => {
-    const user = userEvent.setup();
-    renderAt("/laboratory-configuration/items?item=1&tab=documents");
-
-    await user.click(await screen.findByRole("button", { name: "Close workspace" }));
-
-    expect(search().has("item")).toBe(false);
-    expect(search().has("tab")).toBe(false);
-    expect(screen.queryByRole("button", { name: "Close workspace" })).toBeNull();
-  });
-
-  it("shows the plain list and drops the parameter when ?item= names an unknown item", async () => {
-    renderAt("/laboratory-configuration/items?item=999&tab=audit");
-
-    expect(await screen.findByText("Riboflavin")).toBeTruthy();
-    await waitFor(() => expect(search().has("item")).toBe(false));
-    expect(search().has("tab")).toBe(false);
-    expect(screen.queryByRole("button", { name: "Close workspace" })).toBeNull();
-  });
-
-  it("keeps the deep-linked item while the list is still loading", async () => {
-    let resolveItems: (items: Item[]) => void = () => undefined;
-    vi.mocked(ItemService.getAll).mockReturnValue(new Promise<Item[]>((resolve) => { resolveItems = resolve; }));
-    renderAt("/laboratory-configuration/items?item=2");
-
-    expect(search().get("item")).toBe("2");
-    resolveItems([riboflavin, zinc]);
-
-    expect(await screen.findByRole("button", { name: "Close workspace" })).toBeTruthy();
-    expect(search().get("item")).toBe("2");
-  });
-
-  it("falls back to Overview for an unknown tab value", async () => {
-    renderAt("/laboratory-configuration/items?item=1&tab=nonsense");
-
-    await screen.findByRole("button", { name: "Close workspace" });
-    expect(tab(/^Overview/).getAttribute("aria-selected")).toBe("true");
-  });
-
-  it("preserves unrelated parameters when selecting and closing", async () => {
-    const user = userEvent.setup();
-    renderAt("/laboratory-configuration/items?foo=1");
-
-    await user.click(await screen.findByText("Zinc Oxide"));
-    await screen.findByRole("button", { name: "Close workspace" });
-    expect(search().get("foo")).toBe("1");
-    expect(search().get("item")).toBe("2");
-
-    await user.click(screen.getByRole("button", { name: "Close workspace" }));
-    expect(search().get("foo")).toBe("1");
-    expect(search().has("item")).toBe(false);
-  });
-
-  it("opens the tab used last time when the address names none, and remembers a new choice", async () => {
-    const user = userEvent.setup();
-    vi.mocked(uiStateService.getAll).mockResolvedValue({ "nav.tab.items": "documents" });
-    renderAt("/laboratory-configuration/items?item=1");
-
-    await screen.findByRole("button", { name: "Close workspace" });
-    await waitFor(() => expect(tab(/^Documents/).getAttribute("aria-selected")).toBe("true"));
-
-    await user.click(tab(/^Audit History/));
-    await waitFor(() => expect(uiStateService.set).toHaveBeenCalledWith("nav.tab.items", "audit"), { timeout: 2000 });
-  });
-
-  it("a stored tab that no longer exists opens Overview", async () => {
-    vi.mocked(uiStateService.getAll).mockResolvedValue({ "nav.tab.items": "retired-tab" });
-    renderAt("/laboratory-configuration/items?item=1");
-
-    await screen.findByRole("button", { name: "Close workspace" });
-    await waitFor(() => expect(uiStateService.getAll).toHaveBeenCalled());
-    await new Promise((r) => setTimeout(r, 50));
-    expect(tab(/^Overview/).getAttribute("aria-selected")).toBe("true");
+  it("shows AccessNotAvailable for an unknown item id", async () => {
+    renderAt("/laboratory-configuration/items/999");
+    expect(await screen.findByRole("heading", { name: /Access not available/i })).toBeTruthy();
   });
 });

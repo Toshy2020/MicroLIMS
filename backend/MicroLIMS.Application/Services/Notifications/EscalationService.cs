@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using MicroLIMS.Application.Abstractions.Persistence;
+using MicroLIMS.Application.Helpers;
 using MicroLIMS.Application.Interfaces;
 using MicroLIMS.Domain.Entities;
 using MicroLIMS.Domain.Enums;
@@ -26,7 +27,11 @@ public sealed record EscalationRuleDto(
     DateTime? RetiredAt,
     int? RetiredByUserId,
     string? RetiredByName,
-    int? ReplacesRuleId);
+    int? ReplacesRuleId)
+{
+    // Row version (PostgreSQL xmin), sent back as If-Match with replace/retire.
+    public uint Version { get; init; }
+}
 
 public sealed class EscalationService
 {
@@ -108,7 +113,10 @@ public sealed class EscalationService
                 r.RetiredAt,
                 r.RetiredByUserId,
                 r.RetiredByUser != null ? r.RetiredByUser.FullName : null,
-                r.ReplacesRuleId))
+                r.ReplacesRuleId)
+            {
+                Version = r.Version
+            })
             .ToListAsync(ct);
     }
 
@@ -183,6 +191,7 @@ public sealed class EscalationService
                 new Dictionary<string, string> { ["ruleId"] = ruleId.ToString(CultureInfo.InvariantCulture) });
 
         await EnsureSectionMemberAsync(userId, existing.SectionId, ct);
+        RecordVersion.EnsureCurrent(_db, existing);
 
         if (!existing.IsActive || existing.RetiredAt is not null)
             throw new BusinessRuleException(
@@ -240,6 +249,7 @@ public sealed class EscalationService
                 new Dictionary<string, string> { ["ruleId"] = ruleId.ToString(CultureInfo.InvariantCulture) });
 
         await EnsureSectionMemberAsync(userId, existing.SectionId, ct);
+        RecordVersion.EnsureCurrent(_db, existing);
 
         if (!existing.IsActive || existing.RetiredAt is not null)
             return;
@@ -963,7 +973,10 @@ public sealed class EscalationService
                 r.RetiredAt,
                 r.RetiredByUserId,
                 r.RetiredByUser != null ? r.RetiredByUser.FullName : null,
-                r.ReplacesRuleId))
+                r.ReplacesRuleId)
+            {
+                Version = r.Version
+            })
             .SingleAsync(ct);
     }
 

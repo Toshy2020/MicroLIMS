@@ -18,6 +18,7 @@ import {
 import { FloatingDialog } from "../../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../components/SignatureDialog";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
 import { useTranslation } from "../../../i18n";
 import { MATERIAL_UNITS } from "../../inventory/materials/types/materialTypes";
 import type { MaterialUnit } from "../../inventory/materials/types/materialTypes";
@@ -31,11 +32,12 @@ interface MaterialCategoryFormDialogProps {
   sections: LaboratorySection[];
   onClose: () => void;
   onSuccess: (saved: MaterialCategory) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 // Creating or changing a category carries GMP rules (COA, release before use), so it always
 // takes a reason and an electronic signature; the server enforces both.
-export function MaterialCategoryFormDialog({ open, category, sections, onClose, onSuccess }: MaterialCategoryFormDialogProps) {
+export function MaterialCategoryFormDialog({ open, category, sections, onClose, onSuccess, onDirtyChange }: MaterialCategoryFormDialogProps) {
   const { t } = useTranslation("masterData");
   const [name, setName] = useState("");
   const [codePrefix, setCodePrefix] = useState("");
@@ -68,6 +70,20 @@ export function MaterialCategoryFormDialog({ open, category, sections, onClose, 
     setErrors({});
     setSignatureOpen(false);
   }, [open, category]);
+
+  const dirty =
+    open &&
+    JSON.stringify([name, codePrefix, defaultUnit, storage, coaRequired, expiryRequired, quantityTracked, approvalBeforeUse, labelRequired, [...sectionIds].sort(), reason]) !==
+      JSON.stringify([
+        category?.name ?? "", category?.codePrefix ?? "", category?.defaultUnit ?? "Piece", category?.defaultStorageCondition ?? "",
+        category?.coaRequired ?? false, category?.expiryRequired ?? true, category?.quantityTracked ?? true,
+        category?.approvalBeforeUse ?? false, category?.labelRequired ?? false, [...(category?.sectionIds ?? [])].sort(), ""
+      ]);
+  const guard = useDiscardGuard(dirty, onClose);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   const trimmedName = name.trim();
   const trimmedPrefix = codePrefix.trim().toUpperCase();
@@ -121,11 +137,11 @@ export function MaterialCategoryFormDialog({ open, category, sections, onClose, 
       <FloatingDialog
         open={open && !signatureOpen}
         title={category ? t("materialCategoryForm.editTitle", { name: category.name }) : t("materialCategoryForm.addTitle")}
-        onClose={onClose}
+        onClose={guard.requestClose}
         maxWidth="md"
         actions={
           <>
-            <Button onClick={onClose}>{t("common.cancel")}</Button>
+            <Button onClick={guard.requestClose}>{t("common.cancel")}</Button>
             <Button variant="contained" disabled={!trimmedName || !trimmedPrefix || !trimmedReason} onClick={handleContinue}>
               {t("materialCategoryForm.continueToSign")}
             </Button>
@@ -290,6 +306,7 @@ export function MaterialCategoryFormDialog({ open, category, sections, onClose, 
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />
+      {guard.confirmation}
     </>
   );
 }

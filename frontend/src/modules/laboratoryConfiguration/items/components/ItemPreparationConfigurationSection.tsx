@@ -1,12 +1,16 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  Alert, Box, Button, Chip, CircularProgress, Paper, Select, Stack, TextField, Typography, MenuItem
+  Alert, Box, Button, Chip, CircularProgress, MenuItem, Paper, Select, Stack, TextField, Typography
 } from "@mui/material";
 import { Trans } from "react-i18next";
+import { LoadErrorAlert } from "../../../../components/LoadErrorAlert";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import { useTranslation } from "../../../../i18n";
 import {
   ItemPreparationConfigurationService,
-  type ItemPreparationConfiguration
+  type ItemPreparationConfiguration,
+  type PreparationConfigurationSaveRequest,
+  type PreparationMaterialSource
 } from "../../../testPreparation/services/ItemPreparationConfigurationService";
 import { PreparationStepsSummary } from "../../../testPreparation/PreparationStepsSummary";
 import { PreparationMaterialPicker } from "../../../testPreparation/components/PreparationMaterialPicker";
@@ -17,6 +21,24 @@ import {
 import { useAuth } from "../../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../../routes/routes";
 import { formatDateTimeWithTimeZone } from "../../../../utils/formatDate";
+
+interface PrepFormState {
+  amount: string;
+  technique: string;
+  filtrationVolume: string;
+  washingVolume: string;
+}
+
+const EMPTY_FORM: PrepFormState = {
+  amount: "",
+  technique: "PourPlate",
+  filtrationVolume: "",
+  washingVolume: ""
+};
+
+function apiErrorMessage(e: unknown, fallback: string): string {
+  return (e as { response?: { data?: { message?: string } } } | null | undefined)?.response?.data?.message ?? fallback;
+}
 
 function MappingWarning() {
   const { t } = useTranslation("labConfig");
@@ -31,71 +53,127 @@ interface Props {
   itemId: number;
   itemName: string;
   onChanged?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 // Laboratory Configuration -> Items -> Preparation Configuration.
 // One protocol per item; editing an approved one re-opens it for approval.
-export function ItemPreparationConfigurationSection({ itemId, itemName, onChanged }: Props) {
+export function ItemPreparationConfigurationSection({ itemId, itemName, onChanged, onDirtyChange }: Props) {
   const { t } = useTranslation("labConfig");
   const { permissions } = useAuth();
   const canManage = permissions.includes(PERMISSIONS.ITEMS_MANAGE);
 
   const [config, setConfig] = useState<ItemPreparationConfiguration | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
-  const [form, setForm] = useState<Record<string, any>>({ technique: "PourPlate" });
+  const [form, setForm] = useState<PrepFormState>(EMPTY_FORM);
+  const [initialForm, setInitialForm] = useState<PrepFormState>(EMPTY_FORM);
   const [diluentSel, setDiluentSel] = useState<PreparationMaterialSelection>(EMPTY_SELECTION);
+  const [initialDiluent, setInitialDiluent] = useState<PreparationMaterialSelection>(EMPTY_SELECTION);
   const [neutralizerSel, setNeutralizerSel] = useState<PreparationMaterialSelection>(EMPTY_SELECTION);
+  const [initialNeutralizer, setInitialNeutralizer] = useState<PreparationMaterialSelection>(EMPTY_SELECTION);
 
-  const load = () => {
-    setLoading(true);
-    ItemPreparationConfigurationService.get(itemId)
-      .then(setConfig)
-      .catch(() => setMessage({ text: t("items.prepConfig.loadError"), ok: false }))
-      .finally(() => setLoading(false));
-  };
+  const isDirty =
+    editing &&
+    (JSON.stringify(form) !== JSON.stringify(initialForm) ||
+      JSON.stringify(diluentSel) !== JSON.stringify(initialDiluent) ||
+      JSON.stringify(neutralizerSel) !== JSON.stringify(initialNeutralizer));
 
   useEffect(() => {
-    load();
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  const cancelGuard = useDiscardGuard(isDirty, () => {
     setEditing(false);
     setMessage(null);
-  }, [itemId]);
+  });
 
-  const setField = (k: string, v: any) => setForm((f) => ({ ...f, [k]: v }));
+  const load = useCallback(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError(null);
+    ItemPreparationConfigurationService.get(itemId)
+      .then((c) => {
+        if (active) setConfig(c);
+      })
+      .catch(() => {
+        if (active) setLoadError(t("items.prepConfig.loadError"));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [itemId, t]);
+
+  useEffect(() => {
+    setEditing(false);
+    setMessage(null);
+    return load();
+  }, [load]);
+
+  const setField = <K extends keyof PrepFormState>(k: K, v: PrepFormState[K]) =>
+    setForm((f) => ({ ...f, [k]: v }));
 
   const beginEdit = () => {
-    setForm(config
+    const nextForm: PrepFormState = config
       ? {
-          amount: config.amount, technique: config.technique,
-          filtrationVolume: config.filtrationVolume ?? "", washingVolume: config.washingVolume ?? ""
+          amount: String(config.amount),
+          technique: config.technique,
+          filtrationVolume: config.filtrationVolume != null ? String(config.filtrationVolume) : "",
+          washingVolume: config.washingVolume != null ? String(config.washingVolume) : ""
         }
-      : { technique: "PourPlate" });
-    setDiluentSel(config ? selectionFromConfig(config, "diluent") : EMPTY_SELECTION);
-    setNeutralizerSel(config ? selectionFromConfig(config, "neutralizer") : EMPTY_SELECTION);
+      : EMPTY_FORM;
+    const nextDiluent = config ? selectionFromConfig(config, "diluent") : EMPTY_SELECTION;
+    const nextNeutralizer = config ? selectionFromConfig(config, "neutralizer") : EMPTY_SELECTION;
+    setForm(nextForm);
+    setInitialForm(nextForm);
+    setDiluentSel(nextDiluent);
+    setInitialDiluent(nextDiluent);
+    setNeutralizerSel(nextNeutralizer);
+    setInitialNeutralizer(nextNeutralizer);
     setMessage(null);
     setEditing(true);
   };
 
   const save = async () => {
+    if (!diluentSel.source || !neutralizerSel.source) return;
     setSaving(true);
     setMessage(null);
     try {
-      const saved = await ItemPreparationConfigurationService.save(itemId, {
-        amount: Number(form.amount), technique: form.technique,
+      const diluentPayload = selectionPayload("diluent", diluentSel) as {
+        diluentSource: PreparationMaterialSource;
+        diluentMediaProductId?: number | null;
+        diluentSolutionMasterId?: number | null;
+        diluentMaterialMasterEntryId?: number | null;
+      };
+      const neutralizerPayload = selectionPayload("neutralizer", neutralizerSel) as {
+        neutralizerSource: PreparationMaterialSource;
+        neutralizerMediaProductId?: number | null;
+        neutralizerSolutionMasterId?: number | null;
+        neutralizerMaterialMasterEntryId?: number | null;
+      };
+      const payload: PreparationConfigurationSaveRequest = {
+        amount: Number(form.amount),
+        technique: form.technique,
         filtrationVolume: form.filtrationVolume ? Number(form.filtrationVolume) : null,
         washingVolume: form.washingVolume ? Number(form.washingVolume) : null,
-        ...(selectionPayload("diluent", diluentSel) as any),
-        ...(selectionPayload("neutralizer", neutralizerSel) as any)
-      });
+        ...diluentPayload,
+        ...neutralizerPayload
+      };
+      const saved = await ItemPreparationConfigurationService.save(itemId, payload);
       setConfig(saved);
       setEditing(false);
       setMessage({ text: t("items.prepConfig.savedPending"), ok: true });
       onChanged?.();
-    } catch (e: any) {
-      setMessage({ text: e?.response?.data?.message ?? t("items.prepConfig.saveError"), ok: false });
+    } catch (e: unknown) {
+      setMessage({ text: apiErrorMessage(e, t("items.prepConfig.saveError")), ok: false });
     } finally {
       setSaving(false);
     }
@@ -108,8 +186,8 @@ export function ItemPreparationConfigurationSection({ itemId, itemName, onChange
       setConfig(await ItemPreparationConfigurationService.approve(itemId));
       setMessage({ text: t("items.prepConfig.approvedMessage"), ok: true });
       onChanged?.();
-    } catch (e: any) {
-      setMessage({ text: e?.response?.data?.message ?? t("items.prepConfig.approveError"), ok: false });
+    } catch (e: unknown) {
+      setMessage({ text: apiErrorMessage(e, t("items.prepConfig.approveError")), ok: false });
     } finally {
       setSaving(false);
     }
@@ -117,6 +195,10 @@ export function ItemPreparationConfigurationSection({ itemId, itemName, onChange
 
   if (loading) {
     return <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}><CircularProgress size={28} /></Box>;
+  }
+
+  if (loadError) {
+    return <LoadErrorAlert message={loadError} onRetry={() => { load(); }} />;
   }
 
   return (
@@ -170,7 +252,7 @@ export function ItemPreparationConfigurationSection({ itemId, itemName, onChange
       {editing && (
         <Paper sx={{ p: 2, border: "1px solid", borderColor: "divider" }}>
           <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 2 }}>
-            <TextField label={t("items.prepConfig.sampleAmountLabel")} value={form.amount ?? ""} onChange={(e) => setField("amount", e.target.value)} />
+            <TextField label={t("items.prepConfig.sampleAmountLabel")} value={form.amount} onChange={(e) => setField("amount", e.target.value)} />
             <Select value={form.technique} onChange={(e) => setField("technique", e.target.value)} inputProps={{ "aria-label": t("items.prepConfig.techniqueAriaLabel") }}>
               <MenuItem value="PourPlate">{t("items.prepConfig.pourPlate")}</MenuItem>
               <MenuItem value="Filtration">{t("items.prepConfig.filtration")}</MenuItem>
@@ -179,8 +261,8 @@ export function ItemPreparationConfigurationSection({ itemId, itemName, onChange
 
           {form.technique === "Filtration" && (
             <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2, mt: 2 }}>
-              <TextField label={t("items.prepConfig.filtrationVolumeLabel")} value={form.filtrationVolume ?? ""} onChange={(e) => setField("filtrationVolume", e.target.value)} />
-              <TextField label={t("items.prepConfig.washingVolumeLabel")} value={form.washingVolume ?? ""} onChange={(e) => setField("washingVolume", e.target.value)} />
+              <TextField label={t("items.prepConfig.filtrationVolumeLabel")} value={form.filtrationVolume} onChange={(e) => setField("filtrationVolume", e.target.value)} />
+              <TextField label={t("items.prepConfig.washingVolumeLabel")} value={form.washingVolume} onChange={(e) => setField("washingVolume", e.target.value)} />
             </Box>
           )}
 
@@ -203,7 +285,7 @@ export function ItemPreparationConfigurationSection({ itemId, itemName, onChange
         <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1 }}>
           {editing ? (
             <>
-              <Button onClick={() => { setEditing(false); setMessage(null); }} disabled={saving}>{t("items.prepConfig.cancel")}</Button>
+              <Button onClick={cancelGuard.requestClose} disabled={saving}>{t("items.prepConfig.cancel")}</Button>
               <Button variant="contained" onClick={save} disabled={saving || !isSelectionComplete(diluentSel) || !isSelectionComplete(neutralizerSel)}>
                 {saving ? t("items.prepConfig.saving") : t("items.prepConfig.save")}
               </Button>
@@ -222,6 +304,7 @@ export function ItemPreparationConfigurationSection({ itemId, itemName, onChange
           )}
         </Box>
       )}
+      {cancelGuard.confirmation}
     </Stack>
   );
 }

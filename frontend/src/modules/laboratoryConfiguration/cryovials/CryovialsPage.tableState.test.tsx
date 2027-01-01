@@ -36,6 +36,11 @@ function seedPermissions(permissions: string[]) {
   localStorage.setItem("microlims_token", token);
 }
 
+// Expiry "today" comes from the server's time.
+vi.mock("../../../services/healthService", () => ({
+  healthService: { check: vi.fn(), serverTime: vi.fn(async () => new Date()) }
+}));
+
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString();
 
 const cryovial = (over: Partial<CryovialItem> & { id: number }): CryovialItem => ({
@@ -56,6 +61,7 @@ const cryovial = (over: Partial<CryovialItem> & { id: number }): CryovialItem =>
   preparedByUserId: 5,
   approvalStatus: "Approved",
   isDestroyed: false,
+  isExpired: Date.parse(over.expiryDate ?? day(200)) <= Date.now(),
   ...over
 });
 
@@ -125,13 +131,13 @@ const address = () => new URLSearchParams(screen.getByLabelText("Address").textC
 const registerRows = () => screen.getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
 const hasCode = (code: string) => registerRows().some((r) => r.includes(code));
 const ready = () => waitFor(() => expect(screen.getByText("CV-001")).toBeTruthy());
-const SEARCH = "Search by code, organism, material...";
+const SEARCH = "Search code, organism, batch";
 
 const hasHeader = (label: string) =>
   screen.getAllByRole("columnheader").some((h) => h.textContent?.trim() === label);
 
 async function pickSelect(user: ReturnType<typeof userEvent.setup>, label: string, option: string) {
-  await user.click(screen.getByLabelText(label));
+  await user.click(screen.getByRole("combobox", { name: label }));
   await user.click(await screen.findByRole("option", { name: option }));
 }
 
@@ -157,7 +163,7 @@ describe("CryovialsPage on the shared table state", () => {
 
     await user.type(screen.getByRole("textbox", { name: SEARCH }), "cultiloops");
     await pickSelect(user, "Organism", "Candida albicans");
-    await pickSelect(user, "Status", "Approved");
+    await user.click(screen.getByRole("button", { name: /^Approved\s*\d/ }));
     await pickSelect(user, "Expiry", "Expiring in 30 Days");
 
     await waitFor(() => expect(address().get("f.expiryRange")).toBe("expiring_30"));
@@ -176,9 +182,9 @@ describe("CryovialsPage on the shared table state", () => {
     await waitFor(() => expect(screen.getByText("CV-003")).toBeTruthy());
     expect(registerRows()).toEqual(before);
     expect((screen.getByRole("textbox", { name: SEARCH }) as HTMLInputElement).value).toBe("cultiloops");
-    expect(screen.getByLabelText("Organism").textContent).toBe("Candida albicans");
-    expect(screen.getByLabelText("Status").textContent).toBe("Approved");
-    expect(screen.getByLabelText("Expiry").textContent).toBe("Expiring in 30 Days");
+    expect(screen.getByRole("combobox", { name: "Organism" }).textContent).toBe("Organism: Candida albicans");
+    expect(screen.getByRole("button", { name: /^Approved\s*\d/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("combobox", { name: "Expiry" }).textContent).toBe("Expiry: Expiring in 30 Days");
   });
 
   it("Reset clears every filter from the address", async () => {
@@ -215,7 +221,7 @@ describe("CryovialsPage on the shared table state", () => {
       expect(hasCode("CV-003")).toBe(true);
     }, { timeout: 5000 });
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean)).toEqual([
-      "Code", "Organism & Source", "Expiry", "Actions"
+      "Code", "Organism and source", "Expiry", "Actions"
     ]);
   });
 

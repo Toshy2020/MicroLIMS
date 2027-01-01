@@ -18,7 +18,7 @@ interface WaterPoint { id: number; code?: string; location?: string; name?: stri
 // 2. Water: pick the water sampling point, the lab section, and when it is due.
 export function ManualEntryDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
   const { t } = useTranslation("monitoring");
-  const { options } = useTestDefinitions();
+  const { options, error: testDefsError, reload: reloadTestDefs } = useTestDefinitions();
   const [targetType, setTargetType] = useState<"Machine" | "Water">("Machine");
   const [machines, setMachines] = useState<Machine[]>([]);
   const [machineId, setMachineId] = useState<number | "">("");
@@ -81,7 +81,7 @@ export function ManualEntryDialog({ open, onClose, onCreated }: { open: boolean;
     Boolean(date) &&
     (targetType === "Machine"
       ? machineId !== ""
-      : waterPointId !== "" && labSectionId !== "");
+      : !testDefsError && waterPointId !== "" && labSectionId !== "");
 
   const create = async () => {
     setBusy(true);
@@ -153,6 +153,19 @@ export function ManualEntryDialog({ open, onClose, onCreated }: { open: boolean;
           </>
         ) : (
           <>
+            {testDefsError && (
+              <Alert
+                severity="error"
+                role="alert"
+                action={
+                  <Button color="inherit" size="small" onClick={() => void reloadTestDefs().catch(() => {})}>
+                    {t("actions.retry", { ns: "common", defaultValue: "Retry" })}
+                  </Button>
+                }
+              >
+                {t("manualEntry.testDefsLoadError", { defaultValue: "Could not load the test list. Retry to choose the laboratory for this water point." })}
+              </Alert>
+            )}
             <TextField select label={t("manualEntry.waterPoint")} value={waterPointId} onChange={(e) => setWaterPointId(Number(e.target.value))}>
               {waterPoints.map((p) => (
                 <MenuItem key={p.id} value={p.id}>
@@ -160,7 +173,7 @@ export function ManualEntryDialog({ open, onClose, onCreated }: { open: boolean;
                 </MenuItem>
               ))}
             </TextField>
-            <TextField select label={t("manualEntry.lab")} value={labSectionId} onChange={(e) => setLabSectionId(Number(e.target.value))}>
+            <TextField select label={t("manualEntry.lab")} value={labSectionId} disabled={testDefsError} onChange={(e) => setLabSectionId(Number(e.target.value))}>
               {availableLabs.map((s) => (
                 <MenuItem key={s.id} value={s.id}>
                   {s.code ? <Ltr>{s.code}</Ltr> : s.name}

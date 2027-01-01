@@ -201,6 +201,22 @@ describe("LinksPanel", () => {
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
   });
 
+  it("links a found instrument as the registered instrument, not the configuration list", async () => {
+    http.get.mockResolvedValue({
+      data: { data: { ...searchResult.data.data, categories: [{ categoryName: "Equipment", count: 1, items: [{
+        ...searchResult.data.data.categories[0].items[0], id: 12, entityType: "Equipment", title: "Balance BAL-002"
+      }] }] } }
+    });
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Add link" }));
+    await user.type(screen.getByLabelText("Search for a record to link"), "BAL");
+    await user.click(await screen.findByRole("button", { name: "Link Balance BAL-002" }));
+    await waitFor(() => expect(http.post).toHaveBeenCalledWith(
+      "/quality/5/links", { targetType: "RegisteredInstrument", targetId: 12 }, { headers: { "If-Match": '"4"' } }
+    ));
+  });
+
   it("shows the server's refusal beside the action and does not reload", async () => {
     const user = userEvent.setup();
     http.post.mockRejectedValue(refusal("This target is already linked."));

@@ -89,6 +89,41 @@ public class EquipmentMasterDataService
                 "This asset is already linked to another instrument.");
     }
 
+    private sealed record RegisteredDueDate(DateTime? CalibrationDueDate);
+
+    // The register's row for a configuration item: the linked one, else an unlinked one with the same code in the same
+    // laboratory (another laboratory may use the same code for a different instrument).
+    private Task<RegisteredDueDate?> FindRegisteredAsync(int? equipmentInventoryId, string code, int sectionId, CancellationToken ct)
+    {
+        var normalizedCode = code.Trim().ToLower();
+        return _db.EquipmentInventories.AsNoTracking()
+            .Where(e => equipmentInventoryId != null
+                ? e.Id == equipmentInventoryId
+                : e.Code.Trim().ToLower() == normalizedCode && (e.SectionId == null || e.SectionId == sectionId)
+                    && !_db.Equipment.Any(m => m.EquipmentInventoryId == e.Id))
+            .OrderBy(e => e.Id)
+            .Select(e => new RegisteredDueDate(e.CalibrationDueDate))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    // An instrument in the register has one calibration due date: the one its recorded calibration gave it. This item
+    // follows the register and cannot be given another one by hand, nor in the same save that takes it off the
+    // register. Items that were not in the register keep their own date.
+    private static DateTime? ResolveCalibrationDueDate(
+        RegisteredDueDate? registered, bool wasRegistered, DateTime? requested, DateTime? current)
+    {
+        if (registered is null && !wasRegistered) return requested;
+
+        var changedByHand = requested?.Date != current?.Date
+            && (registered is null || requested?.Date != registered.CalibrationDueDate?.Date);
+        // A new item sent without a date simply takes the instrument's date.
+        if (changedByHand && !(current is null && requested is null))
+            throw new BusinessRuleException(
+                MessageCodes.EquipmentPlanCalibrationDueDateFromCalibration,
+                "The calibration due date comes from the calibration recorded on the instrument's page and cannot be changed here.");
+        return registered is null ? current : registered.CalibrationDueDate;
+    }
+
     public async Task<EquipmentResponse> CreateEquipmentAsync(int currentUserId, CreateEquipmentRequest request, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
@@ -110,16 +145,13 @@ public class EquipmentMasterDataService
                 MessageCodes.EquipmentConfigVendorTooLong,
                 "Vendor cannot exceed 100 characters.");
 
-        if (request.Type == EquipmentType.Hplc)
+        if (EquipmentRules.RequiresDataSystem(request.Type))
         {
-            if (!request.CdsSoftware.HasValue)
+            if (!request.CdsSoftware.HasValue && request.Type == EquipmentType.Hplc)
                 throw new BusinessRuleException(
                     MessageCodes.EquipmentConfigCdsSoftwareHplcRequired,
                     "CDS Software is required for HPLC equipment.");
-        }
-        else if (request.Type == EquipmentType.IcpOes)
-        {
-            if (!request.CdsSoftware.HasValue)
+            if (!request.CdsSoftware.HasValue && request.Type == EquipmentType.IcpOes)
                 throw new BusinessRuleException(
                     MessageCodes.EquipmentConfigCdsSoftwareIcpOesRequired,
                     "CDS Software is required for ICP-OES equipment.");
@@ -134,6 +166,9 @@ public class EquipmentMasterDataService
 
         var sectionId = await _scope.ResolveSectionForCreateAsync(currentUserId, request.SectionId, cancellationToken);
         await ValidateEquipmentInventoryLinkAsync(currentUserId, request.EquipmentInventoryId, excludeEquipmentId: null, cancellationToken);
+        var calibrationDueDate = ResolveCalibrationDueDate(
+            await FindRegisteredAsync(request.EquipmentInventoryId, request.Code, sectionId, cancellationToken),
+            wasRegistered: false, request.CalibrationDueDate, current: null);
 
         var entity = new Equipment
         {
@@ -142,7 +177,7 @@ public class EquipmentMasterDataService
             Type = request.Type,
             Location = request.Location,
             SetPointTemperature = request.SetPointTemperature,
-            CalibrationDueDate = request.CalibrationDueDate,
+            CalibrationDueDate = calibrationDueDate,
             Vendor = request.Vendor?.Trim(),
             CdsSoftware = request.CdsSoftware,
             ConnectionSettings = request.ConnectionSettings,
@@ -262,16 +297,13 @@ public class EquipmentMasterDataService
                 MessageCodes.EquipmentConfigVendorTooLong,
                 "Vendor cannot exceed 100 characters.");
 
-        if (request.Type == EquipmentType.Hplc)
+        if (EquipmentRules.RequiresDataSystem(request.Type))
         {
-            if (!request.CdsSoftware.HasValue)
+            if (!request.CdsSoftware.HasValue && request.Type == EquipmentType.Hplc)
                 throw new BusinessRuleException(
                     MessageCodes.EquipmentConfigCdsSoftwareHplcRequired,
                     "CDS Software is required for HPLC equipment.");
-        }
-        else if (request.Type == EquipmentType.IcpOes)
-        {
-            if (!request.CdsSoftware.HasValue)
+            if (!request.CdsSoftware.HasValue && request.Type == EquipmentType.IcpOes)
                 throw new BusinessRuleException(
                     MessageCodes.EquipmentConfigCdsSoftwareIcpOesRequired,
                     "CDS Software is required for ICP-OES equipment.");
@@ -284,19 +316,23 @@ public class EquipmentMasterDataService
                     "CDS Software is only allowed for HPLC and ICP-OES equipment.");
         }
 
+        var wasRegistered = await FindRegisteredAsync(entity.EquipmentInventoryId, entity.Code, entity.SectionId, cancellationToken) is not null;
         if (request.SectionId.HasValue && request.SectionId.Value != entity.SectionId)
         {
             entity.SectionId = await _scope.ResolveSectionForCreateAsync(currentUserId, request.SectionId, cancellationToken);
         }
 
         await ValidateEquipmentInventoryLinkAsync(currentUserId, request.EquipmentInventoryId, excludeEquipmentId: id, cancellationToken);
+        var calibrationDueDate = ResolveCalibrationDueDate(
+            await FindRegisteredAsync(request.EquipmentInventoryId, request.Code, entity.SectionId, cancellationToken),
+            wasRegistered, request.CalibrationDueDate, entity.CalibrationDueDate);
 
         entity.Name = request.Name.Trim();
         entity.Code = request.Code.Trim();
         entity.Type = request.Type;
         entity.Location = request.Location;
         entity.SetPointTemperature = request.SetPointTemperature;
-        entity.CalibrationDueDate = request.CalibrationDueDate;
+        entity.CalibrationDueDate = calibrationDueDate;
         entity.Vendor = request.Vendor?.Trim();
         entity.CdsSoftware = request.CdsSoftware;
         entity.ConnectionSettings = request.ConnectionSettings;

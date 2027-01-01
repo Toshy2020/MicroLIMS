@@ -1,9 +1,5 @@
 import React, { useState, useEffect } from "react";
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
   TextField,
   Table,
@@ -34,7 +30,10 @@ import { documentRevisionService } from "../services/documentRevisionService";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { tableHeadSx } from "../../../theme";
 import { useTranslation } from "../../../i18n";
-import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
+import { statusLabel } from "../../../theme/statusTokens";
+import { formError, toActionError, type DocumentActionError } from "../documentActionError";
+import { ActionErrorAlert } from "./ActionErrorAlert";
+import { AppDialog } from "../../../components/AppDialog";
 import type {
   RevisionChangeItemDto
 } from "../types/documentControlTypes";
@@ -62,7 +61,7 @@ export const RevisionChangeItemsDialog: React.FC<RevisionChangeItemsDialogProps>
   const theme = useTheme();
   const [items, setItems] = useState<RevisionChangeItemDto[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<DocumentActionError | null>(null);
 
   // Adding item form
   const [showAdd, setShowAdd] = useState<boolean>(false);
@@ -73,6 +72,7 @@ export const RevisionChangeItemsDialog: React.FC<RevisionChangeItemsDialogProps>
   const [category, setCategory] = useState<string>("Modification");
   const [adding, setAdding] = useState<boolean>(false);
   const [itemToDelete, setItemToDelete] = useState<number | null>(null);
+  const [askDiscard, setAskDiscard] = useState(false);
 
   const resetForm = () => {
     setSectionNumber("");
@@ -90,12 +90,12 @@ export const RevisionChangeItemsDialog: React.FC<RevisionChangeItemsDialogProps>
 
   const loadItems = async () => {
     setLoading(true);
-    setError(null);
+    setFailure(null);
     try {
       const data = await documentRevisionService.getChangeItems(revisionId);
       setItems(data);
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("changeItems.loadError")));
+      setFailure(toActionError(err, t("changeItems.loadError")));
     } finally {
       setLoading(false);
     }
@@ -104,11 +104,15 @@ export const RevisionChangeItemsDialog: React.FC<RevisionChangeItemsDialogProps>
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!description.trim()) {
-      setError(t("changeItems.descriptionRequired"));
+      setFailure(formError(t("changeItems.descriptionRequired")));
+      return;
+    }
+    if (!sectionNumber.trim() || !sectionTitle.trim() || !rationale.trim()) {
+      setFailure(formError(t("changeItems.allRequired")));
       return;
     }
     setAdding(true);
-    setError(null);
+    setFailure(null);
     try {
       await documentRevisionService.addChangeItem(revisionId, {
         sectionNumber: sectionNumber.trim(),
@@ -122,7 +126,7 @@ export const RevisionChangeItemsDialog: React.FC<RevisionChangeItemsDialogProps>
       await loadItems();
       if (onChanged) onChanged();
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("changeItems.addError")));
+      setFailure(toActionError(err, t("changeItems.addError")));
     } finally {
       setAdding(false);
     }
@@ -130,6 +134,18 @@ export const RevisionChangeItemsDialog: React.FC<RevisionChangeItemsDialogProps>
 
   const handleDeleteItem = (itemId: number) => {
     setItemToDelete(itemId);
+  };
+
+  const typed = showAdd && Boolean(sectionNumber || sectionTitle || description || rationale);
+
+  const requestClose = () => {
+    if (typed) {
+      setAskDiscard(true);
+      return;
+    }
+    setShowAdd(false);
+    resetForm();
+    onClose();
   };
 
   const confirmDeleteItem = async () => {
@@ -141,7 +157,7 @@ export const RevisionChangeItemsDialog: React.FC<RevisionChangeItemsDialogProps>
       await loadItems();
       if (onChanged) onChanged();
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("changeItems.removeError")));
+      setFailure(toActionError(err, t("changeItems.removeError")));
     }
   };
 
@@ -158,35 +174,43 @@ export const RevisionChangeItemsDialog: React.FC<RevisionChangeItemsDialogProps>
       }, item.version);
       await loadItems();
       if (onChanged) onChanged();
-    } catch (_err: unknown) {
-      setError(t("changeItems.statusError"));
+    } catch (err: unknown) {
+      setFailure(toActionError(err, t("changeItems.statusError")));
     }
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth>
-      <DialogTitle sx={{ fontWeight: 600, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span>{t("changeItems.title", { rev: revisionNumber })}</span>
-        {isEditable && !showAdd && (
-          <Button
-            startIcon={<AddCircleOutlineIcon />}
-            variant="contained"
-            size="small"
-            onClick={() => setShowAdd(true)}
-          >
-            {t("changeItems.addButton")}
-          </Button>
-        )}
-      </DialogTitle>
-      <DialogContent dividers>
-        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+    <AppDialog
+      open={open}
+      onClose={requestClose}
+      maxWidth="lg"
+      dividers
+      title={t("changeItems.title", { rev: revisionNumber })}
+      actions={<Button onClick={requestClose} sx={{ minHeight: { xs: 44, sm: 36 } }}>{t("changeItems.close")}</Button>}
+    >
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 1, flexWrap: "wrap", mb: 2 }}>
+          <Typography variant="body2" role="status" sx={{ color: "text.secondary" }}>
+            {loading ? "" : t("changeItems.count", { count: items.length })}
+          </Typography>
+          {isEditable && !showAdd && (
+            <Button
+              startIcon={<AddCircleOutlineIcon />}
+              variant="contained"
+              onClick={() => setShowAdd(true)}
+              sx={{ minHeight: { xs: 44, sm: 36 } }}
+            >
+              {t("changeItems.addButton")}
+            </Button>
+          )}
+        </Box>
+        {failure && <Box sx={{ mb: 2 }}><ActionErrorAlert failure={failure} onReload={() => { void loadItems(); onChanged?.(); }} /></Box>}
 
         {showAdd && (
-          <Paper variant="outlined" sx={{ p: 2.5, mb: 3, bgcolor: (t) => t.palette.mode === "dark" ? "action.hover" : "grey.50" }}>
+          <Paper variant="outlined" sx={{ p: 2.5, mb: 3, bgcolor: "action.hover" }}>
             <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 2 }}>
               {t("changeItems.addSectionTitle")}
             </Typography>
-            <Box sx={{ display: "grid", gridTemplateColumns: "1fr 2fr 1.5fr", gap: 2, mb: 2 }}>
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 2fr 1.5fr" }, gap: 2, mb: 2 }}>
               <TextField
                 label={t("changeItems.sectionNumLabel")}
                 size="small"
@@ -284,12 +308,14 @@ export const RevisionChangeItemsDialog: React.FC<RevisionChangeItemsDialogProps>
                       {item.sectionNumber} {item.sectionTitle}
                     </TableCell>
                     <TableCell>
-                      <Chip label={item.changeCategory} size="small" variant="outlined" />
+                      <Chip label={t(`changeItems.categories.${item.changeCategory}`, { defaultValue: item.changeCategory })} size="small" variant="outlined" />
                     </TableCell>
                     <TableCell sx={{ maxWidth: 260 }}>{item.descriptionOfChange}</TableCell>
                     <TableCell sx={{ maxWidth: 220 }}>{item.changeRationale}</TableCell>
                     <TableCell>
-                      {item.originatingReviewFindingId ? (
+                      {item.originatingPeriodicReviewFindingId ? (
+                        <Chip label={t("changeItems.periodicFindingChip", { id: item.originatingPeriodicReviewFindingId })} size="small" color="secondary" />
+                      ) : item.originatingReviewFindingId ? (
                         <Chip label={t("changeItems.findingChip", { id: item.originatingReviewFindingId })} size="small" color="secondary" />
                       ) : (
                         <Typography variant="caption" sx={{
@@ -299,17 +325,18 @@ export const RevisionChangeItemsDialog: React.FC<RevisionChangeItemsDialogProps>
                     </TableCell>
                     <TableCell>
                       <Chip
-                        label={item.status}
+                        label={statusLabel(item.status, t)}
                         size="small"
                         color={item.status === "Addressed" ? "success" : "default"}
                         onClick={isEditable ? () => handleToggleStatus(item) : undefined}
-                        sx={{ cursor: isEditable ? "pointer" : "default" }}
+                        aria-label={isEditable ? t("changeItems.toggleAria", { status: statusLabel(item.status, t), section: item.sectionNumber }) : undefined}
+                        sx={{ cursor: isEditable ? "pointer" : "default", height: isEditable ? { xs: 44, sm: 24 } : undefined }}
                       />
                     </TableCell>
                     {isEditable && (
                       <TableCell sx={{ textAlign: "right" }}>
                         <Tooltip title={t("changeItems.removeTooltip")}>
-                          <IconButton size="small" color="error" onClick={() => handleDeleteItem(item.id)} aria-label={t("changeItems.removeAria")}>
+                          <IconButton size="small" color="error" sx={{ minWidth: { xs: 44, sm: 30 }, minHeight: { xs: 44, sm: 30 } }} onClick={() => handleDeleteItem(item.id)} aria-label={t("changeItems.removeAria")}>
                             <RemoveCircleOutlineIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
@@ -321,10 +348,6 @@ export const RevisionChangeItemsDialog: React.FC<RevisionChangeItemsDialogProps>
             </Table>
           </TableContainer>
         )}
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose}>{t("changeItems.close")}</Button>
-      </DialogActions>
 
       <ConfirmationDialog
         open={itemToDelete !== null}
@@ -335,6 +358,20 @@ export const RevisionChangeItemsDialog: React.FC<RevisionChangeItemsDialogProps>
         onConfirm={confirmDeleteItem}
         onCancel={() => setItemToDelete(null)}
       />
-    </Dialog>
+      <ConfirmationDialog
+        open={askDiscard}
+        title={t("window.discardTitle")}
+        message={t("window.discardMessage")}
+        confirmText={t("window.discardConfirm")}
+        destructive
+        onConfirm={() => {
+          setAskDiscard(false);
+          setShowAdd(false);
+          resetForm();
+          onClose();
+        }}
+        onCancel={() => setAskDiscard(false)}
+      />
+    </AppDialog>
   );
 };

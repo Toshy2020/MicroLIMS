@@ -531,7 +531,6 @@
       "status": "Status",
       "allStatuses": "All Statuses",
       "releasedActive": "Released / Active",
-      "outOfStock": "Out of Stock",
       "expiryDate": "Expiry Date",
       "allExpiry": "All Expiry",
       "expiring30": "Expiring in 30 Days",
@@ -546,26 +545,23 @@
     "recordTooltip": "View media lot report record",
     "record": "Record",
     "emptyFiltered": "No approved media lots match the selected filters.",
-    "empty": "No approved media lots currently available in inventory."
+    "empty": "No approved media lots currently available in inventory.",
+    "preparerNamesLoadFailed": "Could not load the names of the preparers. They are shown by user number."
   },
   "equipment": {
     "status": {
       "InService": "In Service",
       "OutOfService": "Out of Service",
       "Retired": "Retired",
-      "overdue": "Overdue",
-      "dueSoon": "Due Soon",
       "unassigned": "Unassigned"
     },
     "page": {
       "title": "Equipment",
-      "subtitle": "QC/Microbiology lab instrument register & active equipment traceability.",
       "loadError": "Failed to load equipment register.",
-      "printLabel": "Print (excludes out-of-service / retired)",
-      "registerButton": "Register Equipment",
+      "printLabel": "Print instruments in service",
+      "registerButton": "Register instrument",
       "tabs": {
-        "register": "Equipment Register",
-        "active": "Active Equipment"
+        "register": "Register"
       },
       "columns": {
         "type": "Type",
@@ -576,12 +572,14 @@
         "location": "Location",
         "calibrationDue": "Calibration Due",
         "laboratory": "Laboratory",
-        "status": "Status"
+        "status": "Status",
+        "instrument": "Instrument",
+        "inUse": "In use now"
       },
       "actions": {
-        "detailsAndDocs": "Details and documents",
-        "edit": "Edit equipment",
-        "auditHistory": "Audit history"
+        "edit": "Edit details",
+        "auditHistory": "Audit history",
+        "open": "Open"
       },
       "emptyFiltered": {
         "title": "No equipment matching the selected filter criteria",
@@ -590,22 +588,14 @@
       "empty": {
         "title": "No equipment registered",
         "description": "Register the first instrument."
-      }
-    },
-    "kpi": {
-      "filtered": "{{label}} (filtered)",
-      "total": "Total Equipment",
-      "inService": "In Service",
-      "outOfService": "Out of Service",
-      "calibrationOverdue": "Calibration Overdue",
-      "calibrationDueSoon": "Calibration Due Soon"
+      },
+      "registerShort": "Register",
+      "moreActions": "More actions"
     },
     "filters": {
-      "searchPlaceholder": "Search by type, manufacturer, serial no., code, location...",
-      "instrumentType": "Instrument Type",
+      "searchPlaceholder": "Search code, type, serial no.",
+      "instrumentType": "Type",
       "allTypes": "All Types",
-      "status": "Status",
-      "allStatuses": "All Statuses",
       "location": "Location",
       "allLocations": "All Locations",
       "calibrationDue": "Calibration Due",
@@ -614,60 +604,13 @@
       "due30": "Due in 30 Days",
       "due60": "Due in 60 Days",
       "valid": "Valid / Not Overdue",
-      "reset": "Reset"
-    },
-    "active": {
-      "whereTitle": "Where is it? Global Traceability Search",
-      "wherePlaceholder": "Search by item code, sample reference, or media lot (e.g. TSB/08/26, PT-0021)...",
-      "whereAria": "Search by item code, sample reference, or media lot",
-      "whereButton": "Where is it?",
-      "searching": "Searching...",
-      "search": "Search",
-      "traceabilityResultsFor": "Traceability Results for \"{{term}}\":",
-      "currentLocation": "CURRENT LOCATION: {{code}}, {{name}}",
-      "currentActivitySummary": "Activity: <bold1>{{activityType}}</bold1> | Item: <bold2>{{itemName}} (@{{itemCode}})</bold2>",
-      "startedBySummary": "Started: {{startedOn}} | Analyst: {{analyst}}",
-      "activeLocation": "Active / Current Location",
-      "notCurrentlyActive": "Item is not currently in an active equipment location. Viewing location history below:",
-      "noLocationHistory": "No location history records found matching this query.",
-      "equipmentCount": "Equipment ({{count}})",
-      "inUseSummary": "{{count}} currently in use. Select any equipment to view its traceability history",
-      "noEquipment": "No equipment records found.",
-      "itemCount_one": "{{count}} item",
-      "itemCount_other": "{{count}} items",
-      "inUse": "In Use",
-      "idle": "Idle",
-      "statusActive": "Active",
-      "locationValue": "Location: {{location}}",
-      "equipmentDetails": "Equipment Details",
-      "manufacturer": "Manufacturer",
-      "setTemperature": "Set Temperature",
-      "calibrationDue": "Calibration Due",
-      "currentActiveItems": "Current Active Items",
-      "notAvailable": "N/A",
-      "currentActivitiesCount": "Current Activities / Items ({{count}})",
-      "noActiveActivities": "No active activities currently running in this equipment.",
-      "viewWorkspace": "View activity / test workspace",
-      "searchHistoryTitle": "Search Activity History: {{code}}",
-      "itemCodeFilter": "Item / Code Filter",
-      "itemCodePlaceholder": "e.g. PT-0021",
-      "fromDate": "From Date",
-      "toDate": "To Date",
-      "noHistoricalActivities": "No historical activities found matching the selected search criteria.",
-      "selectPrompt": "Select an active equipment record from the left panel to inspect its current activities and traceability history.",
-      "columns": {
-        "equipment": "Equipment",
-        "activity": "Activity",
-        "startedOn": "Started On",
-        "startedBy": "Started By",
-        "endedOn": "Ended On",
-        "endedBy": "Ended By",
-        "itemActivity": "Item / Activity",
-        "itemCode": "Item Code",
-        "activityType": "Activity Type",
-        "mediaDescription": "Media / Description",
-        "expectedCompletion": "Expected Completion"
-      }
+      "reset": "Reset",
+      "inUse": "In use",
+      "allInUse": "All",
+      "somethingInside": "Something inside",
+      "nothingInside": "Nothing inside",
+      "toggle": "Filters",
+      "toggleCount": "Filters ({{count}})"
     },
     "details": {
       "close": "Close",
@@ -756,16 +699,15 @@
         "pmWeeksRange": "Maintenance interval in weeks must be between 1 and 104.",
         "pmMonthsRange": "Maintenance interval in months must be between 1 and 60.",
         "pmYearsRange": "Maintenance interval in years must be between 1 and 5.",
-        "lastCalFuture": "Last calibration date cannot be in the future.",
-        "lastPmFuture": "Last maintenance date cannot be in the future."
-      }
+        "reasonRequired": "Give the reason for changing the plan."
+      },
+      "reasonLabel": "Reason for the change"
     },
     "maintenance": {
-      "title": "Equipment Maintenance Logbook",
       "subtitle": "Every entry is signed and kept. A wrong entry is voided with a reason, never deleted.",
-      "addButton": "Add Log Entry",
+      "addButton": "Add logbook entry",
       "loadError": "Failed to load maintenance log entries.",
-      "empty": "No maintenance log entries recorded yet. Click \"Add Log Entry\" to log servicing or repairs.",
+      "empty": "No logbook entry is recorded yet.",
       "entryTypes": {
         "PreventiveMaintenance": "Preventive Maintenance",
         "BreakdownRepair": "Breakdown Repair",
@@ -774,15 +716,13 @@
       "columns": {
         "date": "Date",
         "type": "Type",
-        "workDone": "Work Done",
-        "partsReplaced": "Parts Replaced",
-        "findings": "Findings",
-        "performedBy": "Performed By",
+        "workDone": "Work done",
+        "performedBy": "Signed by",
         "status": "Status",
-        "actions": "Actions"
+        "actions": "Void",
+        "partsAndFindings": "Parts and findings"
       },
       "userFallback": "User #{{id}}",
-      "voidedTooltip": "Voided by user #{{userId}}: \"{{reason}}\" at {{at}}",
       "voided": "Voided",
       "recorded": "Recorded",
       "voidActionTooltip": "Void this entry (requires reason & electronic signature)",
@@ -792,10 +732,12 @@
       "voidReasonLabel": "Reason for Voiding",
       "voidReasonPlaceholder": "Explain why this entry is being voided",
       "continueToSign": "Continue to sign",
-      "voidMeaningStatement": "I am voiding logbook entry #{{id}} for {{code}}. Reason: {{reason}}."
+      "voidMeaningStatement": "I am voiding logbook entry #{{id}} for {{code}}. Reason: {{reason}}.",
+      "voidButton": "Void",
+      "voidedDetail": "{{reason}} (user #{{userId}}, {{at}})"
     },
     "registerDialog": {
-      "editTitle": "Edit Equipment",
+      "editTitle": "Edit details",
       "createTitle": "Register Equipment",
       "saving": "Saving...",
       "saveChanges": "Save Changes",
@@ -816,20 +758,17 @@
       "firmwareVersionPlaceholder": "e.g. v2.4.1",
       "laboratory": "Laboratory",
       "noLaboratory": "No laboratory available",
-      "section2": "2. Calibration & Operational Status",
+      "section2": "2. Calibration",
       "calibrationDueDate": "Calibration Due Date",
-      "operationalStatus": "Operational Status",
-      "statusChangeCommentLabel": "Status Change Comment *",
-      "statusChangeCommentPlaceholder": "Provide a mandatory reason for changing the operational status (e.g., Sent for calibration, Returned from vendor maintenance, Decommissioned)",
-      "statusChangeCommentHelper": "Required whenever the operational status changes.",
       "updatedSuccess": "Equipment updated successfully.",
       "createdSuccess": "Equipment registered successfully.",
       "saveError": "Could not save equipment.",
       "errors": {
         "requiredFields": "Instrument type, equipment code, and location are required.",
-        "laboratoryRequired": "Choose the laboratory this asset belongs to.",
-        "statusCommentRequired": "A comment explaining the operational status change is required."
-      }
+        "laboratoryRequired": "Choose the laboratory this asset belongs to."
+      },
+      "calibrationDueHint": "First due date. Later dates come from recorded calibrations.",
+      "changedOnPage": "The calibration due date changes when a calibration is recorded, and the service status with Change status. Both are on the instrument's page."
     },
     "addLogDialog": {
       "title": "Add Maintenance Log Entry",
@@ -846,29 +785,35 @@
       "findingsPlaceholder": "Note any observations, issues found, or follow-up recommendations",
       "errors": {
         "workDoneRequired": "Work done is required.",
-        "dateRequired": "Date performed is required.",
-        "dateFuture": "Date performed cannot be in the future."
+        "dateRequired": "Date performed is required."
       }
     },
     "recordCalibrationDialog": {
       "title": "Record Calibration",
-      "subtitle": "Attach a current calibration certificate, enter the calibration date, and electronically sign with your password.",
       "continueToSign": "Continue to sign",
-      "certificateLabel": "Calibration Certificate",
+      "certificateLabel": "Calibration certificate",
       "loadingCertificates": "Loading certificates...",
       "noCertificates": "No current certificates found",
-      "uploadNew": "Upload New",
-      "certificateRequiredHint": "A current calibration certificate is required. Click \"Upload New\" to upload one.",
-      "calibrationDate": "Calibration Date",
-      "calibrationDateHelper": "Date when calibration was performed (cannot be in the future)",
-      "nextDueLabel": "Certificate Next-Due Date (Optional)",
-      "nextDueHelper": "When specified on the vendor certificate, overrides the calculated interval due date",
+      "uploadNew": "Add a new file",
+      "certificateRequiredHint": "A current calibration certificate is required. Click \"Add a new file\" to upload one.",
+      "calibrationDate": "Calibrated on",
+      "calibrationDateHelper": "Not in the future.",
+      "nextDueLabel": "Next due on the certificate (optional)",
+      "nextDueRequiredLabel": "Next due on the certificate",
+      "nextDueHelper": "Leave it empty when the certificate gives none.",
       "errors": {
         "loadError": "Failed to load calibration certificates.",
         "certificateRequired": "Please select a calibration certificate.",
-        "dateRequired": "Calibration date is required.",
-        "dateFuture": "Calibration date cannot be in the future."
-      }
+        "dateRequired": "Calibration date is required."
+      },
+      "step": "Step 1 of 2 · Details",
+      "openCertificate": "Open the certificate",
+      "compare": "and compare the dates before you sign.",
+      "afterTitle": "After you sign",
+      "afterNextDue": "Next due date: from the certificate, or from the plan (every {{interval}}) if you leave it empty.",
+      "afterNextDueNoPlan": "Next due date: from the certificate. There is no calibration plan.",
+      "afterReturns": "{{code}} returns to service, because only the overdue calibration took it out.",
+      "nextDueRequiredHelper": "Required: this instrument has a due date and no calibration interval."
     },
     "docDialogs": {
       "unsupportedType": "File type '{{ext}}' is not supported. Allowed: PDF, JPG, JPEG, PNG, WEBP, TIFF.",
@@ -905,7 +850,242 @@
         "reasonLabel": "Reason for Voiding *",
         "failed": "Void operation failed. Please try again."
       }
-    }
+    },
+    "useStatus": {
+      "CalibrationOverdue": "Calibration overdue",
+      "OutOfService": "Out of service",
+      "ReadyToUse": "Ready to use",
+      "Retired": "Retired"
+    },
+    "strip": {
+      "label": "Filter by status",
+      "all": "All"
+    },
+    "due": {
+      "none": "No calibration date",
+      "overdueBy_one": "Overdue by {{count}} day",
+      "overdueBy_other": "Overdue by {{count}} days",
+      "today": "Due today",
+      "in_one": "Due in {{count}} day",
+      "in_other": "Due in {{count}} days"
+    },
+    "inUse": {
+      "Incubation_one": "{{count}} incubation",
+      "Incubation_other": "{{count}} incubations",
+      "IdentityConfirmation_one": "{{count}} identity confirmation",
+      "IdentityConfirmation_other": "{{count}} identity confirmations",
+      "MediaLot_one": "{{count}} media lot",
+      "MediaLot_other": "{{count}} media lots",
+      "VialBatch_one": "{{count}} vial batch",
+      "VialBatch_other": "{{count}} vial batches",
+      "Run_one": "{{count}} run",
+      "Run_other": "{{count}} runs",
+      "link": "{{what}} in {{code}}",
+      "linkNotRemoved_one": "{{what}} in {{code}}, {{count}} removal not recorded",
+      "linkNotRemoved_other": "{{what}} in {{code}}, {{count}} removals not recorded",
+      "notLoaded": "Not loaded",
+      "loadError": "Could not load what is inside the instruments."
+    },
+    "activityKind": {
+      "Incubation": "Incubation",
+      "IdentityConfirmation": "Identity confirmation",
+      "MediaLot": "Stored media",
+      "VialBatch": "Stored vials",
+      "Run": "Run"
+    },
+    "storageForm": {
+      "Plates": "plates",
+      "AgarBottles": "agar bottles",
+      "BrothBottles": "broth bottles",
+      "Tubes": "tubes"
+    },
+    "notRecorded": "Not recorded",
+    "endNotRecorded": "End not recorded",
+    "removalNotRecorded": "Passed, removal not recorded",
+    "find": {
+      "tab": "Find an item",
+      "inputLabel": "Sample, media lot or vial code",
+      "hint": "For example MIC-2026-0114. All your laboratories are searched.",
+      "clear": "Clear the code",
+      "button": "Find",
+      "loadError": "The search could not be completed.",
+      "now_one": "Where it is now · {{count}} place",
+      "now_other": "Where it is now · {{count}} places",
+      "nowNone": "It is not in any instrument now.",
+      "earlier": "Earlier places",
+      "nothing": "No instrument holds or has held {{term}}.",
+      "truncated": "Not every result is shown. Enter the full code to narrow the search.",
+      "instrument": "Instrument",
+      "status": "Status",
+      "activity": "Activity",
+      "since": "Since",
+      "plannedEnd": "Planned end",
+      "from": "From",
+      "until": "Until",
+      "allLabs": "All your laboratories"
+    },
+    "record": {
+      "title": "Instrument",
+      "back": "Back to the equipment list",
+      "notFound": "This instrument was not found.",
+      "noAccess": "You cannot see this instrument.",
+      "loadFailed": "Could not load the instrument.",
+      "loading": "Loading the instrument…",
+      "serial": "Serial no.",
+      "recordCalibration": "Record calibration",
+      "changeStatus": "Change status",
+      "more": "More",
+      "editDetails": "Edit details",
+      "printLabel": "Print label",
+      "raiseDeviation": "Raise deviation",
+      "logRecorded": "Logbook entry recorded.",
+      "statusChanged": "Service status changed.",
+      "statusHistoryFailed": "Could not load the status changes.",
+      "notLoaded": "Not loaded",
+      "tabsLabel": "Instrument sections",
+      "tabs": {
+        "overview": "Overview",
+        "calibration": "Calibration",
+        "use": "In use",
+        "useCount": "In use ({{count}})",
+        "logbook": "Logbook",
+        "history": "History"
+      },
+      "problem": {
+        "overdue": "{{code}} cannot be used. Its calibration was due on {{date}}.",
+        "overdueNoDate": "{{code}} cannot be used. Its calibration is overdue.",
+        "automatic": "It was taken out of service automatically.",
+        "next": "Next: record the new calibration.",
+        "inside_one": "{{count}} item is still inside, and its removal is not recorded.",
+        "inside_other": "{{count}} items are still inside, and their removal is not recorded.",
+        "showItem_one": "Show the item",
+        "showItem_other": "Show the items"
+      },
+      "cards": {
+        "identity": "Identity",
+        "calibration": "Calibration and maintenance",
+        "service": "In service or not",
+        "calibrationPlan": "Calibration plan",
+        "maintenancePlan": "Maintenance plan"
+      },
+      "facts": {
+        "type": "Type",
+        "manufacturer": "Manufacturer",
+        "serial": "Serial no.",
+        "firmware": "Firmware",
+        "location": "Location",
+        "laboratory": "Laboratory",
+        "setPoint": "Set temperature",
+        "lastCalibrated": "Last calibrated",
+        "nextDue": "Next due",
+        "interval": "Interval",
+        "certificate": "Certificate",
+        "nextMaintenance": "Next maintenance",
+        "lastDone": "Last done",
+        "status": "Status",
+        "since": "Since",
+        "changedBy": "Changed by",
+        "reason": "Reason",
+        "meaning": "Signature meaning"
+      },
+      "celsius": "{{value}} °C",
+      "every": "Every {{interval}}",
+      "interval": {
+        "Weeks_one": "{{count}} week",
+        "Weeks_other": "{{count}} weeks",
+        "Months_one": "{{count}} month",
+        "Months_other": "{{count}} months",
+        "Years_one": "{{count}} year",
+        "Years_other": "{{count}} years"
+      },
+      "open": "Open",
+      "openCertificateNamed": "Open certificate {{name}}",
+      "changeCalibrationPlan": "Change calibration plan",
+      "changeMaintenancePlan": "Change maintenance plan",
+      "lot": "Lot {{lot}}",
+      "calibrations": {
+        "title": "Calibrations and certificates",
+        "loadFailed": "Could not load the calibrations.",
+        "none": "No calibration is recorded for this instrument.",
+        "calibratedOn": "Calibrated on",
+        "nextDue": "Next due",
+        "certificate": "Certificate",
+        "signedBy": "Recorded and signed by",
+        "status": "Status",
+        "statuses": {
+          "InDate": "In date",
+          "Expired": "Expired",
+          "Superseded": "Superseded",
+          "NotKnown": "Not known"
+        }
+      }
+    },
+    "use": {
+      "now": "In use now",
+      "earlier": "Earlier use",
+      "item": "Item",
+      "activity": "Activity",
+      "media": "Media",
+      "started": "Started",
+      "plannedEnd": "Planned end",
+      "ended": "Ended",
+      "itemFilter": "Item or code",
+      "from": "From",
+      "to": "To",
+      "nothing": "Nothing is in this instrument now.",
+      "noEarlier": "No earlier use is recorded.",
+      "noneMatching": "No earlier use matches these filters.",
+      "nowFailed": "Could not load what is inside this instrument.",
+      "earlierFailed": "Could not load the earlier use.",
+      "truncated": "Only the newest 200 entries are shown. Use the dates to see older ones."
+    },
+    "historyTab": {
+      "statusChanges": "Status changes",
+      "when": "When (UTC)",
+      "change": "Change",
+      "reason": "Reason",
+      "changedBy": "Changed by",
+      "plannedAndDone": "Planned and done in",
+      "year": "Year",
+      "print": "Print year record",
+      "recordFailed": "Could not load the year record.",
+      "noTasks": "Nothing was planned or done in this year.",
+      "task": "Task",
+      "planned": "Planned",
+      "done": "Done",
+      "status": "Status",
+      "evidence": "Evidence",
+      "taskTypes": {
+        "Calibration": "Calibration",
+        "PreventiveMaintenance": "Preventive maintenance"
+      },
+      "showAudit": "Show all recorded changes (audit trail)",
+      "hideAudit": "Hide the recorded changes"
+    },
+    "changeStatus": {
+      "title": "Change service status",
+      "step": "Step 1 of 2 · Details",
+      "now": "Now:",
+      "newStatus": "New status",
+      "backInService": "Back in service",
+      "notPossible": "Not possible: the calibration was due on {{date}}. Record the calibration first.",
+      "notPossibleNoDate": "Not possible: the calibration is overdue. Record the calibration first.",
+      "staysOut": "Stays out after the calibration too, until someone puts it back.",
+      "canComeBack": "It can come back later.",
+      "retiredHint": "It has left the laboratory for good.",
+      "reason": "Reason",
+      "inside": "In this instrument now: {{what}}. Move them and record the new place.",
+      "showInside": "Show them",
+      "insideUnknown": "Could not check what is inside this instrument.",
+      "continueToSign": "Continue to sign",
+      "signStep": "Change service status",
+      "sign": "Sign and change status",
+      "currentStatus": "Current status",
+      "newStatusFact": "New status",
+      "reasonFact": "Reason"
+    },
+    "reloadedKept": "The instrument was read again. What you typed is kept. Check it, then save.",
+    "personNotRecorded": "Person not recorded"
   },
   "signature": {
     "equipment": "Equipment",

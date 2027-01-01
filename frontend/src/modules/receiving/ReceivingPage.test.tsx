@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material/styles";
-import { MemoryRouter, useSearchParams } from "react-router-dom";
+import { MemoryRouter, useLocation, useSearchParams } from "react-router-dom";
 import { PinnedLightTheme } from "../../theme/PinnedLightTheme";
 import { publicApiService } from "../../services/publicApiService";
 import { lightTheme } from "../../theme";
@@ -11,7 +11,7 @@ import { PERMISSIONS } from "../../routes/routes";
 import { labelService } from "../../services/labelService";
 import { masterDataOptions } from "../../services/masterDataOptions";
 import { laboratorySectionService } from "../../services/laboratorySectionService";
-import { ReceiveService } from "./services/ReceiveService";
+import { ReceiveService, type RegisterPage } from "./services/ReceiveService";
 import type { SampleRecord } from "./types/receivingTypes";
 import { ReceivingPage } from "./ReceivingPage";
 import { exportLogService } from "../../components/lab/table/services/exportLogService";
@@ -20,7 +20,8 @@ import { renderInArabic, resetLanguage } from "../../i18n/testUtils";
 vi.mock("../../services/publicApiService", () => ({ publicApiService: { activeCustomers: vi.fn() } }));
 vi.mock("./services/ReceiveService", () => ({
   ReceiveService: {
-    getRecordsPaged: vi.fn(),
+    getRegister: vi.fn(),
+    getSample: vi.fn(),
     receiveBatch: vi.fn(),
     receiveItemBased: vi.fn(),
     receiveWater: vi.fn(),
@@ -93,6 +94,20 @@ const createdSample: SampleRecord = {
   assignedTests: []
 };
 
+// What GET /testorders/page answers for the register.
+function registerPage(items: SampleRecord[], extra: Partial<RegisterPage> = {}): RegisterPage {
+  return {
+    items,
+    totalCount: items.length,
+    matchingCount: items.length,
+    statusCounts: { all: items.length, received: items.length, inTesting: 0, underReview: 0, underApproval: 0, approved: 0 },
+    page: 1,
+    pageSize: 25,
+    totalPages: items.length ? 1 : 0,
+    ...extra
+  };
+}
+
 function renderPage() {
   return render(
     <PinnedLightTheme>
@@ -105,29 +120,23 @@ function renderPage() {
   );
 }
 
-async function receiveRawMaterialSample(user: ReturnType<typeof userEvent.setup>, chooseCustomer = false) {
-  const receiveButton = await screen.findByRole("button", { name: "Receive" });
-  await user.click(receiveButton);
+const received = { samples: [{ id: 501, referenceNumber: "RM-2026-0501", warnings: ["Quantity is below the minimum."] }] };
 
-  await user.click(await screen.findByText("Raw Material"));
-  await user.click(screen.getByRole("button", { name: /Next/i }));
+function WhereAmI() {
+  return <output data-testid="path">{useLocation().pathname}</output>;
+}
 
-  const itemSelect = await screen.findByLabelText("Sample 1 item");
-  await user.click(itemSelect);
-  await user.click(await screen.findByRole("option", { name: "Lactose Monohydrate" }));
-
-  const causeSelect = screen.getByLabelText("Sample 1 cause of testing");
-  await user.click(causeSelect);
-  await user.click(await screen.findByRole("option", { name: "Routine" }));
-
-  const sampledByInput = screen.getByPlaceholderText("Sampled By");
-  await user.type(sampledByInput, "Analyst Alice");
-
-  if (chooseCustomer) {
-    await user.click(await screen.findByRole("combobox", { name: "Customer for row 1" }));
-    await user.click(await screen.findByRole("option", { name: /Demo Customer/ }));
-  }
-  await user.click(screen.getByRole("button", { name: /Save All Samples/i }));
+// The register as the "New samples" page returns to it.
+function renderAfterReceipt() {
+  return render(
+    <PinnedLightTheme>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[{ pathname: "/receiving", state: { received } }]}>
+          <ReceivingPage />
+        </MemoryRouter>
+      </AuthProvider>
+    </PinnedLightTheme>
+  );
 }
 
 describe("ReceivingPage label printing offer", () => {
@@ -136,15 +145,9 @@ describe("ReceivingPage label printing offer", () => {
     localStorage.clear();
     seedPermissions([PERMISSIONS.SAMPLES_RECEIVE]);
 
-    vi.mocked(ReceiveService.getRecordsPaged).mockResolvedValue({
-      items: [],
-      totalCount: 0,
-      page: 1,
-      pageSize: 100,
-      totalPages: 0
-    });
+    vi.mocked(ReceiveService.getRegister).mockResolvedValue(registerPage([]));
     vi.mocked(ReceiveService.receiveBatch).mockResolvedValue({
-      samples: [{ row: 0, sampleId: 501, referenceNumber: "RM-2026-0501" }]
+      samples: [{ row: 0, sampleId: 501, referenceNumber: "RM-2026-0501", preparationStatus: "NeedsPreparation" }]
     });
     vi.mocked(ReceiveService.receiveItemBased).mockResolvedValue(createdSample);
     vi.mocked(ReceiveService.receiptLabs).mockResolvedValue([
@@ -170,71 +173,83 @@ describe("ReceivingPage label printing offer", () => {
     localStorage.clear();
   });
 
-  it("saves the selected customer with the receipt and offers label printing", async () => {
+  it.each([[PERMISSIONS.SAMPLES_RECEIVE], [PERMISSIONS.SAMPLES_RECEIVE_OWN_LAB]])(
+    "offers no Receive button with %s alone: the free laboratory choice needs both",
+    async (permission) => {
+      localStorage.clear();
+      seedPermissions([permission]);
+      renderPage();
+      await screen.findByRole("heading", { level: 1 });
+      expect(screen.queryByRole("button", { name: "Receive" })).toBeNull();
+    }
+  );
+
+  it("opens the New samples page from Receive", async () => {
     const user = userEvent.setup();
+    seedPermissions([PERMISSIONS.SAMPLES_RECEIVE, PERMISSIONS.SAMPLES_RECEIVE_OWN_LAB]);
+    render(
+      <PinnedLightTheme>
+        <AuthProvider>
+          <MemoryRouter initialEntries={["/receiving"]}>
+            <ReceivingPage />
+            <WhereAmI />
+          </MemoryRouter>
+        </AuthProvider>
+      </PinnedLightTheme>
+    );
+    await user.click(await screen.findByRole("button", { name: "Receive" }));
+    expect(screen.getByTestId("path").textContent).toBe("/receiving/new");
+  });
+
+  it("shows what the New samples page recorded, with its warnings, and offers label printing", async () => {
     vi.mocked(labelService.getStatus).mockResolvedValue([
-      {
-        entityType: "Sample",
-        entityId: 501,
-        canPrint: true,
-        blockedReason: null,
-        printCount: 0,
-        defaultCopies: 1
-      }
+      { entityType: "Sample", entityId: 501, canPrint: true, blockedReason: null, printCount: 0, defaultCopies: 1 }
     ]);
+    renderAfterReceipt();
 
-    renderPage();
-    await receiveRawMaterialSample(user, true);
-
-    expect(await screen.findByText("Print labels")).toBeTruthy();
-    expect(ReceiveService.receiveBatch).toHaveBeenCalledWith(expect.objectContaining({
-      items: [expect.objectContaining({ customerId: 51, itemId: 11 })],
-    }));
-    expect(await screen.findByText("RM-2026-0501")).toBeTruthy();
+    expect(await screen.findByText("1 sample received: RM-2026-0501")).toBeTruthy();
+    expect(screen.getByText(/Quantity is below the minimum\./)).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: /Print labels/i })).toBeTruthy();
   }, 15000);
 
-  it("does not open the print dialog when printing is unavailable, while keeping the success flow", async () => {
-    const user = userEvent.setup();
+  it("says in the received banner which samples are ready and which still need Prepare", async () => {
+    vi.mocked(labelService.getStatus).mockResolvedValue([]);
+    const state = { received: { samples: [
+      { id: 501, referenceNumber: "WT-2612-001", warnings: [], preparationStatus: "Ready" },
+      { id: 502, referenceNumber: "WT-2612-002", warnings: [], preparationStatus: "NeedsPreparation" }
+    ] } };
+    render(
+      <PinnedLightTheme>
+        <AuthProvider>
+          <MemoryRouter initialEntries={[{ pathname: "/receiving", state }]}>
+            <ReceivingPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </PinnedLightTheme>
+    );
+
+    expect(await screen.findByText("2 samples received: WT-2612-001, WT-2612-002")).toBeTruthy();
+    expect(screen.getByText("Ready for testing: WT-2612-001")).toBeTruthy();
+    expect(screen.getByText("Still to prepare: WT-2612-002. Use \"Prepare\" in the list.")).toBeTruthy();
+  }, 15000);
+
+  it("does not open the print dialog when printing is unavailable", async () => {
     vi.mocked(labelService.getStatus).mockResolvedValue([
-      {
-        entityType: "Sample",
-        entityId: 501,
-        canPrint: false,
-        blockedReason: "Label printing is disabled.",
-        printCount: 0,
-        defaultCopies: 1
-      }
+      { entityType: "Sample", entityId: 501, canPrint: false, blockedReason: "Label printing is disabled.", printCount: 0, defaultCopies: 1 }
     ]);
+    renderAfterReceipt();
 
-    renderPage();
-    await receiveRawMaterialSample(user);
-
-    expect(
-      await screen.findByText(
-        (_c, el) =>
-          el?.classList.contains("MuiAlert-message") === true &&
-          el.textContent === "Successfully received 1 sample. Test orders generated automatically."
-      )
-    ).toBeTruthy();
-    await waitFor(() => {
-      // Initial load (3 categories) + reload after receipt (3 categories)
-      expect(vi.mocked(ReceiveService.getRecordsPaged).mock.calls.length).toBeGreaterThanOrEqual(6);
-    });
-    expect(screen.queryByText("Print labels")).toBeNull();
+    expect(await screen.findByText("1 sample received: RM-2026-0501")).toBeTruthy();
+    await waitFor(() => expect(labelService.getStatus).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).toBeNull();
   }, 15000);
 });
 
 describe("ReceivingPage export", () => {
-  const rows = (category: string): SampleRecord[] =>
-    category === "RawMaterial" ? [createdSample] : [];
-
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    vi.mocked(ReceiveService.getRecordsPaged).mockImplementation(async (filter) => {
-      const items = rows(filter?.category ?? "");
-      return { items, totalCount: items.length, page: 1, pageSize: 100, totalPages: items.length ? 1 : 0 };
-    });
+    vi.mocked(ReceiveService.getRegister).mockResolvedValue(registerPage([createdSample]));
     vi.mocked(exportLogService.log).mockResolvedValue({
       exportId: 77, serverTimeUtc: "2026-11-17T10:00:00Z", timeZoneId: "UTC", exportedBy: "Hana Head"
     });
@@ -281,10 +296,11 @@ describe("ReceivingPage export", () => {
       referenceNumber: "RM-2026-0502",
       displayName: "Microcrystalline Cellulose",
     };
-    vi.mocked(ReceiveService.getRecordsPaged).mockImplementation(async (filter) => {
-      const items = filter?.category === "RawMaterial" ? [createdSample, secondSample] : [];
-      return { items, totalCount: items.length, page: 1, pageSize: 100, totalPages: items.length ? 1 : 0 };
-    });
+    // Two matches, one of them on another page.
+    vi.mocked(ReceiveService.getRegister).mockImplementation(async (filter) =>
+      filter.pageSize === 100
+        ? registerPage([createdSample, secondSample])
+        : registerPage([createdSample], { totalCount: 2, matchingCount: 2 }));
 
     function FilterTrigger() {
       const [, setSearchParams] = useSearchParams();
@@ -313,6 +329,11 @@ describe("ReceivingPage export", () => {
     expect(await screen.findByText("2 selected")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Export selected" })).toBeTruthy();
 
+    await user.click(screen.getByRole("button", { name: "Export selected" }));
+    await waitFor(() => expect(exportLogService.log).toHaveBeenCalledWith(
+      expect.objectContaining({ rowCount: 2, recordIds: ["501", "502"] })
+    ));
+    expect(screen.getByText("2 selected")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Apply Test Search" }));
 
     await waitFor(() => expect(screen.queryByText("2 selected")).toBeNull());
@@ -326,10 +347,7 @@ describe("ReceivingPage in Arabic", () => {
     vi.clearAllMocks();
     localStorage.clear();
     seedPermissions([PERMISSIONS.SAMPLES_RECEIVE]);
-    vi.mocked(ReceiveService.getRecordsPaged).mockImplementation(async (filter) => {
-      const items = filter?.category === "RawMaterial" ? [createdSample] : [];
-      return { items, totalCount: items.length, page: 1, pageSize: 100, totalPages: items.length ? 1 : 0 };
-    });
+    vi.mocked(ReceiveService.getRegister).mockResolvedValue(registerPage([createdSample]));
   });
 
   afterEach(async () => {
@@ -355,57 +373,56 @@ describe("ReceivingPage in Arabic", () => {
   });
 });
 
-describe("ReceivingPage URL search (?q=) handoff", () => {
-  const sampleA: SampleRecord = {
+describe("ReceivingPage register", () => {
+  const sample: SampleRecord = {
     ...createdSample,
-    id: 501,
-    sampleId: 501,
     referenceNumber: "FP-2026-0501",
+    category: "FinishedProduct",
     displayName: "Alpha Tablet",
-    batchNumber: "LOT-ALPHA-1",
-    controlNumber: "CTL-ALPHA-1",
-    originReferenceNumber: "FP-ORIG-9",
-    oosGroupCode: "OOS-GRP-7",
+    grade: null,
+    sampleQuantity: "20 tablets",
+    customerId: null,
+    itemId: null,
+    dueAt: "2026-11-14T08:00:00Z",
+    isOverdue: true,
+    canEditDetails: true,
+    preparationStatus: "Ready",
+    status: "InTesting",
     assignedTests: [
-      {
-        testOrderId: 11,
-        sectionId: 2,
-        testCode: "T1",
-        status: "Pending",
-        locationCount: 0,
-        assignedAnalystId: null,
-        assignedAnalystName: null
-      }
+      { testOrderId: 11, sectionId: 1, testCode: "TAMC", status: "Approved", workflowStatus: "Approved", locationCount: 0, assignedAnalystId: 5, assignedAnalystName: "Mona TEST" },
+      { testOrderId: 12, sectionId: 2, testCode: "ASSAY", status: "InProgress", workflowStatus: "InProgress", locationCount: 0, assignedAnalystId: null, assignedAnalystName: null }
     ]
   };
-  const sampleB: SampleRecord = {
-    ...createdSample,
-    id: 502,
-    sampleId: 502,
-    referenceNumber: "FP-2026-0502",
-    displayName: "Beta Capsule",
-    batchNumber: "LOT-BETA-2",
-    controlNumber: "CTL-BETA-2",
-    assignedTests: []
+  const original: SampleRecord = { ...sample, sampleId: 601, referenceNumber: "FP-2026-0601", displayName: "Beta Capsule", status: "RetestRequested", isOverdue: false };
+  const retest: SampleRecord = {
+    ...sample, sampleId: 602, referenceNumber: "FP-2026-0601-R1", displayName: "Beta Capsule retest",
+    originSampleId: 601, originReferenceNumber: "FP-2026-0601", isOverdue: false
   };
+  const section = (sectionId: number, sectionCode: string, sectionName: string) =>
+    ({ sectionId, sectionCode, sectionName, departmentId: 1, departmentCode: "QC", departmentName: "Quality Control" });
+
+  const lastAsked = () => vi.mocked(ReceiveService.getRegister).mock.lastCall![0];
+
+  function open(url = "/receiving", permissions: string[] = [PERMISSIONS.SAMPLES_RECEIVE]) {
+    seedPermissions(permissions);
+    return render(
+      <PinnedLightTheme>
+        <AuthProvider>
+          <MemoryRouter initialEntries={[url]}>
+            <ReceivingPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </PinnedLightTheme>
+    );
+  }
 
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
-    seedPermissions([PERMISSIONS.SAMPLES_RECEIVE]);
-    vi.mocked(ReceiveService.getRecordsPaged).mockImplementation(async (filter) => {
-      const items = filter?.category === "FinishedProduct" ? [sampleA, sampleB] : [];
-      return { items, totalCount: items.length, page: 1, pageSize: 100, totalPages: items.length ? 1 : 0 };
-    });
+    vi.mocked(ReceiveService.getRegister).mockResolvedValue(registerPage([sample]));
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([
-      {
-        sectionId: 2,
-        sectionCode: "FP",
-        sectionName: "Physicochemical Laboratory",
-        departmentId: 1,
-        departmentCode: "QC",
-        departmentName: "Quality Control"
-      }
+      section(1, "MICRO", "Microbiology Laboratory"),
+      section(2, "FP", "Physicochemical Laboratory")
     ]);
   });
 
@@ -414,56 +431,167 @@ describe("ReceivingPage URL search (?q=) handoff", () => {
     localStorage.clear();
   });
 
-  it("hides the search box and skips section lookup when no ?q= is present", async () => {
-    render(
-      <PinnedLightTheme>
-        <AuthProvider>
-          <MemoryRouter initialEntries={["/receiving"]}>
-            <ReceivingPage />
-          </MemoryRouter>
-        </AuthProvider>
-      </PinnedLightTheme>
-    );
+  it("asks the server for the three receiving categories and shows one row with its laboratories", async () => {
+    open();
+
     expect(await screen.findByText("Alpha Tablet")).toBeTruthy();
-    expect(screen.getByText("Beta Capsule")).toBeTruthy();
-    expect(screen.queryByRole("textbox", { name: /Search/i })).toBeNull();
-    expect(laboratorySectionService.getSections).not.toHaveBeenCalled();
+    expect(await screen.findByText("Micro 1/1 · Physchem 0/1")).toBeTruthy();
+    expect(screen.getByText(/Overdue by/)).toBeTruthy();
+    expect(screen.getByText("Mona TEST")).toBeTruthy();
+    expect(lastAsked()).toEqual(expect.objectContaining({
+      categories: "FinishedProduct,RawMaterial,PackagingMaterial", search: "", page: 1, pageSize: 25
+    }));
+    expect(screen.getByRole("textbox", { name: /Search Receiving Sample Register/i })).toBeTruthy();
   });
 
-  it("shows the search box and filters with the pilot rule when ?q= is present, and clearing restores all rows", async () => {
+  it("shows the server's counts and asks for the status chosen", async () => {
     const user = userEvent.setup();
-    render(
-      <PinnedLightTheme>
-        <AuthProvider>
-          <MemoryRouter initialEntries={["/receiving?q=FP-2026-0501"]}>
-            <ReceivingPage />
-          </MemoryRouter>
-        </AuthProvider>
-      </PinnedLightTheme>
-    );
-    const searchInput = await screen.findByRole("textbox", { name: /Search Receiving Sample Register/i });
-    expect((searchInput as HTMLInputElement).value).toBe("FP-2026-0501");
+    vi.mocked(ReceiveService.getRegister).mockResolvedValue(registerPage([sample], {
+      statusCounts: { all: 24, received: 6, inTesting: 9, underReview: 4, underApproval: 2, approved: 3 }
+    }));
+    open();
+
+    const tabs = await screen.findByRole("group", { name: "Filter by status" });
+    await waitFor(() => expect(within(tabs).getByRole("button", { name: /All\s*24/ })).toBeTruthy());
+    expect(within(tabs).getByRole("button", { name: /Pending Approval\s*2/ })).toBeTruthy();
+
+    await user.click(within(tabs).getByRole("button", { name: /Pending Review\s*4/ }));
+    await waitFor(() => expect(lastAsked().statusGroup).toBe("UnderReview"));
+    await user.click(within(tabs).getByRole("button", { name: /All\s*24/ }));
+    await waitFor(() => expect(lastAsked().statusGroup).toBeUndefined());
+  });
+
+  it("asks for the type and laboratory chosen", async () => {
+    const user = userEvent.setup();
+    open();
+    await screen.findByText("Alpha Tablet");
+
+    await user.click(screen.getByRole("combobox", { name: /Type/ }));
+    await user.click(await screen.findByRole("option", { name: "Raw Material" }));
+    await waitFor(() => expect(lastAsked().categories).toBe("RawMaterial"));
+
+    await user.click(screen.getByRole("combobox", { name: /Laboratory/ }));
+    await user.click(await screen.findByRole("option", { name: "Physicochemical Laboratory" }));
+    await waitFor(() => expect(lastAsked().laboratoryId).toBe(2));
+  });
+
+  it("keeps the newest search when an earlier answer arrives after it", async () => {
+    const user = userEvent.setup();
+    const answers = new Map<string, (page: RegisterPage) => void>();
+    vi.mocked(ReceiveService.getRegister).mockImplementation((filter) =>
+      new Promise<RegisterPage>((resolve) => { answers.set(filter.search ?? "", resolve); }));
+    open();
+
+    const box = await screen.findByRole("textbox", { name: /Search Receiving Sample Register/i });
+    await user.type(box, "slow");
+    await waitFor(() => expect(answers.has("slow")).toBe(true));
+    await user.clear(box);
+    await user.type(box, "fast");
+    await waitFor(() => expect(answers.has("fast")).toBe(true));
+
+    await act(async () => { answers.get("fast")!(registerPage([{ ...sample, displayName: "Newest answer" }])); });
+    await act(async () => { answers.get("slow")!(registerPage([{ ...sample, displayName: "Stale answer" }])); });
+
+    expect(await screen.findByText("Newest answer")).toBeTruthy();
+    expect(screen.queryByText("Stale answer")).toBeNull();
+    // The search is sent once, after typing stops, not once per letter.
+    expect(answers.has("sl")).toBe(false);
+  });
+
+  it("says when nothing matches and clears the search and filters", async () => {
+    const user = userEvent.setup();
+    vi.mocked(ReceiveService.getRegister).mockImplementation(async (filter) =>
+      registerPage(filter.search ? [] : [sample]));
+    open("/receiving?q=zzz");
+
+    expect(await screen.findByText("No samples match the search and filters.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await screen.findByText("Alpha Tablet")).toBeTruthy();
-    expect(screen.queryByText("Beta Capsule")).toBeNull();
+    expect((screen.getByRole("textbox", { name: /Search Receiving Sample Register/i }) as HTMLInputElement).value).toBe("");
+  });
 
-    // Clearing keeps the search input visible and restores both rows
-    await user.clear(searchInput);
-    expect(await screen.findByText("Beta Capsule")).toBeTruthy();
-    expect(screen.getByText("Alpha Tablet")).toBeTruthy();
+  it("says when nothing has been received", async () => {
+    vi.mocked(ReceiveService.getRegister).mockResolvedValue(registerPage([]));
+    open();
 
-    // Origin, OOS group code, batch, control, and laboratory name all match
-    await user.type(searchInput, "FP-ORIG-9");
-    expect(screen.getByText("Alpha Tablet")).toBeTruthy();
-    expect(screen.queryByText("Beta Capsule")).toBeNull();
+    expect(await screen.findByText("No samples have been received yet.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+  });
 
-    await user.clear(searchInput);
-    await user.type(searchInput, "OOS-GRP-7");
-    expect(screen.getByText("Alpha Tablet")).toBeTruthy();
-    expect(screen.queryByText("Beta Capsule")).toBeNull();
+  it("keeps a load failure on screen until Try again succeeds", async () => {
+    const user = userEvent.setup();
+    vi.mocked(ReceiveService.getRegister).mockRejectedValueOnce(new Error("down"));
+    open();
 
-    await user.clear(searchInput);
-    await user.type(searchInput, "Physicochemical");
-    expect(screen.getByText("Alpha Tablet")).toBeTruthy();
-    expect(screen.queryByText("Beta Capsule")).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Alpha Tablet")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  it("opens the other fields of a row with its arrow", async () => {
+    const user = userEvent.setup();
+    open();
+    expect(screen.queryByText("20 tablets")).toBeNull();
+
+    await user.click(await screen.findByRole("button", { name: "Show details of FP-2026-0501" }));
+
+    expect(screen.getByText("20 tablets")).toBeTruthy();
+    expect(screen.getByText("Analyst Alice")).toBeTruthy();
+    expect(screen.getByText("#501")).toBeTruthy();
+    // The customer is named only to someone who may change it.
+    expect(screen.queryByText("Customer")).toBeNull();
+    expect(ReceiveService.getSample).not.toHaveBeenCalled();
+  });
+
+  it("names the customer to someone who may correct the sample", async () => {
+    const user = userEvent.setup();
+    vi.mocked(ReceiveService.getRegister).mockResolvedValue(registerPage([{ ...sample, customerId: 51 }]));
+    vi.mocked(ReceiveService.getSample).mockResolvedValue({ ...sample, customerId: 51, customerCode: "DEMO", customerName: "Demo Customer" });
+    open("/receiving", [PERMISSIONS.SAMPLES_CORRECT]);
+
+    await user.click(await screen.findByRole("button", { name: "Show details of FP-2026-0501" }));
+
+    expect(await screen.findByText("DEMO · Demo Customer")).toBeTruthy();
+    expect(ReceiveService.getSample).toHaveBeenCalledWith(501);
+  });
+
+  it("keeps a retest under its original, opened from the retest count", async () => {
+    const user = userEvent.setup();
+    vi.mocked(ReceiveService.getRegister).mockResolvedValue(registerPage([original, retest]));
+    open();
+    await screen.findByText("Beta Capsule");
+    expect(screen.queryByText("Beta Capsule retest")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "1 retest" }));
+
+    const rows = screen.getAllByRole("row").map((row) => row.textContent ?? "");
+    const at = rows.findIndex((text) => text.includes("Beta Capsule retest"));
+    expect(at).toBeGreaterThan(0);
+    expect(rows[at - 1]).toContain("Beta Capsule");
+  });
+
+  it("offers a voided sample for reading only", async () => {
+    const user = userEvent.setup();
+    vi.mocked(ReceiveService.getRegister).mockResolvedValue(registerPage([
+      { ...sample, status: "Voided", canEditDetails: false, isOverdue: false, dueAt: null }
+    ]));
+    open("/receiving", [PERMISSIONS.SAMPLES_RECEIVE, PERMISSIONS.SAMPLES_CORRECT]);
+
+    await screen.findByText("Alpha Tablet");
+    expect((screen.getByRole("button", { name: /cannot|locked|Edit/i }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: /FP-2026-0501.*actions|actions.*FP-2026-0501/i }));
+    expect(screen.queryByRole("menuitem", { name: /Add Laboratory/i })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Prepare/i })).toBeNull();
+  });
+
+  it("sends a header sort to the server", async () => {
+    const user = userEvent.setup();
+    open();
+    await screen.findByText("Alpha Tablet");
+
+    await user.click(screen.getByRole("button", { name: /Assigned to/ }));
+
+    await waitFor(() => expect(lastAsked()).toEqual(expect.objectContaining({ sortBy: "assignedTo", sortDir: "asc" })));
   });
 });

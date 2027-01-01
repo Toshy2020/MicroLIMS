@@ -6,6 +6,8 @@ public class DocumentReviewFindingDto
 {
     public int Id { get; set; }
     public int DocumentReviewTaskId { get; set; }
+    // The review round the finding was raised in.
+    public int ReviewCycleNumber { get; set; }
 
     public int CreatedByUserId { get; set; }
     public string CreatedByUsername { get; set; } = string.Empty;
@@ -33,4 +35,10 @@ public class DocumentReviewFindingDto
 
     public DateTime? ResolvedAt { get; set; }
     public string? ResolvedByUsername { get; set; }
+
+    // What the reader may do with this finding now.
+    public bool CanRespond { get; set; }
+    public bool CanVerify { get; set; }
+    public bool CanReopen { get; set; }
+    public bool CanResolve { get; set; }
 }

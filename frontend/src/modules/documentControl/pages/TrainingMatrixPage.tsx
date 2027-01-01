@@ -1,819 +1,371 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Box,
-  Typography,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Chip,
-  Button,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  TextField,
-  InputAdornment,
-  IconButton,
-  Tooltip,
-  Drawer,
-  Divider,
-  CircularProgress,
-  Alert,
-  Stack,
-  Card,
-  CardContent,
-  Grid
+  Alert, Box, Button, ButtonBase, CircularProgress, Drawer, IconButton, Link, Paper, Stack, Tab, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, Tabs, Typography, useMediaQuery, useTheme
 } from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
-import RefreshIcon from "@mui/icons-material/Refresh";
-import FilterListIcon from "@mui/icons-material/FilterList";
-import ClearIcon from "@mui/icons-material/Clear";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import ScheduleIcon from "@mui/icons-material/Schedule";
-import ErrorIcon from "@mui/icons-material/Error";
-import WarningIcon from "@mui/icons-material/Warning";
-import RemoveIcon from "@mui/icons-material/Remove";
 import CloseIcon from "@mui/icons-material/Close";
-import PersonIcon from "@mui/icons-material/Person";
-import AssessmentOutlinedIcon from "@mui/icons-material/AssessmentOutlined";
-import { useNavigate } from "react-router-dom";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
+import { KpiStrip, LabPage } from "../../../components/lab";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { useTranslation } from "../../../i18n";
+import { monospaceFontFamily } from "../../../theme/palette";
 import { getErrorMessage, serverMessage } from "../../../utils/errorMessage";
-
-import { PageHeader } from "../../../components/PageHeader";
-import { trainingMatrixService } from "../services/trainingMatrixService";
+import { RegisterFilterBar } from "../../laboratoryConfiguration/shared/RegisterFilterBar";
+import { TrainingCell, TrainingCellBadge } from "../components/TrainingCell";
+import { phoneTarget } from "../documentControlStyles";
 import { documentControlService } from "../services/documentControlService";
-import type {
-  TrainingMatrixGridDto,
-  TrainingMatrixCellDto,
-  TrainingMatrixUserHeaderDto,
-  TrainingMatrixDocumentHeaderDto,
-  UserComplianceDetailDto,
-  DocumentComplianceDetailDto
-} from "../types/trainingMatrixTypes";
+import { trainingMatrixService } from "../services/trainingMatrixService";
 import type { DocumentDepartmentDto } from "../types/documentControlTypes";
-import { compactChipStrongSx, compactChipSx } from "../documentControlStyles";
-import { formatLabCalendarDate } from "../../../utils/formatDate";
+import type {
+  DocumentComplianceDetailDto, TrainingMatrixCellDto, TrainingMatrixDocumentHeaderDto, TrainingMatrixGridDto,
+  TrainingMatrixUserHeaderDto, UserComplianceDetailDto
+} from "../types/trainingMatrixTypes";
+
+const STATUSES = ["Qualified", "Pending", "Overdue", "TrainedOnSupersededOnly"];
+
+type Panel =
+  | { kind: "user"; id: number; name: string; detail: UserComplianceDetailDto | null; error: string | null }
+  | { kind: "document"; id: number; name: string; detail: DocumentComplianceDetailDto | null; error: string | null };
+
+const nameLink = { fontWeight: 700, display: "inline-flex", alignItems: "center", minHeight: { xs: 44, sm: 24 }, textAlign: "start" } as const;
 
 export function TrainingMatrixPage() {
   const { t } = useTranslation("documentControl");
-  const navigate = useNavigate();
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
+  // The filters are in the address, so a number elsewhere can open exactly this view.
+  const [params, setParams] = useSearchParams();
+  const status = STATUSES.includes(params.get("status") ?? "") ? (params.get("status") as string) : "";
+  const departmentId = /^\d+$/.test(params.get("departmentId") ?? "") ? (params.get("departmentId") as string) : "";
+  const setFilter = (key: string, value: string) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
 
-  // Grid State
-  const [gridData, setGridData] = useState<TrainingMatrixGridDto | null>(null);
+  const [departments, setDepartments] = useState<DocumentDepartmentDto[]>([]);
+  const [departmentsFailed, setDepartmentsFailed] = useState(false);
+  const [grid, setGrid] = useState<TrainingMatrixGridDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [by, setBy] = useState<"person" | "document">("person");
+  const [shown, setShown] = useState<number[]>([]);
 
-  // Filters
-  const [departmentId, setDepartmentId] = useState<string>("ALL");
-  const [complianceStatus, setComplianceStatus] = useState<string>("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [departments, setDepartments] = useState<DocumentDepartmentDto[]>([]);
-
-  // Drilldown Drawers
-  const [selectedCell, setSelectedCell] = useState<TrainingMatrixCellDto | null>(null);
-  const [selectedUser, setSelectedUser] = useState<TrainingMatrixUserHeaderDto | null>(null);
-  const [userCompliance, setUserCompliance] = useState<UserComplianceDetailDto | null>(null);
-  const [selectedDoc, setSelectedDoc] = useState<TrainingMatrixDocumentHeaderDto | null>(null);
-  const [docCompliance, setDocCompliance] = useState<DocumentComplianceDetailDto | null>(null);
-  const [drawerLoading, setDrawerLoading] = useState(false);
-
-  // Load Departments
   useEffect(() => {
-    documentControlService.getDepartments()
-      .then(setDepartments)
-      .catch((err) => console.error("Failed to load departments:", err));
+    documentControlService.getDepartments().then(setDepartments).catch(() => setDepartmentsFailed(true));
   }, []);
 
-  // Fetch Matrix Grid
-  const loadMatrix = useCallback(async () => {
+  const loadRef = useRef(0);
+  const load = useCallback(async () => {
+    // A late answer for filters since changed must not replace the newer one.
+    const ticket = ++loadRef.current;
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      setError(null);
       const data = await trainingMatrixService.getMatrixGrid({
-        departmentId: departmentId === "ALL" ? undefined : parseInt(departmentId, 10),
-        complianceStatus: complianceStatus === "ALL" ? undefined : complianceStatus
+        departmentId: departmentId ? Number(departmentId) : undefined,
+        complianceStatus: status || undefined
       });
-      setGridData(data);
+      if (ticket === loadRef.current) setGrid(data);
     } catch (err: unknown) {
-      setError(serverMessage(err) ?? getErrorMessage(err, t("trainingMatrix.loadError")));
-    } finally {
-      setLoading(false);
-    }
-  }, [departmentId, complianceStatus, t]);
-
-  useEffect(() => {
-    loadMatrix();
-  }, [loadMatrix]);
-
-  // Filtered Users (row search)
-  const filteredUsers = useMemo(() => {
-    if (!gridData) return [];
-    if (!searchQuery.trim()) return gridData.users;
-    const q = searchQuery.toLowerCase();
-    return gridData.users.filter(
-      (u) =>
-        u.fullName.toLowerCase().includes(q) ||
-        u.username.toLowerCase().includes(q) ||
-        u.roleName.toLowerCase().includes(q)
-    );
-  }, [gridData, searchQuery]);
-
-  // Lookup map: (UserId, DocumentMasterId) -> Cell
-  const cellMap = useMemo(() => {
-    const map = new Map<string, TrainingMatrixCellDto>();
-    if (gridData) {
-      for (const cell of gridData.cells) {
-        map.set(`${cell.userId}_${cell.documentMasterId}`, cell);
+      if (ticket === loadRef.current) {
+        setGrid(null);
+        setError(serverMessage(err) ?? getErrorMessage(err, t("trainingMatrix.loadError")));
       }
+    } finally {
+      if (ticket === loadRef.current) setLoading(false);
     }
-    return map;
-  }, [gridData]);
+  }, [departmentId, status, t]);
 
-  // Open User Drilldown
-  const handleUserClick = async (user: TrainingMatrixUserHeaderDto) => {
-    setSelectedUser(user);
-    setSelectedDoc(null);
-    setSelectedCell(null);
-    setDrawerLoading(true);
+  useEffect(() => { void load(); }, [load]);
+
+  const openUser = async (user: TrainingMatrixUserHeaderDto) => {
+    const base = { kind: "user" as const, id: user.userId, name: user.fullName };
+    setPanel({ ...base, detail: null, error: null });
     try {
       const detail = await trainingMatrixService.getUserCompliance(user.userId);
-      setUserCompliance(detail);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDrawerLoading(false);
+      setPanel((now) => (now?.kind === "user" && now.id === user.userId ? { ...base, detail, error: null } : now));
+    } catch (err: unknown) {
+      const message = serverMessage(err) ?? getErrorMessage(err, t("trainingMatrix.panelError"));
+      setPanel((now) => (now?.kind === "user" && now.id === user.userId ? { ...base, detail: null, error: message } : now));
     }
   };
 
-  // Open Document Drilldown
-  const handleDocClick = async (doc: TrainingMatrixDocumentHeaderDto) => {
-    setSelectedDoc(doc);
-    setSelectedUser(null);
-    setSelectedCell(null);
-    setDrawerLoading(true);
+  const openDocument = async (doc: TrainingMatrixDocumentHeaderDto) => {
+    const base = { kind: "document" as const, id: doc.documentMasterId, name: `${doc.companyDocumentCode}: ${doc.title}` };
+    setPanel({ ...base, detail: null, error: null });
     try {
       const detail = await trainingMatrixService.getDocumentCompliance(doc.documentMasterId);
-      setDocCompliance(detail);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setDrawerLoading(false);
+      setPanel((now) => (now?.kind === "document" && now.id === doc.documentMasterId ? { ...base, detail, error: null } : now));
+    } catch (err: unknown) {
+      const message = serverMessage(err) ?? getErrorMessage(err, t("trainingMatrix.panelError"));
+      setPanel((now) => (now?.kind === "document" && now.id === doc.documentMasterId ? { ...base, detail: null, error: message } : now));
     }
   };
 
-  // Cell status renderer helper
-  const renderCellBadge = (cell?: TrainingMatrixCellDto) => {
-    if (!cell || cell.cellStatus === "NotAssigned") {
-      return (
-        <Tooltip title={t("trainingMatrix.statuses.notAssignedTooltip")}>
-          <Box sx={{ display: "flex", justifyContent: "center", color: "text.disabled" }}>
-            <RemoveIcon fontSize="small" />
-          </Box>
-        </Tooltip>
-      );
-    }
+  const cells = new Map<string, TrainingMatrixCellDto>((grid?.cells ?? []).map((c) => [`${c.userId}_${c.documentMasterId}`, c]));
+  const q = search.trim().toLowerCase();
+  const users = (grid?.users ?? []).filter((u) => !q || [u.fullName, u.username, u.roleName].some((v) => v.toLowerCase().includes(q)));
+  const documents = grid?.documents ?? [];
+  const matchingUsers = grid?.totalMatchingUsers ?? 0;
+  const matchingDocuments = grid?.totalMatchingDocuments ?? 0;
+  const cut = !!grid && (matchingUsers > grid.totalUsers || matchingDocuments > grid.totalDocuments);
 
-    switch (cell.cellStatus) {
-      case "Qualified":
-        return (
-          <Tooltip title={t("trainingMatrix.statuses.qualifiedTooltip", { rev: cell.assignedRevisionNumber || cell.currentEffectiveRevisionNumber })}>
-            <Chip
-              icon={<CheckCircleIcon sx={{ fontSize: "14px !important" }} />}
-              label={t("trainingMatrix.statuses.qualified")}
-              size="small"
-              color="success"
-              sx={compactChipStrongSx}
-              onClick={() => setSelectedCell(cell)}
-            />
-          </Tooltip>
-        );
-      case "Pending":
-        return (
-          <Tooltip title={t("trainingMatrix.statuses.pendingTooltip", { date: cell.dueDateUtc ? formatLabCalendarDate(cell.dueDateUtc) : t("common.tbd") })}>
-            <Chip
-              icon={<ScheduleIcon sx={{ fontSize: "14px !important" }} />}
-              label={t("trainingMatrix.statuses.pending")}
-              size="small"
-              color="warning"
-              sx={compactChipStrongSx}
-              onClick={() => setSelectedCell(cell)}
-            />
-          </Tooltip>
-        );
-      case "Overdue":
-        return (
-          <Tooltip title={t("trainingMatrix.statuses.overdueTooltip", { days: cell.daysRemainingOrOverdue ? Math.abs(cell.daysRemainingOrOverdue) : "" })}>
-            <Chip
-              icon={<ErrorIcon sx={{ fontSize: "14px !important" }} />}
-              label={t("trainingMatrix.statuses.overdue")}
-              size="small"
-              color="error"
-              sx={compactChipStrongSx}
-              onClick={() => setSelectedCell(cell)}
-            />
-          </Tooltip>
-        );
-      case "TrainedOnSupersededOnly":
-        return (
-          <Tooltip title={t("trainingMatrix.statuses.trainedOnSupersededOnlyTooltip")}>
-            <Chip
-              icon={<WarningIcon sx={{ fontSize: "14px !important" }} />}
-              label={t("trainingMatrix.statuses.trainedOnSupersededOnly")}
-              size="small"
-              color="warning"
-              sx={compactChipStrongSx}
-              onClick={() => setSelectedCell(cell)}
-            />
-          </Tooltip>
-        );
-      default:
-        return (
-          <Chip
-            label={cell.cellStatus}
-            size="small"
-            variant="outlined"
-            sx={compactChipSx}
-            onClick={() => setSelectedCell(cell)}
-          />
-        );
-    }
+  // With a status filter the server leaves the other cells out: that is not "not assigned".
+  const cellView = (userId: number, documentMasterId: number) => {
+    const cell = cells.get(`${userId}_${documentMasterId}`);
+    if (cell) return <TrainingCell cell={cell} />;
+    return <Typography variant="body2" sx={{ color: "text.secondary" }}>{t("trainingMatrix.otherState")}</Typography>;
   };
+
+  const codeLink = (code: string, documentMasterId: number) => (
+    <Link component={RouterLink} to={`/document-control/documents/${documentMasterId}`} sx={{ ...nameLink, fontFamily: monospaceFontFamily, whiteSpace: "nowrap" }}>
+      {code}
+    </Link>
+  );
+  const userButton = (user: TrainingMatrixUserHeaderDto) => (
+    <Link component="button" type="button" onClick={() => void openUser(user)} sx={nameLink}>{user.fullName}</Link>
+  );
+  const documentButton = (doc: TrainingMatrixDocumentHeaderDto) => (
+    <Button type="button" size="small" variant="text" onClick={() => void openDocument(doc)} sx={{ ...phoneTarget, px: 0.5 }}
+      aria-label={t("trainingMatrix.peopleFor", { code: doc.companyDocumentCode })}>
+      {t("trainingMatrix.people")}
+    </Button>
+  );
+  const documentHead = (doc: TrainingMatrixDocumentHeaderDto) => (
+    <Box>
+      {codeLink(doc.companyDocumentCode, doc.documentMasterId)}
+      <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+        {t("trainingMatrix.currentRev", { rev: doc.currentEffectiveRevisionNumber || "—" })}
+      </Typography>
+      {documentButton(doc)}
+    </Box>
+  );
+
+  // Phone: one list per person or per document; the counts are of the rows the server sent.
+  const phoneList = () => {
+    const groups = by === "person"
+      ? users.map((u) => ({
+          id: u.userId,
+          head: <Box>{userButton(u)}<Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{u.roleName}</Typography></Box>,
+          name: u.fullName,
+          items: documents.map((d) => ({ key: d.documentMasterId, label: codeLink(d.companyDocumentCode, d.documentMasterId), cell: cells.get(`${u.userId}_${d.documentMasterId}`) }))
+        }))
+      : documents.map((d) => ({
+          id: d.documentMasterId,
+          head: documentHead(d),
+          name: d.companyDocumentCode,
+          items: users.map((u) => ({ key: u.userId, label: <Typography variant="body2" sx={{ fontWeight: 700 }}>{u.fullName}</Typography>, cell: cells.get(`${u.userId}_${d.documentMasterId}`) }))
+        }));
+    return (
+      <Paper variant="outlined">
+        {groups.map((group) => {
+          const open = shown.includes(group.id);
+          return (
+            <Box key={group.id} sx={{ p: 1.5, borderBottom: 1, borderColor: "divider" }}>
+              <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 1 }}>
+                {group.head}
+                <Button type="button" variant="outlined" size="small" aria-expanded={open} sx={phoneTarget}
+                  aria-label={t("common.namedControl", { action: t(open ? "trainingMatrix.hide" : "trainingMatrix.show"), subject: group.name })}
+                  onClick={() => setShown((now) => (open ? now.filter((id) => id !== group.id) : [...now, group.id]))}>
+                  {t(open ? "trainingMatrix.hide" : "trainingMatrix.show")}
+                </Button>
+              </Box>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 0.5 }}>
+                {STATUSES.map((s) => {
+                  const count = group.items.filter((i) => i.cell?.cellStatus === s).length;
+                  return count > 0 ? <TrainingCellBadge key={s} status={s} count={count} /> : null;
+                })}
+              </Stack>
+              {open && group.items.filter((i) => i.cell).map((i) => (
+                <Box key={i.key} sx={{ display: "flex", justifyContent: "space-between", gap: 1, py: 1, borderTop: 1, borderColor: "divider", mt: 1 }}>
+                  {i.label}
+                  {i.cell && <TrainingCell cell={i.cell} />}
+                </Box>
+              ))}
+            </Box>
+          );
+        })}
+      </Paper>
+    );
+  };
+
+  const table = () => (
+    <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: "70vh" }} tabIndex={0} role="region" aria-label={t("trainingMatrix.tableAria")}>
+      <Table stickyHeader size="small" aria-label={t("trainingMatrix.title")}>
+        <TableHead>
+          <TableRow>
+            <TableCell sx={{ minWidth: 180, left: 0, zIndex: 3, fontWeight: 700 }}>{t("trainingMatrix.personnelRole")}</TableCell>
+            {documents.map((doc) => <TableCell key={doc.documentMasterId} sx={{ minWidth: 150 }}>{documentHead(doc)}</TableCell>)}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {users.map((user) => (
+            <TableRow key={user.userId}>
+              <TableCell component="th" scope="row" sx={{ position: "sticky", left: 0, zIndex: 1, bgcolor: "background.paper" }}>
+                {userButton(user)}
+                <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{user.roleName}</Typography>
+              </TableCell>
+              {documents.map((doc) => <TableCell key={doc.documentMasterId}>{cellView(user.userId, doc.documentMasterId)}</TableCell>)}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
+
+  const tile = (value: number | undefined, key: string, state: string) => ({
+    id: key,
+    label: t(`trainingMatrix.kpis.${key}`),
+    value: value ?? null,
+    active: status === state,
+    onClick: () => setFilter("status", status === state ? "" : state)
+  });
+
+  const panelDetail = panel?.detail;
 
   return (
-    <Box sx={{ pb: 4 }}>
-      <PageHeader
-        title={t("trainingMatrix.title")}
-        subtitle={t("trainingMatrix.subtitle")}
-      >
-        <Button
-          variant="outlined"
-          startIcon={<AssessmentOutlinedIcon />}
-          onClick={() => navigate("/document-control/compliance-dashboard")}
-        >
+    <LabPage
+      title={t("trainingMatrix.title")}
+      subtitle={t("trainingMatrix.subtitle")}
+      actions={
+        <Button component={RouterLink} to="/document-control/compliance-dashboard" variant="outlined" sx={phoneTarget}>
           {t("trainingMatrix.complianceDashboard")}
         </Button>
-      </PageHeader>
+      }
+    >
+      {error && <LoadErrorAlert message={error} onRetry={() => void load()} />}
+      {departmentsFailed && <Alert severity="error">{t("trainingMatrix.departmentsFailed")}</Alert>}
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
+      <KpiStrip
+        columns={{ xs: 2, sm: 3, md: 5 }}
+        noMargin
+        tiles={[
+          { id: "personnel", label: t("trainingMatrix.kpis.personnel"), value: grid ? matchingUsers : null },
+          tile(grid?.totalCompliantCells, "qualified", "Qualified"),
+          tile(grid?.totalPendingCells, "pending", "Pending"),
+          tile(grid?.totalOverdueCells, "overdue", "Overdue"),
+          tile(grid?.totalSupersededGapCells, "gaps", "TrainedOnSupersededOnly")
+        ]}
+      />
+
+      <RegisterFilterBar
+        search={search}
+        onSearch={setSearch}
+        searchLabel={t("trainingMatrix.search")}
+        selects={[
+          {
+            label: t("trainingMatrix.department"),
+            value: departments.some((d) => String(d.id) === departmentId) ? departmentId : "",
+            allLabel: t("trainingMatrix.allDepartments"),
+            options: departments.map((d) => ({ value: String(d.id), label: d.name })),
+            onChange: (value) => setFilter("departmentId", value)
+          },
+          {
+            label: t("trainingMatrix.status"),
+            value: status,
+            allLabel: t("trainingMatrix.allStates"),
+            options: STATUSES.map((s) => ({ value: s, label: t(`trainingMatrix.statuses.${s}`) })),
+            onChange: (value) => setFilter("status", value)
+          }
+        ]}
+        resultCount={grid ? users.length : null}
+        onRefresh={() => void load()}
+        refreshing={loading}
+        onReset={status || departmentId || search ? () => { setSearch(""); setParams({}, { replace: true }); } : undefined}
+        countOnFilters
+      />
+
+      {cut && grid && (
+        <Alert severity="info">
+          <strong>{t("trainingMatrix.cut", { users: grid.totalUsers, allUsers: matchingUsers, documents: grid.totalDocuments, allDocuments: matchingDocuments })}</strong>{" "}
+          {t("trainingMatrix.cutHint")}
         </Alert>
       )}
 
-      {/* KPI Summary Bar */}
-      {gridData && (
-        <Grid container spacing={2} sx={{ mb: 3 }}>
-          <Grid
-            size={{
-              xs: 12,
-              sm: 6,
-              md: 2.4
-            }}>
-            <Card variant="outlined">
-              <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.secondary",
-                    fontWeight: "bold"
-                  }}>
-                  {t("trainingMatrix.kpis.personnelTracked")}
-                </Typography>
-                <Typography variant="h5" sx={{
-                  fontWeight: "bold"
-                }}>
-                  {gridData.totalUsers}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid
-            size={{
-              xs: 12,
-              sm: 6,
-              md: 2.4
-            }}>
-            <Card variant="outlined" sx={{ bgcolor: "success.50" }}>
-              <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "success.main",
-                    fontWeight: "bold"
-                  }}>
-                  {t("trainingMatrix.kpis.qualifiedCells")}
-                </Typography>
-                <Typography
-                  variant="h5"
-                  sx={{
-                    fontWeight: "bold",
-                    color: "success.main"
-                  }}>
-                  {gridData.totalCompliantCells}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid
-            size={{
-              xs: 12,
-              sm: 6,
-              md: 2.4
-            }}>
-            <Card variant="outlined" sx={{ bgcolor: "warning.50" }}>
-              <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "warning.main",
-                    fontWeight: "bold"
-                  }}>
-                  {t("trainingMatrix.kpis.pendingCells")}
-                </Typography>
-                <Typography
-                  variant="h5"
-                  sx={{
-                    fontWeight: "bold",
-                    color: "warning.main"
-                  }}>
-                  {gridData.totalPendingCells}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid
-            size={{
-              xs: 12,
-              sm: 6,
-              md: 2.4
-            }}>
-            <Card variant="outlined" sx={{ bgcolor: "error.50" }}>
-              <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "error.main",
-                    fontWeight: "bold"
-                  }}>
-                  {t("trainingMatrix.kpis.overdueCells")}
-                </Typography>
-                <Typography
-                  variant="h5"
-                  sx={{
-                    fontWeight: "bold",
-                    color: "error.main"
-                  }}>
-                  {gridData.totalOverdueCells}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-          <Grid
-            size={{
-              xs: 12,
-              sm: 6,
-              md: 2.4
-            }}>
-            <Card variant="outlined" sx={{ bgcolor: (t) => t.custom.status.action.bg}}>
-              <CardContent sx={{ py: 1.5, "&:last-child": { pb: 1.5 } }}>
-                <Typography variant="caption" sx={{ color: (t) => t.palette.mode === "dark" ? "warning.light" : "warning.dark", fontWeight: "bold" }}>
-                  {t("trainingMatrix.kpis.supersededGaps")}
-                </Typography>
-                <Typography
-                  variant="h5"
-                  sx={{
-                    fontWeight: "bold",
-                    color: (t) => t.palette.mode === "dark" ? "warning.light" : "warning.dark"
-                  }}>
-                  {gridData.totalSupersededGapCells}
-                </Typography>
-              </CardContent>
-            </Card>
-          </Grid>
-        </Grid>
-      )}
+      {loading && !grid ? (
+        <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}><CircularProgress aria-label={t("trainingMatrix.loading")} /></Box>
+      ) : grid && (users.length === 0 || documents.length === 0) ? (
+        <Alert severity="info">{t("trainingMatrix.empty")}</Alert>
+      ) : grid && (isPhone ? (
+        <>
+          <Tabs value={by} onChange={(_, next: "person" | "document") => { setBy(next); setShown([]); }} aria-label={t("trainingMatrix.listBy")}>
+            <Tab value="person" label={t("trainingMatrix.byPerson")} />
+            <Tab value="document" label={t("trainingMatrix.byDocument")} />
+          </Tabs>
+          {phoneList()}
+        </>
+      ) : table())}
 
-      {/* Filter Toolbar */}
-      <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
-        <Stack
-          direction={{ xs: "column", sm: "row" }}
-          spacing={2}
-          sx={{
-            alignItems: "center",
-            justifyContent: "space-between"
-          }}>
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={2}
-            sx={{
-              alignItems: "center",
-              width: "100%",
-              maxWidth: 850
-            }}>
-            <TextField
-              size="small"
-              placeholder={t("trainingMatrix.filters.searchPlaceholder")}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              sx={{ minWidth: 320 }}
-              slotProps={{
-                input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <SearchIcon fontSize="small" color="action" />
-                    </InputAdornment>
-                  ),
-                  endAdornment: searchQuery ? (
-                    <InputAdornment position="end">
-                      <IconButton aria-label={t("trainingMatrix.filters.clearSearchAria")} size="small" onClick={() => setSearchQuery("")}>
-                        <ClearIcon fontSize="small" />
-                      </IconButton>
-                    </InputAdornment>
-                  ) : null
-                }
-              }}
-            />
-
-            <FormControl size="small" sx={{ minWidth: 180 }}>
-              <InputLabel id="dept-filter-label">{t("trainingMatrix.filters.department")}</InputLabel>
-              <Select
-                labelId="dept-filter-label"
-                value={departmentId}
-                label={t("trainingMatrix.filters.department")}
-                onChange={(e) => setDepartmentId(e.target.value)}
-              >
-                <MenuItem value="ALL">{t("trainingMatrix.filters.allDepartments")}</MenuItem>
-                {departments.map((d) => (
-                  <MenuItem key={d.id} value={d.id.toString()}>{d.name}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-
-            <FormControl size="small" sx={{ minWidth: 180 }}>
-              <InputLabel id="status-filter-label">{t("trainingMatrix.filters.qualificationStatus")}</InputLabel>
-              <Select
-                labelId="status-filter-label"
-                value={complianceStatus}
-                label={t("trainingMatrix.filters.qualificationStatus")}
-                onChange={(e) => setComplianceStatus(e.target.value)}
-                startAdornment={
-                  <InputAdornment position="start">
-                    <FilterListIcon fontSize="small" color="action" />
-                  </InputAdornment>
-                }
-              >
-                <MenuItem value="ALL">{t("trainingMatrix.filters.allStates")}</MenuItem>
-                <MenuItem value="Qualified">{t("trainingMatrix.statuses.qualified")}</MenuItem>
-                <MenuItem value="Pending">{t("trainingMatrix.statuses.pending")}</MenuItem>
-                <MenuItem value="Overdue">{t("trainingMatrix.statuses.overdue")}</MenuItem>
-                <MenuItem value="TrainedOnSupersededOnly">{t("trainingMatrix.statuses.trainedOnSupersededOnly")}</MenuItem>
-              </Select>
-            </FormControl>
-          </Stack>
-
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<RefreshIcon />}
-            onClick={() => loadMatrix()}
-            disabled={loading}
-          >
-            {t("trainingMatrix.filters.refreshMatrix")}
-          </Button>
-        </Stack>
-      </Paper>
-
-      {/* Multi-Axis Matrix Table */}
-      <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 750 }}>
-        <Table stickyHeader size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell sx={{ minWidth: 220, bgcolor: (t) => t.palette.mode === "dark" ? "background.paper" : "grey.100", fontWeight: 700, zIndex: 3 }}>
-                {t("trainingMatrix.table.personnelRole")}
-              </TableCell>
-              {gridData?.documents.map((doc) => (
-                <TableCell
-                  key={doc.documentMasterId}
-                  align="center"
-                  sx={{
-                    minWidth: 140,
-                    maxWidth: 180,
-                    bgcolor: (t) => t.palette.mode === "dark" ? "background.paper" : "grey.100",
-                    fontWeight: 700,
-                    cursor: "pointer",
-                    "&:hover": { bgcolor: (t) => t.palette.mode === "dark" ? "action.hover" : "grey.200" }
-                  }}
-                  onClick={() => handleDocClick(doc)}
-                >
-                  <Tooltip title={t("trainingMatrix.table.docHeaderTooltip", { code: doc.companyDocumentCode, title: doc.title, rev: doc.currentEffectiveRevisionNumber || t("common.none") })}>
-                    <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-                      <Typography
-                        variant="caption"
-                        noWrap
-                        sx={{
-                          fontWeight: "bold",
-                          color: "primary.main",
-                          maxWidth: 160
-                        }}>
-                        {doc.companyDocumentCode}
-                      </Typography>
-                      <Chip
-                        label={t("common.rev", { number: doc.currentEffectiveRevisionNumber || t("common.na") })}
-                        size="small"
-                        sx={{ ...compactChipSx, mt: 0.2 }}
-                      />
-                    </Box>
-                  </Tooltip>
-                </TableCell>
-              ))}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={(gridData?.documents.length || 0) + 1} align="center" sx={{ py: 8 }}>
-                  <CircularProgress size={36} sx={{ mb: 1 }} />
-                  <Typography variant="body2" sx={{
-                    color: "text.secondary"
-                  }}>
-                    {t("trainingMatrix.table.loading")}
+      <Drawer anchor="right" open={panel !== null} onClose={() => setPanel(null)}
+        slotProps={{ paper: { sx: { width: { xs: "100%", sm: 500 }, p: 3 }, role: "dialog", "aria-labelledby": "training-panel-title" } }}>
+        {panel && (
+          <Stack spacing={2}>
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 1 }}>
+              <Box>
+                <Typography id="training-panel-title" component="h2" variant="h6" sx={{ fontWeight: 700 }}>
+                  {t(panel.kind === "user" ? "trainingMatrix.userPanel" : "trainingMatrix.documentPanel")}
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 700 }}>{panel.name}</Typography>
+                {panel.kind === "user" && panel.detail && (
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                    {[panel.detail.username, panel.detail.roleName, panel.detail.departmentName].filter(Boolean).join(" · ")}
                   </Typography>
-                </TableCell>
-              </TableRow>
-            ) : filteredUsers.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={(gridData?.documents.length || 0) + 1} align="center" sx={{ py: 6 }}>
-                  <Typography variant="body2" sx={{
-                    color: "text.secondary"
-                  }}>
-                    {t("trainingMatrix.table.empty")}
+                )}
+              </Box>
+              <IconButton aria-label={t("trainingMatrix.closePanel")} onClick={() => setPanel(null)} sx={{ minWidth: 44, minHeight: 44 }}><CloseIcon /></IconButton>
+            </Box>
+            {panel.error && <Alert severity="error">{panel.error}</Alert>}
+            {!panel.error && !panelDetail && <CircularProgress aria-label={t("trainingMatrix.loading")} />}
+            {panel.kind === "user" && panel.detail && (
+              <>
+                <Paper variant="outlined" sx={{ p: 2 }}>
+                  <Typography variant="caption" sx={{ color: "text.secondary" }}>{t("trainingMatrix.score")}</Typography>
+                  <Typography variant="h4" sx={{ fontWeight: 700, color: "primary.main" }}>{panel.detail.complianceRatePercentage} %</Typography>
+                  <Typography variant="body2">
+                    {t("trainingMatrix.documentsQualified", { completed: panel.detail.completedDocuments, total: panel.detail.totalRequiredDocuments })}
                   </Typography>
-                </TableCell>
-              </TableRow>
-            ) : (
-              filteredUsers.map((user) => (
-                <TableRow key={user.userId} hover>
-                  <TableCell
-                    sx={{
-                      position: "sticky",
-                      left: 0,
-                      bgcolor: "background.paper",
-                      zIndex: 1,
-                      cursor: "pointer",
-                      "&:hover": { bgcolor: "action.hover" }
-                    }}
-                    onClick={() => handleUserClick(user)}
-                  >
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                      <PersonIcon fontSize="small" color="action" />
+                </Paper>
+                <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>{t("trainingMatrix.documentTraining")}</Typography>
+                <Paper variant="outlined">
+                  {panel.detail.documentStatuses.map((cell) => (
+                    <Box key={cell.documentMasterId} sx={{ p: 1.5, borderBottom: 1, borderColor: "divider", display: "flex", justifyContent: "space-between", gap: 1 }}>
                       <Box>
-                        <Typography variant="body2" sx={{
-                          fontWeight: "bold"
-                        }}>
-                          {user.fullName}
-                        </Typography>
-                        <Typography variant="caption" sx={{
-                          color: "text.secondary"
-                        }}>
-                          {user.roleName}
+                        {codeLink(cell.companyDocumentCode, cell.documentMasterId)}
+                        <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>
+                          {t("trainingMatrix.currentRev", { rev: cell.currentEffectiveRevisionNumber || "—" })}
+                          {cell.assignedRevisionNumber ? ` · ${t("trainingMatrix.assignedRev", { rev: cell.assignedRevisionNumber })}` : ""}
                         </Typography>
                       </Box>
+                      <TrainingCell cell={cell} />
                     </Box>
-                  </TableCell>
-
-                  {gridData?.documents.map((doc) => {
-                    const cell = cellMap.get(`${user.userId}_${doc.documentMasterId}`);
-                    return (
-                      <TableCell
-                        key={doc.documentMasterId}
-                        align="center"
-                        sx={{
-                          p: 1,
-                          borderLeft: "1px solid",
-                          borderColor: "divider",
-                          bgcolor:
-                            cell?.cellStatus === "Qualified"
-                              ? "rgba(46, 125, 50, 0.03)"
-                              : cell?.cellStatus === "Overdue"
-                              ? "rgba(211, 47, 47, 0.05)"
-                              : cell?.cellStatus === "TrainedOnSupersededOnly"
-                              ? "rgba(237, 108, 2, 0.05)"
-                              : "inherit"
-                        }}
-                      >
-                        {renderCellBadge(cell)}
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-              ))
+                  ))}
+                </Paper>
+              </>
             )}
-          </TableBody>
-        </Table>
-      </TableContainer>
-
-      {/* Drilldown Drawer for User Compliance */}
-      <Drawer
-        anchor="right"
-        open={Boolean(selectedUser)}
-        onClose={() => setSelectedUser(null)}
-        slotProps={{
-          paper: { sx: { width: { xs: "100%", sm: 500 }, p: 3 } }
-        }}
-      >
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
-          <Box>
-            <Typography variant="h6" sx={{
-              fontWeight: "bold"
-            }}>
-              {t("trainingMatrix.userDrawer.title")}
-            </Typography>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
-              {selectedUser?.fullName} ({selectedUser?.roleName})
-            </Typography>
-          </Box>
-          <IconButton aria-label={t("trainingMatrix.userDrawer.closeAria")} size="small" onClick={() => setSelectedUser(null)}>
-            <CloseIcon />
-          </IconButton>
-        </Box>
-        <Divider sx={{ mb: 2 }} />
-
-        {drawerLoading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-            <CircularProgress size={32} />
-          </Box>
-        ) : userCompliance && (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <Paper variant="outlined" sx={{ p: 2, bgcolor: (t) => t.palette.mode === "dark" ? "action.hover" : "grey.50" }}>
-              <Typography
-                variant="caption"
-                sx={{
-                  color: "text.secondary",
-                  fontWeight: "bold"
-                }}>
-                {t("trainingMatrix.userDrawer.complianceScore")}
-              </Typography>
-              <Typography variant="h4" color={userCompliance.complianceRatePercentage >= 90 ? "success.main" : "warning.main"} sx={{
-                fontWeight: "bold"
-              }}>
-                {userCompliance.complianceRatePercentage}%
-              </Typography>
-              <Typography variant="caption" sx={{
-                color: "text.secondary"
-              }}>
-                {t("trainingMatrix.userDrawer.documentsQualified", { completed: userCompliance.completedDocuments, total: userCompliance.totalRequiredDocuments })}
-              </Typography>
-            </Paper>
-
-            <Typography variant="subtitle2" sx={{
-              fontWeight: "bold"
-            }}>
-              {t("trainingMatrix.userDrawer.breakdownTitle")}
-            </Typography>
-            <Stack spacing={1}>
-              {userCompliance.documentStatuses.map((ds) => (
-                <Paper key={ds.documentMasterId} variant="outlined" sx={{ p: 1.5 }}>
-                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                    <Box>
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          fontWeight: "bold",
-                          color: "primary.main"
-                        }}>
-                        {ds.companyDocumentCode}
-                      </Typography>
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          color: "text.secondary",
-                          display: "block"
-                        }}>
-                        {ds.documentTitle}
-                      </Typography>
-                      <Typography variant="caption" sx={{
-                        color: "text.secondary"
-                      }}>
-                        {t("trainingMatrix.userDrawer.currentRev", { rev: ds.currentEffectiveRevisionNumber || t("common.na") })}
-                        {ds.assignedRevisionNumber ? t("trainingMatrix.userDrawer.trainedRev", { rev: ds.assignedRevisionNumber }) : ""}
-                      </Typography>
+            {panel.kind === "document" && panel.detail && (
+              <>
+                <KpiStrip columns={{ xs: 2 }} noMargin tiles={[
+                  { id: "done", label: t("trainingMatrix.kpis.qualified"), value: panel.detail.completedUserCount },
+                  { id: "late", label: t("trainingMatrix.kpis.overdue"), value: panel.detail.overdueUserCount }
+                ]} />
+                <Paper variant="outlined">
+                  {panel.detail.userStatuses.map((cell) => (
+                    <Box key={cell.userId} sx={{ p: 1.5, borderBottom: 1, borderColor: "divider", display: "flex", justifyContent: "space-between", gap: 1 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>{cell.userName}</Typography>
+                      <TrainingCell cell={cell} />
                     </Box>
-                    {renderCellBadge(ds)}
-                  </Box>
+                  ))}
                 </Paper>
-              ))}
-            </Stack>
-          </Box>
+              </>
+            )}
+          </Stack>
         )}
       </Drawer>
-
-      {/* Drilldown Drawer for Document Compliance */}
-      <Drawer
-        anchor="right"
-        open={Boolean(selectedDoc)}
-        onClose={() => setSelectedDoc(null)}
-        slotProps={{
-          paper: { sx: { width: { xs: "100%", sm: 500 }, p: 3 } }
-        }}
-      >
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
-          <Box>
-            <Typography variant="h6" sx={{
-              fontWeight: "bold"
-            }}>
-              {t("trainingMatrix.docDrawer.title")}
-            </Typography>
-            <Typography variant="body2" sx={{
-              color: "text.secondary"
-            }}>
-              {selectedDoc?.companyDocumentCode}: {selectedDoc?.title}
-            </Typography>
-          </Box>
-          <IconButton aria-label={t("trainingMatrix.docDrawer.closeAria")} size="small" onClick={() => setSelectedDoc(null)}>
-            <CloseIcon />
-          </IconButton>
-        </Box>
-        <Divider sx={{ mb: 2 }} />
-
-        {drawerLoading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-            <CircularProgress size={32} />
-          </Box>
-        ) : docCompliance && (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <Grid container spacing={1.5}>
-              <Grid size={6}>
-                <Paper variant="outlined" sx={{ p: 1.5, textAlign: "center", bgcolor: (t) => t.palette.mode === "dark" ? "rgba(46, 125, 50, 0.15)" : "success.50" }}>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: "success.main",
-                      fontWeight: "bold"
-                    }}>{t("trainingMatrix.docDrawer.qualified")}</Typography>
-                  <Typography
-                    variant="h5"
-                    sx={{
-                      fontWeight: "bold",
-                      color: "success.main"
-                    }}>{docCompliance.completedUserCount}</Typography>
-                </Paper>
-              </Grid>
-              <Grid size={6}>
-                <Paper variant="outlined" sx={{ p: 1.5, textAlign: "center", bgcolor: (t) => t.palette.mode === "dark" ? "rgba(211, 47, 47, 0.15)" : "error.50" }}>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      color: "error.main",
-                      fontWeight: "bold"
-                    }}>{t("trainingMatrix.docDrawer.overdue")}</Typography>
-                  <Typography
-                    variant="h5"
-                    sx={{
-                      fontWeight: "bold",
-                      color: "error.main"
-                    }}>{docCompliance.overdueUserCount}</Typography>
-                </Paper>
-              </Grid>
-            </Grid>
-
-            <Typography variant="subtitle2" sx={{
-              fontWeight: "bold"
-            }}>
-              {t("trainingMatrix.docDrawer.personnelStatuses")}
-            </Typography>
-            <Stack spacing={1}>
-              {docCompliance.userStatuses.map((us) => (
-                <Paper key={us.userId} variant="outlined" sx={{ p: 1.5 }}>
-                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <Box>
-                      <Typography variant="body2" sx={{
-                        fontWeight: "bold"
-                      }}>
-                        {us.userName}
-                      </Typography>
-                      {us.dueDateUtc && (
-                        <Typography variant="caption" sx={{
-                          color: "text.secondary"
-                        }}>
-                          {t("trainingMatrix.docDrawer.due", { date: formatLabCalendarDate(us.dueDateUtc) })}
-                        </Typography>
-                      )}
-                    </Box>
-                    {renderCellBadge(us)}
-                  </Box>
-                </Paper>
-              ))}
-            </Stack>
-          </Box>
-        )}
-      </Drawer>
-    </Box>
+    </LabPage>
   );
 }

@@ -147,9 +147,12 @@ public class MachinePartConfigurationResponse
     public bool LowerInclusive { get; init; }
     public bool UpperInclusive { get; init; }
     public string? ExpectedResultText { get; init; }
+    // An "Other test" whose limit still expects the UV-scan result; the part cannot be prepared.
+    public bool NeedsLimitCheck { get; init; }
 
-    public static MachinePartConfigurationResponse From(MachinePartConfiguration e) => new()
+    public static MachinePartConfigurationResponse From(MachinePartConfiguration e, bool needsLimitCheck = false) => new()
     {
+        NeedsLimitCheck = needsLimitCheck,
         Id = e.Id,
         Version = e.Version,
         IsActive = e.IsActive,

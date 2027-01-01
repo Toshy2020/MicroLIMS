@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { Box } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material";
 import { useTranslation } from "../i18n";
@@ -14,6 +15,8 @@ export interface DateTimeField24Props {
   value: string;
   /** Called with "YYYY-MM-DDTHH:mm", or "" when the date is cleared. */
   onChange: (value: string) => void;
+  /** Called with true while the date or the time is only partly typed. */
+  onIncompleteChange?: (incomplete: boolean) => void;
   /** Visible label for the date field (also used to build the default time aria-label). */
   label?: string;
   /** Accessible name for the date field when no visible label is provided. */
@@ -24,6 +27,8 @@ export interface DateTimeField24Props {
   disabled?: boolean;
   error?: boolean;
   helperText?: string;
+  // The element that describes the date (a refusal shown by the caller).
+  ariaDescribedBy?: string;
   sx?: SxProps<Theme>;
 }
 
@@ -34,6 +39,7 @@ export interface DateTimeField24Props {
 export function DateTimeField24({
   value,
   onChange,
+  onIncompleteChange,
   label,
   dateAriaLabel,
   timeAriaLabel,
@@ -41,9 +47,17 @@ export function DateTimeField24({
   disabled,
   error,
   helperText,
+  ariaDescribedBy,
   sx
 }: DateTimeField24Props) {
   const { t } = useTranslation("common");
+  const partial = useRef({ date: false, time: false });
+  const report = (part: "date" | "time") =>
+    onIncompleteChange &&
+    ((incomplete: boolean) => {
+      partial.current[part] = incomplete;
+      onIncompleteChange(partial.current.date || partial.current.time);
+    });
   const datePart = value.slice(0, 10);
   const timePart = value.slice(11, 16);
   const resolvedDateName = dateAriaLabel ?? label;
@@ -60,11 +74,13 @@ export function DateTimeField24({
       <DateField
         label={label}
         ariaLabel={dateAriaLabel}
+        ariaDescribedBy={ariaDescribedBy}
         value={datePart}
         onChange={(d) => {
           const nextTime = timePart || "00:00";
           onChange(d ? `${d}T${nextTime}` : "");
         }}
+        onIncompleteChange={report("date")}
         required={required}
         disabled={disabled}
         error={error}
@@ -77,6 +93,7 @@ export function DateTimeField24({
           const nextDate = datePart || getLocalIsoString().slice(0, 10);
           onChange(`${nextDate}T${time}`);
         }}
+        onIncompleteChange={report("time")}
         ariaLabel={resolvedTimeAria}
         disabled={disabled}
         error={error}

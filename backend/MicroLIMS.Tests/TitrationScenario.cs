@@ -134,7 +134,7 @@ public class TitrationScenario
 
         // Default test: ascorbic acid, redox, direct, USP factor (F 88.06), 2 replicates.
         s.Test = new TestDefinition
-        {
+        { CleaningGroup = CleaningGroup.UvScan,
             Code = $"TIT_{uid}", DisplayName = $"Titration {uid}", SectionId = s.Section.Id,
             WorkflowType = WorkflowType.Titration, EquationType = EquationType.Titration, IsActive = true, PhyschemArea = PhyschemArea.Both,
             ReplicateCount = 2, TitrationType = TitrationType.Redox, TitrationNonAqueous = null, TitrationMode = TitrationMode.Direct,

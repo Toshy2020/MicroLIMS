@@ -1,3 +1,4 @@
+using MicroLIMS.Shared.Constants;
 using MicroLIMS.Application.Services.Competency;
 using System.Globalization;
 using MicroLIMS.Application.Services.Monitoring;
@@ -25,6 +26,13 @@ public interface IEMWorkflowEngine : IStatefulWorkflowEngine
     // distinct TestCode across the selected rooms' configurations) and
     // the SampleLocation rows (one per selected RoomTestConfiguration).
     Task<Sample> PrepareAsync(int sampleId, List<int> roomTestConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds = null, CancellationToken ct = default);
+
+    // Receipt with chosen locations: the same preparation as "Prepare", but the tests start unassigned, so the
+    // receiver's competency is not checked (it is checked on taking or assigning a test and at every recording).
+    Task<Sample> PrepareAtReceiptAsync(int sampleId, List<int> roomTestConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct = default);
+
+    // Every refusal PrepareAtReceiptAsync would give for this sample, on an unsaved draft of it: nothing is written.
+    Task CheckPreparationAsync(Sample draft, List<int> roomTestConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct = default);
 }
 
 public class EMWorkflowEngine : IEMWorkflowEngine
@@ -61,6 +69,16 @@ public class EMWorkflowEngine : IEMWorkflowEngine
                 MessageCodes.MonitoringDepartmentInactive,
                 $"Department '{department.Name}' is inactive and cannot receive samples.",
                 new Dictionary<string, string> { ["department"] = department.Name });
+
+        // Environmental monitoring is microbiology work: the same membership rule as for water.
+        if (_scope != null)
+        {
+            var microId = await _db.DocumentSections
+                .Where(s => s.Code == LaboratoryCodes.Microbiology)
+                .Select(s => s.Id)
+                .FirstOrDefaultAsync();
+            await _scope.ResolveSectionForCreateAsync(request.ReceivedByUserId, microId);
+        }
 
         var sample = new Sample
         {
@@ -102,10 +120,16 @@ public class EMWorkflowEngine : IEMWorkflowEngine
 
     public Task<Sample> PrepareAsync(int sampleId, List<int> roomTestConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds = null, CancellationToken ct = default) =>
         monitoringOccurrenceIds is { Count: > 0 }
-            ? UnitOfWork.RunAsync(_db, () => PrepareCoreAsync(sampleId, roomTestConfigurationIds, userId, monitoringOccurrenceIds, ct), ct)
-            : PrepareCoreAsync(sampleId, roomTestConfigurationIds, userId, null, ct);
+            ? UnitOfWork.RunAsync(_db, () => PrepareCoreAsync(sampleId, roomTestConfigurationIds, userId, monitoringOccurrenceIds, false, ct), ct)
+            : PrepareCoreAsync(sampleId, roomTestConfigurationIds, userId, null, false, ct);
 
-    private async Task<Sample> PrepareCoreAsync(int sampleId, List<int> roomTestConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct)
+    public Task<Sample> PrepareAtReceiptAsync(int sampleId, List<int> roomTestConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct = default) =>
+        UnitOfWork.RunAsync(_db, () => PrepareCoreAsync(sampleId, roomTestConfigurationIds, userId, monitoringOccurrenceIds, true, ct), ct);
+
+    public Task CheckPreparationAsync(Sample draft, List<int> roomTestConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct = default) =>
+        ApplyPreparationAsync(draft, roomTestConfigurationIds, userId, monitoringOccurrenceIds, atReceipt: true, record: false, ct);
+
+    private async Task<Sample> PrepareCoreAsync(int sampleId, List<int> roomTestConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, bool atReceipt, CancellationToken ct)
     {
         var sample = await _db.Samples.Include(s => s.TestOrders).Include(s => s.Locations).FirstOrDefaultAsync(s => s.Id == sampleId, ct)
             ?? throw new NotFoundException(
@@ -118,6 +142,17 @@ public class EMWorkflowEngine : IEMWorkflowEngine
                 MessageCodes.SampleAlreadyPrepared,
                 "This sample has already been prepared.");
 
+        await ApplyPreparationAsync(sample, roomTestConfigurationIds, userId, monitoringOccurrenceIds, atReceipt, record: true, ct);
+
+        sample.PreparationStatus = SamplePreparationStatus.Ready;
+        await _db.SaveChangesAsync(ct);
+        return sample;
+    }
+
+    // What preparing an EM sample does, on the sample in memory: checks, one test order per test, one location row
+    // per room and test, and the plan links. Shared by "Prepare", receipt and the check before receipt.
+    private async Task ApplyPreparationAsync(Sample sample, List<int> roomTestConfigurationIds, int userId, IReadOnlyList<int>? monitoringOccurrenceIds, bool atReceipt, bool record, CancellationToken ct)
+    {
         if (roomTestConfigurationIds.Count == 0)
             throw new BusinessRuleException(
                 MessageCodes.MonitoringRoomRequired,
@@ -163,7 +198,7 @@ public class EMWorkflowEngine : IEMWorkflowEngine
         var testSections = await TestSectionLookup.ResolveAsync(_db, configs.Select(c => c.TestCode), ct);
         if (_scope is not null)
             await _scope.EnsureSectionsAccessAsync(userId, testSections.Values, ct: ct);
-        if (_competency is not null)
+        if (_competency is not null && !atReceipt)
             await _competency.EnsureSubjectsAllowedAsync(userId, testSections.Select(test => new CompetencySubject(test.Key, test.Value, sample.ItemId)).ToArray(), ct);
 
         var testOrdersByCode = new Dictionary<string, TestOrder>();
@@ -177,7 +212,7 @@ public class EMWorkflowEngine : IEMWorkflowEngine
                     SectionId = testSections[config.TestCode],
                     Status = ApprovalStatus.Pending,
                     CurrentStep = WorkflowStep.Waiting,
-                    AssignedAnalystId = userId
+                    AssignedAnalystId = atReceipt ? null : userId
                 };
                 sample.TestOrders.Add(order);
                 testOrdersByCode[config.TestCode] = order;
@@ -197,12 +232,8 @@ public class EMWorkflowEngine : IEMWorkflowEngine
                 throw new BusinessRuleException(
                     MessageCodes.MonitoringPlanLinkingNotAvailable,
                     "Monitoring plan linking is not available.");
-            await _monitoring.LinkAsync(sample, monitoringOccurrenceIds, userId);
+            await _monitoring.LinkAsync(sample, monitoringOccurrenceIds, userId, record);
         }
-
-        sample.PreparationStatus = SamplePreparationStatus.Ready;
-        await _db.SaveChangesAsync(ct);
-        return sample;
     }
 
     public async Task<WorkflowStep> AdvanceAsync(int testOrderId, int performedByUserId, string? note = null)

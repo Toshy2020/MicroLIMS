@@ -30,7 +30,86 @@ export interface EquipmentItem {
   pmIntervalValue?: number | null;
   pmIntervalUnit?: IntervalUnit | null;
   lastPmOn?: string | null;
+  // The real last dates: the later of the plan's own date and the last one recorded.
+  lastCalibrationDate?: string | null;
+  lastMaintenanceDate?: string | null;
   codeLocked?: boolean;
+  // Answered by the server; the browser never works these out from a date.
+  useStatus: EquipmentUseStatus;
+  // Negative = overdue, counted by the laboratory's date.
+  daysToCalibrationDue: number | null;
+  calibrationDueSoon: boolean;
+  setPointTemperature: number | null;
+}
+
+export type EquipmentUseStatus = "CalibrationOverdue" | "OutOfService" | "ReadyToUse" | "Retired";
+
+export const EQUIPMENT_USE_STATUSES: readonly EquipmentUseStatus[] = ["CalibrationOverdue", "OutOfService", "ReadyToUse", "Retired"];
+
+export type EquipmentActivityKind = "Incubation" | "IdentityConfirmation" | "MediaLot" | "VialBatch" | "Run";
+
+export interface EquipmentInUse {
+  equipmentId: number;
+  total: number;
+  removalNotRecorded: number;
+  kinds: { kind: EquipmentActivityKind; count: number }[];
+}
+
+export type EquipmentEntityType = "Sample" | "Media" | "Cryovial" | "HplcRun" | "IcpRun";
+
+export interface EquipmentActivity {
+  activityId: number;
+  kind: EquipmentActivityKind;
+  itemName: string | null;
+  itemCode: string;
+  mediaName: string | null;
+  mediaLot: string | null;
+  quantity: number | null;
+  quantityForm: string | null;
+  // null = not recorded (for example the storage date of vials).
+  startedOn: string | null;
+  startedBy: string | null;
+  plannedEnd: string | null;
+  removalNotRecorded: boolean;
+  // null in earlier use = the end was not recorded.
+  endedOn: string | null;
+  endedBy: string | null;
+  entityId: number | null;
+  entityType: EquipmentEntityType | null;
+}
+
+export interface EquipmentActivityHistory {
+  items: EquipmentActivity[];
+  truncated: boolean;
+}
+
+export interface EquipmentPlace {
+  equipmentId: number | null;
+  equipmentCode: string | null;
+  equipmentName: string | null;
+  location: string | null;
+  useStatus: EquipmentUseStatus | null;
+  activity: EquipmentActivity;
+}
+
+export interface WhereIsItResult {
+  searchTerm: string;
+  now: EquipmentPlace[];
+  earlier: EquipmentPlace[];
+  truncated: boolean;
+}
+
+export type CalibrationStatus = "InDate" | "Expired" | "Superseded" | "NotKnown";
+
+export interface CalibrationRecord {
+  taskId: number;
+  calibratedOn: string;
+  nextDueOn: string | null;
+  certificateDocumentId: number | null;
+  certificateFileName: string | null;
+  signedByName: string | null;
+  signedAt: string | null;
+  status: CalibrationStatus;
 }
 
 export interface EquipmentStatusHistoryItem {
@@ -43,6 +122,8 @@ export interface EquipmentStatusHistoryItem {
   changedByUserId: number | null;
   changedByName: string;
   changedAt: string;
+  // null = not signed: automatic, or recorded before signing existed.
+  signatureMeaning: string | null;
 }
 
 export type EquipmentOperationalStatus = "InService" | "OutOfService" | "Retired";
@@ -84,25 +165,40 @@ export interface EquipmentFormState {
   firmwareVersion: string;
   code: string;
   location: string;
+  // Sent only when a new instrument is registered.
   calibrationDueDate: string;
-  status: EquipmentStatus;
-  statusChangeComment?: string;
   sectionId: number | "";
 }
 
-export type EquipmentKpiFilter =
-  | "all"
-  | "in_service"
-  | "out_of_service"
-  | "calibration_overdue"
-  | "calibration_due_soon";
+// PUT /inventory/equipment/{id}: no status and no calibration due date, those change only by signature.
+export interface UpdateEquipmentRecordRequest {
+  instrumentType: string;
+  manufacturerName: string;
+  serialNumber: string | null;
+  firmwareVersion: string | null;
+  code: string;
+  location: string;
+  sectionId: number;
+}
+
+export interface RegisterEquipmentRecordRequest extends UpdateEquipmentRecordRequest {
+  calibrationDueDate: string | null;
+}
+
+export interface ChangeEquipmentStatusRequest {
+  newStatus: EquipmentStatus;
+  reason: string;
+  password: string;
+}
+
+export type EquipmentKpiFilter = "all" | EquipmentUseStatus;
 
 export interface EquipmentFilterState {
   search: string;
   instrumentType: string;
-  status: string;
   location: string;
   calibrationRange: string;
+  inUse: string;
 }
 
 export type IntervalUnit = "Weeks" | "Months" | "Years";
@@ -120,6 +216,8 @@ export interface SaveEquipmentScheduleRequest {
   pmIntervalValue: number | null;
   pmIntervalUnit: IntervalUnit | null;
   lastPmOn: string | null;
+  // Required by the server: why the plan changes.
+  reason: string;
 }
 
 export interface EquipmentScheduleResponse {

@@ -190,11 +190,11 @@ function mount(options: { readOnly?: boolean; onSpecsChanged?: () => void } = {}
   );
 }
 
-const copyButton = () => screen.getByRole("button", { name: "Copy from another item" });
+const copyButton = () => screen.getByRole("button", { name: "Copy from item" });
 const dialogUi = () => within(screen.getByRole("dialog"));
 
 async function openAndPick(user: ReturnType<typeof userEvent.setup>, optionName: string) {
-  await user.click(await screen.findByRole("button", { name: "Copy from another item" }));
+  await user.click(await screen.findByRole("button", { name: "Copy from item" }));
   await user.click(await dialogUi().findByRole("combobox", { name: "Copy from item" }));
   await user.click(await screen.findByRole("option", { name: optionName }));
 }
@@ -348,7 +348,7 @@ describe("CopySpecificationsDialog (through ItemSpecificationsSection)", () => {
     const user = userEvent.setup();
     vi.mocked(ItemService.getAll).mockRejectedValueOnce({ response: { data: { message: "Items are unavailable." } } });
     mount();
-    await user.click(await screen.findByRole("button", { name: "Copy from another item" }));
+    await user.click(await screen.findByRole("button", { name: "Copy from item" }));
 
     expect(await dialogUi().findByText(/Items could not be loaded: Items are unavailable\./)).toBeTruthy();
     expect(dialogUi().queryByRole("combobox")).toBeNull();
@@ -387,7 +387,7 @@ describe("CopySpecificationsDialog (through ItemSpecificationsSection)", () => {
   it("does not offer the target item itself as a source", async () => {
     const user = userEvent.setup();
     mount();
-    await user.click(await screen.findByRole("button", { name: "Copy from another item" }));
+    await user.click(await screen.findByRole("button", { name: "Copy from item" }));
     await user.click(await dialogUi().findByRole("combobox", { name: "Copy from item" }));
 
     expect(await screen.findByRole("option", { name: "Oral Tablet B (FP-B)" })).toBeTruthy();
@@ -397,13 +397,13 @@ describe("CopySpecificationsDialog (through ItemSpecificationsSection)", () => {
   it("has no entry point for a read-only viewer", async () => {
     mount({ readOnly: true });
     await screen.findByText(/Limits set for/);
-    expect(screen.queryByRole("button", { name: "Copy from another item" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Add Specification Parameter" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Copy from item" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add parameter" })).toBeNull();
   });
 
   it("has the entry point next to Add Specification Parameter for an editor", async () => {
     mount();
-    expect(await screen.findByRole("button", { name: "Add Specification Parameter" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Add parameter" })).toBeTruthy();
     expect(copyButton()).toBeTruthy();
   });
 });

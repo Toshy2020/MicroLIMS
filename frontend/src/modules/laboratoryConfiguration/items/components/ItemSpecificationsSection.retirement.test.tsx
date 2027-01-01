@@ -172,7 +172,7 @@ describe("ItemSpecificationsSection retirement & change reason", () => {
       </PinnedLightTheme>
     );
 
-    const deleteBtn = await screen.findByTitle("Delete Specification");
+    const deleteBtn = await screen.findByRole("button", { name: /^Retire:/i });
     await user.click(deleteBtn);
 
     const confirmBtn = screen.getByRole("button", { name: "Confirm" }) as HTMLButtonElement;
@@ -188,7 +188,7 @@ describe("ItemSpecificationsSection retirement & change reason", () => {
     expect(await screen.findByText(/was retired because results are recorded against it/i)).toBeTruthy();
 
     vi.mocked(SpecificationService.remove).mockResolvedValueOnce({ outcome: "deleted", id: 100 });
-    await user.click(await screen.findByTitle("Delete Specification"));
+    await user.click(await screen.findByRole("button", { name: /^Retire:/i }));
     await user.type(screen.getByLabelText(/Reason for change/i), "Unused spec added by mistake");
     await user.click(screen.getByRole("button", { name: "Confirm" }));
 
@@ -211,8 +211,11 @@ describe("ItemSpecificationsSection retirement & change reason", () => {
       </PinnedLightTheme>
     );
 
+    expect(await screen.findByText(/All specifications are retired/i)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Retired 1/i }));
+
     expect(await screen.findByText("Retired")).toBeTruthy();
-    const reinstateBtn = screen.getByRole("button", { name: "Reinstate" });
+    const reinstateBtn = screen.getByRole("button", { name: /^Reinstate:/i });
     await user.click(reinstateBtn);
 
     await user.type(screen.getByLabelText(/Reason for change/i), "Reinstated per QAR-2026-14 review");

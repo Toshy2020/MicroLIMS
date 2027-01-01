@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, type AxiosResponse } from "axios";
-import { MemoryRouter } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../theme";
 import { PinnedLightTheme } from "../theme/PinnedLightTheme";
@@ -18,8 +18,7 @@ import { TestWorkflowService } from "../modules/testingWorkspace/services/TestWo
 import { PathogenSessionDialog } from "../modules/testingWorkspace/pathogenSession/PathogenSessionDialog";
 import { PathogenSessionService } from "../modules/testingWorkspace/services/PathogenSessionService";
 import { IncubationWaitingView } from "../modules/testingWorkspace/pathogenSteps/IncubationWaitingView";
-import { MediaEvaluationPage } from "../modules/laboratoryConfiguration/mediaEvaluation/MediaEvaluationPage";
-import { MediaEvaluationWorkflowDialog } from "../modules/laboratoryConfiguration/media/dialogs/MediaEvaluationWorkflowDialog";
+import { MediaEvaluationRecordPage } from "../modules/laboratoryConfiguration/mediaEvaluation/MediaEvaluationRecordPage";
 import { MediaEvaluationService } from "../modules/laboratoryConfiguration/mediaEvaluation/services/MediaEvaluationService";
 import { CryovialService } from "../modules/laboratoryConfiguration/cryovials/services/CryovialService";
 import { MaterialService } from "../modules/inventory/materials/services/MaterialService";
@@ -483,81 +482,77 @@ describe("Round 3 (point 3) — ChallengeOrganismSourcePicker reports writes in 
     ]
   } as unknown as MediaEvaluationDetail;
 
-  it("MediaEvaluationPage: blocks Escape during thawAndSelectVial, deduplicates double click, frees on refusal", async () => {
-    const user = userEvent.setup();
+  // The thaw step now lives on the evaluation's record page. The rule is the same: while it is being saved nothing
+  // can be sent twice and the user cannot leave without being asked.
+  function mountRecordPage() {
+    const router = createMemoryRouter(
+      [
+        { path: "/laboratory-configuration/media-evaluation", element: <p>evaluations register</p> },
+        { path: "/laboratory-configuration/media-evaluation/:id", element: <MediaEvaluationRecordPage /> }
+      ],
+      { initialEntries: ["/laboratory-configuration/media-evaluation/9"] }
+    );
+    render(
+      <PinnedLightTheme>
+        <LanguageProvider>
+          <AuthProvider>
+            <RouterProvider router={router} />
+          </AuthProvider>
+        </LanguageProvider>
+      </PinnedLightTheme>
+    );
+    return router;
+  }
+
+  async function startThaw(user: ReturnType<typeof userEvent.setup>) {
     const pendingThaw = deferred<never>();
-    vi.mocked(MediaEvaluationService.getAll).mockResolvedValue([evalDetail]);
     vi.mocked(MediaEvaluationService.getById).mockResolvedValue(evalDetail);
     vi.mocked(MediaEvaluationService.getThawedVials).mockResolvedValue([]);
     vi.mocked(CryovialService.getAll).mockResolvedValue([cryovialBatch]);
+    vi.mocked(MaterialService.getAll).mockResolvedValue([]);
+    vi.mocked(masterDataOptions.getEquipment).mockResolvedValue([]);
+    vi.mocked(masterDataOptions.getReleasedMedia).mockResolvedValue([]);
     vi.mocked(MediaEvaluationService.thawAndSelectVial).mockReturnValue(pendingThaw.promise);
 
-    wrap(<MediaEvaluationPage />);
-    await user.click(await screen.findByText("MED-009"));
-
-    const batchSelect = await screen.findByRole("combobox", { name: /Cryovial batch to thaw from/i });
-    await user.click(batchSelect);
+    const router = mountRecordPage();
+    await user.click(await screen.findByRole("combobox", { name: /Cryovial batch to thaw from/i }));
     await user.click(await screen.findByRole("option", { name: /ECO\/01\/26/i }));
-
-    const thawBtn = screen.getByRole("button", { name: /Thaw & use/i });
+    const thawBtn = screen.getByRole("button", { name: /Thaw & use/i }) as HTMLButtonElement;
     await user.dblClick(thawBtn);
+    return { router, pendingThaw, thawBtn };
+  }
 
-    await waitFor(() => {
-      expect(MediaEvaluationService.thawAndSelectVial).toHaveBeenCalledTimes(1);
-    });
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.querySelector('[aria-busy="true"]')).not.toBeNull();
-    expect((within(dialog).getByRole("button", { name: "Close" }) as HTMLButtonElement).disabled).toBe(true);
+  it("MediaEvaluationRecordPage: sends thawAndSelectVial once on a double click, locks the button, frees on refusal", async () => {
+    const user = userEvent.setup();
+    const { pendingThaw, thawBtn } = await startThaw(user);
 
-    await user.keyboard("{Escape}");
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(MediaEvaluationService.thawAndSelectVial).toHaveBeenCalledTimes(1);
+    expect(thawBtn.disabled).toBe(true);
 
     await act(async () => {
       pendingThaw.reject(makeAxiosError(400, "No vials left"));
       await pendingThaw.promise.catch(() => undefined);
     });
 
-    await waitFor(() => {
-      expect(screen.getByText("No vials left")).toBeTruthy();
-      expect(dialog.querySelector('[aria-busy="true"]')).toBeNull();
-    });
+    expect(await screen.findByText("No vials left")).toBeTruthy();
+    expect(thawBtn.disabled).toBe(false);
   });
 
-  it("MediaEvaluationWorkflowDialog: blocks Escape during thawAndSelectVial, deduplicates double click, frees on refusal", async () => {
+  it("MediaEvaluationRecordPage: leaving while thawAndSelectVial runs asks first", async () => {
     const user = userEvent.setup();
-    const onClose = vi.fn();
-    const pendingThaw = deferred<never>();
-    vi.mocked(MediaEvaluationService.getById).mockResolvedValue(evalDetail);
-    vi.mocked(MediaEvaluationService.getThawedVials).mockResolvedValue([]);
-    vi.mocked(CryovialService.getAll).mockResolvedValue([cryovialBatch]);
-    vi.mocked(MediaEvaluationService.thawAndSelectVial).mockReturnValue(pendingThaw.promise);
+    const { router, pendingThaw } = await startThaw(user);
 
-    wrap(<MediaEvaluationWorkflowDialog open evaluationId={9} onClose={onClose} onUpdated={vi.fn()} />);
-
-    const batchSelect = await screen.findByRole("combobox", { name: /Cryovial batch to thaw from/i });
-    await user.click(batchSelect);
-    await user.click(await screen.findByRole("option", { name: /ECO\/01\/26/i }));
-
-    const thawBtn = screen.getByRole("button", { name: /Thaw & use/i });
-    await user.dblClick(thawBtn);
-
-    await waitFor(() => {
-      expect(MediaEvaluationService.thawAndSelectVial).toHaveBeenCalledTimes(1);
-    });
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.querySelector('[aria-busy="true"]')).not.toBeNull();
-
-    await user.keyboard("{Escape}");
-    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("link", { name: /Media evaluations/ }));
+    // The chosen batch alone would also ask; only a save still running is worded like this.
+    const question = await screen.findByRole("alertdialog");
+    expect(within(question).getByText(/A step is still being saved/)).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/laboratory-configuration/media-evaluation/9");
+    await user.click(within(question).getByRole("button", { name: "Cancel" }));
+    expect(router.state.location.pathname).toBe("/laboratory-configuration/media-evaluation/9");
 
     await act(async () => {
       pendingThaw.reject(makeAxiosError(400, "Thaw failed"));
       await pendingThaw.promise.catch(() => undefined);
-    });
-
-    await waitFor(() => {
-      expect(screen.getByText("Thaw failed")).toBeTruthy();
-      expect(dialog.querySelector('[aria-busy="true"]')).toBeNull();
     });
   });
 });

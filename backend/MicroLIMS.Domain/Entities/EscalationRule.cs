@@ -5,9 +5,10 @@ namespace MicroLIMS.Domain.Entities;
 // Section-scoped escalation rule evaluated in laboratory working hours.
 // Never edited in place: changes retire the previous rule and create a replacement
 // linked via ReplacesRuleId so firing history stays attributable.
-public class EscalationRule
+public class EscalationRule : IVersionedEntity
 {
     public int Id { get; set; }
+    public uint Version { get; set; }
     public int SectionId { get; set; }
     public DocumentSection? Section { get; set; }
     public EscalationTrigger Trigger { get; set; }

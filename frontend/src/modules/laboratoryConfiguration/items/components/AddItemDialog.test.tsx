@@ -38,6 +38,7 @@ describe("AddItemDialog - SOP Number Autocomplete", () => {
     page: 1,
     pageSize: 20,
     totalPages: 1,
+    counts: { all: items.length, inWork: 0, draft: 0, scheduled: 0, effective: 0, reviewOverdue: 0, void: 0, noPdf: 0, obsolete: 0 },
   });
 
   const renderComponent = (props?: Partial<React.ComponentProps<typeof AddItemDialog>>) => {

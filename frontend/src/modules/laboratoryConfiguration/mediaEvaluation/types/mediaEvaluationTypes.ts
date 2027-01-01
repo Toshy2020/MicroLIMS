@@ -12,9 +12,18 @@ export type ChallengeRole = "Inhibition" | "Indication";
 export type MediaEvaluationStatus = "Assigned" | "InProgress" | "Completed";
 export type MediaStatus = "Prepared" | "Active" | "Expired" | "QuarantineFailed" | "Destroyed" | "OutOfStock";
 
+export interface MediaAdditiveDto {
+  kind: "StockLot" | "PreparedSolution";
+  name: string;
+  code: string;
+  quantity: number;
+  unit: string;
+}
+
 // MediaResponse. Scalar fields only; the nested autoclave equipment is not read by any screen.
 export interface MediaLot {
   id: number;
+  version?: number;
   materialId: number;
   material: MaterialItem | null;
   lotNumber: string;
@@ -39,6 +48,8 @@ export interface MediaLot {
   approvedByUserId: number | null;
   approvedAt: string | null;
   isReleasedForUse: boolean;
+  isExpired?: boolean;
+  additives?: MediaAdditiveDto[];
 }
 
 export interface MediaIncubation {
@@ -66,6 +77,7 @@ export interface MediaIncubation {
 
 export interface MediaEvaluationChallenge {
   id: number;
+  version?: number;
   mediaEvaluationId: number;
   organismId: number;
   organism: { id: number; scientificName: string; atccNumber: string | null; commonName: string | null; description: string | null } | null;
@@ -74,7 +86,7 @@ export interface MediaEvaluationChallenge {
   // The thawed vial (out of the cryovial batch) that supplied the organism;
   // null for challenges recorded before vial-level traceability.
   thawEventId: number | null;
-  thawEvent: { id: number; cryovialId: number; thawedAt: string; thawedByUserId: number; notes: string | null } | null;
+  thawEvent: { id: number; cryovialId: number; thawedAt: string; thawedByUserId: number; notes: string | null; isExpired?: boolean } | null;
   lyophilizedDiskId: number | null;
   lyophilizedDisk: MaterialItem | null;
   challengeRole: ChallengeRole | null;
@@ -94,6 +106,8 @@ export interface MediaEvaluationChallenge {
   outcome: EvaluationOutcome | null;
   readAt: string | null;
   readByUserId: number | null;
+  isReadyToRead?: boolean;
+  earliestReadingAt?: string | null;
 }
 
 // A vial already thawed that a challenge can use (GET .../thawed-vials).
@@ -139,7 +153,10 @@ export interface ChallengeFormState {
   oldMediaCount?: string;
   newMediaCount?: string;
   referenceFreeText?: boolean;
-  referenceMediaId?: number | string;
+  // The prior lot the user chose, and the one the page put on screen first. Kept as lots, so a later read of the
+  // list cannot change what is shown and sent.
+  referenceMedia?: MediaLot;
+  referenceDefault?: MediaLot;
   referenceMediaLabel?: string;
   growthObserved?: string;
   observedDescription?: string;

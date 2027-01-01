@@ -52,7 +52,7 @@ public class SignedRecordPostgresIntegrationTests
         new(db, new ElectronicSignatureService(db), new UserSectionScopeService(db), new DatabaseSequenceHelper(db));
 
     private static EquipmentWorkService WorkService(MicroLimsDbContext db) =>
-        new(db, LabClock.Default, new ElectronicSignatureService(db), new DatabaseSequenceHelper(db));
+        new(db, LabClock.Default, new ElectronicSignatureService(db), new DatabaseSequenceHelper(db), new UserSectionScopeService(db));
 
     private async Task<(Equipment Autoclave, AutoclaveProgram Program)> SeedAutoclaveAsync(MicroLimsDbContext db)
     {

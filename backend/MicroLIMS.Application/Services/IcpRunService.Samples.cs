@@ -38,7 +38,7 @@ public record IcpSampleEntryDto(
     List<IcpPreviewResultDto> Preview, List<IcpOfficialResultDto> Official, List<IcpEvidenceDto> Evidence,
     bool Editable, string? EditableReason, bool Submitted, bool CanSubmit, string? CanSubmitReason,
     string? SubjectName = null,
-    ValueProvenanceDto? WeightProvenance = null);
+    ValueProvenanceDto? WeightProvenance = null, bool LimitOfFirstResult = false);
 
 // ICP workspace: sample assignment after the calibration is confirmed, result entry with a live
 // (preview) calculation. Submission itself is the ICP recorder.
@@ -484,7 +484,8 @@ public partial class IcpRunService
             c.RunSample.ActualWeightG, elements, preview, official, evidence,
             editableReason == null, editableReason, c.Submitted, problem == null, problem,
             subjectName,
-            CapturedValueMapper.ToDto(c.RunSample.WeightProvenance));
+            CapturedValueMapper.ToDto(c.RunSample.WeightProvenance),
+            await FirstResultLimits.ForSampleTestAsync(_db, c.Order.SampleId, c.Order.TestCode, ct) is not null);
     }
 
     private static string QuantityOf(IcpTestMode mode) => mode == IcpTestMode.Assay ? "IcpAssayPercent" : "IcpImpurityPpm";

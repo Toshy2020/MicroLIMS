@@ -31,14 +31,24 @@ interface Props {
   onSaved?: (schedule: EquipmentScheduleResponse) => void;
   onRecordCalibrationClick?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
+  // Shows one plan only, as its own window does; both when left out.
+  part?: "calibration" | "maintenance";
+  // Reads the instrument again after the server says it changed.
+  onReload?: () => void;
+  reloading?: boolean;
 }
+
+type PlanFields = Record<"calValue" | "calUnit" | "lastCalibratedOn" | "pmValue" | "pmUnit" | "lastPmOn", string>;
 
 export function EquipmentScheduleSection({
   equipment,
   initialSchedule,
   onSaved,
   onRecordCalibrationClick,
-  onDirtyChange
+  onDirtyChange,
+  part,
+  onReload,
+  reloading = false
 }: Props) {
   const { t } = useTranslation("inventory");
   const [calValue, setCalValue] = useState<string>(
@@ -77,6 +87,7 @@ export function EquipmentScheduleSection({
     initialSchedule?.version ?? equipment.version
   );
   const [saving, setSaving] = useState(false);
+  const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -91,6 +102,29 @@ export function EquipmentScheduleSection({
     })
   );
 
+  const [conflict, setConflict] = useState(false);
+  const [reloadedNote, setReloadedNote] = useState(false);
+  const conflictRef = useRef(false);
+
+  // A newer copy of the record updates the fields the user has not touched and keeps the typed ones.
+  const follow = (next: PlanFields) => {
+    const before = JSON.parse(initialSnapshotRef.current) as PlanFields;
+    const merge = (value: string, key: keyof PlanFields) => (value === before[key] ? next[key] : value);
+    setCalValue((v) => merge(v, "calValue"));
+    setCalUnit((v) => merge(v, "calUnit"));
+    setLastCalibratedOn((v) => merge(v, "lastCalibratedOn"));
+    setPmValue((v) => merge(v, "pmValue"));
+    setPmUnit((v) => merge(v, "pmUnit"));
+    setLastPmOn((v) => merge(v, "lastPmOn"));
+    initialSnapshotRef.current = JSON.stringify(next);
+    if (conflictRef.current) {
+      conflictRef.current = false;
+      setConflict(false);
+      setError(null);
+      setReloadedNote(true);
+    }
+  };
+
   useEffect(() => {
     if (initialSchedule) {
       const next = {
@@ -101,14 +135,8 @@ export function EquipmentScheduleSection({
         pmUnit: initialSchedule.pmIntervalUnit ?? "",
         lastPmOn: initialSchedule.lastPmOn ?? ""
       };
-      setCalValue(next.calValue);
-      setCalUnit(next.calUnit);
-      setLastCalibratedOn(next.lastCalibratedOn);
-      setPmValue(next.pmValue);
-      setPmUnit(next.pmUnit);
-      setLastPmOn(next.lastPmOn);
+      follow(next);
       setVersion(initialSchedule.version);
-      initialSnapshotRef.current = JSON.stringify(next);
     } else if (equipment) {
       const next = {
         calValue: equipment.calibrationIntervalValue?.toString() ?? "",
@@ -118,19 +146,13 @@ export function EquipmentScheduleSection({
         pmUnit: equipment.pmIntervalUnit ?? "",
         lastPmOn: equipment.lastPmOn ?? ""
       };
-      setCalValue(next.calValue);
-      setCalUnit(next.calUnit);
-      setLastCalibratedOn(next.lastCalibratedOn);
-      setPmValue(next.pmValue);
-      setPmUnit(next.pmUnit);
-      setLastPmOn(next.lastPmOn);
+      follow(next);
       setVersion(equipment.version);
-      initialSnapshotRef.current = JSON.stringify(next);
     }
   }, [initialSchedule, equipment]);
 
   const currentSnapshot = JSON.stringify({ calValue, calUnit, lastCalibratedOn, pmValue, pmUnit, lastPmOn });
-  const isDirty = currentSnapshot !== initialSnapshotRef.current;
+  const isDirty = currentSnapshot !== initialSnapshotRef.current || reason !== "";
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
@@ -139,6 +161,9 @@ export function EquipmentScheduleSection({
   const handleSave = async () => {
     setError(null);
     setSuccess(null);
+    setReloadedNote(false);
+    setConflict(false);
+    conflictRef.current = false;
 
     const hasCalVal = calValue.trim() !== "";
     const hasCalUnit = calUnit !== "";
@@ -194,13 +219,8 @@ export function EquipmentScheduleSection({
       }
     }
 
-    const today = new Date().toISOString().slice(0, 10);
-    if (lastCalibratedOn && lastCalibratedOn > today) {
-      setError(t("equipment.schedule.errors.lastCalFuture"));
-      return;
-    }
-    if (lastPmOn && lastPmOn > today) {
-      setError(t("equipment.schedule.errors.lastPmFuture"));
+    if (!reason.trim()) {
+      setError(t("equipment.schedule.errors.reasonRequired"));
       return;
     }
 
@@ -210,7 +230,8 @@ export function EquipmentScheduleSection({
       lastCalibratedOn: lastCalibratedOn ? lastCalibratedOn : null,
       pmIntervalValue: hasPmVal ? Number(pmValue) : null,
       pmIntervalUnit: hasPmUnit ? (pmUnit as IntervalUnit) : null,
-      lastPmOn: lastPmOn ? lastPmOn : null
+      lastPmOn: lastPmOn ? lastPmOn : null,
+      reason: reason.trim()
     };
 
     setSaving(true);
@@ -218,13 +239,16 @@ export function EquipmentScheduleSection({
       const res = await EquipmentPlanService.saveSchedule(equipment.id, payload, version);
       setVersion(res.version);
       initialSnapshotRef.current = currentSnapshot;
+      setReason("");
       onDirtyChange?.(false);
       if (!onSaved) {
         setSuccess(t("equipment.schedule.savedSuccess"));
       }
       onSaved?.(res);
     } catch (err: unknown) {
-      const apiErr = err as { response?: { data?: { message?: string } }; message?: string };
+      const apiErr = err as { response?: { status?: number; data?: { message?: string } }; message?: string };
+      conflictRef.current = apiErr?.response?.status === 409;
+      setConflict(conflictRef.current);
       setError(
         apiErr?.response?.data?.message ??
           apiErr?.message ??
@@ -236,8 +260,8 @@ export function EquipmentScheduleSection({
   };
 
   return (
-    <Box sx={{ p: 2 }}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
+    <Box sx={{ p: part ? 0 : 2 }}>
+      {!part && <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
         <Box>
           <Typography variant="h6" sx={{ fontSize: 16, fontWeight: 700, color: "text.primary" }}>
             {t("equipment.schedule.title")}
@@ -257,13 +281,24 @@ export function EquipmentScheduleSection({
             {t("equipment.schedule.recordCalibration")}
           </Button>
         )}
-      </Box>
+      </Box>}
 
       {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          onClose={conflict ? undefined : () => setError(null)}
+          action={conflict && onReload ? (
+            <Button color="inherit" size="small" disabled={reloading} onClick={onReload}>
+              {t("components.recordChangedBanner.reload", { ns: "common" })}
+            </Button>
+          ) : undefined}
+        >
           {error}
         </Alert>
       )}
+
+      {reloadedNote && <Alert severity="info" sx={{ mb: 2 }}>{t("equipment.reloadedKept")}</Alert>}
 
       {success && (
         <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess(null)}>
@@ -273,7 +308,7 @@ export function EquipmentScheduleSection({
 
       <Stack spacing={3}>
         {/* Calibration Section */}
-        <Box sx={{ bgcolor: "background.default", p: 2, borderRadius: 1.5, border: "1px solid", borderColor: "divider" }}>
+        {part !== "maintenance" && <Box sx={{ bgcolor: "background.default", p: 2, borderRadius: 1.5, border: "1px solid", borderColor: "divider" }}>
           <Typography sx={{ fontSize: 13, fontWeight: 700, textTransform: "uppercase", color: "text.secondary", mb: 1.5 }}>
             {t("equipment.schedule.calSectionTitle")}
           </Typography>
@@ -316,10 +351,10 @@ export function EquipmentScheduleSection({
               helperText={t("equipment.schedule.lastCalDateHelper")}
             />
           </Box>
-        </Box>
+        </Box>}
 
         {/* Preventive Maintenance Section */}
-        <Box sx={{ bgcolor: "background.default", p: 2, borderRadius: 1.5, border: "1px solid", borderColor: "divider" }}>
+        {part !== "calibration" && <Box sx={{ bgcolor: "background.default", p: 2, borderRadius: 1.5, border: "1px solid", borderColor: "divider" }}>
           <Typography sx={{ fontSize: 13, fontWeight: 700, textTransform: "uppercase", color: "text.secondary", mb: 1.5 }}>
             {t("equipment.schedule.pmSectionTitle")}
           </Typography>
@@ -362,7 +397,19 @@ export function EquipmentScheduleSection({
               helperText={t("equipment.schedule.lastPmDateHelper")}
             />
           </Box>
-        </Box>
+        </Box>}
+
+        <TextField
+          id="equip-schedule-reason"
+          label={t("equipment.schedule.reasonLabel")}
+          required
+          multiline
+          minRows={2}
+          size="small"
+          fullWidth
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
 
         <Divider />
 
@@ -371,7 +418,7 @@ export function EquipmentScheduleSection({
             id="equip-save-schedule-btn"
             variant="contained"
             startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <SaveIcon />}
-            disabled={saving}
+            disabled={saving || reloading}
             onClick={handleSave}
             sx={{ textTransform: "none", px: 3 }}
           >

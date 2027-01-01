@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Button, Chip } from "@mui/material";
+import { Button, Chip } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { toast } from "sonner";
 import { useTranslation } from "../../../i18n";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { FilterBar, RegisterTable } from "../../../components/lab";
 import type { RegisterColumn } from "../../../components/lab";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
@@ -22,7 +23,8 @@ export function ReferenceOrganismsSection({ species }: { species: OrganismOption
   const { permissions } = useAuth();
   const canManage = permissions.includes(PERMISSIONS.MASTER_DATA_MANAGE);
   const { sections } = useLaboratorySections();
-  const [strains, setStrains] = useState<ReferenceOrganism[]>([]);
+  // null until a load succeeded: a failed load is never "no strains".
+  const [strains, setStrains] = useState<ReferenceOrganism[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -48,8 +50,9 @@ export function ReferenceOrganismsSection({ species }: { species: OrganismOption
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return strains;
-    return strains.filter((s) =>
+    const all = strains ?? [];
+    if (!q) return all;
+    return all.filter((s) =>
       [s.code, s.organismScientificName, s.cultureCollection, s.strainNumber, s.ownerSectionName].some((v) => (v ?? "").toLowerCase().includes(q))
     );
   }, [strains, search]);
@@ -95,7 +98,7 @@ export function ReferenceOrganismsSection({ species }: { species: OrganismOption
 
   return (
     <>
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && <LoadErrorAlert message={error} onRetry={() => void load()} />}
       <FilterBar
         search={search}
         onSearch={setSearch}
@@ -107,7 +110,7 @@ export function ReferenceOrganismsSection({ species }: { species: OrganismOption
         {addButton}
       </FilterBar>
 
-      <RegisterTable
+      {!(error && strains === null) && <RegisterTable
         columns={columns}
         rows={visible}
         getRowId={(s) => s.id}
@@ -124,7 +127,7 @@ export function ReferenceOrganismsSection({ species }: { species: OrganismOption
             ? { title: t("referenceOrganisms.emptyMatchingTitle"), description: t("referenceOrganisms.emptyMatchingDesc") }
             : { title: t("referenceOrganisms.emptyTitle"), description: t("referenceOrganisms.emptyDesc"), action: addButton }
         }
-      />
+      />}
 
       <ReferenceOrganismDialog
         open={dialogOpen}

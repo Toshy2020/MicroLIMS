@@ -99,6 +99,21 @@ public class DocumentControlRelease1dWP4PostgresIntegrationTests
         db.DocumentRevisions.Add(rev);
         await db.SaveChangesAsync();
 
+        // Submission needs the controlled PDF; these tests are about the Word source and the review rounds.
+        db.RevisionFiles.Add(new RevisionFile
+        {
+            DocumentRevisionId = rev.Id,
+            FileRole = FileRole.ControlledPdf,
+            FileName = "controlled.pdf",
+            ContentType = "application/pdf",
+            SizeBytes = 8,
+            ContentSha256 = new string('0', 64),
+            StorageKey = $"test/{Guid.NewGuid():N}.pdf",
+            IsActive = true,
+            UploadedByUserId = author.Id
+        });
+        await db.SaveChangesAsync();
+
         return (author, reviewer, master, rev);
     }
 

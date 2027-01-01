@@ -653,17 +653,17 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **What the code does:** One physical asset has two records, matched only by code text. The incubator check (FS-EQP-012 place 1) reads the configuration record and looks at its calibration due date and set point only; it does not read the register status. The register record carries the status, the calibration plan and the automatic out-of-service scan. The scan changes the register row only. A calibration record updates both due dates, but a manual edit of the register (`EquipmentInventoryService.UpdateAsync`) or of the configuration item (`EquipmentMasterDataService.UpdateEquipmentAsync`) changes only its own record, with no reason for the date. The configured summary shows the configuration date or, if that is empty, the register date. So an incubator can be shown as having a past due date and be out of service in the register while the incubator check still offers it. The HPLC and ICP availability checks read both records. Location: `backend/MicroLIMS.Application/Services/IncubatorEligibilityService.cs` — `GetEligibleIncubatorsAsync`; `backend/MicroLIMS.Application/Services/HplcRunService.cs` — `DetermineUnavailableReasonAsync`; `backend/MicroLIMS.Application/Services/EquipmentPlan/EquipmentWorkService.cs` — `ApplyOverdueAsync`, `RecordCalibrationAsync`; `backend/MicroLIMS.Application/Services/EquipmentConfigurationService.cs` — `GetConfiguredEquipmentSummaryAsync`.
 - **What the other source says:** Decision CONF-003 (`documents/Conflicts.md`): equipment with no calibration due date counts as in calibration. The decision does not say which of the two records holds the due date, or whether an out-of-service register status makes an incubator ineligible. `CLAUDE.md` line 103 says equipment must be within valid calibration status.
 - **Question:** Which record is the single source for calibration due date and service status? Should the incubator check refuse an incubator that is OutOfService or Retired in the register, as the HPLC and ICP checks do? When the configuration date is empty and the register date is set, which one decides?
-- **Decision:** Not decided.
-- **Date:** Not applicable
+- **Decision:** Partly decided by the user 2026-12-28: after registration the calibration due date changes only through a signed calibration, and the register holds it; the configuration item of a registered instrument follows it and cannot be given another date. An overdue instrument cannot go back in service, and a status change is signed. Implemented in W5-3.7b (`EquipmentStatusChangePostgresTests`). Still open: whether the incubator check must refuse an incubator that is OutOfService or Retired in the register.
+- **Date:** 2026-12-28 (part)
 
 ### CONF-127
 - **Area:** INV
-- **Status:** Open
+- **Status:** Resolved
 - **What the code does:** The activity type shown in equipment traceability is decided by text: a step name containing "Pathogen", or a test code starting with "PAT", gives "Pathogen Test"; a step name containing "GPT" gives "GPT"; anything else gives "Media Incubation". The media evaluation incubation has the step name "MediaEvaluation", so it shows as "Media Incubation". The category of idle equipment is decided from the instrument type text and the code prefixes INC, AUT and LAF. The same text rule is written three times. Location: `backend/MicroLIMS.Application/Services/EquipmentInventoryService.cs` — `GetActiveActivitiesForEquipmentInternalAsync` (and the history and where-is-it methods), `ClassifyEquipmentCategory`.
 - **What the other source says:** `CLAUDE.md` line 100 (Rule 3.2): never branch on a test code. `CLAUDE.md` Principle 1: workflow type comes from configuration, not from code text.
 - **Question:** Should the activity type come from the configured workflow type of the test or step instead of the test code prefix and step name text? Should media evaluation incubations be shown as their own type?
-- **Decision:** Not decided.
-- **Date:** Not applicable
+- **Decision:** Resolved with the equipment design approved by the user 2026-12-28: the text rules were removed. The screens show the kind of record (incubation, identity confirmation, media lot, vial batch, run) and the instrument type as registered. `EquipmentUseService` replaces the methods named above.
+- **Date:** 2026-12-28
 
 ### CONF-128
 - **Area:** EQP
@@ -1497,3 +1497,57 @@ Locations for CONF-001 to CONF-008 were added on 2026-11-12 from the area worker
 - **Where the one status applies:** the stock register and its tiles and filters, the lot page, the stock print list, the audit traceability chain (material lot and media preparation chains), and the consumption guard agrees with it. The release window shows the facts and offers a decision whenever `ApprovalStatus` is `PendingReview`.
 - **Open:** the report dataset `StockDataset` keeps its own status and approval columns and does not use `MaterialUseStatus`.
 - **Date:** 2026-12-26
+
+### CONF-255
+- **Area:** DC (Document Control, revision impact assessment)
+- **Status:** Decided
+- **What the code did:** every one of the nine impact questions defaulted to "no impact", on the screen and in the request (`SaveImpactAssessmentRequest`), so an assessment could be saved without a question being read.
+- **What the other source says:** `ML-DC-FRS-1B-001.md` FS-1b-062 asks that all impact categories have been evaluated.
+- **Question:** May a question be left at its default?
+- **Decision:** No. Each question needs an explicit Yes or No; the server refuses an unanswered one and never fills it in. Saved assessments stay as they are. User decision, 2026-12-30.
+- **Date:** 2026-12-30
+
+### CONF-256
+- **Area:** DC (Document Control, submission for technical review)
+- **Status:** Decided
+- **What the code did:** `DocumentReviewService` accepted a submission with a Word source file or a controlled PDF.
+- **What the other source says:** `Release_1d_Delta_URS.md` DC-URS-1D-001 and FS-1d-003 require the Word source and say a controlled PDF must not be required before approval; `ML-DC-FRS-1B-001.md` FS-1b-066 requires the controlled PDF.
+- **Question:** Which file is required to submit a revision for technical review?
+- **Decision:** The controlled PDF. The Word source is optional. Revisions already in review are not changed. User decision, 2026-12-30.
+- **Date:** 2026-12-30
+
+### CONF-260
+- **Area:** RCV
+- **Status:** Decided
+- **What the code did:** Water, environmental and after-cleaning receipt accepted a sample with no cause of testing and no sampled by; the screen alone required them. Expiry after manufacturing date was checked only by the screen at receipt, and receiving an expected sample accepted a blank quantity.
+- **What the other source says:** CLAUDE.md Principle 2: every consequential input is re-validated on the server.
+- **Question:** Which of these should the server refuse?
+- **Decision:** Decided by the user 2026-12-30: all of them. Implemented (FS-RCV-017, FS-RCV-018). The control number stays optional for water, environmental and after-cleaning samples.
+- **Date:** 2026-12-30
+
+### CONF-261
+- **Area:** RCV
+- **Status:** Decided
+- **What the code did:** `SampleCorrectionService` refuses an expiry date before the manufacturing date but accepts equal dates. Receipt now refuses equal dates; the earlier receiving window accepted them.
+- **What the other source says:** The approved receiving rule says expiry after manufacturing date (FS-RCV-018).
+- **Question:** Should correction, and receipt, refuse or accept equal dates?
+- **Decision:** Decided by the user 2026-12-30: correction refuses equal dates too, with the same code and text as receipt. Implemented (FS-RCV-009, FS-RCV-018).
+- **Date:** 2026-12-30
+
+### CONF-262
+- **Area:** ERP
+- **Status:** Decided
+- **What the code did:** An expected sample whose SAP lot already carries an expiry date not after the manufacturing date can no longer be received, and the expected sample window cannot change those dates.
+- **What the other source says:** FS-RCV-018.
+- **Question:** How should such a lot be corrected: in SAP and sent again, or on the receiving window?
+- **Decision:** Decided by the user 2026-12-30: correct the dates on the receiving window, with a reason; the values SAP sent stay on the expected sample. Implemented (FS-ERP-003).
+- **Date:** 2026-12-30
+
+### CONF-263
+- **Area:** RCV
+- **Status:** Decided
+- **What the code did:** Item-based receipt does not check that the cause of testing is active (only that one is chosen); water, environmental and after-cleaning receipt now do.
+- **What the other source says:** No line in `documents/` was found on inactive causes at receipt.
+- **Question:** Should item-based receipt refuse an inactive cause as well?
+- **Decision:** Decided by the user 2026-12-30: every receipt refuses an inactive or unknown cause of testing. Implemented (FS-RCV-017).
+- **Date:** 2026-12-30

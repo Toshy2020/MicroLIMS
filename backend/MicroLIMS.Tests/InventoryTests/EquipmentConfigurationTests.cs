@@ -32,6 +32,7 @@ public class EquipmentConfigurationTests
         }
 
         TestServiceFactory.EnsureMicroSection(db);
+        TestServiceFactory.AssignUserToMicroSection(db, 1);
         return db;
     }
 
@@ -68,20 +69,21 @@ public class EquipmentConfigurationTests
     {
         using var db = NewDb();
 
+        var micro = TestServiceFactory.EnsureMicroSection(db);
         db.Equipment.AddRange(
-            new Equipment { Id = 10, Name = "INCUCELL", Code = "INC-F-ML-F-01-002", Type = EquipmentType.Incubator, SetPointTemperature = 36.5m },
-            new Equipment { Id = 20, Name = "Hirayama", Code = "AUT-F-ML-F-03-045", Type = EquipmentType.Autoclave }
+            new Equipment { Id = 10, Name = "INCUCELL", Code = "INC-F-ML-F-01-002", Type = EquipmentType.Incubator, SetPointTemperature = 36.5m, SectionId = micro.Id },
+            new Equipment { Id = 20, Name = "Hirayama", Code = "AUT-F-ML-F-03-045", Type = EquipmentType.Autoclave, SectionId = micro.Id }
         );
 
         db.EquipmentInventories.AddRange(
-            new EquipmentInventory { Id = 10, Code = "INC-F-ML-F-01-002", InstrumentType = "INCUCELL", ManufacturerName = "INCUCELL", SerialNumber = "D,141445", Location = "Instruments room F-ML-F-01", Status = EquipmentOperationalStatus.InService },
-            new EquipmentInventory { Id = 20, Code = "AUT-F-ML-F-03-045", InstrumentType = "Hirayama", ManufacturerName = "Hirayama", SerialNumber = "30317012128", Location = "Sterilization room F-ML-F-04", Status = EquipmentOperationalStatus.InService }
+            new EquipmentInventory { Id = 10, Code = "INC-F-ML-F-01-002", InstrumentType = "INCUCELL", ManufacturerName = "INCUCELL", SerialNumber = "D,141445", Location = "Instruments room F-ML-F-01", Status = EquipmentOperationalStatus.InService, SectionId = micro.Id },
+            new EquipmentInventory { Id = 20, Code = "AUT-F-ML-F-03-045", InstrumentType = "Hirayama", ManufacturerName = "Hirayama", SerialNumber = "30317012128", Location = "Sterilization room F-ML-F-04", Status = EquipmentOperationalStatus.InService, SectionId = micro.Id }
         );
 
         await db.SaveChangesAsync();
 
-        var service = new EquipmentConfigurationService(db);
-        var summary = await service.GetConfiguredEquipmentSummaryAsync();
+        var service = new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock());
+        var summary = await service.GetConfiguredEquipmentSummaryAsync(1);
 
         var incucell = Assert.Single(summary, e => e.Name == "INCUCELL");
         Assert.Equal("D,141445", incucell.SerialNumber);
@@ -98,24 +100,26 @@ public class EquipmentConfigurationTests
     public async Task ConfiguredSummary_CarriesTheEquipmentSection()
     {
         using var db = NewDb();
-        db.Equipment.Add(new Equipment { Id = 1, Name = "Varian UV-Vis", Code = "UVS-1", Type = EquipmentType.UvVis, SectionId = 2 });
+        var micro = TestServiceFactory.EnsureMicroSection(db);
+        db.Equipment.Add(new Equipment { Id = 1, Name = "Varian UV-Vis", Code = "UVS-1", Type = EquipmentType.UvVis, SectionId = micro.Id });
         await db.SaveChangesAsync();
 
-        var summary = await new EquipmentConfigurationService(db).GetConfiguredEquipmentSummaryAsync();
+        var summary = await new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock()).GetConfiguredEquipmentSummaryAsync(1);
 
-        Assert.Equal(2, Assert.Single(summary).SectionId);
+        Assert.Equal(micro.Id, Assert.Single(summary).SectionId);
     }
 
     [Fact]
     public async Task RealInventoryIncubator_IsUsedByLaboratoryConfiguration()
     {
         using var db = NewDb();
-        db.Equipment.Add(new Equipment { Id = 1, Name = "INCUCELL", Code = "INC-F-ML-F-01-002", Type = EquipmentType.Incubator, SetPointTemperature = 36.5m });
-        db.EquipmentInventories.Add(new EquipmentInventory { Id = 10, Code = "INC-F-ML-F-01-002", InstrumentType = "INCUCELL", ManufacturerName = "INCUCELL", SerialNumber = "D,141445", Status = EquipmentOperationalStatus.InService });
+        var micro = TestServiceFactory.EnsureMicroSection(db);
+        db.Equipment.Add(new Equipment { Id = 1, Name = "INCUCELL", Code = "INC-F-ML-F-01-002", Type = EquipmentType.Incubator, SetPointTemperature = 36.5m, SectionId = micro.Id });
+        db.EquipmentInventories.Add(new EquipmentInventory { Id = 10, Code = "INC-F-ML-F-01-002", InstrumentType = "INCUCELL", ManufacturerName = "INCUCELL", SerialNumber = "D,141445", Status = EquipmentOperationalStatus.InService, SectionId = micro.Id });
         await db.SaveChangesAsync();
 
-        var service = new EquipmentConfigurationService(db);
-        var summary = await service.GetConfiguredEquipmentSummaryAsync();
+        var service = new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock());
+        var summary = await service.GetConfiguredEquipmentSummaryAsync(1);
 
         var incucell = Assert.Single(summary, e => e.Code == "INC-F-ML-F-01-002");
         Assert.Equal("INCUCELL", incucell.Name);
@@ -127,12 +131,13 @@ public class EquipmentConfigurationTests
     public async Task RealInventoryAutoclave_IsUsedByLaboratoryConfiguration()
     {
         using var db = NewDb();
-        db.Equipment.Add(new Equipment { Id = 2, Name = "Hirayama", Code = "AUT-F-ML-F-03-045", Type = EquipmentType.Autoclave });
-        db.EquipmentInventories.Add(new EquipmentInventory { Id = 20, Code = "AUT-F-ML-F-03-045", InstrumentType = "Hirayama", ManufacturerName = "Hirayama", SerialNumber = "30317012128", Status = EquipmentOperationalStatus.InService });
+        var micro = TestServiceFactory.EnsureMicroSection(db);
+        db.Equipment.Add(new Equipment { Id = 2, Name = "Hirayama", Code = "AUT-F-ML-F-03-045", Type = EquipmentType.Autoclave, SectionId = micro.Id });
+        db.EquipmentInventories.Add(new EquipmentInventory { Id = 20, Code = "AUT-F-ML-F-03-045", InstrumentType = "Hirayama", ManufacturerName = "Hirayama", SerialNumber = "30317012128", Status = EquipmentOperationalStatus.InService, SectionId = micro.Id });
         await db.SaveChangesAsync();
 
-        var service = new EquipmentConfigurationService(db);
-        var summary = await service.GetConfiguredEquipmentSummaryAsync();
+        var service = new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock());
+        var summary = await service.GetConfiguredEquipmentSummaryAsync(1);
 
         var hirayama = Assert.Single(summary, e => e.Code == "AUT-F-ML-F-03-045");
         Assert.Equal("Hirayama", hirayama.Name);
@@ -144,16 +149,17 @@ public class EquipmentConfigurationTests
     public async Task PlaceholderEquipment_DoesNotCrossMatchBySeparateAutoIncrementId()
     {
         using var db = NewDb();
+        var micro = TestServiceFactory.EnsureMicroSection(db);
         // Equipment Id = 1 is placeholder INC-03
-        db.Equipment.Add(new Equipment { Id = 1, Name = "Incubator 03", Code = "INC-03", Type = EquipmentType.Incubator });
+        db.Equipment.Add(new Equipment { Id = 1, Name = "Incubator 03", Code = "INC-03", Type = EquipmentType.Incubator, SectionId = micro.Id });
 
         // EquipmentInventory Id = 1 is Qualitemp (Serial 61631/02) with Code INC-F-ML-F-01-003
-        db.EquipmentInventories.Add(new EquipmentInventory { Id = 1, Code = "INC-F-ML-F-01-003", InstrumentType = "Qualitemp", SerialNumber = "61631/02", Status = EquipmentOperationalStatus.InService });
+        db.EquipmentInventories.Add(new EquipmentInventory { Id = 1, Code = "INC-F-ML-F-01-003", InstrumentType = "Qualitemp", SerialNumber = "61631/02", Status = EquipmentOperationalStatus.InService, SectionId = micro.Id });
 
         await db.SaveChangesAsync();
 
-        var service = new EquipmentConfigurationService(db);
-        var summary = await service.GetConfiguredEquipmentSummaryAsync();
+        var service = new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock());
+        var summary = await service.GetConfiguredEquipmentSummaryAsync(1);
 
         var inc03 = Assert.Single(summary, e => e.Code == "INC-03");
         // Because Id matching across separate tables is removed, INC-03 does NOT falsely match Qualitemp (Serial 61631/02)
@@ -183,18 +189,20 @@ public class EquipmentConfigurationTests
     public async Task UpdateIncubatorSetPoint_ValidatesReason_UpdatesSetPoint_AndLogsHistory()
     {
         using var db = NewDb();
+        var micro = TestServiceFactory.EnsureMicroSection(db);
         var incubator = new Equipment
         {
             Id = 1,
             Name = "INCUCELL",
             Code = "INC-F-ML-F-01-002",
             Type = EquipmentType.Incubator,
-            SetPointTemperature = 31.0m
+            SetPointTemperature = 31.0m,
+            SectionId = micro.Id
         };
         db.Equipment.Add(incubator);
         await db.SaveChangesAsync();
 
-        var service = new EquipmentConfigurationService(db);
+        var service = new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock());
 
         // 1. Missing reason throws
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
@@ -205,7 +213,7 @@ public class EquipmentConfigurationTests
         Assert.Equal(32.5m, updated.SetPointTemperature);
 
         // 3. History recorded
-        var history = await service.GetIncubatorSetPointHistoryAsync(1);
+        var history = await service.GetIncubatorSetPointHistoryAsync(1, 1);
         var entry = Assert.Single(history);
         Assert.Equal(31.0m, entry.PreviousSetPoint);
         Assert.Equal(32.5m, entry.NewSetPoint);
@@ -218,17 +226,19 @@ public class EquipmentConfigurationTests
     public async Task NonIncubatorSetPointUpdate_ThrowsException()
     {
         using var db = NewDb();
+        var micro = TestServiceFactory.EnsureMicroSection(db);
         var autoclave = new Equipment
         {
             Id = 2,
             Name = "Hirayama",
             Code = "AUT-F-ML-F-03-045",
-            Type = EquipmentType.Autoclave
+            Type = EquipmentType.Autoclave,
+            SectionId = micro.Id
         };
         db.Equipment.Add(autoclave);
         await db.SaveChangesAsync();
 
-        var service = new EquipmentConfigurationService(db);
+        var service = new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock());
 
         await Assert.ThrowsAsync<BusinessRuleException>(() =>
             service.UpdateIncubatorSetPointAsync(2, new UpdateIncubatorSetPointRequest(121.0m, "Attempt invalid setpoint"), 1));
@@ -239,17 +249,19 @@ public class EquipmentConfigurationTests
     public async Task AutoclaveProgram_CreateEditStatus_LogsHistory()
     {
         using var db = NewDb();
+        var micro = TestServiceFactory.EnsureMicroSection(db);
         var autoclave = new Equipment
         {
             Id = 3,
             Name = "Hirayama",
             Code = "AUT-F-ML-F-03-045",
-            Type = EquipmentType.Autoclave
+            Type = EquipmentType.Autoclave,
+            SectionId = micro.Id
         };
         db.Equipment.Add(autoclave);
         await db.SaveChangesAsync();
 
-        var service = new EquipmentConfigurationService(db);
+        var service = new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock());
 
         // 1. Create Program P01
         var p01 = await service.SaveAutoclaveProgramAsync(new SaveAutoclaveProgramRequest(
@@ -286,7 +298,7 @@ public class EquipmentConfigurationTests
         await service.SetAutoclaveProgramStatusAsync(p01.Id, false, "Deactivating for maintenance", 1);
 
         // 4. Verify Program History
-        var history = await service.GetAutoclaveProgramHistoryAsync(p01.Id);
+        var history = await service.GetAutoclaveProgramHistoryAsync(1, p01.Id);
         Assert.Equal(3, history.Count); // Created, Updated, StatusChanged
 
         var statusChange = history.First(h => h.Action == "StatusChanged");
@@ -300,18 +312,19 @@ public class EquipmentConfigurationTests
     public async Task GetAutoclaveProgramsAsync_ActiveOnly_FiltersByEquipmentAndActiveStatus()
     {
         using var db = NewDb();
-        var hirayama = new Equipment { Id = 3, Name = "Hirayama", Code = "AUT-F-ML-F-03-045", Type = EquipmentType.Autoclave };
-        var autoclave2 = new Equipment { Id = 4, Name = "Autoclave 2", Code = "AUT-02", Type = EquipmentType.Autoclave };
+        var micro = TestServiceFactory.EnsureMicroSection(db);
+        var hirayama = new Equipment { Id = 3, Name = "Hirayama", Code = "AUT-F-ML-F-03-045", Type = EquipmentType.Autoclave, SectionId = micro.Id };
+        var autoclave2 = new Equipment { Id = 4, Name = "Autoclave 2", Code = "AUT-02", Type = EquipmentType.Autoclave, SectionId = micro.Id };
         db.Equipment.AddRange(hirayama, autoclave2);
         await db.SaveChangesAsync();
 
-        var service = new EquipmentConfigurationService(db);
+        var service = new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock());
         await service.SaveAutoclaveProgramAsync(new SaveAutoclaveProgramRequest(null, 3, "P01", "Prepared Media", "Media", 121m, 15, true, "Active media program"), 1);
         await service.SaveAutoclaveProgramAsync(new SaveAutoclaveProgramRequest(null, 3, "P02", "Glassware", "Glass", 121m, 30, true, "Active glass program"), 1);
         await service.SaveAutoclaveProgramAsync(new SaveAutoclaveProgramRequest(null, 3, "P03", "Waste", "Waste", 121m, 45, false, "Inactive waste program"), 1);
         await service.SaveAutoclaveProgramAsync(new SaveAutoclaveProgramRequest(null, 4, "P01", "Autoclave 2 Program", "Media", 121m, 15, true, "Other autoclave program"), 1);
 
-        var activeHirayamaPrograms = await service.GetAutoclaveProgramsAsync(3, activeOnly: true);
+        var activeHirayamaPrograms = await service.GetAutoclaveProgramsAsync(1, 3, activeOnly: true);
         Assert.Equal(2, activeHirayamaPrograms.Count);
         Assert.All(activeHirayamaPrograms, p => Assert.Equal(3, p.EquipmentId));
         Assert.All(activeHirayamaPrograms, p => Assert.True(p.IsActive));
@@ -319,7 +332,7 @@ public class EquipmentConfigurationTests
         Assert.Contains(activeHirayamaPrograms, p => p.ProgramCode == "P02");
         Assert.DoesNotContain(activeHirayamaPrograms, p => p.ProgramCode == "P03");
 
-        var allHirayamaPrograms = await service.GetAutoclaveProgramsAsync(3, activeOnly: false);
+        var allHirayamaPrograms = await service.GetAutoclaveProgramsAsync(1, 3, activeOnly: false);
         Assert.Equal(3, allHirayamaPrograms.Count);
     }
 
@@ -329,6 +342,7 @@ public class EquipmentConfigurationTests
     {
         using var db = NewDb();
 
+        var micro = TestServiceFactory.EnsureMicroSection(db);
         // Existing master equipment with UPPERCASE code
         var incucellMaster = new Equipment
         {
@@ -336,7 +350,8 @@ public class EquipmentConfigurationTests
             Name = "INCUCELL",
             Code = "INC-F-ML-F-01-002",
             Type = EquipmentType.Incubator,
-            SetPointTemperature = 36.5m
+            SetPointTemperature = 36.5m,
+            SectionId = micro.Id
         };
         db.Equipment.Add(incucellMaster);
 
@@ -348,7 +363,8 @@ public class EquipmentConfigurationTests
             InstrumentType = "INCUCELL Incubator",
             ManufacturerName = "INCUCELL",
             SerialNumber = "D,141445",
-            Status = EquipmentOperationalStatus.InService
+            Status = EquipmentOperationalStatus.InService,
+            SectionId = micro.Id
         };
 
         // Another distinct inventory item that has similar prefix but should NOT match
@@ -358,7 +374,8 @@ public class EquipmentConfigurationTests
             Code = "INC-F-ML-F-01-002-OLD",
             InstrumentType = "INCUCELL Old",
             SerialNumber = "D,000000",
-            Status = EquipmentOperationalStatus.Retired
+            Status = EquipmentOperationalStatus.Retired,
+            SectionId = micro.Id
         };
 
         // New autoclave inventory item to link
@@ -369,13 +386,14 @@ public class EquipmentConfigurationTests
             InstrumentType = "Hirayama Autoclave",
             ManufacturerName = "Hirayama",
             SerialNumber = "30317012128",
-            Status = EquipmentOperationalStatus.InService
+            Status = EquipmentOperationalStatus.InService,
+            SectionId = micro.Id
         };
 
         db.EquipmentInventories.AddRange(incucellInv, incucellOldInv, hirayamaInv);
         await db.SaveChangesAsync();
 
-        var service = new EquipmentConfigurationService(db);
+        var service = new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock());
 
         // 1. Linking lowercase code returns existing master without throwing translation exception
         var linkedIncucell = await service.LinkInventoryEquipmentToMasterAsync(10, 1);
@@ -398,5 +416,26 @@ public class EquipmentConfigurationTests
         Assert.NotNull(linkedOld);
         Assert.Equal("INC-F-ML-F-01-002-OLD", linkedOld.Code);
         Assert.NotEqual(linkedIncucell.Id, linkedOld.Id);
+    }
+
+    [Fact]
+    [Trait("Requirement", "FS-EQP-006")]
+    public void GetEquipmentRules_ReturnsSharedDataSystemRequiredTypes()
+    {
+        using var db = NewDb();
+        var scope = new UserSectionScopeService(db);
+        var controller = new MicroLIMS.API.Controllers.EquipmentMasterDataController(
+            new MicroLIMS.Application.Services.MasterData.EquipmentMasterDataService(db, scope),
+            new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock()),
+            scope,
+            new ChromatographyColumnService(db, scope));
+
+        var result = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(controller.GetEquipmentRules());
+        var payload = Assert.IsType<MicroLIMS.Shared.Responses.ApiResponse<object>>(result.Value);
+        Assert.True(payload.Success);
+        var prop = payload.Data!.GetType().GetProperty("dataSystemRequiredTypes");
+        Assert.NotNull(prop);
+        var types = Assert.IsAssignableFrom<IReadOnlyList<EquipmentType>>(prop!.GetValue(payload.Data));
+        Assert.Equal(MicroLIMS.Application.Helpers.EquipmentRules.DataSystemRequiredTypes, types);
     }
 }

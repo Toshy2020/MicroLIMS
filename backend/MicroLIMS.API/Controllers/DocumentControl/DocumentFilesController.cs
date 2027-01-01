@@ -35,7 +35,7 @@ public class DocumentFilesController : ControllerBase
 
     [HttpPost("revisions/{revisionId:int}/files")]
     [RequestSizeLimit(50 * 1024 * 1024)]
-    public async Task<IActionResult> UploadFile(int revisionId, IFormFile file, [FromForm] FileRole fileRole)
+    public async Task<IActionResult> UploadFile(int revisionId, IFormFile file, [FromForm] FileRole fileRole, CancellationToken cancellationToken)
     {
         if (file == null || file.Length == 0)
             return BadRequest(ApiResponse<object>.Fail("No file was provided."));
@@ -55,7 +55,7 @@ public class DocumentFilesController : ControllerBase
                 file.FileName,
                 file.ContentType,
                 content,
-                CurrentUserId);
+                CurrentUserId, cancellationToken: cancellationToken);
 
             return Ok(ApiResponse<RevisionFileDto>.Ok(result));
         }
@@ -70,11 +70,11 @@ public class DocumentFilesController : ControllerBase
     }
 
     [HttpGet("files/{fileId:int}/download")]
-    public async Task<IActionResult> DownloadFile(int fileId)
+    public async Task<IActionResult> DownloadFile(int fileId, CancellationToken cancellationToken)
     {
         try
         {
-            var (meta, content) = await _fileService.GetFileContentAsync(fileId, CurrentUserId, isDownload: true);
+            var (meta, content) = await _fileService.GetFileContentAsync(fileId, CurrentUserId, isDownload: true, cancellationToken: cancellationToken);
 
             var safeFileName = Uri.EscapeDataString(meta.FileName);
             Response.Headers["Content-Disposition"] = $"attachment; filename=\"{safeFileName}\"";
@@ -93,11 +93,11 @@ public class DocumentFilesController : ControllerBase
     }
 
     [HttpGet("files/{fileId:int}/view")]
-    public async Task<IActionResult> ViewFile(int fileId)
+    public async Task<IActionResult> ViewFile(int fileId, CancellationToken cancellationToken)
     {
         try
         {
-            var (meta, content) = await _fileService.GetFileContentAsync(fileId, CurrentUserId, isDownload: false);
+            var (meta, content) = await _fileService.GetFileContentAsync(fileId, CurrentUserId, isDownload: false, cancellationToken: cancellationToken);
 
             var safeFileName = Uri.EscapeDataString(meta.FileName);
             Response.Headers["Content-Disposition"] = $"inline; filename=\"{safeFileName}\"";

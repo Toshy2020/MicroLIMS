@@ -182,7 +182,7 @@ public class AuditTrailReviewEndpointsPostgresTests
     }
 
     [PostgresFact]
-    public async Task Qa_full_flow_over_http()
+    public async Task Qa_full_flow_via_controller()
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
         var t0 = new DateTimeOffset(2026, 6, 9, 10, 0, 0, TimeSpan.Zero);

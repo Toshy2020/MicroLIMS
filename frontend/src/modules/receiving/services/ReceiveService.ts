@@ -1,3 +1,5 @@
+import type { MonitoringChecklist } from "../../monitoringPlan/types";
+import type { PreparationChoice, PreparationChoiceQuery } from "../types/receivingTypes";
 import { toOutcome, type SignatureRequestOutcome } from "../../../services/signatureRequestService";
 import { apiClient, ifMatch } from "../../../services/apiClient";
 import {
@@ -51,6 +53,33 @@ export interface PagedResult<T> {
   totalPages: number;
 }
 
+// The receiving register: filtered, counted, sorted and paged by the server.
+export interface RegisterFilter {
+  categories: string;
+  search?: string;
+  statusGroup?: string;
+  laboratoryId?: number;
+  page?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortDir?: "asc" | "desc";
+}
+
+export interface RegisterStatusCounts {
+  all: number;
+  received: number;
+  inTesting: number;
+  underReview: number;
+  underApproval: number;
+  approved: number;
+}
+
+export interface RegisterPage extends PagedResult<SampleRecord> {
+  // Every sample that matches; totalCount counts the rows pages are cut from (a retest travels with its original).
+  matchingCount: number;
+  statusCounts: RegisterStatusCounts;
+}
+
 export interface WorkspaceTileCounts {
   needsPreparation: number;
   readyToRead: number;
@@ -62,6 +91,15 @@ export interface WorkspaceTileCounts {
 
 // One receiving endpoint per category, matching the distinct backend receive shapes.
 export const ReceiveService = {
+  getPreparationChoices: (query: PreparationChoiceQuery, signal?: AbortSignal): Promise<PreparationChoice[]> =>
+    apiClient.get("/samples/preparation-choices", { params: query, signal }).then((res) => res.data.data),
+
+  // What the monitoring plan expects of this group, before the sample exists.
+  getReceiptPlan: (
+    query: Pick<PreparationChoiceQuery, "category" | "groupId" | "labSectionId">, signal?: AbortSignal
+  ): Promise<MonitoringChecklist> =>
+    apiClient.get("/monitoring-occurrences/for-receipt", { params: query, signal }).then((res) => res.data.data),
+
   receiveBatch: (r: BatchReceiveRequest): Promise<BatchReceiveResult> =>
     apiClient.post("/samples/receive-batch", r).then((res) => res.data.data),
 
@@ -143,6 +181,20 @@ export const ReceiveService = {
     if (filter.pageSize != null) params.pageSize = filter.pageSize;
     if (filter.labSectionId != null) params.labSectionId = filter.labSectionId;
     if (filter.area) params.area = filter.area;
+    if (filter.sortBy) params.sortBy = filter.sortBy;
+    if (filter.sortDir) params.sortDir = filter.sortDir;
+
+    const res = await apiClient.get("/testorders/page", { params, signal });
+    return res.data.data;
+  },
+
+  async getRegister(filter: RegisterFilter, signal?: AbortSignal): Promise<RegisterPage> {
+    const params: Record<string, string | number | boolean> = { register: true, categories: filter.categories };
+    if (filter.search?.trim()) params.search = filter.search.trim();
+    if (filter.statusGroup) params.statusGroup = filter.statusGroup;
+    if (filter.laboratoryId != null) params.laboratoryId = filter.laboratoryId;
+    if (filter.page != null) params.page = filter.page;
+    if (filter.pageSize != null) params.pageSize = filter.pageSize;
     if (filter.sortBy) params.sortBy = filter.sortBy;
     if (filter.sortDir) params.sortDir = filter.sortDir;
 

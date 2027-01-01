@@ -31,6 +31,13 @@ public class MonitoringOccurrencesController : ControllerBase
     public async Task<IActionResult> GetForSession([FromQuery] int sampleId) =>
         Ok(ApiResponse<object>.Ok(await _links.GetChecklistAsync(sampleId)));
 
+    // The same checklist while receiving, before the sample exists. Laboratory scope is checked by the service.
+    [Authorize(Policy = PermissionConstants.MonitoringPlanView)]
+    [HttpGet("for-receipt")]
+    public async Task<IActionResult> GetForReceipt(
+        [FromQuery] SampleCategory category, [FromQuery] int groupId, [FromQuery] int? labSectionId = null, CancellationToken ct = default) =>
+        Ok(ApiResponse<object>.Ok(await _links.GetReceiptChecklistAsync(CurrentUserId, category, groupId, labSectionId, ct)));
+
     // Occurrences whose window touches a date range, for the month and day grids.
     [Authorize(Policy = PermissionConstants.MonitoringPlanView)]
     [HttpGet("calendar")]

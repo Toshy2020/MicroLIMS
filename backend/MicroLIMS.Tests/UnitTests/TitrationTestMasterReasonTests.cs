@@ -67,7 +67,7 @@ public class TitrationTestMasterReasonTests
         var (db, s, svc) = Setup();
         using var _ = db;
         var lod = new TestDefinition
-        {
+        { CleaningGroup = CleaningGroup.UvScan,
             Code = "LOD-X", DisplayName = "Loss on drying", SectionId = s.Test.SectionId, IsActive = true,
             WorkflowType = WorkflowType.Gravimetric, EquationType = EquationType.GravimetricLoss, ReplicateCount = 1, PhyschemArea = s.Test.PhyschemArea,
         };
@@ -131,7 +131,7 @@ public class TitrationTestMasterReasonTests
         var (db, s, svc) = Setup();
         using var _ = db;
         var other = new TestDefinition
-        {
+        { CleaningGroup = CleaningGroup.UvScan,
             Code = "GRAV_" + Guid.NewGuid().ToString("N")[..6], DisplayName = "Gravimetric", SectionId = s.Section.Id, PhyschemArea = PhyschemArea.Both,
             WorkflowType = WorkflowType.Gravimetric, EquationType = EquationType.GravimetricLoss, ReplicateCount = 2, IsActive = true,
         };

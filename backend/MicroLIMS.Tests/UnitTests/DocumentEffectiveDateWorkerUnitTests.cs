@@ -447,22 +447,26 @@ public class DocumentEffectiveDateWorkerUnitTests
     [Fact]
     public async Task Worker_WhenDocumentHasCorruptData_LogsSystemProcessErrorAndContinuesOtherDocuments()
     {
-        // Arrange: Document 1 is valid, Document 2 has missing master
+        // Arrange: Document 1 is valid, Document 2 lacks the QA approval its type requires
         var nowUtc = DateTime.UtcNow;
         var dueTime = nowUtc.AddMinutes(-10);
         var (db, author, master1, eff1, fut1, service) = await CreateSeededContextAsync(dueTime);
 
-        // Corrupt future revision: DocumentMaster is voided / record status is invalid or missing required references
+        // Corrupt future revision: its type requires a QA approver and no approval exists. (A voided document is not
+        // picked up at all, so it can no longer stand for bad data.)
+        var qaType = new DocumentType { Code = "QAT", Name = "QA approved type", RequiresQaApprover = true, DefaultReviewCycleMonths = 24, IsActive = true };
+        db.DocumentTypes.Add(qaType);
+        await db.SaveChangesAsync();
         var corruptMaster = new DocumentMaster
         {
             MicroLimsDocumentId = "DOC-CORRUPT",
             CompanyDocumentCode = "SOP-CORRUPT",
             Title = "Corrupted Master SOP",
-            DocumentTypeId = 999999, // Non-existent doc type
+            DocumentTypeId = qaType.Id,
             DepartmentId = master1.DepartmentId,
             SectionId = master1.SectionId,
             DocumentOwnerUserId = author.Id,
-            RecordStatus = DocumentRecordStatus.Void, // Void master
+            RecordStatus = DocumentRecordStatus.Active,
             CreatedByUserId = author.Id
         };
         db.DocumentMasters.Add(corruptMaster);
@@ -490,7 +494,7 @@ public class DocumentEffectiveDateWorkerUnitTests
 
         var failure = result.Failures.Single();
         Assert.Equal(corruptRev.Id, failure.DocumentRevisionId);
-        Assert.Contains("Void", failure.ErrorMessage);
+        Assert.Contains("Quality Assurance", failure.ErrorMessage);
 
         // Verify valid document 1 was successfully committed despite document 2 failure
         var refFut1 = await db.DocumentRevisions.FindAsync(fut1.Id);

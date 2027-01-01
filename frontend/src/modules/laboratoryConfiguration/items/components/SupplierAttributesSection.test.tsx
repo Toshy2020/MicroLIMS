@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material";
 import { lightTheme } from "../../../../theme";
 import { SupplierAttributesSection } from "./SupplierAttributesSection";
@@ -156,9 +157,12 @@ describe("SupplierAttributesSection", () => {
       expect(screen.getByText("Mesh size")).toBeTruthy();
     });
 
-    // Click Delete button
-    const deleteBtn = screen.getByRole("button", { name: /Delete/i });
-    fireEvent.click(deleteBtn);
+    // Click Delete button -> opens ConfirmationDialog (Point 16)
+    const deleteBtn = screen.getByRole("button", { name: /Delete Mesh size/i });
+    const user = userEvent.setup();
+    await user.click(deleteBtn);
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete" });
+    await user.click(within(confirm).getByRole("button", { name: "Delete" }));
 
     await waitFor(() => {
       expect(SupplierAttributeService.delete).toHaveBeenCalledWith(203);

@@ -18,6 +18,11 @@ vi.mock("../../../components/lab/table/services/tableViewService", () => ({
   tableViewService: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn(), setDefault: vi.fn() }
 }));
 
+// Expiry "today" comes from the server's time.
+vi.mock("../../../services/healthService", () => ({
+  healthService: { check: vi.fn(), serverTime: vi.fn(async () => new Date()) }
+}));
+
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString();
 
 const vial = (over: Partial<CryovialItem>): CryovialItem => ({
@@ -38,6 +43,7 @@ const vial = (over: Partial<CryovialItem>): CryovialItem => ({
   preparedByUserId: 5,
   approvalStatus: "Approved",
   isDestroyed: false,
+  isExpired: Date.parse(over.expiryDate ?? day(200)) <= Date.now(),
   ...over
 });
 

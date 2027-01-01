@@ -8,6 +8,8 @@ import {
 } from "@mui/material";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
 import { FieldHint, hintDescribedBy } from "../../../../components/FieldHint";
+import { DraftGuard } from "../../../../components/DraftGuard";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import { useTranslation } from "../../../../i18n";
 import { getMediaHints } from "../hints";
 import { masterDataOptions } from "../../../../services/masterDataOptions";
@@ -95,98 +97,110 @@ export function MediaIncubationConditionDialog(props: MediaIncubationConditionDi
     }
   };
 
-  return (
-    <FloatingDialog
-      open={open}
-      busy={saving}
-      onClose={onClose}
-      maxWidth="sm"
-      titleSx={{ fontWeight: 700, fontSize: 16 }}
-      title={
-        conditionToEdit
-          ? t("media.incubationConditionDialog.editTitle", { name: product.name })
-          : t("media.incubationConditionDialog.addTitle", { name: product.name })
-      }
-      actions={
-        <>
-          <Button onClick={onClose} disabled={saving} color="inherit">
-            {t("media.incubationConditionDialog.cancel")}
-          </Button>
-          <Button variant="contained" onClick={handleSave} disabled={saving}>
-            {saving
-              ? t("media.incubationConditionDialog.saving")
-              : conditionToEdit
-              ? t("media.incubationConditionDialog.saveChanges")
-              : t("media.incubationConditionDialog.saveCondition")}
-          </Button>
-        </>
-      }
-    >
-      <Stack spacing={2} sx={{ mt: 0.5 }}>
-        {error && <Alert severity="error">{error}</Alert>}
+  const dirty =
+    open &&
+    (incubationMinHours !== (conditionToEdit?.incubationMinHours ?? "") ||
+      incubationMaxHours !== (conditionToEdit?.incubationMaxHours ?? "") ||
+      temperatureMin !== (conditionToEdit?.temperatureMin ?? "") ||
+      temperatureMax !== (conditionToEdit?.temperatureMax ?? ""));
+  const guard = useDiscardGuard(dirty, onClose);
 
-        <Stack direction="row" spacing={2}>
-          <Stack direction="row" spacing={0.5} sx={{ alignItems: "flex-start", flex: 1 }}>
+  return (
+    <>
+      <FloatingDialog
+        open={open}
+        busy={saving}
+        onClose={guard.requestClose}
+        maxWidth="sm"
+        titleSx={{ fontWeight: 700, fontSize: 16 }}
+        title={
+          conditionToEdit
+            ? t("media.incubationConditionDialog.editTitle", { name: product.name })
+            : t("media.incubationConditionDialog.addTitle", { name: product.name })
+        }
+        actions={
+          <>
+            <Button onClick={guard.requestClose} disabled={saving} color="inherit">
+              {t("media.incubationConditionDialog.cancel")}
+            </Button>
+            <Button variant="contained" onClick={handleSave} disabled={saving}>
+              {saving
+                ? t("media.incubationConditionDialog.saving")
+                : conditionToEdit
+                ? t("media.incubationConditionDialog.saveChanges")
+                : t("media.incubationConditionDialog.saveCondition")}
+            </Button>
+          </>
+        }
+      >
+        <Stack spacing={2} sx={{ mt: 0.5 }}>
+          {error && <Alert severity="error">{error}</Alert>}
+
+          <Stack direction="row" spacing={2}>
+            <Stack direction="row" spacing={0.5} sx={{ alignItems: "flex-start", flex: 1 }}>
+              <TextField
+                label={t("media.incubationConditionDialog.incubationMinLabel")}
+                type="number"
+                size="small"
+                required
+                fullWidth
+                value={incubationMinHours}
+                onChange={(e) =>
+                  setIncubationMinHours(e.target.value === "" ? "" : Number(e.target.value))
+                }
+                slotProps={{ input: { "aria-describedby": hintDescribedBy("media-incubation-min") } }}
+              />
+              <FieldHint
+                id="media-incubation-min"
+                label={t("media.incubationConditionDialog.incubationMinLabel")}
+                hint={hints.incubationMin}
+              />
+            </Stack>
             <TextField
-              label={t("media.incubationConditionDialog.incubationMinLabel")}
+              label={t("media.incubationConditionDialog.incubationMaxLabel")}
               type="number"
               size="small"
               required
               fullWidth
-              value={incubationMinHours}
+              value={incubationMaxHours}
               onChange={(e) =>
-                setIncubationMinHours(e.target.value === "" ? "" : Number(e.target.value))
+                setIncubationMaxHours(e.target.value === "" ? "" : Number(e.target.value))
               }
-              slotProps={{ input: { "aria-describedby": hintDescribedBy("media-incubation-min") } }}
-            />
-            <FieldHint
-              id="media-incubation-min"
-              label={t("media.incubationConditionDialog.incubationMinLabel")}
-              hint={hints.incubationMin}
             />
           </Stack>
-          <TextField
-            label={t("media.incubationConditionDialog.incubationMaxLabel")}
-            type="number"
-            size="small"
-            required
-            fullWidth
-            value={incubationMaxHours}
-            onChange={(e) =>
-              setIncubationMaxHours(e.target.value === "" ? "" : Number(e.target.value))
-            }
-          />
-        </Stack>
 
-        <Stack direction="row" spacing={2}>
-          <TextField
-            label={t("media.incubationConditionDialog.tempMinLabel")}
-            type="number"
-            size="small"
-            required
-            fullWidth
-            value={temperatureMin}
-            onChange={(e) =>
-              setTemperatureMin(e.target.value === "" ? "" : Number(e.target.value))
-            }
-          />
-          <TextField
-            label={t("media.incubationConditionDialog.tempMaxLabel")}
-            type="number"
-            size="small"
-            required
-            fullWidth
-            value={temperatureMax}
-            onChange={(e) =>
-              setTemperatureMax(e.target.value === "" ? "" : Number(e.target.value))
-            }
-          />
-        </Stack>
+          <Stack direction="row" spacing={2}>
+            <TextField
+              label={t("media.incubationConditionDialog.tempMinLabel")}
+              type="number"
+              size="small"
+              required
+              fullWidth
+              value={temperatureMin}
+              onChange={(e) =>
+                setTemperatureMin(e.target.value === "" ? "" : Number(e.target.value))
+              }
+            />
+            <TextField
+              label={t("media.incubationConditionDialog.tempMaxLabel")}
+              type="number"
+              size="small"
+              required
+              fullWidth
+              value={temperatureMax}
+              onChange={(e) =>
+                setTemperatureMax(e.target.value === "" ? "" : Number(e.target.value))
+              }
+            />
+          </Stack>
 
-        <Typography variant="caption" color="text.secondary">
-          {t("media.incubationConditionDialog.lockedNote")}
-        </Typography>
-      </Stack>
-    </FloatingDialog>
+          <Typography variant="caption" color="text.secondary">
+            {t("media.incubationConditionDialog.lockedNote")}
+          </Typography>
+        </Stack>
+      </FloatingDialog>
+      {dirty && <DraftGuard dirty />}
+      {guard.confirmation}
+    </>
   );
 }

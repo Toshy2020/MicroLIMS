@@ -7,6 +7,7 @@ import { TestMasterPage } from "./TestMasterPage";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { AuthProvider } from "../../../contexts/AuthContext";
 import { resetDraftDb, signInForTest } from "../../../services/drafts/draftTestUtils";
+import { PERMISSIONS } from "../../../routes/routes";
 import * as laboratorySectionService from "../../../services/laboratorySectionService";
 import { masterDataOptions } from "../../../services/masterDataOptions";
 import { masterDataUsageService } from "../../../services/masterDataUsageService";
@@ -19,6 +20,7 @@ const mockTestDefinitions: TestDefinitionOption[] = [
     displayName: "Appearance Test",
     sectionId: 1,
     workflowType: "Qualitative",
+    cleaningGroup: "UvScan",
     isActive: true,
     perContainer: true,
     moistureRole: "None",
@@ -30,6 +32,7 @@ const mockTestDefinitions: TestDefinitionOption[] = [
     displayName: "Loss on Drying Test",
     sectionId: 1,
     workflowType: "Gravimetric",
+    cleaningGroup: "UvScan",
     equationType: "GravimetricLoss",
     isActive: true,
     replicateCount: 2,
@@ -42,6 +45,7 @@ const mockTestDefinitions: TestDefinitionOption[] = [
     displayName: "Water Determination KF",
     sectionId: 1,
     workflowType: "Titration",
+    cleaningGroup: "UvScan",
     titrationType: "KarlFischer",
     titrationMode: "Direct",
     titrationCalculation: "UspFactor",
@@ -139,6 +143,7 @@ describe("TestMasterPage flag visibility and interaction", () => {
     vi.clearAllMocks();
     await resetDraftDb();
     signInForTest(7);
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.MASTER_DATA_MANAGE]));
     setupCommonMocks();
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([
       { sectionId: 1, sectionCode: "FP", sectionName: "Finished Product" }
@@ -173,6 +178,7 @@ describe("TestMasterPage flag visibility and interaction", () => {
     await user.type(within(dialog).getByLabelText(/^Display Name/), "Qualitative One");
     await user.click(within(dialog).getByLabelText("Workflow Type"));
     await user.click(await screen.findByRole("option", { name: /Qualitative/i }));
+    await user.click(within(dialog).getByRole("radio", { name: /^UV scan/ }));
     await clickNextStep(user, dialog);
 
     // "Recorded per container" switch must be visible
@@ -261,6 +267,7 @@ describe("TestMasterPage flag visibility and interaction", () => {
     await user.type(within(dialog).getByLabelText(/^Display Name/), "Qualitative Reset");
     await user.click(within(dialog).getByLabelText("Workflow Type"));
     await user.click(await screen.findByRole("option", { name: /Qualitative/i }));
+    await user.click(within(dialog).getByRole("radio", { name: /^UV scan/ }));
     await clickNextStep(user, dialog);
 
     const perContainerSwitch = within(dialog).getByRole("switch", { name: /Recorded per container/i });
@@ -310,6 +317,7 @@ describe("TestMasterPage - saving, validation and server refusal", () => {
     vi.clearAllMocks();
     await resetDraftDb();
     signInForTest(7);
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.MASTER_DATA_MANAGE]));
     setupCommonMocks();
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([
       { sectionId: 1, sectionCode: "FP", sectionName: "Finished Product" },
@@ -476,6 +484,7 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
     displayName: "Loss on Drying (oven)",
     sectionId: 1,
     workflowType: "Gravimetric",
+    cleaningGroup: "UvScan",
     equationType: "GravimetricLoss",
     isActive: true,
     replicateCount: 4,
@@ -490,6 +499,7 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
     vi.clearAllMocks();
     await resetDraftDb();
     signInForTest(7);
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.MASTER_DATA_MANAGE]));
     setupCommonMocks();
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([
       { sectionId: 1, sectionCode: "FP", sectionName: "Finished Product" },
@@ -525,12 +535,8 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
     await user.type(within(dialog).getByLabelText(/^Display Name/), "New Micro Test");
     await advanceWizardAndSave(user, dialog);
 
-    expect(await screen.findByText(/Details & Workflow Steps: NEW-MICRO/)).toBeTruthy();
-    await waitFor(() => {
-      expect(masterDataOptions.getTestWorkflowSteps).toHaveBeenCalledWith(31);
-    });
-    expect(screen.getByText('Test "NEW-MICRO" added to the Test Master.')).toBeTruthy();
-    expect(locationText()).toBe("/x?test=31");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(locationText()).toBe("/laboratory-configuration/test-master/31"));
   });
 
   it("does not open workflow steps after adding a physicochemical test", async () => {
@@ -550,6 +556,7 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
     await user.click(await screen.findByRole("option", { name: /Qualitative/i }));
     await user.type(within(dialog).getByLabelText(/^Code/), "NEW-FP");
     await user.type(within(dialog).getByLabelText(/^Display Name/), "New FP Test");
+    await user.click(within(dialog).getByRole("radio", { name: /^UV scan/ }));
     await advanceWizardAndSave(user, dialog);
 
     expect(await screen.findByText('Test "NEW-FP" added to the Test Master.')).toBeTruthy();
@@ -583,6 +590,8 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
 
     await user.type(within(dialog).getByLabelText(/^Code/), "GRAV-NEW");
     await user.type(within(dialog).getByLabelText(/^Display Name/), "Loss on Drying (copy)");
+    // A copy is a new test: its group is chosen afresh.
+    await user.click(within(dialog).getByRole("radio", { name: /^UV scan/ }));
     await advanceWizardAndSave(user, dialog);
 
     await waitFor(() => {
@@ -595,6 +604,7 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
       displayName: "Loss on Drying (copy)",
       sectionId: 1,
       workflowType: "Gravimetric",
+      cleaningGroup: "UvScan",
       equationType: "GravimetricLoss",
       replicateCount: 4,
       usesTare: true,
@@ -645,6 +655,7 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
     await user.click((await screen.findAllByRole("button", { name: /Row actions/i }))[0]);
     await user.click(await screen.findByRole("menuitem", { name: "New from existing" }));
     const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("radio", { name: /^UV scan/ }));
     await user.type(within(dialog).getByLabelText(/^Code/), "GRAV-DUP");
     await user.type(within(dialog).getByLabelText(/^Display Name/), "Loss on Drying Copy");
     await advanceWizardAndSave(user, dialog);
@@ -656,25 +667,15 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
     expect((within(dialog).getByLabelText(/^Code/) as HTMLInputElement).value).toBe("GRAV-DUP");
   });
 
-  it("opens the details dialog named by ?test= and removes the parameter on close, keeping others", async () => {
+  it("redirects ?test= to the record page, keeping other parameters in the return state", async () => {
     asMicroUser();
     vi.mocked(masterDataOptions.getTestDefinitions).mockResolvedValue([microTest]);
-    const user = userEvent.setup();
     renderInRouter(<TestMasterPage lab="micro" />, ["/x?test=20&keep=1"]);
 
-    expect(await screen.findByText(/Details & Workflow Steps: TAMC-01/)).toBeTruthy();
-    expect(masterDataOptions.getTestWorkflowSteps).toHaveBeenCalledWith(20);
-    expect(locationText()).toBe("/x?test=20&keep=1");
-
-    await user.click(screen.getByRole("button", { name: "Close dialog" }));
-
-    await waitFor(() => {
-      expect(screen.queryByText(/Details & Workflow Steps/)).toBeNull();
-    });
-    expect(locationText()).toBe("/x?keep=1");
+    await waitFor(() => expect(locationText()).toBe("/laboratory-configuration/test-master/20"));
   });
 
-  it("clicking a row puts its id in the URL", async () => {
+  it("clicking a row opens its record page", async () => {
     asMicroUser();
     vi.mocked(masterDataOptions.getTestDefinitions).mockResolvedValue([microTest]);
     const user = userEvent.setup();
@@ -682,20 +683,15 @@ describe("TestMasterPage - workflow steps after adding, new from existing and de
 
     await user.click(await screen.findByText("Total Aerobic Count"));
 
-    expect(await screen.findByText(/Details & Workflow Steps: TAMC-01/)).toBeTruthy();
-    expect(locationText()).toBe("/x?test=20");
+    await waitFor(() => expect(locationText()).toBe("/laboratory-configuration/test-master/20"));
   });
 
-  it("ignores a ?test= that matches no test on this page and removes it", async () => {
+  it("redirects an unknown ?test= id to its record route (where AccessNotAvailable handles it)", async () => {
     asMicroUser();
     vi.mocked(masterDataOptions.getTestDefinitions).mockResolvedValue([microTest]);
     renderInRouter(<TestMasterPage lab="micro" />, ["/x?test=999"]);
 
-    expect(await screen.findByText("Total Aerobic Count")).toBeTruthy();
-    await waitFor(() => {
-      expect(locationText()).toBe("/x");
-    });
-    expect(screen.queryByText(/Details & Workflow Steps/)).toBeNull();
+    await waitFor(() => expect(locationText()).toBe("/laboratory-configuration/test-master/999"));
   });
 });
 
@@ -734,6 +730,7 @@ describe("TestMasterPage - method acceptance fields are required, never defaulte
     displayName: "Dissolution Test",
     sectionId: 1,
     workflowType: "Dissolution",
+    cleaningGroup: "UvScan",
     equationType: "Dissolution",
     methodAbbreviation: "DISS-A",
     isActive: true,
@@ -748,6 +745,7 @@ describe("TestMasterPage - method acceptance fields are required, never defaulte
     vi.clearAllMocks();
     await resetDraftDb();
     signInForTest(7);
+    localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.MASTER_DATA_MANAGE]));
     setupCommonMocks();
     vi.mocked(laboratorySectionService.getSections).mockResolvedValue([
       { sectionId: 1, sectionCode: "FP", sectionName: "Finished Product" }
@@ -769,6 +767,7 @@ describe("TestMasterPage - method acceptance fields are required, never defaulte
     });
     await user.click(within(dialog).getByLabelText("Workflow Type"));
     await user.click(await screen.findByRole("option", { name: workflowOption }));
+    await user.click(within(dialog).getByRole("radio", { name: /^UV scan/ }));
     await user.type(within(dialog).getByLabelText(/^Code/), "NEW-METHOD");
     await user.type(within(dialog).getByLabelText(/^Display Name/), "New Method Test");
     await clickNextStep(user, dialog);
@@ -813,6 +812,7 @@ describe("TestMasterPage - method acceptance fields are required, never defaulte
     const payload = vi.mocked(masterDataOptions.createTestWithSteps).mock.calls[0][0].test;
     expect(payload).toMatchObject({
       workflowType: "Dissolution",
+      cleaningGroup: "UvScan",
       methodAbbreviation: "DISS-A",
       ...dissolutionDefaults,
       disintegrationStage1Units: null,
@@ -884,6 +884,7 @@ describe("TestMasterPage - method acceptance fields are required, never defaulte
     const payload = vi.mocked(masterDataOptions.createTestWithSteps).mock.calls[0][0].test;
     expect(payload).toMatchObject({
       workflowType: "Disintegration",
+      cleaningGroup: "UvScan",
       ...disintegrationDefaults,
       dissolutionS1Offset: null,
       wvUnitCount: null
@@ -911,6 +912,7 @@ describe("TestMasterPage - method acceptance fields are required, never defaulte
     const payload = vi.mocked(masterDataOptions.createTestWithSteps).mock.calls[0][0].test;
     expect(payload).toMatchObject({
       workflowType: "WeightVariation",
+      cleaningGroup: "UvScan",
       ...weightVariationDefaults,
       dissolutionS1Offset: null,
       disintegrationStage1Units: null
@@ -987,8 +989,7 @@ describe("TestMasterPage - method acceptance fields are required, never defaulte
     const user = userEvent.setup();
     renderInRouter(<TestMasterPage lab="fp" area="fp" />);
 
-    const menus = await screen.findAllByRole("button", { name: /Row actions/i });
-    await user.click(menus[0]);
+    await user.click(await screen.findByRole("button", { name: "Row actions for QUAL-01" }));
     await user.click(await screen.findByRole("menuitem", { name: "Freeze" }));
     await user.type(await screen.findByLabelText(/Reason for change/i), "Method retired from SOP");
     await user.click(screen.getByRole("button", { name: "Freeze" }));
@@ -997,8 +998,7 @@ describe("TestMasterPage - method acceptance fields are required, never defaulte
       expect(masterDataOptions.freezeTestDefinition).toHaveBeenCalledWith(1, undefined, "Method retired from SOP")
     );
 
-    const menusAfter = await screen.findAllByRole("button", { name: /Row actions/i });
-    await user.click(menusAfter[1]);
+    await user.click(await screen.findByRole("button", { name: "Row actions for GRAV-01" }));
     await user.click(await screen.findByRole("menuitem", { name: "Unfreeze" }));
     await user.type(await screen.findByLabelText(/Reason for change/i), "Restored for stability run");
     await user.click(screen.getByRole("button", { name: "Unfreeze" }));

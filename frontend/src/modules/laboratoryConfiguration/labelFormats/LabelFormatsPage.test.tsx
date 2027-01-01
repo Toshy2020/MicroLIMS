@@ -1,14 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material/styles";
 import { MemoryRouter } from "react-router-dom";
 import axios, { AxiosHeaders } from "axios";
 import { toast } from "sonner";
+import { AuthProvider } from "../../../contexts/AuthContext";
+import { PERMISSIONS } from "../../../routes/routes";
 import { i18n } from "../../../i18n";
 import { lightTheme } from "../../../theme";
 import { labelService, type LabelFormat } from "../../../services/labelService";
+import { AuditSearchService } from "../../auditSearch/services/AuditSearchService";
 import { LabelFormatsPage } from "./LabelFormatsPage";
+
+vi.mock("../../auditSearch/services/AuditSearchService", () => ({
+  AuditSearchService: { getForEntity: vi.fn(async () => []) }
+}));
 
 vi.mock("../../../services/labelService", () => ({
   labelService: {
@@ -47,27 +54,35 @@ function makeAxiosError(status: number, message: string, errors: unknown = null)
 }
 
 function renderPage() {
+  localStorage.setItem("microlims_token", "h.e30=.s");
+  localStorage.setItem("microlims_user_id", "1");
+  localStorage.setItem("microlims_permissions", JSON.stringify([PERMISSIONS.LABELS_CONFIGURE, PERMISSIONS.AUDIT_VIEW]));
   return render(
     <ThemeProvider theme={lightTheme}>
-      <MemoryRouter>
-        <LabelFormatsPage />
-      </MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter>
+          <LabelFormatsPage />
+        </MemoryRouter>
+      </AuthProvider>
     </ThemeProvider>
   );
 }
 
 beforeEach(() => {
+  localStorage.clear();
   vi.mocked(labelService.getFormats).mockResolvedValue(sampleFormats);
   vi.mocked(labelService.updateFormat).mockResolvedValue(undefined);
 });
 
 afterEach(() => {
+  cleanup();
+  localStorage.clear();
   vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
 describe("LabelFormatsPage", () => {
-  it("lists six formats and saves an edited width with its version", async () => {
+  it("lists six formats and saves an edited width with its version via the row menu", async () => {
     const user = userEvent.setup();
     const toastSuccess = vi.spyOn(toast, "success");
     const updatedFormats: LabelFormat[] = [
@@ -88,7 +103,9 @@ describe("LabelFormatsPage", () => {
     expect(screen.getByText("Equipment")).toBeDefined();
     expect(screen.getByText("60 mm")).toBeDefined();
 
-    await user.click(screen.getByRole("button", { name: "Edit Sample label format" }));
+    await user.click(screen.getByRole("button", { name: "Row actions for Sample" }));
+    expect(await screen.findByRole("menuitem", { name: "History" })).toBeDefined();
+    await user.click(screen.getByRole("menuitem", { name: "Edit" }));
 
     const widthInput = await screen.findByLabelText(/Width/i);
     await user.clear(widthInput);
@@ -114,24 +131,105 @@ describe("LabelFormatsPage", () => {
     expect(toastSuccess).toHaveBeenCalled();
   });
 
-  it("shows the stale-version message on 409", async () => {
+  it("shows the conflict banner on 409 and reloads the latest version keeping typed values", async () => {
     const user = userEvent.setup();
-    vi.mocked(labelService.updateFormat).mockRejectedValueOnce(
-      makeAxiosError(409, "This record was changed by someone else.")
-    );
+    const freshFormats: LabelFormat[] = [
+      { ...sampleFormats[0], version: 5, heightMm: 30 },
+      ...sampleFormats.slice(1)
+    ];
+    vi.mocked(labelService.getFormats)
+      .mockResolvedValueOnce(sampleFormats)
+      .mockResolvedValueOnce(freshFormats);
+    vi.mocked(labelService.updateFormat)
+      .mockRejectedValueOnce(makeAxiosError(409, "This record was changed by someone else."))
+      .mockResolvedValueOnce(undefined);
 
     renderPage();
 
     await screen.findByText("Sample");
-    await user.click(screen.getByRole("button", { name: "Edit Sample label format" }));
+    await user.click(screen.getByRole("button", { name: "Row actions for Sample" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit" }));
 
     const widthInput = await screen.findByLabelText(/Width/i);
     await user.clear(widthInput);
     await user.type(widthInput, "55");
     await user.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByText("Someone else changed this format. Reload and try again.")).toBeDefined();
-    expect(screen.getByRole("dialog")).toBeDefined();
+    expect(await screen.findByText("Someone else changed this format while you were editing it.")).toBeDefined();
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Reload latest" }));
+
+    await waitFor(() => {
+      expect((screen.getByLabelText(/Height/i) as HTMLInputElement).value).toBe("30");
+    });
+    expect((screen.getByLabelText(/Width/i) as HTMLInputElement).value).toBe("55");
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(labelService.updateFormat).toHaveBeenLastCalledWith(1, 5, {
+        widthMm: 55,
+        heightMm: 30,
+        layout: "Standard",
+        defaultCopies: 1
+      });
+    });
+  });
+
+  it("says inside the window when the reload fails, then shows the other person's value beside the typed one", async () => {
+    const user = userEvent.setup();
+    vi.mocked(labelService.getFormats)
+      .mockResolvedValueOnce(sampleFormats)
+      .mockRejectedValueOnce(makeAxiosError(500, "Label service is unavailable."))
+      .mockResolvedValueOnce([{ ...sampleFormats[0], version: 5, widthMm: 45 }, ...sampleFormats.slice(1)]);
+    vi.mocked(labelService.updateFormat).mockRejectedValueOnce(makeAxiosError(409, "Conflict"));
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Row actions for Sample" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.clear(within(dialog).getByLabelText(/Width/i));
+    await user.type(within(dialog).getByLabelText(/Width/i), "55");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    await user.click(await within(dialog).findByRole("button", { name: "Reload latest" }));
+    expect(await within(dialog).findByText("Label service is unavailable.")).toBeDefined();
+    await user.click(within(dialog).getByRole("button", { name: "Reload latest" }));
+    expect(await within(dialog).findByText("Saved by someone else: 45")).toBeDefined();
+    expect((within(dialog).getByLabelText(/Width/i) as HTMLInputElement).value).toBe("55");
+  });
+
+  it("cannot be closed while a reload runs, and keeps what is typed meanwhile", async () => {
+    const user = userEvent.setup();
+    let answer!: (value: LabelFormat[]) => void;
+    vi.mocked(labelService.getFormats)
+      .mockResolvedValueOnce(sampleFormats)
+      .mockImplementationOnce(() => new Promise<LabelFormat[]>((resolve) => { answer = resolve; }));
+    vi.mocked(labelService.updateFormat).mockRejectedValueOnce(makeAxiosError(409, "Conflict"));
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Row actions for Sample" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog");
+    const width = within(dialog).getByLabelText(/Width/i) as HTMLInputElement;
+    await user.clear(width);
+    await user.type(width, "55");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(await within(dialog).findByRole("button", { name: "Reload latest" }));
+
+    expect((within(dialog).getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.type(width, "5");
+    answer([{ ...sampleFormats[0], version: 5, heightMm: 30 }, ...sampleFormats.slice(1)]);
+    await waitFor(() => expect((within(dialog).getByLabelText(/Height/i) as HTMLInputElement).value).toBe("30"));
+    expect(width.value).toBe("555");
+    expect((within(dialog).getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("opens the history of the chosen format", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Row actions for Sample" }));
+    await user.click(screen.getByRole("menuitem", { name: "History" }));
+    await screen.findByRole("dialog");
+    expect(AuditSearchService.getForEntity).toHaveBeenCalledWith("LabelFormat", 1);
   });
 
   it("shows field errors for out-of-range sizes returned by the server", async () => {
@@ -146,7 +244,8 @@ describe("LabelFormatsPage", () => {
     renderPage();
 
     await screen.findByText("Sample");
-    await user.click(screen.getByRole("button", { name: "Edit Sample label format" }));
+    await user.click(screen.getByRole("button", { name: "Row actions for Sample" }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit" }));
 
     const widthInput = await screen.findByLabelText(/Width/i);
     await user.clear(widthInput);
@@ -176,6 +275,7 @@ describe("LabelFormatsPage", () => {
     renderPage();
 
     expect(await screen.findByText("Label service is unavailable.")).toBeDefined();
+    expect(screen.queryByText("No label formats configured")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Retry" }));
 
     expect(await screen.findByText("Sample")).toBeDefined();

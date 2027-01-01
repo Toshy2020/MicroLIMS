@@ -70,6 +70,8 @@ export interface LastChoiceFieldProps {
   isDefault: boolean;
   confirmed?: boolean;
   onConfirm?: () => void;
+  // False shows only the small text below the field, without a second frame around it.
+  framed?: boolean;
   children: ReactNode;
 }
 
@@ -78,6 +80,7 @@ export function LastChoiceField({
   isDefault,
   confirmed,
   onConfirm,
+  framed = true,
   children,
 }: LastChoiceFieldProps) {
   const { t } = useTranslation("common");
@@ -90,7 +93,7 @@ export function LastChoiceField({
     <Box
       data-testid={isDefault ? "last-choice-field" : undefined}
       sx={
-        isDefault
+        isDefault && framed
           ? {
               border: "1px solid",
               borderColor: "primary.main",

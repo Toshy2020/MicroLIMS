@@ -90,5 +90,8 @@ public enum SignatureMeaning
     SampleVoidRequested,
     LaboratoryAddedRequested,
     MonitoringOccurrenceWindowChangeRequested,
-    MonitoringDeviationClosureRequested
+    MonitoringDeviationClosureRequested,
+    EquipmentStatusChanged,
+    CryovialBatchWithdrawn,
+    ObsolescenceApproved
 }

@@ -820,6 +820,7 @@ public sealed class EvidencePhotoRequirementPostgresTests(PostgresTestFixture fi
             db,
             TestServiceFactory.Competency(db, FixedClock),
             TestServiceFactory.SopCapture(db, FixedTime),
+            new UserSectionScopeService(db),
             TestServiceFactory.AppearanceSnapshot(db),
             new ConfirmationAgreementEvaluator(),
             new IncubatorEligibilityService(db),
@@ -837,7 +838,7 @@ public sealed class EvidencePhotoRequirementPostgresTests(PostgresTestFixture fi
         await action(engine);
     }
 
-    private static ITestWorkflowEngine CreateWorkflow(MicroLimsDbContext db) =>
+    internal static ITestWorkflowEngine CreateWorkflow(MicroLimsDbContext db) =>
         TestServiceFactory.TestWorkflow(
             db,
             clock: FixedClock,

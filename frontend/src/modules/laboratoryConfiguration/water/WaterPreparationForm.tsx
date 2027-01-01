@@ -5,6 +5,7 @@ import { MonitoringChecklist } from "../../monitoringPlan/components/MonitoringC
 import { WaterPreparationService } from "./services/WaterPreparationService";
 import { SamplingPointGrid, SamplingPointGridItem } from "../../testPreparation/components/SamplingPointGrid";
 import { useTestDefinitions, type TestDefinitionOption } from "../../../hooks/useTestDefinitions";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 
 interface SamplingPoint { id: number; code: string; location: string; assignedTestCodes: string[] }
 
@@ -59,7 +60,7 @@ export function WaterPreparationForm({ sampleId, waterDepartmentId, labSectionId
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
-  const { options: testDefinitions, loading: testDefsLoading } = useTestDefinitions();
+  const { options: testDefinitions, loading: testDefsLoading, error: testDefsError, reload: reloadTestDefs } = useTestDefinitions();
 
   // How the collected water was held before testing. Refrigerated samples
   // have a hold-time limit, so the duration is required alongside it.
@@ -140,7 +141,12 @@ export function WaterPreparationForm({ sampleId, waterDepartmentId, labSectionId
   return (
     <Box>
       <MonitoringChecklist sampleId={sampleId} onChange={setMonitoringIds} />
-      {isStillLoading ? (
+      {testDefsError && testDefinitions.length === 0 ? (
+        <LoadErrorAlert
+          message={t("water.prep.testDefsLoadError")}
+          onRetry={() => { void reloadTestDefs().catch(() => {}); }}
+        />
+      ) : isStillLoading ? (
         <Typography sx={{ fontSize: 13, color: "text.secondary", py: 2 }}>
           {t("water.prep.loadingPoints")}
         </Typography>

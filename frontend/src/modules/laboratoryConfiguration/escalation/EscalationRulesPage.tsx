@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Trans } from "react-i18next";
-import { i18n, useTranslation } from "../../../i18n";
 import { Link as RouterLink } from "react-router-dom";
 import axios from "axios";
 import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
@@ -8,28 +7,30 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
-  CircularProgress,
-  FormControlLabel,
+  FormControl,
+  InputLabel,
   Link as MuiLink,
   MenuItem,
   Paper,
+  Select,
+  Skeleton,
   Stack,
-  Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  TextField,
-  Typography
+  ToggleButton,
+  ToggleButtonGroup,
+  Typography,
+  useMediaQuery,
+  useTheme
 } from "@mui/material";
 import { toast } from "sonner";
+import { i18n, useTranslation } from "../../../i18n";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
-import { LabPage } from "../../../components/lab";
+import { AuditHistoryDialog } from "../../../components/AuditHistoryDialog";
+import { LabPage, RegisterTable } from "../../../components/lab";
+import type { RegisterColumn } from "../../../components/lab";
 import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
-import { APP_ROUTES } from "../../../routes/routes";
+import { StatusBadge } from "../../../components/StatusBadge";
+import { useOptionalAuth } from "../../../contexts/AuthContext";
+import { APP_ROUTES, PERMISSIONS } from "../../../routes/routes";
 import { type LaboratorySection, getMySections } from "../../../services/laboratorySectionService";
 import { getErrorMessage } from "../../../utils/errorMessage";
 import { formatDateTimeWithTimeZone } from "../../../utils/formatDate";
@@ -42,10 +43,18 @@ import {
 } from "./services/escalationRulesService";
 import { type WorkingHoursDto, workingHoursService } from "./services/workingHoursService";
 
+type StatusTab = "ALL" | "ACTIVE" | "RETIRED";
+
 export function EscalationRulesPage() {
   const { t } = useTranslation("labConfig");
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
+  const auth = useOptionalAuth();
+  const canSeeHistory = auth?.permissions.includes(PERMISSIONS.AUDIT_VIEW) ?? false;
+
   const triggerLabel = (trigger: EscalationTrigger) =>
     t(`escalation.triggers.${trigger}`, { defaultValue: trigger });
+
   const [sections, setSections] = useState<LaboratorySection[]>([]);
   const [selectedSectionId, setSelectedSectionId] = useState<number | null>(null);
   const [workingHours, setWorkingHours] = useState<WorkingHoursDto | null>(null);
@@ -53,8 +62,8 @@ export function EscalationRulesPage() {
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [bootstrapReloadToken, setBootstrapReloadToken] = useState(0);
 
-  const [includeRetired, setIncludeRetired] = useState(false);
-  const [rules, setRules] = useState<EscalationRuleDto[]>([]);
+  const [statusTab, setStatusTab] = useState<StatusTab>("ACTIVE");
+  const [rules, setRules] = useState<EscalationRuleDto[] | null>(null);
   const [rulesLoading, setRulesLoading] = useState(false);
   const [rulesError, setRulesError] = useState<string | null>(null);
   const [rulesReloadToken, setRulesReloadToken] = useState(0);
@@ -63,6 +72,16 @@ export function EscalationRulesPage() {
   const [editingRule, setEditingRule] = useState<EscalationRuleDto | null>(null);
   const [retireTarget, setRetireTarget] = useState<EscalationRuleDto | null>(null);
   const [retiring, setRetiring] = useState(false);
+  const [historyFor, setHistoryFor] = useState<EscalationRuleDto | null>(null);
+
+  // After a confirmed action the row may leave the tab; focus then goes to the selected status tab.
+  const statusTabsRef = useRef<HTMLDivElement | null>(null);
+  const focusTabsRef = useRef(false);
+  const focusTabsIfDone = () => {
+    if (!focusTabsRef.current) return;
+    focusTabsRef.current = false;
+    statusTabsRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+  };
 
   const loadBootstrap = useCallback((signal: AbortSignal) => {
     setBootstrapLoading(true);
@@ -98,7 +117,7 @@ export function EscalationRulesPage() {
 
   useEffect(() => {
     if (bootstrapLoading || bootstrapError || selectedSectionId === null) {
-      setRules([]);
+      setRules(null);
       setRulesLoading(false);
       setRulesError(null);
       return;
@@ -109,7 +128,7 @@ export function EscalationRulesPage() {
     setRulesError(null);
 
     escalationRulesService
-      .list({ sectionId: selectedSectionId, includeRetired }, controller.signal)
+      .list({ sectionId: selectedSectionId, includeRetired: true }, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return;
         setRules(data);
@@ -124,7 +143,7 @@ export function EscalationRulesPage() {
       });
 
     return () => controller.abort();
-  }, [bootstrapLoading, bootstrapError, selectedSectionId, includeRetired, rulesReloadToken]);
+  }, [bootstrapLoading, bootstrapError, selectedSectionId, rulesReloadToken]);
 
   const selectedSection = useMemo(
     () => sections.find((s) => s.sectionId === selectedSectionId) ?? null,
@@ -133,7 +152,7 @@ export function EscalationRulesPage() {
 
   const replacedRuleIds = useMemo(() => {
     const set = new Set<number>();
-    for (const rule of rules) {
+    for (const rule of rules ?? []) {
       if (rule.replacesRuleId !== null) {
         set.add(rule.replacesRuleId);
       }
@@ -141,63 +160,236 @@ export function EscalationRulesPage() {
     return set;
   }, [rules]);
 
+  const counts = useMemo(() => {
+    const list = rules ?? [];
+    const active = list.filter((r) => r.isActive && r.retiredAt === null).length;
+    return { all: list.length, active, retired: list.length - active };
+  }, [rules]);
+
+  const visibleRules = useMemo(() => {
+    if (!rules) return [];
+    return rules.filter((rule) => {
+      const isActive = rule.isActive && rule.retiredAt === null;
+      if (statusTab === "ACTIVE") return isActive;
+      if (statusTab === "RETIRED") return !isActive;
+      return true;
+    });
+  }, [rules, statusTab]);
+
   const workingHoursConfigured = workingHours?.isConfigured ?? false;
 
   const handleConfirmRetire = async () => {
     if (!retireTarget || retiring) return;
     setRetiring(true);
     try {
-      await escalationRulesService.retire(retireTarget.id);
+      await escalationRulesService.retire(retireTarget.id, retireTarget.version);
       toast.success(t("escalation.rules.retired"));
+      focusTabsRef.current = true;
       setRetireTarget(null);
-      setRulesReloadToken((t) => t + 1);
+      setRulesReloadToken((n) => n + 1);
     } catch (err: unknown) {
-      const message = getErrorMessage(err, t("escalation.rules.retireError"));
+      const message =
+        axios.isAxiosError(err) && err.response?.status === 409
+          ? t("escalation.rules.retireConflict")
+          : getErrorMessage(err, t("escalation.rules.retireError"));
       toast.error(message);
+      if (axios.isAxiosError(err) && err.response?.status === 409) {
+        focusTabsRef.current = true;
+        setRetireTarget(null);
+        setRulesReloadToken((n) => n + 1);
+      }
     } finally {
       setRetiring(false);
     }
   };
 
+  const sectionSelect =
+    sections.length > 1 ? (
+      <FormControl size="small" sx={{ minWidth: { xs: 150, sm: 220 } }}>
+        <InputLabel id="escalation-section-label">{t("escalation.rules.section")}</InputLabel>
+        <Select
+          labelId="escalation-section-label"
+          label={t("escalation.rules.section")}
+          value={selectedSectionId ?? ""}
+          onChange={(e) => {
+            // Never leave the previous section's rules on screen while, or after, the next ones fail to load.
+            setRules(null);
+            setSelectedSectionId(Number(e.target.value));
+          }}
+        >
+          {sections.map((section) => (
+            <MenuItem key={section.sectionId} value={section.sectionId}>
+              {section.sectionName}
+            </MenuItem>
+          ))}
+        </Select>
+      </FormControl>
+    ) : undefined;
+
+  const statusTabs = !bootstrapLoading && !bootstrapError && sections.length > 0 && !(rulesError && !rules) && (
+    rulesLoading && !rules ? (
+      <Skeleton variant="rounded" height={36} sx={{ maxWidth: 320 }} />
+    ) : (
+      <Box sx={{ overflowX: "auto", maxWidth: "100%" }}>
+        <ToggleButtonGroup
+          ref={statusTabsRef}
+          size="small"
+          exclusive
+          value={statusTab}
+          aria-label={t("escalation.rules.statusFilterAria")}
+          onChange={(_, next: StatusTab | null) => {
+            if (next) setStatusTab(next);
+          }}
+          sx={{
+            bgcolor: "background.paper",
+            "& .MuiToggleButton-root.Mui-selected": { fontWeight: 700, color: "primary.main" }
+          }}
+        >
+          <ToggleButton value="ALL" sx={{ textTransform: "none", whiteSpace: "nowrap", minHeight: { xs: 44, sm: 36 }, px: 1.75 }}>
+            {t("escalation.rules.tabs.all")}{" "}
+            <Box component="b" sx={{ marginInlineStart: 0.75, fontVariantNumeric: "tabular-nums" }}>
+              {counts.all}
+            </Box>
+          </ToggleButton>
+          <ToggleButton value="ACTIVE" sx={{ textTransform: "none", whiteSpace: "nowrap", minHeight: { xs: 44, sm: 36 }, px: 1.75 }}>
+            {t("escalation.rules.tabs.active")}{" "}
+            <Box component="b" sx={{ marginInlineStart: 0.75, fontVariantNumeric: "tabular-nums" }}>
+              {counts.active}
+            </Box>
+          </ToggleButton>
+          <ToggleButton value="RETIRED" sx={{ textTransform: "none", whiteSpace: "nowrap", minHeight: { xs: 44, sm: 36 }, px: 1.75 }}>
+            {t("escalation.rules.tabs.retired")}{" "}
+            <Box component="b" sx={{ marginInlineStart: 0.75, fontVariantNumeric: "tabular-nums" }}>
+              {counts.retired}
+            </Box>
+          </ToggleButton>
+        </ToggleButtonGroup>
+      </Box>
+    )
+  );
+
+  const renderStatus = (rule: EscalationRuleDto) => {
+    const isActive = rule.isActive && rule.retiredAt === null;
+    if (isActive) return <StatusBadge status="Active" label={t("escalation.rules.statusActive")} />;
+    if (replacedRuleIds.has(rule.id)) {
+      return <StatusBadge status="Inactive" label={t("escalation.rules.statusReplaced")} />;
+    }
+    return <StatusBadge status="Inactive" label={t("escalation.rules.statusRetired")} />;
+  };
+
+  const renderMetaDate = (rule: EscalationRuleDto) =>
+    rule.retiredAt
+      ? rule.retiredByName
+        ? t("escalation.rules.retiredOnBy", {
+            date: formatDateTimeWithTimeZone(rule.retiredAt),
+            name: rule.retiredByName
+          })
+        : t("escalation.rules.retiredOn", { date: formatDateTimeWithTimeZone(rule.retiredAt) })
+      : t("escalation.rules.addedOn", { date: formatDateTimeWithTimeZone(rule.createdAt) });
+
+  const isActiveRule = (rule: EscalationRuleDto) => rule.isActive && rule.retiredAt === null;
+
+  const tableColumns: RegisterColumn<EscalationRuleDto>[] = [
+    {
+      key: "status",
+      label: t("escalation.rules.columns.status"),
+      sortable: true,
+      width: "1%",
+      nowrap: true,
+      sortValue: (rule) => (isActiveRule(rule) ? 0 : replacedRuleIds.has(rule.id) ? 1 : 2),
+      render: renderStatus
+    },
+    {
+      key: "trigger",
+      label: t("escalation.rules.columns.trigger"),
+      sortable: true,
+      sortValue: (rule) => triggerLabel(rule.trigger),
+      render: (rule) => (
+        <Box>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>{triggerLabel(rule.trigger)}</Typography>
+          {rule.replacesRuleId !== null && (
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+              {t("escalation.rules.replacesEarlier")}
+            </Typography>
+          )}
+        </Box>
+      )
+    },
+    {
+      key: "thresholdWorkingHours",
+      label: t("escalation.rules.columns.threshold"),
+      sortable: true,
+      nowrap: true,
+      render: (rule) => (
+        <Box component="span" sx={{ fontVariantNumeric: "tabular-nums" }}>
+          {t("escalation.rules.thresholdValue", { hours: rule.thresholdWorkingHours })}
+        </Box>
+      )
+    },
+    {
+      key: "notifyRoleType",
+      label: t("escalation.rules.columns.notifyRole"),
+      sortable: true,
+      sortValue: (rule) => formatRoleName(rule.notifyRoleType, undefined, t),
+      render: (rule) => formatRoleName(rule.notifyRoleType, undefined, t)
+    },
+    {
+      key: "recorded",
+      label: t("escalation.rules.columns.history"),
+      sortable: true,
+      sortValue: (rule) => rule.retiredAt ?? rule.createdAt,
+      render: (rule) => (
+        <Typography variant="body2" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
+          {renderMetaDate(rule)}
+        </Typography>
+      )
+    }
+  ];
+
+  const addButton =
+    selectedSection && workingHoursConfigured ? (
+      <Button
+        variant="contained"
+        startIcon={<AddOutlinedIcon />}
+        fullWidth={isPhone}
+        onClick={() => {
+          setEditingRule(null);
+          setDialogMode("create");
+        }}
+        sx={{ whiteSpace: "nowrap" }}
+      >
+        {t("escalation.rules.addRule")}
+      </Button>
+    ) : null;
+
   return (
     <LabPage
       title={t("escalation.rules.title")}
       subtitle={t("escalation.rules.subtitle")}
-      actions={
-        selectedSection && workingHoursConfigured ? (
-          <Button
-            variant="contained"
-            startIcon={<AddOutlinedIcon />}
-            onClick={() => {
-              setEditingRule(null);
-              setDialogMode("create");
-            }}
-          >
-            {t("escalation.rules.addRule")}
-          </Button>
-        ) : null
-      }
+      titleAside={sectionSelect}
+      actions={addButton}
+      kpis={statusTabs}
     >
       {bootstrapLoading && (
-        <Paper sx={{ p: 2.5 }}>
-          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }} role="status" aria-live="polite">
-            <CircularProgress size={20} />
-            <Typography variant="body2" color="text.secondary">
-              {t("escalation.rules.loadingConfig")}
-            </Typography>
-          </Stack>
+        <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2 }} role="status" aria-live="polite">
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+            {t("escalation.rules.loadingConfig")}
+          </Typography>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} variant="rectangular" height={38} sx={{ mb: 1, borderRadius: 1 }} />
+          ))}
         </Paper>
       )}
 
       {!bootstrapLoading && bootstrapError && (
         <LoadErrorAlert
           message={bootstrapError}
-          onRetry={() => setBootstrapReloadToken((t) => t + 1)}
+          onRetry={() => setBootstrapReloadToken((n) => n + 1)}
         />
       )}
 
       {!bootstrapLoading && !bootstrapError && sections.length === 0 && (
-        <Paper sx={{ p: 2.5 }}>
+        <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2 }}>
           <Alert severity="info">
             {t("escalation.rules.noSections")}
           </Alert>
@@ -216,154 +408,56 @@ export function EscalationRulesPage() {
             </Alert>
           )}
 
-          <Paper sx={{ p: 2.5 }}>
-            <Stack
-              direction={{ xs: "column", sm: "row" }}
-              spacing={2}
-              sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", mb: 2 }}
-            >
-              <TextField
-                select
-                size="small"
-                label={t("escalation.rules.section")}
-                value={selectedSectionId ?? ""}
-                onChange={(e) => setSelectedSectionId(Number(e.target.value))}
-                sx={{ minWidth: 260 }}
-              >
-                {sections.map((section) => (
-                  <MenuItem key={section.sectionId} value={section.sectionId}>
-                    {section.sectionName}
-                  </MenuItem>
-                ))}
-              </TextField>
+          {rulesError && (
+            <LoadErrorAlert
+              message={rulesError}
+              onRetry={() => setRulesReloadToken((n) => n + 1)}
+            />
+          )}
 
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={includeRetired}
-                    onChange={(e) => setIncludeRetired(e.target.checked)}
-                    slotProps={{ input: { "aria-label": t("escalation.rules.showRetired") } }}
-                  />
-                }
-                label={t("escalation.rules.showRetired")}
-              />
-            </Stack>
-
-            {rulesLoading && (
-              <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", py: 3 }} role="status" aria-live="polite">
-                <CircularProgress size={20} />
-                <Typography variant="body2" color="text.secondary">
-                  {t("escalation.rules.loadingRules")}
-                </Typography>
-              </Stack>
-            )}
-
-            {!rulesLoading && rulesError && (
-              <LoadErrorAlert
-                message={rulesError}
-                onRetry={() => setRulesReloadToken((t) => t + 1)}
-              />
-            )}
-
-            {!rulesLoading && !rulesError && rules.length === 0 && (
-              <Box sx={{ py: 3, textAlign: "center" }}>
-                <Typography variant="body2" color="text.secondary">
-                  {includeRetired
-                    ? t("escalation.rules.emptyAll")
-                    : t("escalation.rules.emptyActive")}
-                </Typography>
-              </Box>
-            )}
-
-            {!rulesLoading && !rulesError && rules.length > 0 && (
-              <TableContainer>
-                <Table aria-label={t("escalation.rules.tableAria")} size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>{t("escalation.rules.columns.trigger")}</TableCell>
-                      <TableCell>{t("escalation.rules.columns.threshold")}</TableCell>
-                      <TableCell>{t("escalation.rules.columns.notifyRole")}</TableCell>
-                      <TableCell>{t("escalation.rules.columns.status")}</TableCell>
-                      <TableCell align="right">{t("escalation.rules.columns.actions")}</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {rules.map((rule) => {
-                      const isActive = rule.isActive && rule.retiredAt === null;
-                      const statusLabel = isActive
-                        ? t("escalation.rules.statusActive")
-                        : replacedRuleIds.has(rule.id)
-                          ? t("escalation.rules.statusReplaced")
-                          : t("escalation.rules.statusRetired");
-                      return (
-                        <TableRow key={rule.id}>
-                          <TableCell>
-                            <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                              {triggerLabel(rule.trigger)}
-                            </Typography>
-                            {rule.replacesRuleId !== null && (
-                              <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                                {t("escalation.rules.replacesEarlier")}
-                              </Typography>
-                            )}
-                          </TableCell>
-                          <TableCell sx={{ fontVariantNumeric: "tabular-nums" }}>
-                            {t("escalation.rules.thresholdValue", { hours: rule.thresholdWorkingHours })}
-                          </TableCell>
-                          <TableCell>{formatRoleName(rule.notifyRoleType, undefined, t)}</TableCell>
-                          <TableCell>
-                            <Chip
-                              label={statusLabel}
-                              size="small"
-                              color={isActive ? "success" : "default"}
-                              variant={isActive ? "filled" : "outlined"}
-                            />
-                            {rule.retiredAt ? (
-                              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-                                {rule.retiredByName
-                                  ? t("escalation.rules.retiredOnBy", {
-                                      date: formatDateTimeWithTimeZone(rule.retiredAt),
-                                      name: rule.retiredByName
-                                    })
-                                  : t("escalation.rules.retiredOn", { date: formatDateTimeWithTimeZone(rule.retiredAt) })}
-                              </Typography>
-                            ) : (
-                              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
-                                {t("escalation.rules.addedOn", { date: formatDateTimeWithTimeZone(rule.createdAt) })}
-                              </Typography>
-                            )}
-                          </TableCell>
-                          <TableCell align="right">
-                            {isActive && (
-                              <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-                                <Button
-                                  size="small"
-                                  disabled={!workingHoursConfigured}
-                                  onClick={() => {
-                                    setEditingRule(rule);
-                                    setDialogMode("replace");
-                                  }}
-                                >
-                                  {t("escalation.rules.edit")}
-                                </Button>
-                                <Button
-                                  size="small"
-                                  color="error"
-                                  onClick={() => setRetireTarget(rule)}
-                                >
-                                  {t("escalation.rules.retire")}
-                                </Button>
-                              </Stack>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            )}
-          </Paper>
+          {!(rulesError && !rules) && (
+            <RegisterTable
+              label={t("escalation.rules.tableAria")}
+              columns={tableColumns}
+              rows={visibleRules}
+              getRowId={(rule) => rule.id}
+              loading={!rules}
+              rowActionsLabel={(rule) =>
+                t("escalation.rules.rowActionsLabel", {
+                  trigger: triggerLabel(rule.trigger),
+                  hours: rule.thresholdWorkingHours,
+                  role: formatRoleName(rule.notifyRoleType, undefined, t)
+                })
+              }
+              rowActions={(rule) => [
+                ...(isActiveRule(rule)
+                  ? [{
+                      label: t("escalation.rules.edit"),
+                      disabled: !workingHoursConfigured,
+                      onClick: () => {
+                        setEditingRule(rule);
+                        setDialogMode("replace");
+                      }
+                    }]
+                  : []),
+                ...(canSeeHistory
+                  ? [{ label: t("escalation.rules.historyAction"), onClick: () => setHistoryFor(rule) }]
+                  : []),
+                ...(isActiveRule(rule)
+                  ? [{ label: t("escalation.rules.retire"), danger: true, onClick: () => setRetireTarget(rule) }]
+                  : [])
+              ]}
+              empty={{
+                title:
+                  statusTab === "ACTIVE"
+                    ? t("escalation.rules.emptyActive")
+                    : statusTab === "RETIRED"
+                      ? t("escalation.rules.emptyRetired")
+                      : t("escalation.rules.emptyAll"),
+                action: statusTab !== "RETIRED" ? addButton ?? undefined : undefined
+              }}
+            />
+          )}
         </Stack>
       )}
 
@@ -381,8 +475,9 @@ export function EscalationRulesPage() {
           onSaved={() => {
             setDialogMode(null);
             setEditingRule(null);
-            setRulesReloadToken((t) => t + 1);
+            setRulesReloadToken((n) => n + 1);
           }}
+          onRuleInactive={() => setRulesReloadToken((n) => n + 1)}
         />
       )}
 
@@ -402,8 +497,19 @@ export function EscalationRulesPage() {
               })
             : ""
         }
-        onCancel={() => setRetireTarget(null)}
-        onConfirm={handleConfirmRetire}
+        onCancel={() => {
+          if (!retiring) setRetireTarget(null);
+        }}
+        onClosed={focusTabsIfDone}
+        onConfirm={() => void handleConfirmRetire()}
+      />
+
+      <AuditHistoryDialog
+        open={historyFor != null}
+        onClose={() => setHistoryFor(null)}
+        entityName="EscalationRule"
+        entityId={historyFor?.id ?? null}
+        recordName={historyFor ? triggerLabel(historyFor.trigger) : undefined}
       />
     </LabPage>
   );

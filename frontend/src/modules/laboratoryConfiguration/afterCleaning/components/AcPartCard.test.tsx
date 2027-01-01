@@ -20,6 +20,7 @@ const mockOptions: TestDefinitionOption[] = [
     displayName: "Rinse HPLC MACO",
     isActive: true,
     workflowType: "CountTest",
+    cleaningTechnique: "Other",
     section: { id: 2, name: "Physicochemical", code: "FP" }
   }
 ];
@@ -39,7 +40,9 @@ vi.mock("../../../../hooks/useEditableTestCodes", () => ({
   useEditableTestCodes: () => ({
     codes: ["SWAB_TAMC"],
     editableCodes: new Set(["SWAB_TAMC"]),
+    status: "loaded" as const,
     loading: false,
+    error: false,
     reload: vi.fn()
   })
 }));
@@ -112,5 +115,37 @@ describe("AcPartCard", () => {
 
     // Shows owning lab caption "Physicochemical"
     expect(screen.getByText("Physicochemical")).toBeDefined();
+  });
+
+  it("shows the group of a chemistry test and asks to check a limit the server flags", () => {
+    mockOptions.push({
+      id: 3,
+      code: "RINSE_PH",
+      displayName: "Rinse pH",
+      isActive: true,
+      workflowType: "Measurement",
+      cleaningTechnique: "Other",
+      section: { id: 2, name: "Physicochemical", code: "FP" }
+    });
+    render(
+      <PinnedLightTheme>
+        <AcPartCard
+          part={part}
+          configs={[{ ...configs[1], testType: "Rinse", testCode: "RINSE_PH", needsLimitCheck: true }]}
+          testName={(c) => c}
+          onEditPart={vi.fn()}
+          onDeletePart={vi.fn()}
+          onAddCount={vi.fn()}
+          onEditCount={vi.fn()}
+          onDeleteCount={vi.fn()}
+          onEditPathogens={vi.fn()}
+          editableCodes={new Set(["RINSE_PH"])}
+        />
+      </PinnedLightTheme>
+    );
+
+    expect(screen.getByText("1 limit to check")).toBeTruthy();
+    expect(screen.getByText("Other test")).toBeTruthy();
+    expect(screen.getByText("Check limit")).toBeTruthy();
   });
 });

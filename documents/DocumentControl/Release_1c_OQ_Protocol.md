@@ -99,21 +99,21 @@ The purpose of this Operational Qualification (OQ) protocol is to provide docume
   - Returned dataset strictly restricted to assignments where `AssignedUserId == UserA.Id`.
   - Cross-user assignment queries denied (`403 Forbidden` or automatically scoped).
 
-#### OQ-1C-06: Controlled PDF Viewer Launch & Informational Reading Progress
+#### OQ-1C-06: Controlled PDF Viewer and Recorded Opening
 - **Target Requirements:** `DC-URS-087`, `DC-URS-190` (Domain D, E)
-- **Preconditions:** User has open reading assignment on Revision 01 with controlled PDF blob stored.
+- **Preconditions:** User has an open reading assignment on Revision 01 with a controlled PDF stored; not opened yet.
 - **Test Steps:**
-  1. Request controlled file blob via viewer endpoint. Verify SHA-256 header.
-  2. Update reading progress to 100% via POST `/api/document-control/acknowledgements/reading-progress`.
-  3. Inspect assignment status in database.
+  1. In My reading list, confirm Acknowledge is not offered.
+  2. Press Read; the controlled PDF is shown. Close the viewer.
+  3. Inspect the assignment and the audit trail.
 - **Expected Acceptance Criteria:**
   - Viewer receives authentic PDF with SHA-256 integrity match.
-  - Assignment status transitions from `Assigned` to `Reading` (informational progress).
-  - Assignment is NOT marked `Acknowledged` or `Completed`; scrolling alone does not constitute legal completion.
+  - `OpenedAtUtc` is set, audit `ReadingDocumentOpened` is written, the row shows "Opened" and offers Acknowledge.
+  - Assignment is NOT marked `Acknowledged` or `Completed`; opening alone does not constitute legal completion.
 
 #### OQ-1C-07: Conscious Read-and-Understand Electronic Acknowledgement
 - **Target Requirements:** `DC-URS-086`, `DC-URS-189`, `DC-URS-191`, `DC-URS-192` (Domain E, I)
-- **Preconditions:** Assignment in `Reading` status. Configured statement text active.
+- **Preconditions:** Open assignment whose controlled PDF the assigned user has opened. Configured statement text active.
 - **Test Steps:**
   1. Submit acknowledgement without confirming statement checkbox.
   2. Submit acknowledgement as User B for User A's assignment.

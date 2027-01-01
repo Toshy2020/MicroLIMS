@@ -1,7 +1,8 @@
 import { apiClient, ifMatch } from "../../../../services/apiClient";
 
 export const AfterCleaningConfigService = {
-  getMachines: () => apiClient.get("/masterdata/machines").then((r) => r.data.data),
+  getMachines: (signal?: AbortSignal) =>
+    apiClient.get("/masterdata/machines", { signal }).then((r) => r.data.data),
   createMachine: (name: string) => apiClient.post("/masterdata/machines", { name }).then((r) => r.data.data),
   updateMachine: (id: number, name: string, version?: number) => apiClient.put(`/masterdata/machines/${id}`, { name }, ifMatch(version)).then((r) => r.data.data),
   deleteMachine: (id: number) => apiClient.delete(`/masterdata/machines/${id}`),
@@ -12,8 +13,8 @@ export const AfterCleaningConfigService = {
     apiClient.put(`/masterdata/machine-parts/${id}`, { name, machineId }, ifMatch(version)).then((r) => r.data.data),
   deleteMachinePart: (id: number) => apiClient.delete(`/masterdata/machine-parts/${id}`),
 
-  getPartConfigurations: (machinePartId: number) =>
-    apiClient.get("/masterdata/machine-part-configurations", { params: { machinePartId } }).then((r) => r.data.data),
+  getPartConfigurations: (machinePartId: number, signal?: AbortSignal) =>
+    apiClient.get("/masterdata/machine-part-configurations", { params: { machinePartId }, signal }).then((r) => r.data.data),
   createPartConfiguration: (
     machinePartId: number,
     testType: string,

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material/styles";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { lightTheme } from "../../../theme";
 import { i18n } from "../../../i18n";
 import { resetUiStateCache } from "../../../hooks/useUiState";
@@ -21,6 +21,7 @@ import { MediaEvaluationService } from "../mediaEvaluation/services/MediaEvaluat
 import type { MediaLot } from "../mediaEvaluation/types/mediaEvaluationTypes";
 import { EquipmentConfigurationService } from "../masterDataSimple/services/EquipmentConfigurationService";
 import { MediaPreparationService } from "./services/MediaPreparationService";
+import { MediaLotRecordPage } from "./MediaLotRecordPage";
 import { MediaPage } from "./MediaPage";
 
 // Network boundary: the server's answer about releasing a lot.
@@ -92,6 +93,7 @@ vi.mock("./services/MediaPreparationService", () => ({
     getAwaitingApproval: vi.fn(),
     getUsableSolutions: vi.fn(),
     prepare: vi.fn(),
+    getSummary: vi.fn().mockRejectedValue(new Error("no summary in this test")),
     decideRelease: vi.fn()
   }
 }));
@@ -155,7 +157,10 @@ function renderPage(url = "/") {
     <ThemeProvider theme={lightTheme}>
       <AuthProvider>
         <MemoryRouter initialEntries={[url]}>
-          <MediaPage />
+          <Routes>
+            <Route path="/" element={<MediaPage />} />
+            <Route path="/laboratory-configuration/media/:id" element={<MediaLotRecordPage />} />
+          </Routes>
         </MemoryRouter>
       </AuthProvider>
     </ThemeProvider>
@@ -163,7 +168,7 @@ function renderPage(url = "/") {
 }
 
 async function prepareMediaLot(user: ReturnType<typeof userEvent.setup>) {
-  const openBtn = await screen.findByRole("button", { name: "Prepare New Media Lot" });
+  const openBtn = await screen.findByRole("button", { name: "Prepare media lot" });
   await user.click(openBtn);
 
   const stockSelect = await screen.findByLabelText("Dehydrated Media Stock (Inventory)");
@@ -336,32 +341,35 @@ describe("MediaPage tabs", () => {
     const user = userEvent.setup();
     renderPage();
 
-    expect(selectedTab()).toBe("Media Lots");
-    await user.click(screen.getByRole("tab", { name: "Approved Media" }));
-    expect(selectedTab()).toBe("Approved Media");
+    expect(selectedTab()).toBe("Lots");
+    await user.click(screen.getByRole("tab", { name: "Approved stock" }));
+    expect(selectedTab()).toBe("Approved stock");
     await waitFor(() => expect(uiStateService.set).toHaveBeenCalledWith("nav.tab.media", "approved"), { timeout: 2000 });
   });
 
   it("a deep link with ?tab=approved still opens the approved tab", () => {
     renderPage("/?tab=approved");
 
-    expect(selectedTab()).toBe("Approved Media");
+    expect(selectedTab()).toBe("Approved stock");
   });
 
   it("opens the last tab used when the address names none", async () => {
     vi.mocked(uiStateService.getAll).mockResolvedValue({ "nav.tab.media": "approved" });
     renderPage();
 
-    await waitFor(() => expect(selectedTab()).toBe("Approved Media"));
+    await waitFor(() => expect(selectedTab()).toBe("Approved stock"));
   });
 
-  it("renders tabs and page heading in Arabic when Arabic is active", async () => {
+  it("renders tabs and page heading when Arabic is active (new keys queued in ar-new-keys.json)", async () => {
     await i18n.changeLanguage("ar");
     await i18n.loadNamespaces(["labConfig", "common"]);
     try {
       renderPage();
-      expect(await screen.findByRole("tab", { name: "تشغيلات أوساط زرعية" })).toBeTruthy();
-      expect(screen.getByRole("heading", { name: "تحضير وتقييم أوساط زرعية" })).toBeTruthy();
+      // The new headings have no Arabic yet, so they show in English; the text that already had Arabic is still
+      // Arabic on the same page, which proves Arabic is the language in use.
+      expect(await screen.findByRole("tab", { name: "Lots" })).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Media lots" })).toBeTruthy();
+      expect(screen.getByRole("combobox", { name: "المادة" })).toBeTruthy();
     } finally {
       await i18n.changeLanguage("en");
     }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using MicroLIMS.Domain.Entities;
+using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.Persistence.Configurations;
 
@@ -14,6 +15,17 @@ public class DocumentApprovalTaskConfiguration : IEntityTypeConfiguration<Docume
 
         builder.Property(t => t.DecisionNotes)
             .HasMaxLength(4000);
+
+        // Rows written before the column existed are revision approvals.
+        builder.Property(t => t.Purpose)
+            .HasDefaultValue(DocumentApprovalPurpose.RevisionApproval)
+            .HasSentinel(DocumentApprovalPurpose.RevisionApproval)
+            .IsRequired();
+
+        // One open obsolescence decision per revision, also under concurrent requests.
+        builder.HasIndex(t => t.DocumentRevisionId, "IX_DocumentApprovalTasks_OpenObsolescence")
+            .IsUnique()
+            .HasFilter("\"Status\" = 1 AND \"Purpose\" = 2");
 
         builder.Property(t => t.SubmissionNotes)
             .HasMaxLength(2000);

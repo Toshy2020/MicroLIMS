@@ -55,7 +55,13 @@ public class RevisionChangeItemConfiguration : IEntityTypeConfiguration<Revision
             .HasForeignKey(c => c.OriginatingReviewFindingId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(c => c.OriginatingPeriodicReviewFinding)
+            .WithMany()
+            .HasForeignKey(c => c.OriginatingPeriodicReviewFindingId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(c => c.DocumentRevisionId);
+        builder.HasIndex(c => c.OriginatingPeriodicReviewFindingId);
         builder.HasIndex(c => c.OriginatingReviewFindingId);
     }
 }

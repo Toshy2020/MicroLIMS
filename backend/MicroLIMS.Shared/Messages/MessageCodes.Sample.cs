@@ -35,7 +35,6 @@ public static partial class MessageCodes
     public const string SampleDuplicateBatchAndControl = "Sample.DuplicateBatchAndControl";
     public const string SampleDuplicateInBulkAssign = "Sample.DuplicateInBulkAssign";
     public const string SampleDuplicateTestInAssignment = "Sample.DuplicateTestInAssignment";
-    public const string SampleExpiryBeforeMfg = "Sample.ExpiryBeforeMfg";
     public const string SampleFieldRequired = "Sample.FieldRequired";
     public const string SampleGradeCorrectionRequiresPendingTests = "Sample.GradeCorrectionRequiresPendingTests";
     public const string SampleGradeLeavesLabWithNoTests = "Sample.GradeLeavesLabWithNoTests";
@@ -120,7 +119,6 @@ public static partial class MessageCodes
         [SampleDuplicateBatchAndControl] = [],
         [SampleDuplicateInBulkAssign] = [],
         [SampleDuplicateTestInAssignment] = [],
-        [SampleExpiryBeforeMfg] = [],
         [SampleFieldRequired] = ["field"],
         [SampleGradeCorrectionRequiresPendingTests] = [],
         [SampleGradeLeavesLabWithNoTests] = ["labName"],

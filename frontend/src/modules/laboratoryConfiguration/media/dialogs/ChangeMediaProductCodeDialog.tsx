@@ -4,6 +4,8 @@ import { FloatingDialog } from "../../../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
 import { masterDataOptions, MediaProductOption } from "../../../../services/masterDataOptions";
+import { DraftGuard } from "../../../../components/DraftGuard";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import { useTranslation } from "../../../../i18n";
 
 interface ChangeMediaProductCodeDialogProps {
@@ -28,6 +30,9 @@ export function ChangeMediaProductCodeDialog({ open, product, onClose, onSuccess
     }
   }, [open, product]);
 
+  const dirty = open && Boolean(newCode || reason);
+  const guard = useDiscardGuard(dirty, onClose);
+
   if (!product) return null;
 
   const trimmedNewCode = newCode.trim();
@@ -50,11 +55,11 @@ export function ChangeMediaProductCodeDialog({ open, product, onClose, onSuccess
       <FloatingDialog
         open={open && !signatureOpen}
         title={t("media.changeCodeDialog.title", { name: product.name })}
-        onClose={onClose}
+        onClose={guard.requestClose}
         maxWidth="xs"
         actions={
           <>
-            <Button onClick={onClose}>{t("media.changeCodeDialog.cancel")}</Button>
+            <Button onClick={guard.requestClose}>{t("media.changeCodeDialog.cancel")}</Button>
             <Button
               variant="contained"
               disabled={!trimmedNewCode || !trimmedReason}
@@ -111,6 +116,8 @@ export function ChangeMediaProductCodeDialog({ open, product, onClose, onSuccess
         onCancel={() => setSignatureOpen(false)}
         onConfirm={handleConfirmSignature}
       />
+      {dirty && <DraftGuard dirty />}
+      {guard.confirmation}
     </>
   );
 }

@@ -1,57 +1,40 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box,
   Typography,
   Button,
-  Chip,
-  IconButton,
-  Tooltip,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
-  CircularProgress,
   Alert,
   TextField,
   Stack
 } from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
-import BlockIcon from "@mui/icons-material/Block";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
 import { SignatureDialog } from "../../../../components/SignatureDialog";
+import { LoadErrorAlert } from "../../../../components/LoadErrorAlert";
+import { TableSkeleton } from "../../../../components/TableSkeleton";
+import { StatusBadge, ToneBadge } from "../../../../components/StatusBadge";
+import { DetailTable, type DetailColumn } from "../../../../components/lab/DetailTable";
 import { EquipmentPlanService } from "../services/EquipmentPlanService";
-import { AddLogEntryDialog } from "./AddLogEntryDialog";
-import { formatDateTimeWithTimeZone, formatLabCalendarDate } from "../../../../utils/formatDate";
-import type {
-  MaintenanceEntryType,
-  MaintenanceLogEntryResponse
-} from "../types/equipmentTypes";
+import { formatLabCalendarDate, formatUtcDateTime } from "../../../../utils/formatDate";
+import type { MaintenanceLogEntryResponse } from "../types/equipmentTypes";
 import { useTranslation } from "../../../../i18n";
+import { secondLine } from "./equipmentCells";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 
 interface Props {
   equipmentId: number;
   equipmentCode?: string;
+  // Raised by the page after it added an entry, so the list is read again.
+  refreshKey?: number;
   onLogChanged?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-const TYPE_COLORS: Record<MaintenanceEntryType, "primary" | "warning" | "default"> = {
-  PreventiveMaintenance: "primary",
-  BreakdownRepair: "warning",
-  Other: "default"
-};
-
-export function MaintenanceLogSection({ equipmentId, equipmentCode = "", onLogChanged, onDirtyChange }: Props) {
+export function MaintenanceLogSection({ equipmentId, equipmentCode = "", refreshKey = 0, onLogChanged, onDirtyChange }: Props) {
   const { t } = useTranslation("inventory");
   const [entries, setEntries] = useState<MaintenanceLogEntryResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isAddOpen, setIsAddOpen] = useState(false);
-  const [addLogDirty, setAddLogDirty] = useState(false);
 
   // Voiding state
   const [voidTarget, setVoidTarget] = useState<MaintenanceLogEntryResponse | null>(null);
@@ -60,28 +43,35 @@ export function MaintenanceLogSection({ equipmentId, equipmentCode = "", onLogCh
   const voidMeaning = useSignatureMeaning(voidTarget && voidSigning ? "MaintenanceEntryVoided" : null);
   const [voidError, setVoidError] = useState<string | null>(null);
 
-  const isDirty = addLogDirty || (Boolean(voidTarget) && (voidReason.length > 0 || voidSigning));
+  const isDirty = Boolean(voidTarget) && (voidReason.length > 0 || voidSigning);
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
   useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
+  const loadRef = useRef<AbortController | null>(null);
   const loadEntries = async () => {
+    loadRef.current?.abort();
+    const controller = new AbortController();
+    loadRef.current = controller;
     try {
       setLoading(true);
       setError(null);
-      const data = await EquipmentPlanService.getMaintenanceLog(equipmentId);
+      const data = await EquipmentPlanService.getMaintenanceLog(equipmentId, controller.signal);
+      if (controller.signal.aborted) return;
       setEntries(data);
     } catch {
-      setError(t("equipment.maintenance.loadError"));
+      if (!controller.signal.aborted) setError(t("equipment.maintenance.loadError"));
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadEntries();
-  }, [equipmentId]);
+    void loadEntries();
+    return () => loadRef.current?.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [equipmentId, refreshKey]);
 
   const handleVoidSign = async (password: string) => {
     if (!voidTarget) return;
@@ -103,182 +93,94 @@ export function MaintenanceLogSection({ equipmentId, equipmentCode = "", onLogCh
     setVoidSigning(false);
   };
 
-  return (
-    <Box sx={{ p: 2 }}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
-        <Box>
-          <Typography variant="h6" sx={{ fontSize: 16, fontWeight: 700, color: "text.primary" }}>
-            {t("equipment.maintenance.title")}
-          </Typography>
-          <Typography sx={{ fontSize: 13, color: "text.secondary", mt: 0.25 }}>
-            {t("equipment.maintenance.subtitle")}
-          </Typography>
-        </Box>
-        <Button
-          id="add-log-entry-btn"
-          variant="contained"
-          size="small"
-          startIcon={<AddIcon fontSize="small" />}
-          onClick={() => setIsAddOpen(true)}
-          sx={{ textTransform: "none", fontSize: 12 }}
-        >
-          {t("equipment.maintenance.addButton")}
-        </Button>
-      </Box>
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const voidGuard = useDiscardGuard(isDirty, handleVoidCancel);
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
-        </Alert>
-      )}
+  const openVoid = (entry: MaintenanceLogEntryResponse) => {
+    setVoidTarget(entry);
+    setVoidReason("");
+    setVoidSigning(false);
+    setVoidError(null);
+  };
 
-      {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-          <CircularProgress size={24} />
-        </Box>
-      ) : entries.length === 0 ? (
-        <Paper
-          variant="outlined"
-          sx={{
-            p: 3,
-            textAlign: "center",
-            bgcolor: "background.default",
-            color: "text.secondary"
-          }}
-        >
-          <Typography sx={{ fontSize: 13, fontStyle: "italic" }}>
-            {t("equipment.maintenance.empty")}
-          </Typography>
-        </Paper>
+  const columns: DetailColumn<MaintenanceLogEntryResponse>[] = [
+    { key: "date", label: t("equipment.maintenance.columns.date"), rowHeader: true, render: (e) => <Box component="span" sx={{ whiteSpace: "nowrap" }}>{formatLabCalendarDate(e.performedOn)}</Box> },
+    { key: "type", label: t("equipment.maintenance.columns.type"), render: (e) => t(`equipment.maintenance.entryTypes.${e.entryType}`) },
+    { key: "work", label: t("equipment.maintenance.columns.workDone"), render: (e) => e.workDone },
+    {
+      key: "parts", label: t("equipment.maintenance.columns.partsAndFindings"),
+      render: (e) => (
+        <>
+          <Box component="span" sx={{ display: "block" }}>{e.partsReplaced || "—"}</Box>
+          <Box component="span" sx={secondLine}>{e.findings || "—"}</Box>
+        </>
+      )
+    },
+    {
+      key: "signedBy", label: t("equipment.maintenance.columns.performedBy"),
+      render: (e) => (
+        <>
+          <Box component="span" sx={{ display: "block" }}>{e.performedByUserName || t("equipment.maintenance.userFallback", { id: e.performedByUserId })}</Box>
+          <Box component="span" sx={secondLine}>{formatUtcDateTime(e.recordedAt)}</Box>
+        </>
+      )
+    },
+    {
+      key: "status", label: t("equipment.maintenance.columns.status"),
+      render: (e) => e.voidedAt ? (
+        <>
+          <StatusBadge status="Voided" label={t("equipment.maintenance.voided")} />
+          <Box component="span" sx={secondLine}>
+            {t("equipment.maintenance.voidedDetail", { userId: e.voidedByUserId, reason: e.voidReason, at: formatUtcDateTime(e.voidedAt) })}
+          </Box>
+        </>
       ) : (
-        <TableContainer component={Paper} variant="outlined">
-          <Table size="small">
-            <TableHead sx={{ bgcolor: "background.default" }}>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("equipment.maintenance.columns.date")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("equipment.maintenance.columns.type")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("equipment.maintenance.columns.workDone")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("equipment.maintenance.columns.partsReplaced")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("equipment.maintenance.columns.findings")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("equipment.maintenance.columns.performedBy")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12 }}>{t("equipment.maintenance.columns.status")}</TableCell>
-                <TableCell sx={{ fontWeight: 700, fontSize: 12, textAlign: "right" }}>{t("equipment.maintenance.columns.actions")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {entries.map((entry) => {
-                const isVoided = Boolean(entry.voidedAt);
-                return (
-                  <TableRow
-                    key={entry.id}
-                    sx={{
-                      opacity: isVoided ? 0.6 : 1,
-                      bgcolor: isVoided ? "action.hover" : "inherit"
-                    }}
-                  >
-                    <TableCell sx={{ fontSize: 12, whiteSpace: "nowrap" }}>
-                      {formatLabCalendarDate(entry.performedOn)}
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12 }}>
-                      <Chip
-                        label={t(`equipment.maintenance.entryTypes.${entry.entryType}`)}
-                        color={TYPE_COLORS[entry.entryType] ?? "default"}
-                        size="small"
-                        sx={{ fontSize: 11, height: 20 }}
-                      />
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12, maxWidth: 220 }}>
-                      <Typography sx={{ fontSize: 12, fontWeight: 500 }}>
-                        {entry.workDone}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>
-                      {entry.partsReplaced || "—"}
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>
-                      {entry.findings || "—"}
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12, color: "text.secondary" }}>
-                      {entry.performedByUserName || t("equipment.maintenance.userFallback", { id: entry.performedByUserId })}
-                    </TableCell>
-                    <TableCell sx={{ fontSize: 12 }}>
-                      {isVoided ? (
-                        <Tooltip
-                          title={t("equipment.maintenance.voidedTooltip", {
-                            userId: entry.voidedByUserId,
-                            reason: entry.voidReason,
-                            at: entry.voidedAt ? formatDateTimeWithTimeZone(entry.voidedAt) : ""
-                          })}
-                        >
-                          <Chip
-                            label={t("equipment.maintenance.voided")}
-                            color="error"
-                            size="small"
-                            sx={{ fontSize: 11, height: 20 }}
-                          />
-                        </Tooltip>
-                      ) : (
-                        <Chip
-                          label={t("equipment.maintenance.recorded")}
-                          color="success"
-                          variant="outlined"
-                          size="small"
-                          sx={{ fontSize: 11, height: 20 }}
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell sx={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                      {!isVoided && (
-                        <Tooltip title={t("equipment.maintenance.voidActionTooltip")}>
-                          <IconButton
-                            size="small"
-                            color="error"
-                            onClick={() => {
-                              setVoidTarget(entry);
-                              setVoidReason("");
-                              setVoidSigning(false);
-                              setVoidError(null);
-                            }}
-                          >
-                            <BlockIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
+        <ToneBadge tone="notDetected" label={t("equipment.maintenance.recorded")} />
+      )
+    },
+    {
+      key: "actions", label: t("equipment.maintenance.columns.actions"), hiddenLabel: true,
+      render: (e) => e.voidedAt ? null : (
+        <Button
+          size="small"
+          color="error"
+          onClick={() => openVoid(e)}
+          aria-label={`${t("equipment.maintenance.voidActionTooltip")}: ${formatLabCalendarDate(e.performedOn)}`}
+        >
+          {t("equipment.maintenance.voidButton")}
+        </Button>
+      )
+    }
+  ];
 
-      {/* Add Log Entry Dialog */}
-      <AddLogEntryDialog
-        open={isAddOpen}
-        equipmentId={equipmentId}
-        equipmentCode={equipmentCode}
-        onClose={() => setIsAddOpen(false)}
-        onDirtyChange={setAddLogDirty}
-        onSuccess={() => {
-          setIsAddOpen(false);
-          loadEntries();
-          onLogChanged?.();
-        }}
-      />
+  return (
+    <Box>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+        {t("equipment.maintenance.subtitle")}
+      </Typography>
+
+      {error && <LoadErrorAlert message={error} onRetry={() => void loadEntries()} />}
+
+      {loading && entries.length === 0 ? (
+        <TableSkeleton rows={3} cols={6} />
+      ) : entries.length > 0 ? (
+        <DetailTable label={t("equipment.details.tabs.logbook")} columns={columns} rows={entries} getRowId={(e) => e.id} dense={false} />
+      ) : error ? null : (
+        <Typography variant="body2" color="text.secondary">
+          {t("equipment.maintenance.empty")}
+        </Typography>
+      )}
 
       {/* Void Entry Dialog */}
       <FloatingDialog
         open={Boolean(voidTarget) && !voidSigning}
         title={t("equipment.maintenance.voidDialogTitle")}
-        onClose={handleVoidCancel}
+        onClose={voidGuard.requestClose}
         maxWidth="xs"
+        initialFocusRef={cancelRef}
         actions={
           <>
-            <Button
-              onClick={handleVoidCancel}
-              color="inherit"
-            >
+            <Button ref={cancelRef} onClick={voidGuard.requestClose} color="inherit">
               {t("common.cancel")}
             </Button>
             <Button
@@ -334,6 +236,7 @@ export function MaintenanceLogSection({ equipmentId, equipmentCode = "", onLogCh
           />
         </Stack>
       </FloatingDialog>
+      {voidGuard.confirmation}
 
       {voidTarget && (
         <SignatureDialog

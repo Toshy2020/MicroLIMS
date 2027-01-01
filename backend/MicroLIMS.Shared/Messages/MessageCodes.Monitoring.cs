@@ -83,6 +83,7 @@ public static partial class MessageCodes
     public const string MonitoringPlanApprovalRequiresDifferentUser = "Monitoring.PlanApprovalRequiresDifferentUser";
     public const string MonitoringOnlySectionHeadCanSkip = "Monitoring.OnlySectionHeadCanSkip";
     public const string MonitoringPartTestTechniqueNotChosen = "Monitoring.PartTestTechniqueNotChosen";
+    public const string MonitoringPartTestLimitExpectsUvResult = "Monitoring.PartTestLimitExpectsUvResult";
     public const string MonitoringPartTestWrongLab = "Monitoring.PartTestWrongLab";
     public const string MonitoringPeriodAlreadyEnded = "Monitoring.PeriodAlreadyEnded";
     public const string MonitoringPlanLinkingNotAvailable = "Monitoring.PlanLinkingNotAvailable";
@@ -117,6 +118,10 @@ public static partial class MessageCodes
     public const string MonitoringSamplingPointInUse = "Monitoring.SamplingPointInUse";
     public const string MonitoringSamplingPointNotFound = "Monitoring.SamplingPointNotFound";
     public const string MonitoringSamplingTimeAfterReceipt = "Monitoring.SamplingTimeAfterReceipt";
+    public const string MonitoringReceiptCauseRequired = "Monitoring.ReceiptCauseRequired";
+    public const string MonitoringReceiptCauseNotFound = "Monitoring.ReceiptCauseNotFound";
+    public const string MonitoringReceiptCauseInactive = "Monitoring.ReceiptCauseInactive";
+    public const string MonitoringReceiptSampledByRequired = "Monitoring.ReceiptSampledByRequired";
     public const string MonitoringTargetDateInPast = "Monitoring.TargetDateInPast";
     public const string MonitoringTargetDateNotWorkingDay = "Monitoring.TargetDateNotWorkingDay";
     public const string MonitoringTargetDateOutsideWindow = "Monitoring.TargetDateOutsideWindow";
@@ -138,6 +143,7 @@ public static partial class MessageCodes
     public const string MonitoringWaterPointsWrongDepartment = "Monitoring.WaterPointsWrongDepartment";
     public const string MonitoringWaterSamplingConfigNotFound = "Monitoring.WaterSamplingConfigNotFound";
     public const string MonitoringWaterStorageConditionRequired = "Monitoring.WaterStorageConditionRequired";
+    public const string MonitoringOccurrenceTickedTwiceInBatch = "Monitoring.OccurrenceTickedTwiceInBatch";
     public const string MonitoringWindowEndBeforeStart = "Monitoring.WindowEndBeforeStart";
     public const string MonitoringWindowEndNotWorkingDay = "Monitoring.WindowEndNotWorkingDay";
     public const string MonitoringWindowUnchanged = "Monitoring.WindowUnchanged";
@@ -225,6 +231,7 @@ public static partial class MessageCodes
         [MonitoringPlanApprovalRequiresDifferentUser] = [],
         [MonitoringOnlySectionHeadCanSkip] = [],
         [MonitoringPartTestTechniqueNotChosen] = ["testCode", "technique"],
+        [MonitoringPartTestLimitExpectsUvResult] = ["testCode", "part"],
         [MonitoringPartTestWrongLab] = ["testCode"],
         [MonitoringPeriodAlreadyEnded] = [],
         [MonitoringPlanLinkingNotAvailable] = [],
@@ -259,6 +266,10 @@ public static partial class MessageCodes
         [MonitoringSamplingPointInUse] = ["code", "configCount", "locationCount", "sampleCount"],
         [MonitoringSamplingPointNotFound] = ["id"],
         [MonitoringSamplingTimeAfterReceipt] = [],
+        [MonitoringReceiptCauseRequired] = [],
+        [MonitoringReceiptCauseNotFound] = ["causeId"],
+        [MonitoringReceiptCauseInactive] = ["cause"],
+        [MonitoringReceiptSampledByRequired] = [],
         [MonitoringTargetDateInPast] = [],
         [MonitoringTargetDateNotWorkingDay] = ["date"],
         [MonitoringTargetDateOutsideWindow] = [],
@@ -280,6 +291,7 @@ public static partial class MessageCodes
         [MonitoringWaterPointsWrongDepartment] = ["points"],
         [MonitoringWaterSamplingConfigNotFound] = ["id"],
         [MonitoringWaterStorageConditionRequired] = [],
+        [MonitoringOccurrenceTickedTwiceInBatch] = ["row"],
         [MonitoringWindowEndBeforeStart] = [],
         [MonitoringWindowEndNotWorkingDay] = ["date"],
         [MonitoringWindowUnchanged] = [],

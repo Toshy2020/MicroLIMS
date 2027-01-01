@@ -77,7 +77,7 @@ const expectedPayload = {
 describe("WorkflowStepsSection duplicate step", () => {
   it("fills the form in add mode with the copy name, focus on Step Name and the original's values", async () => {
     const user = setup();
-    await user.click((await screen.findAllByRole("button", { name: "Duplicate step" }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: /^Duplicate step: / }))[0]);
 
     const name = screen.getByLabelText("Step Name") as HTMLInputElement;
     expect(name.value).toBe("Plating (copy)");
@@ -85,7 +85,7 @@ describe("WorkflowStepsSection duplicate step", () => {
     expect(screen.getByRole("button", { name: "Add Step" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Save Changes" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
-    expect(screen.getByRole("combobox", { name: "Step type" }).textContent).toBe("SelectivePlating");
+    expect(screen.getByRole("combobox", { name: "Step type" }).textContent).toBe("Selective plating");
     expect(screen.getByRole("combobox", { name: "Target Organism (required)" }).textContent).toBe("Organism A");
     expect(await screen.findByDisplayValue(/MP1: Tryptic soy agar/)).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Incubation condition" }).textContent).toMatch(/48/);
@@ -97,7 +97,7 @@ describe("WorkflowStepsSection duplicate step", () => {
 
   it("Add Step creates a new step with the original's data and no final flag, never an update", async () => {
     const user = setup();
-    await user.click((await screen.findAllByRole("button", { name: "Duplicate step" }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: /^Duplicate step: / }))[0]);
     await user.click(screen.getByRole("button", { name: "Add Step" }));
 
     await waitFor(() => expect(api.createTestWorkflowStep).toHaveBeenCalledTimes(1));
@@ -107,7 +107,7 @@ describe("WorkflowStepsSection duplicate step", () => {
 
   it("sends the renamed step name", async () => {
     const user = setup();
-    await user.click((await screen.findAllByRole("button", { name: "Duplicate step" }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: /^Duplicate step: / }))[0]);
     const name = screen.getByLabelText("Step Name");
     await user.clear(name);
     await user.type(name, "Plating B");
@@ -119,11 +119,11 @@ describe("WorkflowStepsSection duplicate step", () => {
 
   it("leaves edit mode when duplicating while another step is being edited", async () => {
     const user = setup();
-    await user.click((await screen.findAllByRole("button", { name: "Edit step" }))[1]);
+    await user.click((await screen.findAllByRole("button", { name: /^Edit step: / }))[1]);
     expect(screen.getByRole("button", { name: "Save Changes" })).toBeTruthy();
     expect((screen.getByLabelText("Step Name") as HTMLInputElement).value).toBe("Count");
 
-    await user.click(screen.getAllByRole("button", { name: "Duplicate step" })[0]);
+    await user.click(screen.getAllByRole("button", { name: /^Duplicate step: / })[0]);
     expect(screen.queryByRole("button", { name: "Save Changes" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     expect((screen.getByLabelText("Step Name") as HTMLInputElement).value).toBe("Plating (copy)");
@@ -136,7 +136,7 @@ describe("WorkflowStepsSection duplicate step", () => {
 
   it("shows the server's refusal and keeps the copy in the form", async () => {
     const user = setup();
-    await user.click((await screen.findAllByRole("button", { name: "Duplicate step" }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: /^Duplicate step: / }))[0]);
     api.createTestWorkflowStep.mockRejectedValue(refusal);
     await user.click(screen.getByRole("button", { name: "Add Step" }));
 

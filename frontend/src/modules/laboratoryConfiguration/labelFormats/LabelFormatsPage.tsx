@@ -1,20 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Alert,
+  Button,
   FormControl,
   FormHelperText,
-  IconButton,
   InputLabel,
   MenuItem,
   Select,
   TextField,
-  Tooltip
+  Typography,
+  useTheme
 } from "@mui/material";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import axios from "axios";
 import { toast } from "sonner";
 import { i18n, useTranslation } from "../../../i18n";
 import { FormDialog, LabPage, RegisterTable, type RegisterColumn } from "../../../components/lab";
 import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { AuditHistoryDialog } from "../../../components/AuditHistoryDialog";
+import { DraftGuard } from "../../../components/DraftGuard";
+import { useDiscardGuard } from "../../../hooks/useDiscardGuard";
+import { useOptionalAuth } from "../../../contexts/AuthContext";
+import { PERMISSIONS } from "../../../routes/routes";
+import { mergeReloadedFields } from "../conflictMerge";
 import { ENTITY_TYPE_LABELS } from "../../../components/labels/entityTypeLabels";
 import {
   labelService,
@@ -47,6 +55,15 @@ const FIELD_NAME_MAP: Record<string, FieldKey> = {
 
 function labelForEntityType(entityType: LabelFormat["entityType"]): string {
   return ENTITY_TYPE_LABELS[entityType] ?? entityType;
+}
+
+function toFormState(row: LabelFormat): EditFormState {
+  return {
+    widthMm: String(row.widthMm),
+    heightMm: String(row.heightMm),
+    layout: row.layout,
+    defaultCopies: String(row.defaultCopies)
+  };
 }
 
 function mapMessageToField(text: string): FieldKey | null {
@@ -102,7 +119,11 @@ function parseFiniteNumber(raw: string): number | null {
 
 export function LabelFormatsPage() {
   const { t } = useTranslation("labConfig");
-  const [formats, setFormats] = useState<LabelFormat[]>([]);
+  const theme = useTheme();
+  const auth = useOptionalAuth();
+  const canSeeHistory = auth?.permissions.includes(PERMISSIONS.AUDIT_VIEW) ?? false;
+
+  const [formats, setFormats] = useState<LabelFormat[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState<LabelFormat | null>(null);
@@ -113,13 +134,22 @@ export function LabelFormatsPage() {
     defaultCopies: ""
   });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [fieldConflicts, setFieldConflicts] = useState<Partial<Record<FieldKey, string>>>({});
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [reloadedNote, setReloadedNote] = useState(false);
   const [saving, setSaving] = useState(false);
+  // The window cannot be closed while a reload runs, so a late answer never lands in another format's form.
+  const [reloading, setReloading] = useState(false);
+  const formRef = useRef(form);
+  formRef.current = form;
+  const [historyFor, setHistoryFor] = useState<LabelFormat | null>(null);
 
+  const initialSnapshotRef = useRef<string>("");
   const abortRef = useRef<AbortController | null>(null);
   const requestSeqRef = useRef(0);
 
-  const loadFormats = useCallback(async () => {
+  const loadFormats = useCallback(async (): Promise<{ data: LabelFormat[] | null; error: string | null }> => {
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -129,11 +159,16 @@ export function LabelFormatsPage() {
     setLoadError(null);
     try {
       const data = await labelService.getFormats(controller.signal);
-      if (seq !== requestSeqRef.current || controller.signal.aborted) return;
+      if (seq !== requestSeqRef.current || controller.signal.aborted) return { data: null, error: null };
       setFormats(data);
+      return { data, error: null };
     } catch (err) {
-      if (seq !== requestSeqRef.current || controller.signal.aborted || axios.isCancel(err)) return;
-      setLoadError(getErrorMessage(err, i18n.t("labelFormats.loadError", { ns: "labConfig" })));
+      if (seq !== requestSeqRef.current || controller.signal.aborted || axios.isCancel(err)) {
+        return { data: null, error: null };
+      }
+      const message = getErrorMessage(err, i18n.t("labelFormats.loadError", { ns: "labConfig" }));
+      setLoadError(message);
+      return { data: null, error: message };
     } finally {
       if (seq === requestSeqRef.current && !controller.signal.aborted) {
         setLoading(false);
@@ -149,24 +184,65 @@ export function LabelFormatsPage() {
   }, [loadFormats]);
 
   const openEdit = useCallback((row: LabelFormat) => {
+    const next = toFormState(row);
     setEditing(row);
-    setForm({
-      widthMm: String(row.widthMm),
-      heightMm: String(row.heightMm),
-      layout: row.layout,
-      defaultCopies: String(row.defaultCopies)
-    });
+    setForm(next);
+    initialSnapshotRef.current = JSON.stringify(next);
     setFieldErrors({});
+    setFieldConflicts({});
     setDialogError(null);
+    setConflict(false);
+    setReloadedNote(false);
   }, []);
 
-  const handleClose = () => {
+  const isDirty = editing !== null && JSON.stringify(form) !== initialSnapshotRef.current;
+  const forceClose = () => {
     if (saving) return;
     setEditing(null);
+    setFieldConflicts({});
+    setConflict(false);
+    setReloadedNote(false);
+  };
+  const guard = useDiscardGuard(isDirty, forceClose);
+
+  const handleReloadConflict = async () => {
+    if (!editing || reloading) return;
+    setReloading(true);
+    const result = await loadFormats();
+    setReloading(false);
+    if (!result.data) {
+      if (result.error) {
+        setDialogError(result.error || t("labelFormats.reloadFailed"));
+      }
+      return;
+    }
+    const fresh = result.data.find((item) => item.id === editing.id);
+    if (!fresh) {
+      setDialogError(t("labelFormats.formatMissing"));
+      return;
+    }
+    const before = JSON.parse(initialSnapshotRef.current) as EditFormState;
+    const next = toFormState(fresh);
+    const { merged, conflicts } = mergeReloadedFields(formRef.current, before, next);
+    const nextFieldConflicts: Partial<Record<FieldKey, string>> = {};
+    for (const c of conflicts) {
+      const valueText =
+        c.field === "layout"
+          ? t(`labelFormats.layouts.${String(c.savedValue)}`, { defaultValue: String(c.savedValue) })
+          : String(c.savedValue);
+      nextFieldConflicts[c.field] = t("labelFormats.savedByOther", { value: valueText });
+    }
+    setForm(merged);
+    setFieldConflicts(nextFieldConflicts);
+    initialSnapshotRef.current = JSON.stringify(next);
+    setEditing(fresh);
+    setConflict(false);
+    setDialogError(null);
+    setReloadedNote(true);
   };
 
   const handleSave = async () => {
-    if (!editing) return;
+    if (!editing || conflict) return;
     const nextErrors: FieldErrors = {};
     const widthMm = parseFiniteNumber(form.widthMm);
     const heightMm = parseFiniteNumber(form.heightMm);
@@ -179,7 +255,10 @@ export function LabelFormatsPage() {
     }
 
     setFieldErrors(nextErrors);
+    setFieldConflicts({});
     setDialogError(null);
+    setConflict(false);
+    setReloadedNote(false);
     if (Object.keys(nextErrors).length > 0 || widthMm === null || heightMm === null || defaultCopies === null) {
       return;
     }
@@ -197,13 +276,15 @@ export function LabelFormatsPage() {
       await loadFormats();
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.status === 409) {
-        setDialogError(t("labelFormats.conflict"));
+        setConflict(true);
       } else {
         const serverFieldErrors = extractFieldErrors(err);
         if (Object.keys(serverFieldErrors).length > 0) {
           setFieldErrors(serverFieldErrors);
         } else {
-          toast.error(getErrorMessage(err, t("labelFormats.updateError")));
+          const message = getErrorMessage(err, t("labelFormats.updateError"));
+          setDialogError(message);
+          toast.error(message);
         }
       }
     } finally {
@@ -215,71 +296,63 @@ export function LabelFormatsPage() {
     {
       key: "entityType",
       label: t("labelFormats.columns.type"),
+      sortable: true,
       render: (row) => labelForEntityType(row.entityType)
     },
     {
       key: "widthMm",
       label: t("labelFormats.columns.width"),
       numeric: true,
+      sortable: true,
       render: (row) => t("labelFormats.mm", { value: row.widthMm })
     },
     {
       key: "heightMm",
       label: t("labelFormats.columns.height"),
       numeric: true,
+      sortable: true,
       render: (row) => t("labelFormats.mm", { value: row.heightMm })
     },
     {
       key: "layout",
       label: t("labelFormats.columns.layout"),
+      sortable: true,
       render: (row) => t(`labelFormats.layouts.${row.layout}`, { defaultValue: row.layout })
     },
     {
       key: "defaultCopies",
       label: t("labelFormats.columns.defaultLabels"),
       numeric: true,
+      sortable: true,
       render: (row) => row.defaultCopies
-    },
-    {
-      key: "actions",
-      label: t("labelFormats.columns.actions"),
-      align: "right",
-      width: 80,
-      render: (row) => {
-        const typeName = labelForEntityType(row.entityType);
-        return (
-          <Tooltip title={t("labelFormats.editLabel", { type: typeName })}>
-            <IconButton
-              size="small"
-              aria-label={t("labelFormats.editLabel", { type: typeName })}
-              onClick={(e) => {
-                e.stopPropagation();
-                openEdit(row);
-              }}
-            >
-              <EditOutlinedIcon fontSize="small" />
-            </IconButton>
-          </Tooltip>
-        );
-      }
     }
-  ], [openEdit, t]);
+  ], [t]);
 
   return (
     <LabPage
       title={t("labelFormats.title")}
       subtitle={t("labelFormats.subtitle")}
     >
+      <DraftGuard dirty={isDirty} />
+
       {!loading && loadError && (
         <LoadErrorAlert message={loadError} onRetry={() => void loadFormats()} />
       )}
 
-      {(!loadError || loading || formats.length > 0) && (
+      {!(loadError && !formats) && (
         <RegisterTable
           columns={columns}
-          rows={formats}
+          rows={formats ?? []}
           getRowId={(row) => row.id}
-          loading={loading}
+          rowActionsLabel={(row) => labelForEntityType(row.entityType)}
+          loading={loading && !formats}
+          onRowClick={openEdit}
+          rowActions={(row) => [
+            { label: t("labelFormats.editAction"), onClick: () => openEdit(row) },
+            ...(canSeeHistory
+              ? [{ label: t("labelFormats.historyAction"), onClick: () => setHistoryFor(row) }]
+              : [])
+          ]}
           empty={{
             title: t("labelFormats.emptyTitle"),
             description: t("labelFormats.emptyDesc")
@@ -290,12 +363,51 @@ export function LabelFormatsPage() {
       <FormDialog
         open={editing !== null}
         title={editing ? t("labelFormats.dialogTitle", { type: labelForEntityType(editing.entityType) }) : t("labelFormats.dialogTitleGeneric")}
-        onClose={handleClose}
+        onClose={guard.requestClose}
         onSubmit={() => void handleSave()}
         submitLabel={t("labelFormats.save")}
-        submitting={saving}
+        submitDisabled={conflict}
+        submitting={saving || reloading}
         error={dialogError}
       >
+        {conflict && (
+          <Alert
+            severity="warning"
+            icon={<WarningAmberIcon fontSize="small" />}
+            role="alert"
+            sx={{
+              bgcolor: theme.custom.status.inconclusive.bg,
+              color: theme.custom.status.inconclusive.text,
+              border: `1px solid ${theme.custom.status.inconclusive.border}`
+            }}
+          >
+            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+              {t("labelFormats.conflict")}
+            </Typography>
+            <Typography variant="body2" sx={{ mt: 0.5 }}>
+              {t("labelFormats.conflictDesc")}
+            </Typography>
+            <Button
+              size="small"
+              variant="outlined"
+              color="inherit"
+              disabled={reloading}
+              onClick={() => void handleReloadConflict()}
+              sx={{ mt: 1, minHeight: { xs: 44, sm: 0 }, borderColor: theme.custom.status.inconclusive.border, fontWeight: 600 }}
+            >
+              {t("labelFormats.reloadLatest")}
+            </Button>
+          </Alert>
+        )}
+
+        {reloadedNote && (
+          <Alert severity={Object.keys(fieldConflicts).length > 0 ? "warning" : "info"} role="status">
+            {Object.keys(fieldConflicts).length > 0
+              ? t("labelFormats.reloadedConflictNote")
+              : t("labelFormats.reloadedNote")}
+          </Alert>
+        )}
+
         <TextField
           label={t("labelFormats.widthLabel")}
           type="number"
@@ -307,7 +419,7 @@ export function LabelFormatsPage() {
             setFieldErrors((prev) => ({ ...prev, widthMm: undefined }));
           }}
           error={!!fieldErrors.widthMm}
-          helperText={fieldErrors.widthMm}
+          helperText={fieldErrors.widthMm ?? fieldConflicts.widthMm}
           slotProps={{ htmlInput: { step: "any" } }}
         />
 
@@ -322,7 +434,7 @@ export function LabelFormatsPage() {
             setFieldErrors((prev) => ({ ...prev, heightMm: undefined }));
           }}
           error={!!fieldErrors.heightMm}
-          helperText={fieldErrors.heightMm}
+          helperText={fieldErrors.heightMm ?? fieldConflicts.heightMm}
           slotProps={{ htmlInput: { step: "any" } }}
         />
 
@@ -343,7 +455,9 @@ export function LabelFormatsPage() {
               </MenuItem>
             ))}
           </Select>
-          {fieldErrors.layout && <FormHelperText>{fieldErrors.layout}</FormHelperText>}
+          {(fieldErrors.layout || fieldConflicts.layout) && (
+            <FormHelperText>{fieldErrors.layout ?? fieldConflicts.layout}</FormHelperText>
+          )}
         </FormControl>
 
         <TextField
@@ -357,9 +471,19 @@ export function LabelFormatsPage() {
             setFieldErrors((prev) => ({ ...prev, defaultCopies: undefined }));
           }}
           error={!!fieldErrors.defaultCopies}
-          helperText={fieldErrors.defaultCopies}
+          helperText={fieldErrors.defaultCopies ?? fieldConflicts.defaultCopies}
         />
       </FormDialog>
+
+      {guard.confirmation}
+
+      <AuditHistoryDialog
+        open={historyFor != null}
+        onClose={() => setHistoryFor(null)}
+        entityName="LabelFormat"
+        entityId={historyFor?.id ?? null}
+        recordName={historyFor ? labelForEntityType(historyFor.entityType) : undefined}
+      />
     </LabPage>
   );
 }

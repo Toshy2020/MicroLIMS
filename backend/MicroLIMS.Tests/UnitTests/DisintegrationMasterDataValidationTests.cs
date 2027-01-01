@@ -72,7 +72,7 @@ public class DisintegrationMasterDataValidationTests
         var colService = new ChromatographyColumnService(db, scope);
         var controller = new MasterDataControllers(
             db,
-            new EquipmentConfigurationService(db),
+            new EquipmentConfigurationService(db, MicroLIMS.Tests.Fixtures.EquipmentServices.Clock()),
             TestServiceFactory.MediaProduct(db),
             TestServiceFactory.MediaIncubationCondition(db),
             scope,
@@ -152,7 +152,7 @@ public class DisintegrationMasterDataValidationTests
             PhyschemArea: PhyschemArea.Both,
             WorkflowType: WorkflowType.Disintegration,
             EquationType: EquationType.Disintegration,
-            RequiresSystemSuitability: false);
+            RequiresSystemSuitability: false) { CleaningGroup = CleaningGroup.UvScan };
 
         var actionResult = await controller.TestDefinition.CreateTestDefinition(req);
         var okResult = Assert.IsType<OkObjectResult>(actionResult);

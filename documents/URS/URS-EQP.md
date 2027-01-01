@@ -52,7 +52,7 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Status:** Active
 
 ### URS-EQP-006
-**Requirement:** The system shall let an authorised user set, for an inventory equipment item, a calibration interval and a maintenance interval and the dates of the last calibration and last maintenance, shall refuse incomplete intervals, intervals outside the allowed range and dates in the future, shall refuse a change of the last calibration date once a calibration has been completed, and shall keep the previous and new schedule in the audit trail.
+**Requirement:** The system shall let an authorised user set, for an inventory equipment item, a calibration interval and a maintenance interval and the dates of the last calibration and last maintenance, shall refuse incomplete intervals, intervals outside the allowed range and dates in the future, shall refuse a change of the last calibration date once a calibration has been completed, shall require a reason for the change, and shall keep the previous and new schedule and the reason in the audit trail.
 **GxP:** Yes
 **Serves:** EU GMP Annex 15 calibration programme (to be confirmed by QA)
 **Status:** Active
@@ -70,7 +70,7 @@ Each requirement below is a need that the code as built serves. Gaps found in th
 **Status:** Active
 
 ### URS-EQP-009
-**Requirement:** The system shall record a calibration only on the electronic signature of the user, against a current calibration certificate of the same item, with a calibration date that is not in the future and is after the previous calibration, and shall then set the next due date and update the calibration due date of the item.
+**Requirement:** The system shall record a calibration only on the electronic signature of the user, against a current calibration certificate of the same item, with a calibration date that is not in the future and is after the previous calibration, and shall then set the next due date and update the calibration due date of the item. After registration, the calibration due date of an item in the equipment register shall change only through such a signed calibration.
 **GxP:** Yes
 **Serves:** 21 CFR 11.50, 11.200; EU GMP Annex 15 (to be confirmed by QA)
 **Status:** Active

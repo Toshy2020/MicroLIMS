@@ -160,9 +160,10 @@ export function validateStepForm(
   // authoritative, this only spares a round trip for the common case.
   if (form.stepType === "PlateCount" && form.requiresIncubationTransfer) {
     const { stage2TempMin, stage2TempMax, stage2IncubationMinHours, stage2IncubationMaxHours } = form;
-    if (stage2TempMin === undefined || stage2TempMin === "" || stage2TempMax === undefined || stage2TempMax === "" ||
-        stage2IncubationMinHours === undefined || stage2IncubationMinHours === "" ||
-        stage2IncubationMaxHours === undefined || stage2IncubationMaxHours === "")
+    const isBlankOrNaN = (v: string | number | undefined) =>
+      v === undefined || String(v).trim() === "" || !Number.isFinite(Number(v));
+    if (isBlankOrNaN(stage2TempMin) || isBlankOrNaN(stage2TempMax) ||
+        isBlankOrNaN(stage2IncubationMinHours) || isBlankOrNaN(stage2IncubationMaxHours))
       return t("testMaster.constants.validation.stage2Incomplete");
     if (Number(stage2TempMin) >= Number(stage2TempMax))
       return t("testMaster.constants.validation.stage2TempOrder");
@@ -196,7 +197,7 @@ export interface WorkflowStepMediaItem {
 
 export function stage1Ranges(stepMedia: WorkflowStepMediaItem[] | undefined, min: string, max: string): string {
   if (!stepMedia?.length) return "—";
-  const distinct = Array.from(new Set(stepMedia.map((m) => `${String(m[min])}-${String(m[max])}`)));
+  const distinct = Array.from(new Set(stepMedia.map((m) => `${String(m[min])}–${String(m[max])}`)));
   return distinct.join("; ");
 }
 

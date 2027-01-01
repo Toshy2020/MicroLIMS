@@ -38,6 +38,7 @@ import {
 import { ItemService } from "../laboratoryConfiguration/items/services/ItemService";
 import { masterDataOptions } from "../../services/masterDataOptions";
 import { TestDefinitionOption } from "../../hooks/useTestDefinitions";
+import type { FirstResultSettings } from "./types/testWorkflowTypes";
 import {
   EquipmentConfigurationService,
   ConfiguredEquipmentSummary
@@ -70,6 +71,7 @@ interface Props {
     allStepsComplete?: boolean;
     finalResult?: string | null;
     returnInfo?: { reason?: string | null } | null;
+    firstResultSettings?: FirstResultSettings | null;
   };
   onRecorded: () => Promise<void> | void;
   onClose?: () => void;
@@ -147,7 +149,9 @@ export function WeightVariationPanel({
     try {
       // 1. Fetch test definitions
       const defs: TestDefinitionOption[] = await masterDataOptions.getTestDefinitions();
-      const matchedDef = defs.find((d) => d.code === effectiveTestCode) ?? null;
+      // A retest shows the stage rules and counts kept with the first result, not today's.
+      const configured = defs.find((d) => d.code === effectiveTestCode) ?? null;
+      const matchedDef = configured && { ...configured, ...current.firstResultSettings };
 
       const s1UnitsCount = matchedDef?.wvUnitCount ?? 20;
       const s2UnitsCount = matchedDef?.wvCapsuleS2ExtraUnits ?? 40;

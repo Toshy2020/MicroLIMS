@@ -17,6 +17,7 @@ internal sealed class ChangeControlTargetSearch
         QualityLinkTargetType.RoomTestConfiguration or QualityLinkTargetType.Room => "environmental-monitoring",
         QualityLinkTargetType.MachinePartConfiguration => "after-cleaning",
         QualityLinkTargetType.HplcMethod => "hplc-methods",
+        QualityLinkTargetType.Equipment => "equipment",
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     });
 
@@ -62,6 +63,10 @@ internal sealed class ChangeControlTargetSearch
         QualityLinkTargetType.HplcMethod => db.HplcMethods.AsNoTracking().Select(m => new ChangeControlTargetSearch
         {
             Id = m.Id, Code = m.Abbreviation, Label = m.Name, SectionId = m.SectionId
+        }),
+        QualityLinkTargetType.Equipment => db.Equipment.AsNoTracking().Select(e => new ChangeControlTargetSearch
+        {
+            Id = e.Id, Code = e.Code, Label = e.Name, SectionId = e.SectionId
         }),
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };

@@ -126,7 +126,7 @@ public class EquipmentLabelLinkPostgresTests
     }
 
     private static EquipmentInventoryService InventoryService(MicroLimsDbContext db) =>
-        new(db, new UserSectionScopeService(db), new FixedTimeProvider(FixedUtc));
+        EquipmentServices.Inventory(db, new FixedTimeProvider(FixedUtc));
 
     private static EquipmentMasterDataService MasterDataService(MicroLimsDbContext db) =>
         new(db, new UserSectionScopeService(db));
@@ -149,8 +149,6 @@ public class EquipmentLabelLinkPostgresTests
                 asset.FirmwareVersion,
                 newCode,
                 asset.Location,
-                asset.CalibrationDueDate,
-                asset.Status,
                 SectionId: w.SectionAId), w.HeadAId);
         }
 
@@ -186,8 +184,6 @@ public class EquipmentLabelLinkPostgresTests
                     asset.FirmwareVersion,
                     attemptedCode,
                     asset.Location,
-                    asset.CalibrationDueDate,
-                    asset.Status,
                     SectionId: w.SectionAId), w.HeadAId));
 
             Assert.Equal("The code cannot be changed because a label has been printed for this instrument.", ex.Message);
@@ -217,8 +213,6 @@ public class EquipmentLabelLinkPostgresTests
                 asset.FirmwareVersion,
                 asset.Code,
                 "Micro Lab 2",
-                asset.CalibrationDueDate,
-                asset.Status,
                 SectionId: w.SectionAId), w.HeadAId);
         }
 

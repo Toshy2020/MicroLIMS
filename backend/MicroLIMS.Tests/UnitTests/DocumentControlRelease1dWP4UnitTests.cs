@@ -1,4 +1,5 @@
 using MicroLIMS.Shared.Exceptions;
+using MicroLIMS.Shared.Messages;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using MicroLIMS.Application.DTOs.DocumentControl;
@@ -120,11 +121,26 @@ public class DocumentControlRelease1dWP4UnitTests
         db.DocumentRevisions.Add(rev);
         await db.SaveChangesAsync();
 
+        // Submission needs the controlled PDF; these tests are about the Word source and the review rounds.
+        db.RevisionFiles.Add(new RevisionFile
+        {
+            DocumentRevisionId = rev.Id,
+            FileRole = FileRole.ControlledPdf,
+            FileName = "controlled.pdf",
+            ContentType = "application/pdf",
+            SizeBytes = 8,
+            ContentSha256 = new string('0', 64),
+            StorageKey = $"test/{Guid.NewGuid():N}.pdf",
+            IsActive = true,
+            UploadedByUserId = author.Id
+        });
+        await db.SaveChangesAsync();
+
         return (db, reviewService, fileService, author.Id, reviewer.Id, master.Id, rev.Id);
     }
 
     [Fact]
-    public async Task SubmitForReview_SucceedsWithOnlyWordSource_AndSetsCycle1AndReviewedSourceFileId()
+    public async Task SubmitForReview_WithControlledPdfAndWordSource_SetsCycle1AndReviewedSourceFileId()
     {
         var (db, reviewService, fileService, authorId, reviewerId, _, revId) = await SetupHarnessAsync();
 
@@ -156,18 +172,27 @@ public class DocumentControlRelease1dWP4UnitTests
     }
 
     [Fact]
-    public async Task SubmitForReview_Throws_WhenNoWordSourceOrPdfAttached()
+    public async Task SubmitForReview_Throws_WhenOnlyWordSourceIsAttached()
     {
-        var (_, reviewService, _, authorId, reviewerId, _, revId) = await SetupHarnessAsync();
+        var (db, reviewService, fileService, authorId, reviewerId, _, revId) = await SetupHarnessAsync();
+        db.RevisionFiles.RemoveRange(db.RevisionFiles.Where(f => f.DocumentRevisionId == revId));
+        await db.SaveChangesAsync();
+        await fileService.UploadRevisionFileAsync(
+            revId,
+            FileRole.SourceFile,
+            "sop_v1.docx",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            CreateValidDocx(),
+            authorId);
 
         var ex = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             reviewService.SubmitForReviewAsync(revId, new SubmitForReviewRequest
             {
                 ReviewerUserId = reviewerId,
-                SubmissionNotes = "Draft with no files"
+                SubmissionNotes = "Draft without a controlled PDF"
             }, authorId));
 
-        Assert.Contains("Cannot submit revision for technical review without an active editable Word source file", ex.Message);
+        Assert.Equal(MessageCodes.DocumentReviewSubmitRequiresControlledPdf, ex.Code);
     }
 
     [Fact]

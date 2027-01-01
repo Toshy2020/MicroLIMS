@@ -203,7 +203,11 @@ export function MediaIncubationConditionsSection(props: MediaIncubationCondition
                             </Tooltip>
                           ) : (
                             <Tooltip title={t("media.incubationConditionsSection.editTitle")}>
-                              <IconButton size="small" onClick={() => handleOpenEdit(condition)}>
+                              <IconButton
+                                size="small"
+                                aria-label={`${t("media.incubationConditionsSection.editTitle")} ${incubationConditionLabel(condition)}`}
+                                onClick={() => handleOpenEdit(condition)}
+                              >
                                 <EditIcon fontSize="small" />
                               </IconButton>
                             </Tooltip>
@@ -226,6 +230,7 @@ export function MediaIncubationConditionsSection(props: MediaIncubationCondition
                               <IconButton
                                 size="small"
                                 color="error"
+                                aria-label={`${t("media.incubationConditionsSection.deleteTitle")} ${incubationConditionLabel(condition)}`}
                                 onClick={() => setPendingDeleteCondition(condition)}
                               >
                                 <DeleteOutlineIcon fontSize="small" />

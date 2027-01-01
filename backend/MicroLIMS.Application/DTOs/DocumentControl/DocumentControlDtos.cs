@@ -39,7 +39,32 @@ public record DocumentMasterSummaryDto(
     // All the sections the document belongs to (primary first, then by name).
     IReadOnlyList<int> SectionIds,
     IReadOnlyList<string> SectionNames
-);
+)
+{
+    // "Obsolete" when the newest revision that was ever effective is Obsolete and none is effective; else null.
+    public string? DerivedStatus { get; init; }
+    // The revision in use and the one in work or scheduled, when there is one.
+    public DocumentLibraryRevisionDto? InUse { get; init; }
+    public bool ReviewOverdue { get; init; }
+    public DocumentLibraryRevisionDto? InPreparation { get; init; }
+}
+
+public record DocumentLibraryRevisionDto(int Id, string RevisionNumber, DocumentRevisionStatus Status, DateTime? Date);
+
+public enum DocumentLibraryView
+{
+    All,
+    InWork,
+    Draft,
+    Scheduled,
+    Effective,
+    ReviewOverdue,
+    Void,
+    NoPdf,
+    Obsolete
+}
+
+public record DocumentLibraryCounts(int All, int InWork, int Draft, int Scheduled, int Effective, int ReviewOverdue, int Void, int NoPdf, int Obsolete);
 
 public record DocumentMasterDto(
     int Id,
@@ -81,6 +106,8 @@ public record DocumentMasterDto(
 {
     // The record's row version, sent back as If-Match with an edit.
     public uint Version { get; init; }
+    // "Obsolete" or null, as in the library.
+    public string? DerivedStatus { get; init; }
 }
 
 public record DocumentMasterAssignmentDto(
@@ -117,7 +144,13 @@ public record DocumentRevisionDto(
     string? CancelledByName,
     string? CancelReason,
     List<RevisionFileDto> Files
-);
+)
+{
+    // Row version, sent back as If-Match with submit for review and cancel.
+    public uint Version { get; init; }
+    // The person may not read this revision: only its number, status and date are given.
+    public bool Restricted { get; init; }
+}
 
 public record RevisionFileDto(
     int Id,
@@ -196,7 +229,8 @@ public record DocumentLibraryFilterRequest(
     int PageSize = 20,
     string? SortBy = null,
     bool SortDescending = false,
-    string? SortDir = null
+    string? SortDir = null,
+    DocumentLibraryView? View = null
 );
 
 public record DocumentLibraryResponse(
@@ -205,7 +239,11 @@ public record DocumentLibraryResponse(
     int Page,
     int PageSize,
     int TotalPages
-);
+)
+{
+    // Numbers over the whole filtered library (View does not narrow them).
+    public DocumentLibraryCounts? Counts { get; init; }
+}
 
 // Configuration DTOs
 public record DocumentTypeDto(
@@ -359,7 +397,11 @@ public record DocumentAuditItemDto(
     int? DocumentMasterId,
     int? DocumentRevisionId,
     List<AuditEventChangeDto> Changes
-);
+)
+{
+    public string? DocumentCode { get; init; }
+    public string? RevisionNumber { get; init; }
+}
 
 public record AuditEventChangeDto(
     string FieldName,

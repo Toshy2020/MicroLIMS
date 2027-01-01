@@ -45,6 +45,9 @@ internal sealed class QualityLinkTargets(IMicroLimsDbContext db, PermissionServi
             case QualityLinkTargetType.Equipment:
                 await scope.EnsureEquipmentAccessAsync(userId, id, ct, SectionAccess.Read);
                 break;
+            case QualityLinkTargetType.RegisteredInstrument:
+                await scope.EnsureEquipmentInventoryAccessAsync(userId, id, ct, SectionAccess.Read);
+                break;
             case QualityLinkTargetType.MediaLot:
                 await scope.EnsureMediaAccessAsync(userId, id, ct, SectionAccess.Read);
                 break;
@@ -169,6 +172,8 @@ internal sealed class QualityLinkTargets(IMicroLimsDbContext db, PermissionServi
                 access.Holds(PermissionConstants.MonitoringPlanView) && access.ReadsSection(t.ScopeId),
             QualityLinkTargetType.StabilityProtocol =>
                 access.Holds(PermissionConstants.StabilityView) && access.ReadsSection(t.ScopeId),
+            QualityLinkTargetType.RegisteredInstrument =>
+                access.Sections is null || (t.ScopeId.HasValue && access.ReadsSection(t.ScopeId)),
             _ when PlannedChangeControlTarget.IsExtendedType(type) =>
                 access.Sections is null || (t.ScopeId.HasValue && access.ReadsSection(t.ScopeId)),
             _ => access.ReadsSection(t.ScopeId)
@@ -218,6 +223,8 @@ internal sealed class QualityLinkTargets(IMicroLimsDbContext db, PermissionServi
                 .Select(x => new Target(x.Id, x.Number, x.Title, "/stability/protocols/" + FormatId(x.Id), x.SectionId)),
             QualityLinkTargetType.Equipment => db.Equipment.AsNoTracking().Where(x => ids.Contains(x.Id))
                 .Select(x => new Target(x.Id, x.Code, x.Name, "/laboratory-configuration/equipment?id=" + FormatId(x.Id), x.SectionId)),
+            QualityLinkTargetType.RegisteredInstrument => db.EquipmentInventories.AsNoTracking().Where(x => ids.Contains(x.Id))
+                .Select(x => new Target(x.Id, x.Code, x.InstrumentType, RecordNavigationTargets.EquipmentAsset(x.Id), x.SectionId)),
             QualityLinkTargetType.MediaLot => db.Media.AsNoTracking().Where(x => ids.Contains(x.Id))
                 .Select(x => new Target(x.Id, x.LotNumber, x.LotNumber, RecordNavigationTargets.MediaLot(), x.Material == null ? null : x.Material.SectionId)),
             QualityLinkTargetType.StockLot => db.Materials.AsNoTracking().Where(x => ids.Contains(x.Id))

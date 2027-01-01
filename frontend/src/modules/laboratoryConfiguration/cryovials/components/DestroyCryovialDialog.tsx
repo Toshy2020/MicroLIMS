@@ -1,153 +1,88 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { SignatureDialog } from "../../../../components/SignatureDialog";
+import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
 import { useTranslation } from "../../../../i18n";
-import {
-  Button,
-  Typography,
-  Box,
-  Alert,
-  Paper,
-  Stack,
-  useTheme
-} from "@mui/material";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
+import { serverMessage } from "../../../../utils/errorMessage";
+import { isBlocked, isConflictError, type CryovialConflict } from "../useCryovialWindows";
 import { CryovialItem } from "../types/cryovialTypes";
-import { FloatingDialog } from "../../../../components/FloatingDialog";
 
 interface DestroyCryovialDialogProps {
   open: boolean;
   cryovial: CryovialItem | null;
   onCancel: () => void;
-  onConfirm: () => Promise<void>;
+  onConfirm: (reason: string, password: string) => Promise<void>;
+  conflict?: CryovialConflict;
+  onRetry?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
+// The server takes a reason of 5 to 500 characters.
+const REASON_MIN = 5;
+const REASON_MAX = 500;
+
+const noRetry = () => undefined;
+const noDirtyChange = () => undefined;
+
+// Destroying a batch is signed: the reason typed here is the signature's comment.
 export function DestroyCryovialDialog({
   open,
   cryovial,
   onCancel,
-  onConfirm
+  onConfirm,
+  conflict = "none",
+  onRetry = noRetry,
+  onDirtyChange = noDirtyChange
 }: DestroyCryovialDialogProps) {
   const { t } = useTranslation("labConfig");
-  const theme = useTheme();
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const meaning = useSignatureMeaning(open ? "CryovialBatchWithdrawn" : null);
+  const [reason, setReason] = useState("");
+  const dirty = open && reason.trim().length > 0;
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
 
   if (!cryovial) return null;
-
+  const reasonShort = dirty && reason.trim().length < REASON_MIN;
   const organismName = cryovial.organism?.scientificName ?? cryovial.organismNameSnapshot;
 
-  const handleConfirm = async () => {
-    setSubmitting(true);
-    setError(null);
-    try {
-      await onConfirm();
-    } catch (e: any) {
-      setError(e?.response?.data?.message ?? t("cryovials.destroy.error"));
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   return (
-    <FloatingDialog
+    <SignatureDialog
       open={open}
-      busy={submitting}
-      onClose={() => { if (!submitting) onCancel(); }}
-      maxWidth="sm"
-      paperSx={{ borderRadius: 2, p: 0.5 }}
-      titleSx={{ pb: 1, display: "flex", alignItems: "center", gap: 1 }}
-      title={
-        <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          <Box
-            component="span"
-            sx={{
-              width: 32,
-              height: 32,
-              borderRadius: 1,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-              bgcolor: theme.custom.status.detected.bg,
-              color: theme.custom.status.detected.text
-            }}
-          >
-            <DeleteOutlineIcon fontSize="small" />
-          </Box>
-          <Typography component="span" sx={{ fontSize: 18, fontWeight: 700, color: "text.primary" }}>
-            {t("cryovials.destroy.title")}
-          </Typography>
-        </Box>
+      stepName={t("cryovials.destroy.title")}
+      confirmLabel={t("cryovials.destroy.confirm")}
+      confirmColor="error"
+      focusCancel
+      details={{
+        facts: [
+          { label: t("cryovials.destroy.code"), value: cryovial.code },
+          ...(organismName ? [{ label: t("cryovials.destroy.organism"), value: organismName }] : []),
+          {
+            label: t("cryovials.destroy.vialsRemaining"),
+            value: t("cryovials.destroy.ofPrepared", { remaining: cryovial.vialsRemaining, prepared: cryovial.numberOfVialsPrepared })
+          }
+        ],
+        warning: t("cryovials.destroy.warning")
+      }}
+      meaningStatement={meaning.text ?? ""}
+      showComment
+      commentLabel={t("cryovials.destroy.reasonLabel")}
+      commentRequired
+      commentFieldRequired
+      commentMaxLength={REASON_MAX}
+      comment={reason}
+      onCommentChange={setReason}
+      askBeforeDiscard
+      warning={conflict === "reloaded" ? t("cryovials.conflict.reloaded") : undefined}
+      blockedReason={
+        isBlocked(conflict) ? t(`cryovials.conflict.${conflict}`) : reasonShort ? t("cryovials.destroy.reasonShort") : undefined
       }
-      actions={
-        <>
-          <Button onClick={onCancel} disabled={submitting} sx={{ color: "text.secondary" }}>
-            {t("cryovials.destroy.cancel")}
-          </Button>
-          <Button
-            variant="contained"
-            color="error"
-            onClick={handleConfirm}
-            disabled={submitting}
-            startIcon={<DeleteOutlineIcon />}
-          >
-            {submitting ? t("cryovials.destroy.destroying") : t("cryovials.destroy.confirm")}
-          </Button>
-        </>
+      blockedAction={conflict === "reloadFailed" ? { label: t("common:actions.retry"), onClick: onRetry } : undefined}
+      errorMessage={(err) =>
+        isConflictError(err) ? t("cryovials.conflict.nothingSaved") : serverMessage(err) ?? t("common:signature.failed")
       }
-    >
-        <Stack spacing={2}>
-          {error && <Alert severity="error">{error}</Alert>}
-
-          <Alert severity="warning" icon={<WarningAmberIcon />}>
-            {t("cryovials.destroy.warning")}
-          </Alert>
-
-          <Paper
-            variant="outlined"
-            sx={{
-              p: 2,
-              bgcolor: "background.default",
-              borderColor: "divider",
-              borderRadius: 1.5
-            }}
-          >
-            <Box
-              sx={{
-                display: "grid",
-                gridTemplateColumns: { xs: "1fr", sm: "repeat(3, 1fr)" },
-                gap: 1.5
-              }}
-            >
-              <Box>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary", textTransform: "uppercase" }}>
-                  {t("cryovials.destroy.code")}
-                </Typography>
-                <Typography sx={{ fontSize: 14, fontWeight: 700, fontFamily: "monospace", color: theme.palette.primary.main }}>
-                  {cryovial.code}
-                </Typography>
-              </Box>
-
-              <Box>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary", textTransform: "uppercase" }}>
-                  {t("cryovials.destroy.organism")}
-                </Typography>
-                <Typography sx={{ fontSize: 13, fontWeight: 600, color: "text.primary" }}>
-                  {organismName}
-                </Typography>
-              </Box>
-
-              <Box>
-                <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.secondary", textTransform: "uppercase" }}>
-                  {t("cryovials.destroy.vialsRemaining")}
-                </Typography>
-                <Typography sx={{ fontSize: 13, fontWeight: 700, color: theme.custom.status.detected.text }}>
-                  {t("cryovials.destroy.ofPrepared", { remaining: cryovial.vialsRemaining, prepared: cryovial.numberOfVialsPrepared })}
-                </Typography>
-              </Box>
-            </Box>
-          </Paper>
-        </Stack>
-    </FloatingDialog>
+      onCancel={onCancel}
+      onConfirm={(password) => onConfirm(reason.trim(), password)}
+    />
   );
 }

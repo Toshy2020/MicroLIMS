@@ -42,7 +42,8 @@ export const APP_ROUTES = {
   MEDIA_EVALUATION: "/laboratory-configuration/media-evaluation",
   CRYOVIALS: "/laboratory-configuration/cryovials",
   TEST_MASTER: "/laboratory-configuration/test-master",
-  FP_TEST_MASTER: "/laboratory-configuration/fp-test-master",
+  TEST_MASTER_DETAIL: (id: number | string) => `/laboratory-configuration/test-master/${id}`,
+  FP_TEST_MASTER: "/laboratory-configuration/test-master?lab=FP&area=fp",
   EQUATION_TYPES: "/laboratory-configuration/equation-types",
   ORGANISMS: "/laboratory-configuration/organisms",
   MASTER_DATA_WORKBOOK: "/laboratory-configuration/master-data-workbook",
@@ -60,7 +61,7 @@ export const APP_ROUTES = {
   MATERIAL_MASTER: "/laboratory-configuration/master-testing-materials?tab=reagents",
   SOLUTION_MASTER: "/laboratory-configuration/solution-master",
   HPLC_METHODS: "/laboratory-configuration/hplc-methods",
-  FP_INSTRUMENTS: "/laboratory-configuration/fp-instruments",
+  FP_INSTRUMENTS: "/laboratory-configuration/equipment?lab=FP",
   LABEL_FORMATS: "/laboratory-configuration/label-formats",
   WORKING_HOURS: "/laboratory-configuration/working-hours",
   ESCALATION_RULES: "/laboratory-configuration/escalation-rules",
@@ -178,7 +179,7 @@ export function resolveTraceabilityRoute(
     return APP_ROUTES.ORGANISMS;
   }
   if (target === "reference-organisms" || target === "referenceorganisms") {
-    return "/laboratory-configuration/master-testing-materials?tab=organisms";
+    return "/laboratory-configuration/organisms?tab=strains";
   }
   if (target === "water") {
     return APP_ROUTES.WATER;
@@ -219,7 +220,7 @@ export function resolveTraceabilityRoute(
     return APP_ROUTES.ORGANISMS;
   }
   if (type === "referenceorganism") {
-    return "/laboratory-configuration/master-testing-materials?tab=organisms";
+    return "/laboratory-configuration/organisms?tab=strains";
   }
   if (type === "equipment" || type === "equipmentdocument" || type === "equipmentstatushistory") {
     return APP_ROUTES.INVENTORY_EQUIPMENT;
@@ -284,6 +285,7 @@ export const PERMISSIONS = {
   EQUIPMENT_MANAGE: "Equipment.Manage",
   EQUIPMENT_DOCUMENT_CONTROL: "Equipment.DocumentControl",
   ITEMS_MANAGE: "Items.Manage",
+  ITEMS_DOCUMENT_UPLOAD: "Items.DocumentUpload",
   MASTER_DATA_MANAGE: "MasterData.Manage",
   DISCUSSIONS_EDIT_ANY: "Discussions.EditAny",
   SYSTEM_VIEW_ERROR_LOG: "System.ViewErrorLog",

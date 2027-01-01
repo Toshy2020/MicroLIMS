@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Box, Button, Chip, Paper, Stack, Typography } from "@mui/material";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import { Trans } from "react-i18next";
 import { useTranslation } from "../../../../i18n";
 import { TestCodePickerMulti } from "../../../../components/TestCodePickerMulti";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import { Item, ItemSaveRequest, ItemService } from "../services/ItemService";
 import { isReasonRequiredError } from "../../../../services/apiClient";
 import { ChangeReasonDialog } from "../../../../components/config/ChangeReasonDialog";
@@ -13,40 +14,63 @@ interface ItemAssignedTestsSectionProps {
   // A viewer who may not manage items sees the list without the edit control.
   readOnly?: boolean;
   onSaved?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 // The item's Assigned Tests tab: the tests ordered automatically when a sample
-// of this item is received, editable in place. Saving sends the whole item
-// back with its row version, exactly as the Edit Item dialog does; the server
-// decides whether a test may be added or removed.
-export function ItemAssignedTestsSection({ item, readOnly = false, onSaved }: ItemAssignedTestsSectionProps) {
+// of this item is received, editable in place. Saving sends the snapshot taken
+// when editing began (with its row version), so a background refresh never
+// sends a newer version with the user's older list.
+export function ItemAssignedTestsSection({ item, readOnly = false, onSaved, onDirtyChange }: ItemAssignedTestsSectionProps) {
   const { t } = useTranslation("labConfig");
   const assignedTests = item.assignedTests ?? [];
   const [editing, setEditing] = useState(false);
+  const [snapshot, setSnapshot] = useState<Item | null>(null);
   const [testCodes, setTestCodes] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingPayload, setPendingPayload] = useState<ItemSaveRequest | null>(null);
   const [reasonError, setReasonError] = useState<string | null>(null);
+  const [reasonDirty, setReasonDirty] = useState(false);
+
+  const baseItem = snapshot ?? item;
+  const initialCodes = (baseItem.assignedTests ?? []).map((tItem) => tItem.testCode);
+  const formDirty = editing && JSON.stringify(testCodes) !== JSON.stringify(initialCodes);
+  const isDirty = formDirty || reasonDirty;
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  const discardEdit = () => {
+    setEditing(false);
+    setSnapshot(null);
+    setError(null);
+    setPendingPayload(null);
+    setReasonError(null);
+  };
+  const cancelGuard = useDiscardGuard(formDirty, discardEdit);
 
   const startEdit = () => {
-    setTestCodes(assignedTests.map((t) => t.testCode));
+    setSnapshot(item);
+    setTestCodes((item.assignedTests ?? []).map((tItem) => tItem.testCode));
     setError(null);
     setEditing(true);
   };
 
   const buildPayload = (): ItemSaveRequest => ({
-    name: item.name,
-    code: item.code,
-    category: item.category,
-    sopNumber: item.sopNumber,
+    name: baseItem.name,
+    code: baseItem.code,
+    category: baseItem.category,
+    sopNumber: baseItem.sopNumber,
     assignedTests: testCodes.map((code) => ({
       testCode: code,
-      displayName: assignedTests.find((t) => t.testCode === code)?.displayName ?? code
+      displayName: (baseItem.assignedTests ?? []).find((tItem) => tItem.testCode === code)?.displayName ?? code
     })),
-    minSampleQuantity: item.minSampleQuantity,
-    minRetestSampleQuantity: item.minRetestSampleQuantity,
-    minSampleQuantityUnit: item.minSampleQuantityUnit
+    minSampleQuantity: baseItem.minSampleQuantity,
+    minRetestSampleQuantity: baseItem.minRetestSampleQuantity,
+    minSampleQuantityUnit: baseItem.minSampleQuantityUnit
   });
 
   const save = async () => {
@@ -58,8 +82,8 @@ export function ItemAssignedTestsSection({ item, readOnly = false, onSaved }: It
     const payload = buildPayload();
     setSaving(true);
     try {
-      await ItemService.update(item.id, payload, item.version);
-      setEditing(false);
+      await ItemService.update(baseItem.id, payload, baseItem.version);
+      discardEdit();
       onSaved?.();
     } catch (e: unknown) {
       if (isReasonRequiredError(e)) {
@@ -79,9 +103,8 @@ export function ItemAssignedTestsSection({ item, readOnly = false, onSaved }: It
     setSaving(true);
     setReasonError(null);
     try {
-      await ItemService.update(item.id, pendingPayload, item.version, reason);
-      setPendingPayload(null);
-      setEditing(false);
+      await ItemService.update(baseItem.id, pendingPayload, baseItem.version, reason);
+      discardEdit();
       onSaved?.();
     } catch (e: unknown) {
       const err = e as { response?: { data?: { message?: string } } };
@@ -103,7 +126,7 @@ export function ItemAssignedTestsSection({ item, readOnly = false, onSaved }: It
           />
         </Alert>
         {!readOnly && !editing && (
-          <Button size="small" variant="outlined" startIcon={<EditOutlinedIcon fontSize="small" />} onClick={startEdit} sx={{ textTransform: "none", flexShrink: 0 }}>
+          <Button size="small" variant="outlined" startIcon={<EditOutlinedIcon fontSize="small" />} onClick={startEdit} sx={{ textTransform: "none", flexShrink: 0, minHeight: { xs: 44, sm: undefined } }}>
             {t("items.assignedTests.editTests")}
           </Button>
         )}
@@ -114,7 +137,7 @@ export function ItemAssignedTestsSection({ item, readOnly = false, onSaved }: It
           {error && <Alert severity="error">{error}</Alert>}
           <TestCodePickerMulti value={testCodes} onChange={setTestCodes} label={t("items.assignedTests.pickerLabel")} />
           <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-            <Button onClick={() => setEditing(false)} disabled={saving} color="inherit" sx={{ textTransform: "none" }}>
+            <Button onClick={cancelGuard.requestClose} disabled={saving} color="inherit" sx={{ textTransform: "none" }}>
               {t("items.assignedTests.cancel")}
             </Button>
             <Button variant="contained" onClick={() => { void save(); }} disabled={saving} sx={{ textTransform: "none", fontWeight: 700 }}>
@@ -153,13 +176,15 @@ export function ItemAssignedTestsSection({ item, readOnly = false, onSaved }: It
       )}
       <ChangeReasonDialog
         open={pendingPayload !== null}
-        title={t("items.assignedTests.reasonTitle", { name: item.name })}
+        title={t("items.assignedTests.reasonTitle", { name: baseItem.name })}
         confirmText={t("items.assignedTests.saveTests")}
         loading={saving}
         error={reasonError}
+        onDirtyChange={setReasonDirty}
         onCancel={() => { setPendingPayload(null); setReasonError(null); }}
         onConfirm={confirmReasonSave}
       />
+      {cancelGuard.confirmation}
     </Stack>
   );
 }

@@ -28,5 +28,9 @@ public enum ReviewWorkflowEventType
     LaboratoryAdded,
 
     // Storage location changed for a prepared media lot or cryovial batch.
-    StorageLocationChanged
+    StorageLocationChanged,
+
+    // A cryovial batch withdrawn for good. The Comment holds the reason.
+    // Signed (CryovialBatchWithdrawn).
+    BatchDestroyed
 }

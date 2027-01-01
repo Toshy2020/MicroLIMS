@@ -40,6 +40,8 @@ public static class SampleSummaryTestOrderBuilder
 
         var locationDtos = BuildLocations(order, d, NameOf);
         specificationsByTestCode.TryGetValue(order.TestCode, out var testSpecs);
+        // The printed specification is the one recorded with the result, not the one configured today.
+        testSpecs = FirstResultLimits.Read(order.JudgedLimitsJson) ?? testSpecs;
 
         var baseDisplayName = def?.DisplayName ?? order.TestCode;
         var hasParameterResults = activeAnalyses.Any(e => e.TestOrderId == order.Id && e.Results.Count > 0);

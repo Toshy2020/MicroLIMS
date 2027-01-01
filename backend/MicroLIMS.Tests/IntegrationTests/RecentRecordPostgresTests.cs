@@ -354,7 +354,7 @@ public class RecentRecordPostgresTests
         Assert.Equal($"/receiving-testing?sampleId={records.Sample}&testOrderId={records.TestOrder}", routes[RecentRecordTypes.TestOrder]);
         Assert.Equal($"/laboratory-configuration/items?item={records.Item}", routes[RecentRecordTypes.Item]);
         Assert.Equal($"/document-control/documents/{records.Document}", routes[RecentRecordTypes.Document]);
-        Assert.Equal($"/inventory/equipment?equipmentId={records.Equipment}", routes[RecentRecordTypes.Equipment]);
+        Assert.Equal($"/inventory/equipment/{records.Equipment}", routes[RecentRecordTypes.Equipment]);
         Assert.Equal($"/inventory/materials?materialId={records.Material}", routes[RecentRecordTypes.Material]);
         Assert.Equal($"/laboratory-configuration/media?mediaId={records.Media}", routes[RecentRecordTypes.Media]);
         Assert.Equal($"/preparation/{records.Solution}", routes[RecentRecordTypes.Solution]);
@@ -576,7 +576,7 @@ public class RecentRecordPostgresTests
         Assert.Equal(inScopeInventoryId, dto.RecordId);
         Assert.Equal(expectedCode, dto.Identifier);
         Assert.Equal(expectedTitle, dto.Title);
-        Assert.Equal($"/inventory/equipment?equipmentId={inScopeInventoryId}", dto.Route);
+        Assert.Equal($"/inventory/equipment/{inScopeInventoryId}", dto.Route);
 
         await using (var actDb = _fixture.CreateDbContext())
         {
@@ -593,7 +593,7 @@ public class RecentRecordPostgresTests
             Assert.Equal((RecentRecordTypes.Equipment, inScopeInventoryId), entry.Key);
             Assert.Equal(expectedCode, entry.Value.Identifier);
             Assert.Equal(expectedTitle, entry.Value.Title);
-            Assert.Equal($"/inventory/equipment?equipmentId={inScopeInventoryId}", entry.Value.Route);
+            Assert.Equal($"/inventory/equipment/{inScopeInventoryId}", entry.Value.Route);
         }
     }
 }

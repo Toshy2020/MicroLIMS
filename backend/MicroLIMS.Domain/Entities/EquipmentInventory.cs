@@ -52,5 +52,18 @@ public class EquipmentInventory : IVersionedEntity
     public DateTime LastModifiedAt { get; set; } = DateTime.UtcNow;
 
     // Display convenience for the list/print view. Takes the current time from the caller's injected clock (CLAUDE.md Rule 5.6).
+    // Due today still counts as in calibration. Takes the laboratory's date, not the UTC date.
+    public bool IsCalibrationOverdueOn(DateOnly labToday) =>
+        CalibrationDueDate.HasValue && DateOnly.FromDateTime(CalibrationDueDate.Value) < labToday;
+
+    public EquipmentUseStatus UseStatusOn(DateOnly labToday)
+    {
+        if (Status == EquipmentOperationalStatus.Retired) return EquipmentUseStatus.Retired;
+        // Taken out by a person for another reason: that reason is what must be cleared first.
+        var takenOutByAPerson = Status == EquipmentOperationalStatus.OutOfService && AutoOutOfServiceSince == null;
+        if (!takenOutByAPerson && IsCalibrationOverdueOn(labToday)) return EquipmentUseStatus.CalibrationOverdue;
+        return Status == EquipmentOperationalStatus.InService ? EquipmentUseStatus.ReadyToUse : EquipmentUseStatus.OutOfService;
+    }
+
     public bool IsCalibrationOverdueAt(DateTime nowUtc) => CalibrationDueDate.HasValue && CalibrationDueDate.Value.Date < nowUtc.Date;
 }

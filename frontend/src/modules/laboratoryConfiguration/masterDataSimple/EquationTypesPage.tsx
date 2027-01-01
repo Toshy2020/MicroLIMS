@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
-import { Alert, Box, Chip, Stack, Typography } from "@mui/material";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import axios from "axios";
+import { Box, Chip, Stack, Typography } from "@mui/material";
 import FunctionsIcon from "@mui/icons-material/Functions";
-import { LabPage, FilterBar, RegisterTable, RegisterColumn } from "../../../components/lab";
+import { LabPage, FilterBar, RegisterTable, type RegisterColumn } from "../../../components/lab";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
 import { useTranslation } from "../../../i18n";
 import { monospaceFontFamily } from "../../../theme/palette";
-import { masterDataOptions, EquationTypeDto } from "../../../services/masterDataOptions";
+import { getErrorMessage } from "../../../utils/errorMessage";
+import { masterDataOptions, type EquationTypeDto } from "../../../services/masterDataOptions";
 
 const getColumns = (t: ReturnType<typeof useTranslation>["t"]): RegisterColumn<EquationTypeDto>[] => [
   {
@@ -14,7 +17,7 @@ const getColumns = (t: ReturnType<typeof useTranslation>["t"]): RegisterColumn<E
     width: 200,
     render: (type) => (
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-        <FunctionsIcon fontSize="small" color="primary" />
+        <FunctionsIcon fontSize="small" color="primary" aria-hidden="true" />
         <Typography sx={{ fontWeight: 600, fontSize: "0.875rem" }}>{type.name}</Typography>
       </Stack>
     )
@@ -24,7 +27,11 @@ const getColumns = (t: ReturnType<typeof useTranslation>["t"]): RegisterColumn<E
     label: t("equationTypes.columns.code"),
     sortable: true,
     width: 140,
-    render: (type) => <Box component="span" sx={{ fontFamily: monospaceFontFamily, fontSize: "0.8rem" }}>{type.code}</Box>
+    render: (type) => (
+      <Box component="span" sx={{ fontFamily: monospaceFontFamily, fontSize: "0.8rem" }}>
+        {type.code}
+      </Box>
+    )
   },
   {
     key: "formulaText",
@@ -45,7 +52,9 @@ const getColumns = (t: ReturnType<typeof useTranslation>["t"]): RegisterColumn<E
           {type.formulaText}
         </Box>
       ) : (
-        <Typography variant="body2" sx={{ color: "text.secondary", fontStyle: "italic" }}>{t("equationTypes.none")}</Typography>
+        <Typography variant="body2" sx={{ color: "text.secondary", fontStyle: "italic" }}>
+          {t("equationTypes.none")}
+        </Typography>
       )
   },
   {
@@ -60,7 +69,9 @@ const getColumns = (t: ReturnType<typeof useTranslation>["t"]): RegisterColumn<E
           ))}
         </Stack>
       ) : (
-        <Typography variant="body2" sx={{ color: "text.secondary", fontStyle: "italic" }}>{t("equationTypes.none")}</Typography>
+        <Typography variant="body2" sx={{ color: "text.secondary", fontStyle: "italic" }}>
+          {t("equationTypes.none")}
+        </Typography>
       )
   }
 ];
@@ -68,33 +79,39 @@ const getColumns = (t: ReturnType<typeof useTranslation>["t"]): RegisterColumn<E
 export function EquationTypesPage() {
   const { t } = useTranslation("masterData");
   const columns = useMemo(() => getColumns(t), [t]);
-  const [equationTypes, setEquationTypes] = useState<EquationTypeDto[]>([]);
+  const [equationTypes, setEquationTypes] = useState<EquationTypeDto[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const abortRef = useRef<AbortController | null>(null);
 
-  const loadData = () => {
+  const loadData = useCallback(() => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     setError(null);
     masterDataOptions
-      .getEquationTypes()
+      .getEquationTypes(controller.signal)
       .then((data) => {
+        if (controller.signal.aborted) return;
         setEquationTypes(data);
         setLoading(false);
       })
       .catch((e: unknown) => {
-        const errObj = e as { response?: { data?: { message?: string } }; message?: string };
-        setError(errObj.response?.data?.message ?? errObj.message ?? t("equationTypes.loadError"));
+        if (controller.signal.aborted || axios.isCancel(e)) return;
+        setError(getErrorMessage(e, t("equationTypes.loadError")));
         setLoading(false);
       });
-  };
+  }, [t]);
 
   useEffect(() => {
     loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => abortRef.current?.abort();
+  }, [loadData]);
 
   const filtered = useMemo(() => {
+    if (!equationTypes) return [];
     const q = search.trim().toLowerCase();
     if (!q) return equationTypes;
     return equationTypes.filter((et) =>
@@ -102,32 +119,40 @@ export function EquationTypesPage() {
     );
   }, [equationTypes, search]);
 
+  const embeddedToolbar = (
+    <Box sx={{ p: 1.5, borderBottom: "1px solid", borderColor: "divider", bgcolor: "background.paper" }}>
+      <FilterBar
+        embedded
+        search={search}
+        onSearch={setSearch}
+        placeholder={t("equationTypes.searchPlaceholder")}
+        resultCount={filtered.length}
+        loading={loading}
+        onRefresh={loadData}
+        refreshing={loading}
+      />
+    </Box>
+  );
+
   return (
     <LabPage
       title={t("equationTypes.title")}
       subtitle={t("equationTypes.subtitle")}
-      filters={
-        <FilterBar
-          search={search}
-          onSearch={setSearch}
-          placeholder={t("equationTypes.searchPlaceholder")}
-          resultCount={filtered.length}
-          onRefresh={loadData}
-          refreshing={loading}
-        />
-      }
     >
-      {error && <Alert severity="error">{error}</Alert>}
-      <RegisterTable
-        columns={columns}
-        rows={filtered}
-        getRowId={(et) => et.code}
-        loading={loading}
-        empty={{
-          title: search ? t("equationTypes.emptyMatching") : t("equationTypes.emptyTitle"),
-          description: search ? t("equationTypes.emptyDesc") : undefined
-        }}
-      />
+      {error && <LoadErrorAlert message={error} onRetry={loadData} />}
+      {!(error && !equationTypes) && (
+        <RegisterTable
+          toolbar={embeddedToolbar}
+          columns={columns}
+          rows={filtered}
+          getRowId={(et) => et.code}
+          loading={loading && !equationTypes}
+          empty={{
+            title: search ? t("equationTypes.emptyMatching") : t("equationTypes.emptyTitle"),
+            description: search ? t("equationTypes.emptyDesc") : undefined
+          }}
+        />
+      )}
     </LabPage>
   );
 }

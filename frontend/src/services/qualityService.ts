@@ -21,12 +21,14 @@ export type ComplaintOutcome = "Justified" | "NotJustified" | "Inconclusive";
 export type QualityActionKind = "Corrective" | "Preventive" | "ChangeTask";
 
 export type QualityLinkTargetType =
-  | "Sample" | "TestOrder" | "OosInvestigation" | "MonitoringDeviation" | "Equipment" | "MediaLot"
+  | "Sample" | "TestOrder" | "OosInvestigation" | "MonitoringDeviation" | "Equipment" | "RegisteredInstrument" | "MediaLot"
   | "StockLot" | "Item" | "Specification" | "TestDefinition" | "DocumentMaster" | "DocumentRevision"
   | "AuditTrailReviewFinding" | "QualityRecord" | "StabilityProtocol" | ChangeControlSearchTargetType;
 
-// Backend QualityLinkTargetType values. Global search takes their names as categories.
+// Backend QualityLinkTargetType values and their global search categories. 4 is the configuration list: the search
+// category "Equipment" is the instrument register, whose ids belong to other instruments.
 export const CHANGE_CONTROL_SEARCH_TARGETS = {
+  4: "ConfiguredEquipment",
   14: "WaterSamplingConfiguration",
   15: "RoomTestConfiguration",
   16: "MachinePartConfiguration",
@@ -36,7 +38,7 @@ export const CHANGE_CONTROL_SEARCH_TARGETS = {
 } as const;
 
 export type ChangeControlSearchTargetId = keyof typeof CHANGE_CONTROL_SEARCH_TARGETS;
-type ChangeControlSearchTargetType = (typeof CHANGE_CONTROL_SEARCH_TARGETS)[ChangeControlSearchTargetId];
+type ChangeControlSearchTargetType = (typeof CHANGE_CONTROL_SEARCH_TARGETS)[Exclude<ChangeControlSearchTargetId, 4>];
 
 export type QualityStepKind =
   | "DeviationAssessed" | "DeviationRejected" | "DeviationLabConclusion" | "DeviationApproved"

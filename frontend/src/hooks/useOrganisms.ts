@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { masterDataOptions } from "../services/masterDataOptions";
 
 export interface OrganismOption {
@@ -19,13 +19,25 @@ export interface OrganismOption {
 export function useOrganisms() {
   const [options, setOptions] = useState<OrganismOption[]>([]);
   const [loading, setLoading] = useState(true);
+  // The first load failed: the list is unknown, not empty.
+  const [failed, setFailed] = useState(false);
 
-  const reload = () => masterDataOptions.getOrganisms().then((data: OrganismOption[]) => {
+  const reload = useCallback(() => masterDataOptions.getOrganisms().then((data: OrganismOption[]) => {
     setOptions(data);
     setLoading(false);
-  });
+    setFailed(false);
+  }), []);
 
-  useEffect(() => { reload(); }, []);
+  const load = useCallback(() => {
+    setLoading(true);
+    setFailed(false);
+    void reload().catch(() => {
+      setFailed(true);
+      setLoading(false);
+    });
+  }, [reload]);
+
+  useEffect(() => { load(); }, [load]);
 
   const addNew = async (scientificName: string, atccNumber?: string | null, commonName?: string | null, description?: string | null, genus?: string | null) => {
     const created = await masterDataOptions.createOrganism(scientificName, atccNumber ?? null, commonName ?? null, description ?? null, genus ?? null);
@@ -44,5 +56,5 @@ export function useOrganisms() {
     await reload();
   };
 
-  return { options, loading, addNew, update, remove, reload };
+  return { options, loading, failed, retry: load, addNew, update, remove, reload };
 }

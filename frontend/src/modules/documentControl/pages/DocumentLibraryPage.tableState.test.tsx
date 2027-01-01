@@ -52,13 +52,12 @@ const doc = (over: Partial<DocumentMasterSummaryDto>): DocumentMasterSummaryDto 
   sectionIds: [1],
   sectionNames: ["Microbiology"],
   documentOwnerUserId: 5,
-  documentOwnerUserName: "Alice Owner",
+  documentOwnerName: "Alice Owner",
   confidentiality: "Internal",
   category: null,
   recordOrigin: "Native",
   recordStatus: "Active",
-  currentEffectiveRevisionId: 101,
-  currentRevisionNumber: "02",
+  currentEffectiveRevisionId: 101, currentEffectiveRevisionNumber: null,
   currentRevisionStatus: "Effective",
   effectiveDate: "2026-01-15T00:00:00Z",
   nextReviewDate: "2027-01-15T00:00:00Z",
@@ -83,6 +82,9 @@ function savedView(stateJson: string): TableViewDto {
     stateJson
   };
 }
+
+// The server counts every document; the tabs show these, never a count of the page.
+const COUNTS = { all: 24, inWork: 5, draft: 3, scheduled: 1, effective: 19, reviewOverdue: 2, void: 1, noPdf: 4, obsolete: 0 };
 
 function LocationProbe() {
   const location = useLocation();
@@ -123,7 +125,8 @@ describe("DocumentLibraryPage on the shared table state", () => {
       totalCount: 1,
       page: 1,
       pageSize: 25,
-      totalPages: 1
+      totalPages: 1,
+      counts: COUNTS
     });
     vi.mocked(tableViewService.list).mockResolvedValue([]);
   });
@@ -139,21 +142,20 @@ describe("DocumentLibraryPage on the shared table state", () => {
     await ready();
 
     await user.type(screen.getByRole("textbox", { name: "Search code, title, or keywords" }), "micro");
-    await pickSelect(user, "Document Type", "SOP: Standard Operating Procedure");
+    await pickSelect(user, "Type", "SOP: Standard Operating Procedure");
     await pickSelect(user, "Department", "QA: Quality Assurance");
-    await pickSelect(user, "Status", "Effective");
-    await user.click(screen.getByRole("button", { name: "Show voided" }));
-    await user.click(screen.getByRole("button", { name: "Review overdue only" }));
+    await pickSelect(user, "More filters", "Awaiting Approval");
+    // The tabs replaced the two switches; the chosen tab is in the address.
+    await user.click(screen.getByRole("button", { name: /^Review overdue/ }));
 
     await waitFor(
-      () => expect(address().get("f.reviewOverdue")).toBe("true"),
+      () => expect(address().get("f.view")).toBe("ReviewOverdue"),
       { timeout: 3000 }
     );
     expect(address().get("q")).toBe("micro");
     expect(address().get("f.documentTypeId")).toBe("1");
     expect(address().get("f.departmentId")).toBe("2");
-    expect(address().get("f.revisionStatus")).toBe("Effective");
-    expect(address().get("f.showVoided")).toBe("true");
+    expect(address().get("f.revisionStatus")).toBe("AwaitingApproval");
 
     const url = `/${screen.getByLabelText("Address").textContent}`;
     first.unmount();
@@ -168,17 +170,15 @@ describe("DocumentLibraryPage on the shared table state", () => {
           searchTerm: "micro",
           documentTypeId: 1,
           departmentId: 2,
-          revisionStatus: "Effective",
-          includeCancelledAndVoided: true,
-          isOverdue: true,
+          revisionStatus: "AwaitingApproval",
+          view: "ReviewOverdue",
           page: 1,
           pageSize: 25
         })
       )
     );
     expect((screen.getByRole("textbox", { name: "Search code, title, or keywords" }) as HTMLInputElement).value).toBe("micro");
-    expect((screen.getByRole("button", { name: "Show voided" })).getAttribute("aria-pressed")).toBe("true");
-    expect((screen.getByRole("button", { name: "Review overdue only" })).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /^Review overdue/ }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("Reset clears every filter from the address", async () => {
@@ -218,13 +218,13 @@ describe("DocumentLibraryPage on the shared table state", () => {
         expect.objectContaining({
           searchTerm: "sterility",
           documentTypeId: 1,
-          isOverdue: true,
+          view: "ReviewOverdue",
           pageSize: 50
         })
       )
     );
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean)).toEqual([
-      "Company Code",
+      "Company code",
       "Title",
       "Status",
       "Actions"
@@ -241,15 +241,16 @@ describe("DocumentLibraryPage on the shared table state", () => {
       expect(h.getAttribute("aria-sort")).toBeNull();
     }
 
-    expect(hasHeader("MicroLIMS ID")).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Columns" }));
-    await user.click(await screen.findByRole("checkbox", { name: "MicroLIMS ID" }));
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(hasHeader("MicroLIMS ID")).toBe(false));
+    // Hidden unless chosen: the id also reads under the title.
+    expect(hasHeader("MicroLIMS ID")).toBe(false);
     await user.click(screen.getByRole("button", { name: "Columns" }));
     await user.click(await screen.findByRole("checkbox", { name: "MicroLIMS ID" }));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(hasHeader("MicroLIMS ID")).toBe(true));
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(await screen.findByRole("checkbox", { name: "MicroLIMS ID" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(hasHeader("MicroLIMS ID")).toBe(false));
   });
 
   it("header sort sends sortBy/sortDir with page 1, flips direction, hides sort on computed columns, and restores from URL", async () => {
@@ -259,7 +260,8 @@ describe("DocumentLibraryPage on the shared table state", () => {
       totalCount: 60,
       page: 1,
       pageSize: 25,
-      totalPages: 3
+      totalPages: 3,
+      counts: COUNTS
     });
 
     const first = renderPage("/");
@@ -267,7 +269,7 @@ describe("DocumentLibraryPage on the shared table state", () => {
 
     // Computed / joined columns offer no sort button.
     const headers = screen.getAllByRole("columnheader");
-    for (const excludedLabel of ["Type", "Dept / Section", "Owner", "Rev", "Status", "Files"]) {
+    for (const excludedLabel of ["Owner", "Rev", "Status", "Files"]) {
       const col = headers.find((h) => h.textContent?.trim() === excludedLabel);
       expect(col).toBeTruthy();
       expect(within(col!).queryByRole("button")).toBeNull();

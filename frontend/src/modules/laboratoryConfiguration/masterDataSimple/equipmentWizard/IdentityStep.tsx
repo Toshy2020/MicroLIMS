@@ -24,12 +24,17 @@ interface IdentityViewProps {
   errors: Record<string, string>;
   mode: "create" | "edit";
   lookup: EquipmentWizardLookup;
+  dataSystemRequiredTypes?: readonly string[];
 }
 
 // Changing the type also drops settings the new type does not have, so a hidden
 // value is never saved.
-function changeType(model: EquipmentFormModel, nextType: string): EquipmentFormModel {
-  const next = withEquipmentType(model, nextType);
+function changeType(
+  model: EquipmentFormModel,
+  nextType: string,
+  dataSystemRequiredTypes?: readonly string[]
+): EquipmentFormModel {
+  const next = withEquipmentType(model, nextType, dataSystemRequiredTypes);
   return {
     ...next,
     setPointTemperature: SET_POINT_TYPES.includes(nextType) ? next.setPointTemperature : "",
@@ -37,7 +42,7 @@ function changeType(model: EquipmentFormModel, nextType: string): EquipmentFormM
   };
 }
 
-function IdentityStepView({ model, set, errors, mode, lookup }: IdentityViewProps) {
+function IdentityStepView({ model, set, errors, mode, lookup, dataSystemRequiredTypes }: IdentityViewProps) {
   const { t } = useTranslation("masterData");
   const hints = useMemo(() => getEquipmentHints(t), [t]);
   const showSection = mode !== "edit" && lookup.mySections.length > 1;
@@ -87,7 +92,7 @@ function IdentityStepView({ model, set, errors, mode, lookup }: IdentityViewProp
           label={t("equipmentWizard.identity.typeLabel")}
           name="type"
           value={model.type}
-          onChange={(e) => set(changeType(model, e.target.value))}
+          onChange={(e) => set(changeType(model, e.target.value, dataSystemRequiredTypes))}
         >
           {typeOptions.map((opt) => (
             <MenuItem key={opt.value} value={opt.value}>
@@ -157,7 +162,14 @@ export function createIdentityStep(
     title: getT()("equipmentWizard.identity.stepTitle"),
     validate: (model) => validateStep("identity", model, getContext(), getT()),
     render: ({ model, set, errors, mode }) => (
-      <IdentityStepView model={model} set={set} errors={errors} mode={mode} lookup={getLookup()} />
+      <IdentityStepView
+        model={model}
+        set={set}
+        errors={errors}
+        mode={mode}
+        lookup={getLookup()}
+        dataSystemRequiredTypes={getContext().dataSystemRequiredTypes}
+      />
     ),
     summary: (model) => {
       const t = getT();

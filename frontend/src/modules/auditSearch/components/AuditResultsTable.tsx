@@ -17,6 +17,7 @@ import TimelineIcon from "@mui/icons-material/Timeline";
 import { formatUtcDateTime } from "../../../utils/formatDate";
 import type { AuditLogItem } from "../types/auditTypes";
 import { ENTITY_DISPLAY_NAMES } from "../types/auditTypes";
+import { AuditActionBadge } from "./AuditActionBadge";
 import { AuditDiffViewer } from "./AuditDiffViewer";
 import { tableHeadSx } from "../../../theme";
 import { useTranslation } from "../../../i18n";
@@ -31,12 +32,6 @@ interface Props {
   onRowsPerPageChange: (newRowsPerPage: number) => void;
   onSelectEvent: (item: AuditLogItem) => void;
 }
-
-const ACTION_COLORS: Record<string, "success" | "warning" | "error" | "default"> = {
-  Create: "success",
-  Update: "warning",
-  Delete: "error"
-};
 
 export function AuditResultsTable({
   items,
@@ -95,7 +90,7 @@ export function AuditResultsTable({
                   {/* Timestamp */}
                   <TableCell sx={{ fontSize: 12, whiteSpace: "nowrap" }}>
                     <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.primary" }}>
-                      {formatUtcDateTime(item.timestamp)}
+                      {formatUtcDateTime(item.timestamp, { seconds: true })}
                     </Typography>
                   </TableCell>
 
@@ -140,12 +135,7 @@ export function AuditResultsTable({
 
                   {/* Action */}
                   <TableCell sx={{ textAlign: "center" }}>
-                    <Chip
-                      label={item.action.toUpperCase()}
-                      size="small"
-                      color={ACTION_COLORS[item.action] ?? "default"}
-                      sx={{ fontSize: 12, fontWeight: 700, height: 20 }}
-                    />
+                    <AuditActionBadge action={item.action} />
                   </TableCell>
 
                   {/* Inline Diff */}

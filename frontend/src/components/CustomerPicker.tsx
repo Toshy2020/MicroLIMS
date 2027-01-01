@@ -22,13 +22,19 @@ export function CustomerSelect(props: CustomerSelectProps) {
 }
 
 // The same picker for a caller that loads the list once for many rows.
-export function CustomerPicker({ value, onChange, required, disabled, existing, row, clearable = true, options }: CustomerSelectProps & {
+export function CustomerPicker({ value, onChange, required, disabled, existing, row, clearable = true, options, label, invalid, describedBy }: CustomerSelectProps & {
   options: CustomerOptions;
+  // Replaces the floating label with an accessible name, for a caller that draws its own caption.
+  label?: string;
+  // The caller's refusal of the chosen value, and the element that says why.
+  invalid?: boolean;
+  describedBy?: string;
 }) {
   const { t } = useTranslation("publicApi");
   const { rows, error, loading } = options;
-  return <TextField select fullWidth size={row ? "small" : "medium"} label={row ? t("customerRow", { row }) : t("customer")} value={value ?? ""} required={required}
-    disabled={disabled || loading || !!error} error={!!error}
+  return <TextField select fullWidth size={row || label ? "small" : "medium"} label={label ? undefined : row ? t("customerRow", { row }) : t("customer")} value={value ?? ""} required={required}
+    slotProps={label ? { select: { displayEmpty: true, SelectDisplayProps: { "aria-label": label, "aria-describedby": describedBy } } } : undefined}
+    disabled={disabled || loading || !!error} error={!!error || invalid}
     helperText={error ?? (loading ? t("loading") : undefined)}
     onChange={event => onChange(event.target.value ? Number(event.target.value) : null)}>
     <MenuItem value="" disabled={required || !clearable}>{t("none")}</MenuItem>

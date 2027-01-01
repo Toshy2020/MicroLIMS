@@ -233,7 +233,8 @@ export async function seedEnvironment(options = {}) {
         sectionId: fpSection?.sectionId ?? null,
         workflowType: "Qualitative",
         equationType: "Qualitative",
-        physchemArea: "FinishedProduct"
+        physchemArea: "FinishedProduct",
+        cleaningGroup: "OtherTest"
       }
     });
   }

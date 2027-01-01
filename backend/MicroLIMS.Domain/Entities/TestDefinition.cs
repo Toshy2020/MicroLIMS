@@ -39,6 +39,10 @@ public class TestDefinition : IVersionedEntity
     // CoaTestOrdering); null sorts after numbered tests, by display name.
     public int? CoaDisplayOrder { get; set; }
 
+    // Physicochemical tests that are not HPLC or ICP method assays (null elsewhere): whether
+    // after cleaning treats the test as a UV scan or as an other test such as pH.
+    public CleaningGroup? CleaningGroup { get; set; }
+
     // Qualitative tests only: one result per sample container instead of one per sample.
     public bool PerContainer { get; set; }
 

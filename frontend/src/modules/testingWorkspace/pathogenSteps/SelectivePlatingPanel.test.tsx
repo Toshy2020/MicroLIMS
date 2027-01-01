@@ -260,7 +260,7 @@ describe("SelectivePlatingPanel", () => {
     await user.click(await screen.findByRole("button", { name: "Restore entry" }));
 
     await user.click(screen.getByRole("button", { name: "Record Observation" }));
-    expect(await screen.findByText(/kept on this tablet/i)).toBeTruthy();
+    expect(await screen.findByText(/kept on this device/i)).toBeTruthy();
     expect(service.submitSelectivePlatingObservation).toHaveBeenCalledWith(
       7,
       "Selective Plating",

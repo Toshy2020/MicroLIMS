@@ -50,6 +50,8 @@ export interface SpecificationWizardProps {
   testDefinitionByCode?: Record<string, TestDefinitionSummary>;
   existingSpecs: SpecificationDto[];
   onClose: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  onExited?: () => void;
   onSuccess?: () => void | Promise<void>;
   onSaved?: () => void | Promise<void>;
 }
@@ -62,6 +64,12 @@ export type { TestDefinitionSummary };
  * and X-Change-Reason handling of SpecificationParameterDialog.
  */
 export function SpecificationWizard(props: SpecificationWizardProps) {
+  const { open, onExited } = props;
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) onExited?.();
+    wasOpen.current = open;
+  }, [open, onExited]);
   if (!props.open) return null;
   return <OpenSpecificationWizard {...props} />;
 }
@@ -75,6 +83,7 @@ function OpenSpecificationWizard({
   testDefinitionByCode,
   existingSpecs,
   onClose,
+  onDirtyChange,
   onSuccess,
   onSaved
 }: SpecificationWizardProps) {
@@ -392,6 +401,7 @@ function OpenSpecificationWizard({
       liveRecord={isEditing ? { type: "specification", id: editingSpec?.id ?? null } : undefined}
       onSave={handleSave}
       saveAndNext={saveAndNext}
+      onDirtyChange={onDirtyChange}
       onClose={onClose}
     />
     {gate.prompt}

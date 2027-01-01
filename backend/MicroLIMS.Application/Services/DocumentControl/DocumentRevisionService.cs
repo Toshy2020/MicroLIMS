@@ -1,3 +1,4 @@
+using System.Globalization;
 using MicroLIMS.Shared.Exceptions;
 using MicroLIMS.Shared.Messages;
 using MicroLIMS.Application.Helpers;
@@ -31,11 +32,11 @@ public class DocumentRevisionService : IDocumentRevisionService
         _authService = authService;
     }
 
-    public async Task<ProposeNextRevisionResponse> ProposeNextRevisionAsync(int documentMasterId, RevisionType revisionType, int userId)
+    public async Task<ProposeNextRevisionResponse> ProposeNextRevisionAsync(int documentMasterId, RevisionType revisionType, int userId, CancellationToken cancellationToken = default)
     {
         var master = await _db.DocumentMasters
             .Include(d => d.Revisions)
-            .FirstOrDefaultAsync(d => d.Id == documentMasterId)
+            .FirstOrDefaultAsync(d => d.Id == documentMasterId, cancellationToken: cancellationToken)
             ?? throw new KeyNotFoundException($"Document Master {documentMasterId} not found.");
 
         if (master.RecordStatus == DocumentRecordStatus.Void)
@@ -43,8 +44,7 @@ public class DocumentRevisionService : IDocumentRevisionService
                 MessageCodes.DocumentVoidedCannotProposeRevision,
                 "Cannot propose revision for a voided document.");
 
-        var effectiveRev = master.Revisions.FirstOrDefault(r =>
-            r.Id == master.CurrentEffectiveRevisionId || r.RevisionStatus == DocumentRevisionStatus.Effective);
+        var effectiveRev = DocumentLifecycle.EffectiveOf(master.Revisions);
 
         if (effectiveRev == null)
             throw new BusinessRuleException(
@@ -56,19 +56,20 @@ public class DocumentRevisionService : IDocumentRevisionService
         return new ProposeNextRevisionResponse(proposed, revisionType, effectiveRev.RevisionNumber);
     }
 
-    public Task<DocumentRevisionDto> CreateRevisionFromEffectiveAsync(int documentMasterId, CreateRevisionRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => CreateRevisionFromEffectiveCoreAsync(documentMasterId, request, userId));
+    public Task<DocumentRevisionDto> CreateRevisionFromEffectiveAsync(int documentMasterId, CreateRevisionRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => CreateRevisionFromEffectiveCoreAsync(documentMasterId, request, userId, cancellationToken), cancellationToken);
 
-    private async Task<DocumentRevisionDto> CreateRevisionFromEffectiveCoreAsync(int documentMasterId, CreateRevisionRequest request, int userId)
+    private async Task<DocumentRevisionDto> CreateRevisionFromEffectiveCoreAsync(int documentMasterId, CreateRevisionRequest request, int userId, CancellationToken cancellationToken)
     {
         // 1. Authorization: Document Owner, assigned Author, or Document Controller
         var canEdit = await _authService.CanCreateRevisionAsync(documentMasterId, userId);
         if (!canEdit)
             throw new UnauthorizedAccessException("You are not authorized to create revisions for this document (requires the Documents.RevisionCreate permission and document ownership, authorship or Document Controller role).");
 
+        await DocumentGuards.LockMasterAsync(_db, documentMasterId, cancellationToken);
         var master = await _db.DocumentMasters
             .Include(d => d.Revisions)
-            .FirstOrDefaultAsync(d => d.Id == documentMasterId)
+            .FirstOrDefaultAsync(d => d.Id == documentMasterId, cancellationToken)
             ?? throw new KeyNotFoundException($"Document Master {documentMasterId} not found.");
 
         if (master.RecordStatus == DocumentRecordStatus.Void)
@@ -77,8 +78,7 @@ public class DocumentRevisionService : IDocumentRevisionService
                 "Cannot create a revision for a voided document.");
 
         // 2. Precondition: Master must have an effective revision
-        var effectiveRev = master.Revisions.FirstOrDefault(r =>
-            r.Id == master.CurrentEffectiveRevisionId || r.RevisionStatus == DocumentRevisionStatus.Effective);
+        var effectiveRev = DocumentLifecycle.EffectiveOf(master.Revisions);
 
         if (effectiveRev == null)
             throw new BusinessRuleException(
@@ -96,6 +96,34 @@ public class DocumentRevisionService : IDocumentRevisionService
                 MessageCodes.DocumentActiveWorkflowRevisionExists,
                 "Cannot create a new revision while another revision is currently in draft or review/approval workflow.");
 
+        // One new revision at a time: an approved one still waiting for its effective date counts.
+        var scheduled = master.Revisions.FirstOrDefault(r => r.RevisionStatus == DocumentRevisionStatus.FutureEffective);
+        if (scheduled is not null)
+            throw new BusinessRuleException(
+                MessageCodes.DocumentScheduledRevisionExists,
+                $"Revision {scheduled.RevisionNumber} is approved and waiting for its effective date. A new revision can be created after it takes effect.",
+                new Dictionary<string, string> { ["revisionNumber"] = scheduled.RevisionNumber });
+
+        // The periodic review named as the origin must be this document's, concluded with Revision Required, and not
+        // used by another revision yet (a cancelled one did not use it).
+        PeriodicReviewTask? originatingReview = null;
+        if (request.OriginatingPeriodicReviewTaskId is int reviewId)
+        {
+            originatingReview = await _db.PeriodicReviewTasks
+                .Include(t => t.Findings)
+                .FirstOrDefaultAsync(t => t.Id == reviewId, cancellationToken: cancellationToken);
+            if (originatingReview is null ||
+                originatingReview.DocumentMasterId != master.Id ||
+                originatingReview.Status != PeriodicReviewTaskStatus.Completed ||
+                originatingReview.Outcome != PeriodicReviewOutcome.RevisionRequired ||
+                master.Revisions.Any(r => r.OriginatingPeriodicReviewTaskId == reviewId && r.RevisionStatus != DocumentRevisionStatus.Cancelled))
+            {
+                throw new BusinessRuleException(
+                    MessageCodes.DocumentPeriodicReviewLinkInvalid,
+                    "This periodic review cannot start a new revision: it must belong to this document, be completed with the outcome Revision Required and not be used already.");
+            }
+        }
+
         // 4. Mandatory Change Reason validation (>= 10 chars)
         if (string.IsNullOrWhiteSpace(request.ReasonForRevision) || request.ReasonForRevision.Trim().Length < 10)
             throw new ArgumentException("Reason for Revision is mandatory and must contain at least 10 characters.", nameof(request.ReasonForRevision));
@@ -111,7 +139,7 @@ public class DocumentRevisionService : IDocumentRevisionService
         if (!string.IsNullOrWhiteSpace(request.CustomRevisionNumber) &&
             !string.Equals(request.CustomRevisionNumber.Trim(), proposedNumber, StringComparison.OrdinalIgnoreCase))
         {
-            var user = await _db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == userId)
+            var user = await _db.Users.Include(u => u.Role).FirstOrDefaultAsync(u => u.Id == userId, cancellationToken: cancellationToken)
                 ?? throw new KeyNotFoundException($"User {userId} not found.");
 
             // Document Controller (SectionHead) only. ML-DC-FRS-1B-001 §3.2:184
@@ -166,8 +194,34 @@ public class DocumentRevisionService : IDocumentRevisionService
         };
 
         _db.DocumentRevisions.Add(newRevision);
+
+        // FS-1b-051: the review's open notes become change items of the draft, still to be addressed.
+        var openNotes = originatingReview?.Findings
+            .Where(f => f.Status == PeriodicReviewFindingStatus.Open)
+            .OrderBy(f => f.Id)
+            .ToList() ?? new List<PeriodicReviewFinding>();
+        foreach (var note in openNotes)
+        {
+            var section = note.SectionNumber?.Trim();
+            if (string.IsNullOrEmpty(section))
+                section = note.PageNumber is int page ? $"Page {page}" : "General";
+            _db.RevisionChangeItems.Add(new RevisionChangeItem
+            {
+                DocumentRevision = newRevision,
+                SectionNumber = section.Length > 50 ? section[..50] : section,
+                SectionTitle = "Periodic review note",
+                DescriptionOfChange = note.NoteText,
+                ChangeRationale = $"Raised in periodic review #{originatingReview!.Id}.",
+                ChangeCategory = "Modification",
+                Status = RevisionChangeItemStatus.Draft,
+                OriginatingPeriodicReviewFindingId = note.Id,
+                CreatedByUserId = userId,
+                CreatedAt = newRevision.CreatedAt
+            });
+        }
+
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken);
 
         // 9. Semantic Audit Logging
         await _auditEventService.RecordUserEventAsync(
@@ -186,7 +240,7 @@ public class DocumentRevisionService : IDocumentRevisionService
                 new AuditFieldChange("DocumentMasterId", null, master.Id.ToString()),
                 new AuditFieldChange("MicroLimsDocumentId", null, master.MicroLimsDocumentId),
                 new AuditFieldChange("CompanyDocumentCode", null, master.CompanyDocumentCode)
-            }
+            }, cancellationToken: cancellationToken
         );
 
         if (isOverridden)
@@ -203,28 +257,57 @@ public class DocumentRevisionService : IDocumentRevisionService
                 {
                     new AuditFieldChange("ProposedRevisionNumber", null, proposedNumber),
                     new AuditFieldChange("FinalRevisionNumber", null, finalRevisionNumber)
-                }
+                }, cancellationToken: cancellationToken
             );
+        }
+
+        if (originatingReview is not null)
+        {
+            await _auditEventService.RecordUserEventAsync(
+                actionCode: "RevisionCreatedFromPeriodicReview",
+                actionCategory: AuditActionCategory.Document,
+                recordType: nameof(DocumentRevision),
+                documentMasterId: master.Id,
+                documentRevisionId: newRevision.Id,
+                reason: $"Created from periodic review #{originatingReview.Id}",
+                entityId: newRevision.Id.ToString(),
+                changes: new[]
+                {
+                    new AuditFieldChange("OriginatingPeriodicReviewTaskId", null, originatingReview.Id.ToString()),
+                    new AuditFieldChange("CopiedNotes", null, openNotes.Count.ToString(CultureInfo.InvariantCulture))
+                }, cancellationToken: cancellationToken);
         }
 
         return await MapRevisionDtoAsync(newRevision.Id);
     }
 
-    public async Task<DocumentRevisionDto> GetRevisionDetailsAsync(int revisionId, int userId)
+    // Refuses a reader who may not see the revision; a missing revision keeps the caller's own answer.
+    private async Task EnsureCanReadAsync(int revisionId, int userId, CancellationToken cancellationToken = default)
     {
+        if (await _db.DocumentRevisions.AsNoTracking().AnyAsync(r => r.Id == revisionId, cancellationToken: cancellationToken) &&
+            !await _authService.CanReadRevisionAsync(revisionId, userId, cancellationToken: cancellationToken))
+            throw new UnauthorizedAccessException("You do not have permission to read this document revision.");
+    }
+
+    public async Task<DocumentRevisionDto> GetRevisionDetailsAsync(int revisionId, int userId, CancellationToken cancellationToken = default)
+    {
+        await EnsureCanReadAsync(revisionId, userId, cancellationToken: cancellationToken);
         return await MapRevisionDtoAsync(revisionId);
     }
 
-    public Task<RevisionChangeItemDto> AddChangeItemAsync(int revisionId, AddChangeItemRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => AddChangeItemCoreAsync(revisionId, request, userId));
+    public Task<RevisionChangeItemDto> AddChangeItemAsync(int revisionId, AddChangeItemRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => AddChangeItemCoreAsync(revisionId, request, userId, cancellationToken: cancellationToken), ct: cancellationToken);
 
-    private async Task<RevisionChangeItemDto> AddChangeItemCoreAsync(int revisionId, AddChangeItemRequest request, int userId)
+    private async Task<RevisionChangeItemDto> AddChangeItemCoreAsync(int revisionId, AddChangeItemRequest request, int userId, CancellationToken cancellationToken = default)
     {
+        await DocumentGuards.LockMasterOfRevisionAsync(_db, revisionId, cancellationToken);
+
         var revision = await _db.DocumentRevisions
             .Include(r => r.DocumentMaster)
-            .FirstOrDefaultAsync(r => r.Id == revisionId)
+            .FirstOrDefaultAsync(r => r.Id == revisionId, cancellationToken: cancellationToken)
             ?? throw new KeyNotFoundException($"Document Revision {revisionId} not found.");
 
+        DocumentGuards.EnsureNotVoid(revision.DocumentMaster.RecordStatus);
         if (revision.RevisionStatus != DocumentRevisionStatus.Draft)
             throw new BusinessRuleException(
                 MessageCodes.DocumentChangeItemsOnlyAddInDraft,
@@ -265,9 +348,9 @@ public class DocumentRevisionService : IDocumentRevisionService
 
         _db.RevisionChangeItems.Add(item);
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken: cancellationToken);
 
-        var user = await _db.Users.FindAsync(userId);
+        var user = await _db.Users.FindAsync(new object[] { userId }, cancellationToken);
         await _auditEventService.RecordUserEventAsync(
             actionCode: "RevisionChangeItemAdded",
             actionCategory: AuditActionCategory.Document,
@@ -281,23 +364,26 @@ public class DocumentRevisionService : IDocumentRevisionService
                 new AuditFieldChange("SectionNumber", null, item.SectionNumber),
                 new AuditFieldChange("DescriptionOfChange", null, item.DescriptionOfChange),
                 new AuditFieldChange("ChangeCategory", null, item.ChangeCategory)
-            }
+            }, cancellationToken: cancellationToken
         );
 
         return DocumentDtoMapper.MapChangeItem(item, user?.Username ?? "", user?.FullName ?? "");
     }
 
-    public Task<RevisionChangeItemDto> UpdateChangeItemAsync(int changeItemId, UpdateChangeItemRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => UpdateChangeItemCoreAsync(changeItemId, request, userId));
+    public Task<RevisionChangeItemDto> UpdateChangeItemAsync(int changeItemId, UpdateChangeItemRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => UpdateChangeItemCoreAsync(changeItemId, request, userId, cancellationToken: cancellationToken), ct: cancellationToken);
 
-    private async Task<RevisionChangeItemDto> UpdateChangeItemCoreAsync(int changeItemId, UpdateChangeItemRequest request, int userId)
+    private async Task<RevisionChangeItemDto> UpdateChangeItemCoreAsync(int changeItemId, UpdateChangeItemRequest request, int userId, CancellationToken cancellationToken = default)
     {
+        await DocumentGuards.LockMasterOfChangeItemAsync(_db, changeItemId, cancellationToken);
+
         var item = await _db.RevisionChangeItems
             .Include(c => c.DocumentRevision)
             .ThenInclude(r => r.DocumentMaster)
             .Include(c => c.CreatedByUser)
-            .FirstOrDefaultAsync(c => c.Id == changeItemId)
+            .FirstOrDefaultAsync(c => c.Id == changeItemId, cancellationToken: cancellationToken)
             ?? throw new KeyNotFoundException($"Revision Change Item {changeItemId} not found.");
+        DocumentGuards.EnsureNotVoid(item.DocumentRevision.DocumentMaster.RecordStatus);
         RecordVersion.EnsureCurrent(_db, item);
 
         if (item.DocumentRevision.RevisionStatus != DocumentRevisionStatus.Draft)
@@ -318,7 +404,7 @@ public class DocumentRevisionService : IDocumentRevisionService
         item.ModifiedAt = _time.GetUtcNow().UtcDateTime;
 
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken: cancellationToken);
 
         await _auditEventService.RecordUserEventAsync(
             actionCode: "RevisionChangeItemUpdated",
@@ -332,7 +418,7 @@ public class DocumentRevisionService : IDocumentRevisionService
             {
                 new AuditFieldChange("SectionNumber", null, item.SectionNumber),
                 new AuditFieldChange("Status", null, item.Status.ToString())
-            }
+            }, cancellationToken: cancellationToken
         );
 
         return DocumentDtoMapper.MapChangeItem(item, item.CreatedByUser?.Username ?? "", item.CreatedByUser?.FullName ?? "");
@@ -345,16 +431,20 @@ public class DocumentRevisionService : IDocumentRevisionService
     // voided with a recorded reason and remain retrievable. This previously
     // called _db.RevisionChangeItems.Remove(item), which destroyed the record;
     // the audit event survived but the thing it described did not.
-    public Task DeactivateChangeItemAsync(int changeItemId, int userId) =>
-        UnitOfWork.RunAsync(_db, () => DeactivateChangeItemCoreAsync(changeItemId, userId));
+    public Task DeactivateChangeItemAsync(int changeItemId, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => DeactivateChangeItemCoreAsync(changeItemId, userId, cancellationToken: cancellationToken), ct: cancellationToken);
 
-    private async Task DeactivateChangeItemCoreAsync(int changeItemId, int userId)
+    private async Task DeactivateChangeItemCoreAsync(int changeItemId, int userId, CancellationToken cancellationToken = default)
     {
+        await DocumentGuards.LockMasterOfChangeItemAsync(_db, changeItemId, cancellationToken);
+
         var item = await _db.RevisionChangeItems
             .Include(c => c.DocumentRevision)
-            .FirstOrDefaultAsync(c => c.Id == changeItemId)
+                .ThenInclude(r => r.DocumentMaster)
+            .FirstOrDefaultAsync(c => c.Id == changeItemId, cancellationToken: cancellationToken)
             ?? throw new KeyNotFoundException($"Revision Change Item {changeItemId} not found.");
 
+        DocumentGuards.EnsureNotVoid(item.DocumentRevision.DocumentMaster.RecordStatus);
         if (item.DocumentRevision.RevisionStatus != DocumentRevisionStatus.Draft)
             throw new BusinessRuleException(
                 MessageCodes.DocumentChangeItemsOnlyRemoveInDraft,
@@ -372,7 +462,7 @@ public class DocumentRevisionService : IDocumentRevisionService
         item.IsActive = false;
         item.ModifiedAt = _time.GetUtcNow().UtcDateTime;
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken: cancellationToken);
 
         await _auditEventService.RecordUserEventAsync(
             actionCode: "RevisionChangeItemDeactivated",
@@ -382,33 +472,38 @@ public class DocumentRevisionService : IDocumentRevisionService
             documentRevisionId: item.DocumentRevisionId,
             changes: new List<AuditFieldChange> { new("IsActive", "true", "false") },
             reason: $"Removed change item for section {item.SectionNumber}",
-            entityId: changeItemId.ToString()
+            entityId: changeItemId.ToString(), cancellationToken: cancellationToken
         );
     }
 
-    public async Task<IReadOnlyList<RevisionChangeItemDto>> GetChangeItemsAsync(int revisionId, int userId)
+    public async Task<IReadOnlyList<RevisionChangeItemDto>> GetChangeItemsAsync(int revisionId, int userId, CancellationToken cancellationToken = default)
     {
+        await EnsureCanReadAsync(revisionId, userId, cancellationToken: cancellationToken);
+
         // Deactivated items are retained as records but excluded from the
         // active working list (FS-1a-173).
         var items = await _db.RevisionChangeItems
             .Include(c => c.CreatedByUser)
             .Where(c => c.DocumentRevisionId == revisionId && c.IsActive)
             .OrderBy(c => c.SectionNumber)
-            .ToListAsync();
+            .ToListAsync(cancellationToken: cancellationToken);
 
         return items.Select(i => DocumentDtoMapper.MapChangeItem(i, i.CreatedByUser?.Username ?? "", i.CreatedByUser?.FullName ?? "")).ToList();
     }
 
-    public Task<RevisionChangeItemDto> ConvertFindingToChangeItemAsync(int revisionId, int findingId, ConvertFindingRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => ConvertFindingToChangeItemCoreAsync(revisionId, findingId, request, userId));
+    public Task<RevisionChangeItemDto> ConvertFindingToChangeItemAsync(int revisionId, int findingId, ConvertFindingRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => ConvertFindingToChangeItemCoreAsync(revisionId, findingId, request, userId, cancellationToken: cancellationToken), ct: cancellationToken);
 
-    private async Task<RevisionChangeItemDto> ConvertFindingToChangeItemCoreAsync(int revisionId, int findingId, ConvertFindingRequest request, int userId)
+    private async Task<RevisionChangeItemDto> ConvertFindingToChangeItemCoreAsync(int revisionId, int findingId, ConvertFindingRequest request, int userId, CancellationToken cancellationToken = default)
     {
+        await DocumentGuards.LockMasterOfRevisionAsync(_db, revisionId, cancellationToken);
+
         var revision = await _db.DocumentRevisions
             .Include(r => r.DocumentMaster)
-            .FirstOrDefaultAsync(r => r.Id == revisionId)
+            .FirstOrDefaultAsync(r => r.Id == revisionId, cancellationToken: cancellationToken)
             ?? throw new KeyNotFoundException($"Document Revision {revisionId} not found.");
 
+        DocumentGuards.EnsureNotVoid(revision.DocumentMaster.RecordStatus);
         if (revision.RevisionStatus != DocumentRevisionStatus.Draft)
             throw new BusinessRuleException(
                 MessageCodes.DocumentFindingsOnlyTransferInDraft,
@@ -418,8 +513,10 @@ public class DocumentRevisionService : IDocumentRevisionService
         if (!canEdit)
             throw new UnauthorizedAccessException("You do not have permission to convert findings for this draft.");
 
+        // Only a finding of this document: one from another document is answered like an unknown one.
         var finding = await _db.DocumentReviewFindings
-            .FirstOrDefaultAsync(f => f.Id == findingId)
+            .FirstOrDefaultAsync(f => f.Id == findingId
+                && f.DocumentReviewTask.DocumentRevision.DocumentMasterId == revision.DocumentMasterId, cancellationToken: cancellationToken)
             ?? throw new KeyNotFoundException($"Review Finding {findingId} not found.");
 
         var item = new RevisionChangeItem
@@ -438,9 +535,9 @@ public class DocumentRevisionService : IDocumentRevisionService
 
         _db.RevisionChangeItems.Add(item);
         _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(cancellationToken: cancellationToken);
 
-        var user = await _db.Users.FindAsync(userId);
+        var user = await _db.Users.FindAsync(new object[] { userId }, cancellationToken);
         await _auditEventService.RecordUserEventAsync(
             actionCode: "ReviewFindingConvertedToChangeItem",
             actionCategory: AuditActionCategory.Document,
@@ -453,23 +550,27 @@ public class DocumentRevisionService : IDocumentRevisionService
             {
                 new AuditFieldChange("OriginatingReviewFindingId", null, finding.Id.ToString()),
                 new AuditFieldChange("SectionNumber", null, item.SectionNumber)
-            }
+            }, cancellationToken: cancellationToken
         );
 
         return DocumentDtoMapper.MapChangeItem(item, user?.Username ?? "", user?.FullName ?? "");
     }
 
-    public Task<RevisionImpactAssessmentDto> SaveImpactAssessmentAsync(int revisionId, SaveImpactAssessmentRequest request, int userId) =>
-        UnitOfWork.RunAsync(_db, () => SaveImpactAssessmentCoreAsync(revisionId, request, userId));
+    public Task<RevisionImpactAssessmentDto> SaveImpactAssessmentAsync(int revisionId, SaveImpactAssessmentRequest request, int userId, CancellationToken cancellationToken = default) =>
+        UnitOfWork.RunAsync(_db, () => SaveImpactAssessmentCoreAsync(revisionId, request, userId, cancellationToken: cancellationToken), ct: cancellationToken);
 
-    private async Task<RevisionImpactAssessmentDto> SaveImpactAssessmentCoreAsync(int revisionId, SaveImpactAssessmentRequest request, int userId)
+    private async Task<RevisionImpactAssessmentDto> SaveImpactAssessmentCoreAsync(int revisionId, SaveImpactAssessmentRequest request, int userId, CancellationToken cancellationToken = default)
     {
+        await DocumentGuards.LockMasterOfRevisionAsync(_db, revisionId, cancellationToken);
+
         var revision = await _db.DocumentRevisions
             .Include(r => r.DocumentMaster)
             .Include(r => r.ImpactAssessment)
-            .FirstOrDefaultAsync(r => r.Id == revisionId)
+            .FirstOrDefaultAsync(r => r.Id == revisionId, cancellationToken: cancellationToken)
             ?? throw new KeyNotFoundException($"Document Revision {revisionId} not found.");
 
+        DocumentGuards.EnsureNotVoid(revision.DocumentMaster.RecordStatus);
+        RecordVersion.EnsureCurrent(_db, revision);
         if (revision.RevisionStatus != DocumentRevisionStatus.Draft)
             throw new BusinessRuleException(
                 MessageCodes.DocumentImpactAssessmentOnlyInDraft,
@@ -479,16 +580,33 @@ public class DocumentRevisionService : IDocumentRevisionService
         if (!canEdit)
             throw new UnauthorizedAccessException("You do not have permission to modify impact assessment for this draft.");
 
+        var answers = new (bool? Answer, string? Details, string Category)[]
+        {
+            (request.ProcedureOrMethodImpact, request.ProcedureOrMethodDetails, "Procedure / Method"),
+            (request.TrainingImpact, request.TrainingDetails, "Training"),
+            (request.FormsOrTemplatesImpact, request.FormsOrTemplatesDetails, "Forms / Templates"),
+            (request.SpecificationsImpact, request.SpecificationsDetails, "Specifications"),
+            (request.EquipmentImpact, request.EquipmentDetails, "Equipment"),
+            (request.MaterialsOrMediaImpact, request.MaterialsOrMediaDetails, "Materials / Media"),
+            (request.ValidationImpact, request.ValidationDetails, "Validation"),
+            (request.RegulatoryCommitmentImpact, request.RegulatoryCommitmentDetails, "Regulatory Commitment"),
+            (request.RelatedDocumentsImpact, request.RelatedDocumentsDetails, "Related Documents")
+        };
+
+        // Every question is answered Yes or No by a person; the server never fills one in.
+        var unanswered = answers.Where(a => a.Answer == null).Select(a => a.Category).ToList();
+        if (unanswered.Count > 0)
+        {
+            var names = string.Join(", ", unanswered);
+            throw new BusinessRuleException(
+                MessageCodes.DocumentImpactAssessmentUnanswered,
+                $"Every impact assessment question needs a Yes or No answer. Not answered: {names}.",
+                new Dictionary<string, string> { ["questions"] = names });
+        }
+
         // Validation: For every category marked true, details must be provided (>= 5 chars)
-        ValidateImpactDetails(request.ProcedureOrMethodImpact, request.ProcedureOrMethodDetails, "Procedure / Method");
-        ValidateImpactDetails(request.TrainingImpact, request.TrainingDetails, "Training");
-        ValidateImpactDetails(request.FormsOrTemplatesImpact, request.FormsOrTemplatesDetails, "Forms / Templates");
-        ValidateImpactDetails(request.SpecificationsImpact, request.SpecificationsDetails, "Specifications");
-        ValidateImpactDetails(request.EquipmentImpact, request.EquipmentDetails, "Equipment");
-        ValidateImpactDetails(request.MaterialsOrMediaImpact, request.MaterialsOrMediaDetails, "Materials / Media");
-        ValidateImpactDetails(request.ValidationImpact, request.ValidationDetails, "Validation");
-        ValidateImpactDetails(request.RegulatoryCommitmentImpact, request.RegulatoryCommitmentDetails, "Regulatory Commitment");
-        ValidateImpactDetails(request.RelatedDocumentsImpact, request.RelatedDocumentsDetails, "Related Documents");
+        foreach (var (answer, details, category) in answers)
+            ValidateImpactDetails(answer!.Value, details, category);
 
         var assessment = revision.ImpactAssessment;
         bool isNew = false;
@@ -502,41 +620,44 @@ public class DocumentRevisionService : IDocumentRevisionService
             isNew = true;
         }
 
-        assessment.ProcedureOrMethodImpact = request.ProcedureOrMethodImpact;
+        assessment.ProcedureOrMethodImpact = request.ProcedureOrMethodImpact!.Value;
         assessment.ProcedureOrMethodDetails = request.ProcedureOrMethodDetails?.Trim();
 
-        assessment.TrainingImpact = request.TrainingImpact;
+        assessment.TrainingImpact = request.TrainingImpact!.Value;
         assessment.TrainingDetails = request.TrainingDetails?.Trim();
 
-        assessment.FormsOrTemplatesImpact = request.FormsOrTemplatesImpact;
+        assessment.FormsOrTemplatesImpact = request.FormsOrTemplatesImpact!.Value;
         assessment.FormsOrTemplatesDetails = request.FormsOrTemplatesDetails?.Trim();
 
-        assessment.SpecificationsImpact = request.SpecificationsImpact;
+        assessment.SpecificationsImpact = request.SpecificationsImpact!.Value;
         assessment.SpecificationsDetails = request.SpecificationsDetails?.Trim();
 
-        assessment.EquipmentImpact = request.EquipmentImpact;
+        assessment.EquipmentImpact = request.EquipmentImpact!.Value;
         assessment.EquipmentDetails = request.EquipmentDetails?.Trim();
 
-        assessment.MaterialsOrMediaImpact = request.MaterialsOrMediaImpact;
+        assessment.MaterialsOrMediaImpact = request.MaterialsOrMediaImpact!.Value;
         assessment.MaterialsOrMediaDetails = request.MaterialsOrMediaDetails?.Trim();
 
-        assessment.ValidationImpact = request.ValidationImpact;
+        assessment.ValidationImpact = request.ValidationImpact!.Value;
         assessment.ValidationDetails = request.ValidationDetails?.Trim();
 
-        assessment.RegulatoryCommitmentImpact = request.RegulatoryCommitmentImpact;
+        assessment.RegulatoryCommitmentImpact = request.RegulatoryCommitmentImpact!.Value;
         assessment.RegulatoryCommitmentDetails = request.RegulatoryCommitmentDetails?.Trim();
 
-        assessment.RelatedDocumentsImpact = request.RelatedDocumentsImpact;
+        assessment.RelatedDocumentsImpact = request.RelatedDocumentsImpact!.Value;
         assessment.RelatedDocumentsDetails = request.RelatedDocumentsDetails?.Trim();
 
         assessment.IsComplete = true;
         assessment.CompletedByUserId = userId;
         assessment.CompletedAt = _time.GetUtcNow().UtcDateTime;
 
-        _db.CurrentUserId = userId;
-        await _db.SaveChangesAsync();
+        // The answers are part of the revision: its row version moves, so a window loaded before this save is stale.
+        _db.Entry(revision).Property(r => r.RevisionStatus).IsModified = true;
 
-        var user = await _db.Users.FindAsync(userId);
+        _db.CurrentUserId = userId;
+        await _db.SaveChangesAsync(cancellationToken: cancellationToken);
+
+        var user = await _db.Users.FindAsync(new object[] { userId }, cancellationToken);
         await _auditEventService.RecordUserEventAsync(
             actionCode: "RevisionImpactAssessmentSaved",
             actionCategory: AuditActionCategory.Document,
@@ -549,17 +670,19 @@ public class DocumentRevisionService : IDocumentRevisionService
             {
                 new AuditFieldChange("IsComplete", null, "true"),
                 new AuditFieldChange("CompletedByUserId", null, userId.ToString())
-            }
+            }, cancellationToken: cancellationToken
         );
 
         return DocumentDtoMapper.MapImpact(assessment, user?.Username ?? "", user?.FullName ?? "");
     }
 
-    public async Task<RevisionImpactAssessmentDto?> GetImpactAssessmentAsync(int revisionId, int userId)
+    public async Task<RevisionImpactAssessmentDto?> GetImpactAssessmentAsync(int revisionId, int userId, CancellationToken cancellationToken = default)
     {
+        await EnsureCanReadAsync(revisionId, userId, cancellationToken: cancellationToken);
+
         var assessment = await _db.RevisionImpactAssessments
             .Include(a => a.CompletedByUser)
-            .FirstOrDefaultAsync(a => a.DocumentRevisionId == revisionId);
+            .FirstOrDefaultAsync(a => a.DocumentRevisionId == revisionId, cancellationToken: cancellationToken);
 
         if (assessment == null) return null;
 

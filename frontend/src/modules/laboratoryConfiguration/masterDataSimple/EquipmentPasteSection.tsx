@@ -58,6 +58,8 @@ interface EquipmentPasteSectionProps {
   existingEquipment: ConfiguredEquipmentSummary[];
   mySections: LaboratorySection[];
   inventoryList: EquipmentItem[];
+  dataSystemRequiredTypes?: readonly string[];
+  onDirtyChange?: (dirty: boolean) => void;
   onCreated: () => Promise<void>;
 }
 
@@ -72,6 +74,8 @@ export function EquipmentPasteSection({
   existingEquipment,
   mySections,
   inventoryList,
+  dataSystemRequiredTypes = [],
+  onDirtyChange,
   onCreated
 }: EquipmentPasteSectionProps) {
   const { t } = useTranslation("masterData");
@@ -80,11 +84,15 @@ export function EquipmentPasteSection({
   const [saving, setSaving] = useState(false);
   const [batchError, setBatchError] = useState<string | null>(null);
 
+  useEffect(() => {
+    onDirtyChange?.(pendingRows.length > 0 || previewCells !== null);
+  }, [pendingRows.length, previewCells, onDirtyChange]);
+
   const pendingColumns = useMemo(() => getEquipmentPendingColumns(t), [t]);
 
   const pastePlan = useMemo(
-    () => buildEquipmentPastePlan({ existingEquipment, mySections, inventoryList, t }),
-    [existingEquipment, mySections, inventoryList, t]
+    () => buildEquipmentPastePlan({ existingEquipment, mySections, inventoryList, dataSystemRequiredTypes, t }),
+    [existingEquipment, mySections, inventoryList, dataSystemRequiredTypes, t]
   );
 
   const anyModalOpen = modalOpen || previewCells !== null;
@@ -123,7 +131,7 @@ export function EquipmentPasteSection({
   };
 
   const handleAccept = (rows: PasteAcceptedRow[]) => {
-    setPendingRows(toPendingEquipmentRows(rows, mySections, inventoryList, t));
+    setPendingRows(toPendingEquipmentRows(rows, mySections, inventoryList, t, dataSystemRequiredTypes));
     setBatchError(null);
     setPreviewCells(null);
     onClosePasteBar();

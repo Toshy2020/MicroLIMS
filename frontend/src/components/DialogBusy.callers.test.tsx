@@ -256,9 +256,13 @@ describe("G62 regulated FloatingDialog callers block Escape during pending write
     const user = userEvent.setup();
     const deferred = createDeferred<void>();
     const onCancel = vi.fn();
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { data: { CryovialBatchWithdrawn: "I withdraw this cryovial batch from use." } } } as never);
     renderWithProviders(
       <DestroyCryovialDialog open cryovial={sampleCryovial} onCancel={onCancel} onConfirm={() => deferred.promise} />
     );
+    await user.type(screen.getByRole("textbox", { name: /Reason for destruction/ }), "Contaminated batch");
+    await screen.findByText("I withdraw this cryovial batch from use.");
+    await user.type(screen.getByLabelText(/^Password/), "pw-123");
     await user.click(screen.getByRole("button", { name: /Confirm Destruction/i }));
     await assertPendingBlocksEscape(user, onCancel);
     await act(async () => {
@@ -377,7 +381,32 @@ describe("G62 regulated FloatingDialog callers block Escape during pending write
     renderWithProviders(
       <MarkOutOfStockDialog
         open
-        lot={{ id: 9, lotNumber: "TSB-09", mediaType: { class: "Broth" } }}
+        lot={{
+          id: 9,
+          version: 1,
+          materialId: 1,
+          material: null,
+          lotNumber: "TSB-09",
+          manufacturerLot: "M1",
+          manufacturerName: "Vendor",
+          totalWeight: 10,
+          totalVolume: "500 mL",
+          autoclaveEquipmentId: null,
+          autoclaveProgram: "P01",
+          loadType: "Media",
+          temperature: 121,
+          cycleTime: 15,
+          cycleNumber: 1,
+          ph: 7.2,
+          expiryDate: "2027-06-30",
+          preparedAt: "2026-12-01T08:00:00Z",
+          preparedByUserId: 1,
+          status: "Active",
+          approvalStatus: "Approved",
+          approvedByUserId: 2,
+          approvedAt: "2026-12-02T08:00:00Z",
+          isReleasedForUse: true
+        }}
         onClose={onClose}
         onSuccess={vi.fn()}
       />

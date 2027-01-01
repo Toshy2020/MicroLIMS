@@ -16,7 +16,8 @@ vi.mock("../../../services/laboratorySectionService", () => ({
 vi.mock("./services/EquipmentInventoryService", () => ({
   EquipmentInventoryService: {
     getAll: vi.fn(),
-    getForPrint: vi.fn()
+    getForPrint: vi.fn(),
+    getInUse: vi.fn()
   }
 }));
 vi.mock("../../../components/lab/table/services/tableViewService", () => ({
@@ -34,6 +35,7 @@ describe("EquipmentInventoryPage in Arabic", () => {
     vi.mocked(getMySections).mockResolvedValue(sections);
     vi.mocked(EquipmentInventoryService.getAll).mockResolvedValue([]);
     vi.mocked(EquipmentInventoryService.getForPrint).mockResolvedValue([]);
+    vi.mocked(EquipmentInventoryService.getInUse).mockResolvedValue([]);
     vi.mocked(tableViewService.list).mockResolvedValue([]);
   });
 
@@ -53,8 +55,6 @@ describe("EquipmentInventoryPage in Arabic", () => {
       ["common", "inventory"]
     );
     expect(screen.getByRole("heading", { name: "المعدات" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "سجل المعدات" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "المعدات النشطة" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "نوع الجهاز" })).toBeTruthy();
     await waitFor(() => expect(screen.getByText("لا توجد معدات مسجلة")).toBeTruthy());
   });

@@ -70,8 +70,6 @@ export interface PillProps {
   /** Neutral outline style (used for unknown statuses and MetaBadge). */
   outlined?: boolean;
   title?: string;
-  "data-pilot-status-kind"?: string;
-  "data-pilot-status-tone"?: string;
   children: ReactNode;
 }
 
@@ -88,8 +86,6 @@ export function Pill({
   wrap = false,
   outlined = false,
   title,
-  "data-pilot-status-kind": dataPilotStatusKind,
-  "data-pilot-status-tone": dataPilotStatusTone,
   children
 }: PillProps) {
   const theme = useTheme();
@@ -101,8 +97,6 @@ export function Pill({
     <Box
       component="span"
       title={title}
-      data-pilot-status-kind={dataPilotStatusKind}
-      data-pilot-status-tone={dataPilotStatusTone}
       data-status-tone={outlined ? "neutral-outline" : tone}
       sx={{
         display: "inline-flex",

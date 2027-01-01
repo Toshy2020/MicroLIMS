@@ -102,6 +102,8 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   "Pending Evaluation": "pending", "Awaiting Approval": "action", Released: "notDetected", "Out of Stock": "pending", OutOfStock: "pending",
   Overdue: "detected", "Due Soon": "inconclusive", CalibrationDueSoon: "inconclusive",
   InService: "notDetected", OutOfService: "action", Retired: "pending",
+  // Instrument use status (server EquipmentUseStatus); ReadyToUse is mapped below.
+  CalibrationOverdue: "detected",
   WithinLimits: "notDetected", AlertLimitExceeded: "inconclusive", ActionLimitExceeded: "action", OutOfSpecification: "detected",
   WithinLimit: "notDetected", AlertLevel: "inconclusive", ActionLevel: "action", NotApplicable: "pending",
   LimitsNotConfigured: "inconclusive", "Limits Not Configured": "inconclusive",
@@ -148,8 +150,7 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   // DocumentMaster.RecordStatus (ML-DC-FRS-1A-001 §5:102,117). "Active" is
   // already mapped above for equipment/media and resolves to green there too.
   Void: "detected",
-  // Fallback for a master holding no revisions at all - see
-  // documentControl/documentStatusDisplay.ts. Grey = not a controlled copy.
+  // Fallback for a master holding no revisions at all. Grey = not a controlled copy.
   "No Revision": "pending",
   // Reading assignments (ML-DC-FRS-1C-001 §2). Overdue/Cancelled share the
   // entries above; Acknowledged is the terminal compliant state.
@@ -257,13 +258,15 @@ export const STATUS_TONE: Record<string, StatusTone> = {
   Action: "action",
   AdverseTrend: "detected",
 
+  // Outcome of a media evaluation or challenge.
+  Conform: "notDetected",
+  NonConform: "detected",
+
   // Real backend enum values that reach StatusBadge without a prior entry.
   // Mapped to "pending" to preserve their previous rendered colour until a
   // deliberate tone is assigned.
   QuarantineFailed: "pending",
   Destroyed: "pending",
-  Conform: "pending",
-  NonConform: "pending",
   Assayed: "pending",
   Declined: "pending",
   Fails: "pending",
@@ -310,6 +313,7 @@ export const STATUS_SHAPE: Record<string, StatusShape> = {
 
   // waiting (clock) — note Inconclusive intentionally stays "warning"
   Overdue: "waiting",
+  CalibrationOverdue: "alarm",
   DueTomorrow: "waiting",
   DueToday: "waiting",
   DueSoon: "waiting",
@@ -384,13 +388,13 @@ export const STATUS_SHAPE: Record<string, StatusShape> = {
   Skipped: "ended",
   Revoked: "ended",
 
-  // failed (cross circle; grey tone stays)
+  // failed (cross circle)
   QuarantineFailed: "failed",
   NonConform: "failed",
   Fails: "failed",
   Error: "failed",
 
-  // done (tick circle; grey tone stays)
+  // done (tick circle)
   Conform: "done"
 };
 

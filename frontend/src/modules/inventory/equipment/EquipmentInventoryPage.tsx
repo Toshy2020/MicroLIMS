@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Box, Button, Alert, AlertTitle, Tabs, Tab, useTheme } from "@mui/material";
+import { Link as RouterLink, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Box, Button, Alert, AlertTitle, IconButton, Link, Menu, MenuItem, Tab, Tabs, Typography, useMediaQuery, useTheme } from "@mui/material";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
 import AddIcon from "@mui/icons-material/Add";
 import { LabPage, RegisterTable } from "../../../components/lab";
 import type { RegisterColumn } from "../../../components/lab";
@@ -9,7 +10,8 @@ import { StatusBadge } from "../../../components/StatusBadge";
 import { PrintButton } from "../../../components/PrintButton";
 import { PrintableTable } from "../../../components/PrintableTable";
 import { AuditHistoryDialog } from "../../../components/AuditHistoryDialog";
-import { TableSkeleton } from "../../../components/TableSkeleton";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { Ltr } from "../../../components/Ltr";
 import { formatLabCalendarDate } from "../../../utils/formatDate";
 import { useAuth } from "../../../contexts/AuthContext";
 import { PERMISSIONS } from "../../../routes/routes";
@@ -22,36 +24,80 @@ import { TableToolbar } from "../../../components/lab/table/TableToolbar";
 import { LabScopeIndicator } from "../../../components/LabScopeIndicator";
 import { LabScopeNotice } from "../../../components/LabScopeNotice";
 import { LabScopeSelect } from "../../../components/LabScopeSelect";
+import { usePageFavourite } from "../../../components/PageHeader";
 import { ConfirmationDialog } from "../../../components/ConfirmationDialog";
 import { serverMessage } from "../../../utils/errorMessage";
 import { useTranslation } from "../../../i18n";
+import { FavouriteMenuItem } from "../../navigation/FavouriteStar";
+import { positiveInt } from "../../retention/pageAddress";
 import { EquipmentInventoryService } from "./services/EquipmentInventoryService";
 import {
-  EquipmentFilterState,
-  EquipmentItem,
-  EquipmentKpiFilter
+  EQUIPMENT_USE_STATUSES,
+  type EquipmentFilterState,
+  type EquipmentInUse,
+  type EquipmentItem,
+  type EquipmentKpiFilter,
+  type EquipmentUseStatus
 } from "./types/equipmentTypes";
-import {
-  EquipmentKpiCards,
-  isEquipmentCalibrationDueSoon,
-  isEquipmentCalibrationOverdue
-} from "./components/EquipmentKpiCards";
+import { EquipmentStatusStrip } from "./components/EquipmentStatusStrip";
 import { EquipmentFilterBar } from "./components/EquipmentFilterBar";
 import { RegisterEquipmentDialog } from "./components/RegisterEquipmentDialog";
-import { EquipmentDetailsDialog } from "./components/EquipmentDetailsDialog";
-import { ActiveEquipmentView } from "./components/ActiveEquipmentView";
+import { FindItemPanel } from "./components/FindItemPanel";
+import { CalibrationDue, secondLine, UseStatusBadge } from "./components/equipmentCells";
+import { inUseParts, LEGACY_KPI, LEGACY_STATUS, matchesCalibrationRange, CALIBRATION_RANGES } from "./equipmentStatus";
 
 const TABLE_KEY = "inventory.equipment";
-const KPI_FILTERS: readonly EquipmentKpiFilter[] = ["in_service", "out_of_service", "calibration_overdue", "calibration_due_soon"];
-const DROPDOWN_FILTERS = ["instrumentType", "status", "location", "calibrationRange"] as const;
+// What fits 1366 px with the menu open. The other columns of the table registry stay available in Columns.
+const DEFAULT_COLUMNS = ["status", "code", "instrumentType", "calibrationDueDate", "location"];
+const TABLE_DEFAULTS = { columns: DEFAULT_COLUMNS, sort: { key: "calibrationDueDate", direction: "asc" as const } };
+const TABLE_OPTIONS = { ignoreParams: ["tab"] };
+// The default saved view belongs to the register; on "Find an item" ?q= is what is searched for.
+const FIND_TABLE_OPTIONS = { ...TABLE_OPTIONS, holdDefaultView: true };
+const DROPDOWN_FILTERS = ["instrumentType", "location", "calibrationRange", "inUse"] as const;
 
 function textFilter(filters: Record<string, string | string[]>, name: string): string {
   const value = filters[name];
   return typeof value === "string" ? value : "";
 }
 
+// The phone's second menu: printing and the favourite star, which have no room beside the title.
+function PhoneMenu({ onPrint }: { onPrint: () => void }) {
+  const { t } = useTranslation("inventory");
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const page = usePageFavourite();
+  return (
+    <>
+      <IconButton aria-label={t("equipment.page.moreActions")} aria-haspopup="menu" aria-expanded={anchor !== null} onClick={(e) => setAnchor(e.currentTarget)}>
+        <MoreVertIcon />
+      </IconButton>
+      <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)} keepMounted={false}>
+        <MenuItem onClick={() => { setAnchor(null); onPrint(); }}>{t("equipment.page.printLabel")}</MenuItem>
+        {page && <FavouriteMenuItem favourite={page.favourite} name={page.name} />}
+      </Menu>
+    </>
+  );
+}
+
+// Links made for the old details window (Recent, Ctrl+K, older bookmarks) carry ?equipmentId= or ?id=:
+// they open the instrument's page.
 export function EquipmentInventoryPage() {
+  const [searchParams] = useSearchParams();
+  const equipmentId = positiveInt(searchParams.get("equipmentId")) ?? positiveInt(searchParams.get("id"));
+  if (equipmentId !== undefined) {
+    const rest = new URLSearchParams(searchParams);
+    rest.delete("equipmentId");
+    rest.delete("id");
+    const query = rest.toString();
+    return <Navigate replace to={`/inventory/equipment/${equipmentId}`} state={{ from: `/inventory/equipment${query ? `?${query}` : ""}` }} />;
+  }
+  return <EquipmentRegister />;
+}
+
+function EquipmentRegister() {
   const theme = useTheme();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
   const { t } = useTranslation("inventory");
   const { permissions } = useAuth();
   const canSeeHistory = permissions.includes(PERMISSIONS.AUDIT_VIEW);
@@ -61,6 +107,7 @@ export function EquipmentInventoryPage() {
   // An explicit ?lab= must be in the caller's authorised sections; otherwise we
   // never fall back silently and never fetch rows for another scope.
   const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get("tab") === "find" ? "find" : "register";
   const rawLabParam = searchParams.get("lab")?.trim() ?? "";
   const urlRequestedLab = rawLabParam.length > 0 ? rawLabParam.toUpperCase() : null;
   const myLabs = useMyLabs();
@@ -70,8 +117,6 @@ export function EquipmentInventoryPage() {
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<EquipmentItem | null>(null);
   const [registerDirty, setRegisterDirty] = useState(false);
-  const [detailsItem, setDetailsItem] = useState<EquipmentItem | null>(null);
-  const [detailsDirty, setDetailsDirty] = useState(false);
   const [historyFor, setHistoryFor] = useState<number | null>(null);
 
   const closeRegisterDialog = useCallback(() => {
@@ -80,23 +125,16 @@ export function EquipmentInventoryPage() {
     setRegisterDirty(false);
   }, []);
 
-  const closeDetailsDialog = useCallback(() => {
-    setDetailsItem(null);
-    setDetailsDirty(false);
-  }, []);
-
   const closeAllDialogs = useCallback(() => {
     closeRegisterDialog();
-    closeDetailsDialog();
     setHistoryFor(null);
-  }, [closeRegisterDialog, closeDetailsDialog]);
+  }, [closeRegisterDialog]);
 
-  const anyDialogOpen = isRegisterOpen || detailsItem != null;
-  const anyDialogDirty = (isRegisterOpen && registerDirty) || (detailsItem != null && detailsDirty);
+  const anyDialogDirty = isRegisterOpen && registerDirty;
 
   const switchGuard = useLabSwitchGuard({
     requestedLab: urlRequestedLab,
-    dialogOpen: anyDialogOpen,
+    dialogOpen: isRegisterOpen,
     dialogDirty: anyDialogDirty,
     onCloseDialog: closeAllDialogs,
     setSearchParams
@@ -180,38 +218,39 @@ export function EquipmentInventoryPage() {
     if (sectionsError) reloadSections();
   };
 
-  const [activeTab, setActiveTab] = useState(0); // 0 = Equipment Register, 1 = Active Equipment
   const [items, setItems] = useState<EquipmentItem[] | null>(null);
   const [printList, setPrintList] = useState<EquipmentItem[]>([]);
+  // What is inside each instrument now. A failed load is kept apart: it never reads as "nothing in use".
+  const [inUse, setInUse] = useState<Map<number, EquipmentInUse> | null>(null);
+  const [inUseFailed, setInUseFailed] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [scopeRefused, setScopeRefused] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
-  // Filters & KPI state
-  // The search, dropdowns, KPI shortcut, sort and page live in the address and in saved views.
-  const tableState = useTableState(TABLE_KEY);
+  // Filters & status strip
+  // The search, dropdowns, strip, sort and page live in the address and in saved views.
+  const tableState = useTableState(TABLE_KEY, TABLE_DEFAULTS, tab === "find" ? FIND_TABLE_OPTIONS : TABLE_OPTIONS);
   const { setFilter, setSearch, applyState } = tableState;
   const stateFilters = tableState.state.filters;
   const stateSearch = tableState.state.search;
   const kpiParam = textFilter(stateFilters, "kpi");
-  const kpiFilter: EquipmentKpiFilter = KPI_FILTERS.find((k) => k === kpiParam) ?? "all";
-  const filters = useMemo<EquipmentFilterState>(() => ({
-    search: stateSearch,
-    instrumentType: textFilter(stateFilters, "instrumentType"),
-    status: textFilter(stateFilters, "status"),
-    location: textFilter(stateFilters, "location"),
-    calibrationRange: textFilter(stateFilters, "calibrationRange")
-  }), [stateFilters, stateSearch]);
-
-  // ?equipmentId= (from Recent / Ctrl+K) opens that record's details once the list is loaded.
-  const deepLinkedEquipment = useRef(false);
-  const equipmentIdParam = searchParams.get("equipmentId");
-  useEffect(() => {
-    if (deepLinkedEquipment.current || !items || !equipmentIdParam) return;
-    deepLinkedEquipment.current = true;
-    const found = items.find((e) => e.id === Number(equipmentIdParam));
-    if (found) setDetailsItem(found);
-  }, [items, equipmentIdParam]);
+  const kpiFilter: EquipmentKpiFilter =
+    LEGACY_KPI[kpiParam]
+    ?? EQUIPMENT_USE_STATUSES.find((s) => s === kpiParam)
+    ?? LEGACY_STATUS[textFilter(stateFilters, "status")]
+    ?? "all";
+  const filters = useMemo<EquipmentFilterState>(() => {
+    const text = (name: string) => textFilter(stateFilters, name);
+    const range = text("calibrationRange") || (text("kpi") === "calibration_due_soon" ? "due_30" : "");
+    return {
+      search: stateSearch,
+      instrumentType: text("instrumentType"),
+      location: text("location"),
+      calibrationRange: CALIBRATION_RANGES.find((r) => r === range) ?? "",
+      inUse: ["in_use", "none"].find((v) => v === text("inUse")) ?? ""
+    };
+  }, [stateFilters, stateSearch]);
 
   const loadControllerRef = useRef<AbortController | null>(null);
 
@@ -221,21 +260,19 @@ export function EquipmentInventoryPage() {
     loadControllerRef.current = controller;
     try {
       setLoading(true);
-      const [allEquipment, printEquipment] = await Promise.all([
-        EquipmentInventoryService.getAll(),
-        EquipmentInventoryService.getForPrint()
+      setLoadFailed(false);
+      setInUseFailed(false);
+      const [allEquipment, printEquipment, inUseList] = await Promise.all([
+        EquipmentInventoryService.getAll(controller.signal),
+        EquipmentInventoryService.getForPrint(controller.signal),
+        EquipmentInventoryService.getInUse(controller.signal).catch(() => null)
       ]);
       if (controller.signal.aborted) return;
       setScopeRefused(null);
       setItems(allEquipment);
       setPrintList(printEquipment);
-
-      if (detailsItem) {
-        const refreshed = allEquipment.find((e: EquipmentItem) => e.id === detailsItem.id);
-        if (refreshed) {
-          setDetailsItem(refreshed);
-        }
-      }
+      setInUse(inUseList ? new Map(inUseList.map((e) => [e.equipmentId, e])) : null);
+      setInUseFailed(!inUseList);
     } catch (err: unknown) {
       if (controller.signal.aborted) return;
       const status = (err as { response?: { status?: number } })?.response?.status;
@@ -243,10 +280,10 @@ export function EquipmentInventoryPage() {
         setScopeRefused(serverMessage(err) || t("scope.refusedFallback", { ns: "common" }));
         setItems([]);
         setPrintList([]);
-        setDetailsItem(null);
+        setInUse(null);
         setHistoryFor(null);
       } else {
-        setMessage({ text: t("equipment.page.loadError"), ok: false });
+        setLoadFailed(true);
       }
     } finally {
       if (!controller.signal.aborted) setLoading(false);
@@ -266,16 +303,14 @@ export function EquipmentInventoryPage() {
         if (!anyDialogDirty) {
           setItems(null);
           setPrintList([]);
+          setHistoryFor(null);
         }
         if (isRegisterOpen && !registerDirty) closeRegisterDialog();
-        if (detailsItem != null && !detailsDirty) closeDetailsDialog();
-        if (!anyDialogDirty) setHistoryFor(null);
       }
       return;
     }
     setItems(null);
-    setDetailsItem(null);
-    setDetailsDirty(false);
+    setInUse(null);
     setHistoryFor(null);
     setScopeRefused(null);
     if (!isRegisterOpen) setEditingItem(null);
@@ -286,6 +321,14 @@ export function EquipmentInventoryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeReady, scopeLoading, labParam]);
 
+  // Writes the whole filter set at once: two single writes would overwrite each other.
+  const writeFilters = (next: Record<string, string | string[]>) => {
+    applyState(
+      { filters: next, search: stateSearch, sort: tableState.state.sort, pageSize: tableState.state.pageSize },
+      tableState.viewId
+    );
+  };
+
   const handleReset = () => {
     applyState(
       { filters: {}, search: "", sort: tableState.state.sort, pageSize: tableState.state.pageSize },
@@ -293,8 +336,14 @@ export function EquipmentInventoryPage() {
     );
   };
 
-  const handleKpiSelect = (newKpi: EquipmentKpiFilter) => {
-    setFilter("kpi", newKpi === "all" ? null : newKpi);
+  const handleStripSelect = (next: EquipmentKpiFilter) => {
+    const nextFilters = { ...stateFilters };
+    // An older address or saved view may hold the status under "status".
+    delete nextFilters.status;
+    if (kpiParam === "calibration_due_soon") nextFilters.calibrationRange = "due_30";
+    if (next === "all") delete nextFilters.kpi;
+    else nextFilters.kpi = next;
+    writeFilters(nextFilters);
   };
 
   // The filter bar reports one changed field at a time.
@@ -304,7 +353,14 @@ export function EquipmentInventoryPage() {
       return;
     }
     const changed = DROPDOWN_FILTERS.find((name) => newFilters[name] !== filters[name]);
-    if (changed) setFilter(changed, newFilters[changed]);
+    if (!changed) return;
+    if (changed === "calibrationRange" && kpiParam === "calibration_due_soon") {
+      const nextFilters: typeof stateFilters = { ...stateFilters, calibrationRange: newFilters.calibrationRange };
+      delete nextFilters.kpi;
+      writeFilters(nextFilters);
+      return;
+    }
+    setFilter(changed, newFilters[changed]);
   };
 
   const scopeItems = useMemo(() => {
@@ -315,101 +371,144 @@ export function EquipmentInventoryPage() {
 
   const filteredItems = useMemo(() => {
     return scopeItems.filter((item) => {
-      if (kpiFilter === "in_service" && item.status !== "InService") return false;
-      if (kpiFilter === "out_of_service" && item.status !== "OutOfService" && item.status !== "Retired") return false;
-      if (kpiFilter === "calibration_overdue" && !isEquipmentCalibrationOverdue(item)) return false;
-      if (kpiFilter === "calibration_due_soon" && !isEquipmentCalibrationDueSoon(item, 30)) return false;
+      if (kpiFilter !== "all" && item.useStatus !== kpiFilter) return false;
 
       const q = filters.search.trim().toLowerCase();
       if (q) {
-        const matchesType = (item.instrumentType ?? "").toLowerCase().includes(q);
-        const matchesMfg = (item.manufacturerName ?? "").toLowerCase().includes(q);
-        const matchesSerial = (item.serialNumber ?? "").toLowerCase().includes(q);
-        const matchesFw = (item.firmwareVersion ?? "").toLowerCase().includes(q);
-        const matchesCode = (item.code ?? "").toLowerCase().includes(q);
-        const matchesLoc = (item.location ?? "").toLowerCase().includes(q);
-        if (!matchesType && !matchesMfg && !matchesSerial && !matchesFw && !matchesCode && !matchesLoc) {
-          return false;
-        }
+        const fields = [item.instrumentType, item.manufacturerName, item.serialNumber, item.firmwareVersion, item.code, item.location];
+        if (!fields.some((value) => (value ?? "").toLowerCase().includes(q))) return false;
       }
 
-      if (filters.instrumentType && item.instrumentType !== filters.instrumentType) {
-        return false;
+      if (filters.instrumentType && item.instrumentType !== filters.instrumentType) return false;
+      if (filters.location && item.location !== filters.location) return false;
+      if (filters.calibrationRange && !matchesCalibrationRange(item, filters.calibrationRange)) return false;
+      // Without the in-use list nothing can be said about what is inside, so the filter is not applied.
+      if (filters.inUse && inUse) {
+        if ((filters.inUse === "in_use") !== inUse.has(item.id)) return false;
       }
-
-      if (filters.status && item.status !== filters.status) {
-        return false;
-      }
-
-      if (filters.location && item.location !== filters.location) {
-        return false;
-      }
-
-      if (filters.calibrationRange) {
-        if (filters.calibrationRange === "overdue" && !isEquipmentCalibrationOverdue(item)) return false;
-        if (filters.calibrationRange === "due_30" && !isEquipmentCalibrationDueSoon(item, 30)) return false;
-        if (filters.calibrationRange === "due_60" && !isEquipmentCalibrationDueSoon(item, 60)) return false;
-        if (filters.calibrationRange === "valid" && isEquipmentCalibrationOverdue(item)) return false;
-      }
-
       return true;
     });
-  }, [scopeItems, kpiFilter, filters]);
+  }, [scopeItems, kpiFilter, filters, inUse]);
+
+  // Shown for the whole "all laboratories" scope, so a single remaining row still says whose it is.
+  const showLaboratory = !labParam && scopeOptions.length > 1;
+
+  // Phones: the places inside the opened filters where the table's own controls are drawn.
+  const [detailsSlot, setDetailsSlot] = useState<HTMLDivElement | null>(null);
+  const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null);
+  const [sortSlot, setSortSlot] = useState<HTMLDivElement | null>(null);
+
+  const from = `${location.pathname}${location.search}`;
+  const openRecord = (eq: EquipmentItem) => navigate(`/inventory/equipment/${eq.id}`, { state: { from } });
 
   const openEdit = (eq: EquipmentItem) => {
     setEditingItem(eq);
     setIsRegisterOpen(true);
   };
 
+  const labName = (eq: EquipmentItem) => (eq.sectionId != null ? sectionNameById.get(eq.sectionId) ?? "—" : "—");
+  const statusOrder = (status: EquipmentUseStatus) => EQUIPMENT_USE_STATUSES.indexOf(status);
+
   const columns: RegisterColumn<EquipmentItem>[] = [
-    { key: "instrumentType", label: t("equipment.page.columns.type"), sortable: true, render: (eq) => <Box component="span" sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>{eq.instrumentType}</Box> },
+    {
+      key: "status", label: t("equipment.page.columns.status"), sortable: true, width: "1%", nowrap: true,
+      sortValue: (eq) => statusOrder(eq.useStatus),
+      render: (eq) => <UseStatusBadge status={eq.useStatus} />
+    },
+    {
+      key: "code", label: t("equipment.page.columns.code"), sortable: true, nowrap: true,
+      render: (eq) => (
+        <>
+          <Link
+            id={`equip-code-link-${eq.id}`}
+            component={RouterLink}
+            to={`/inventory/equipment/${eq.id}`}
+            state={{ from }}
+            onClick={(e) => e.stopPropagation()}
+            sx={{ display: "inline-block", minHeight: 24, fontFamily: monospaceFontFamily, fontWeight: 700 }}
+          >
+            <Ltr>{eq.code}</Ltr>
+          </Link>
+          <Box component="span" sx={{ ...secondLine, fontFamily: monospaceFontFamily }}>{eq.serialNumber || "—"}</Box>
+        </>
+      )
+    },
+    {
+      key: "instrumentType", label: t("equipment.page.columns.instrument"), sortable: true,
+      render: (eq) => (
+        <>
+          <Box component="span" sx={{ display: "block", fontWeight: 600 }}>{eq.instrumentType}</Box>
+          <Box component="span" sx={secondLine}>{eq.manufacturerName || "—"}</Box>
+        </>
+      )
+    },
+    {
+      key: "calibrationDueDate", label: t("equipment.page.columns.calibrationDue"), sortable: true,
+      // Server days; instruments without a date sort last.
+      sortValue: (eq) => eq.daysToCalibrationDue,
+      render: (eq) => <CalibrationDue item={eq} />
+    },
+    {
+      key: "location", label: t("equipment.page.columns.location"), sortable: true,
+      render: (eq) => (
+        <>
+          <Box component="span" sx={{ display: "block" }}>{eq.location}</Box>
+          {eq.sectionId == null
+            ? <StatusBadge status="OnHold" shape="warning" label={t("equipment.status.unassigned")} />
+            : showLaboratory && <Box component="span" sx={secondLine}>{labName(eq)}</Box>}
+        </>
+      )
+    },
     { key: "manufacturerName", label: t("equipment.page.columns.manufacturer"), sortable: true, render: (eq) => eq.manufacturerName || "—" },
     { key: "serialNumber", label: t("equipment.page.columns.serialNumber"), sortable: true, nowrap: true, render: (eq) => <Box component="span" sx={{ fontFamily: monospaceFontFamily }}>{eq.serialNumber || "—"}</Box> },
     { key: "firmwareVersion", label: t("equipment.page.columns.firmware"), sortable: true, render: (eq) => eq.firmwareVersion || "—" },
-    {
-      key: "code", label: t("equipment.page.columns.code"), sortable: true, nowrap: true,
-      render: (eq) => <Box id={`equip-code-link-${eq.id}`} component="span" sx={{ fontFamily: monospaceFontFamily, fontWeight: 700 }}>{eq.code}</Box>
-    },
-    { key: "location", label: t("equipment.page.columns.location"), sortable: true, render: (eq) => eq.location },
-    {
-      key: "calibrationDueDate", label: t("equipment.page.columns.calibrationDue"), sortable: true,
-      render: (eq) => {
-        const isOverdue = isEquipmentCalibrationOverdue(eq);
-        const isDueSoon = isEquipmentCalibrationDueSoon(eq, 30);
-        return (
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, whiteSpace: "nowrap" }}>
-            <Box
-              component="span"
-              sx={{
-                fontVariantNumeric: "tabular-nums",
-                fontWeight: isOverdue || isDueSoon ? 600 : "normal",
-                color: isOverdue
-                  ? theme.custom.status.detected.text
-                  : isDueSoon
-                  ? theme.custom.status.inconclusive.text
-                  : "inherit"
-              }}
-            >
-              {eq.calibrationDueDate ? formatLabCalendarDate(eq.calibrationDueDate) : "—"}
-            </Box>
-            {isOverdue && <StatusBadge status="Overdue" label={t("equipment.status.overdue")} />}
-            {isDueSoon && <StatusBadge status="Due Soon" label={t("equipment.status.dueSoon")} />}
-          </Box>
-        );
-      }
-    },
-    {
-      key: "sectionId", label: t("equipment.page.columns.laboratory"), sortable: true, sortValue: (eq) => (eq.sectionId != null ? sectionNameById.get(eq.sectionId) ?? "" : ""),
-      render: (eq) => (eq.sectionId != null ? sectionNameById.get(eq.sectionId) ?? "—" : <StatusBadge status="OnHold" shape="warning" label={t("equipment.status.unassigned")} />)
-    },
-    { key: "status", label: t("equipment.page.columns.status"), sortable: true, render: (eq) => <StatusBadge status={eq.status} label={t(`equipment.status.${eq.status}`)} /> }
+    { key: "sectionId", label: t("equipment.page.columns.laboratory"), sortable: true, sortValue: (eq) => labName(eq), render: labName }
   ];
+
+  const renderInUse = (eq: EquipmentItem) => {
+    if (inUseFailed) {
+      return <Box component="span" sx={{ color: theme.custom.status.action.text }}>{t("equipment.inUse.notLoaded")}</Box>;
+    }
+    const entry = inUse?.get(eq.id);
+    if (!entry) return "—";
+    return (
+      <Box component="span" sx={{ display: "block" }}>
+        {inUseParts(entry, t).map((part, index) => (
+          <Box component="span" key={entry.kinds[index].kind} sx={{ display: "block", whiteSpace: "nowrap" }}>
+            {index === 0 && entry.removalNotRecorded > 0 && (
+              <Box component="span" sx={{ fontWeight: 700, color: theme.custom.status.inconclusive.text }}>
+                <span aria-hidden="true">! </span>
+              </Box>
+            )}
+            <Link
+              component={RouterLink}
+              to={`/inventory/equipment/${eq.id}?tab=use`}
+              state={{ from }}
+              onClick={(e) => e.stopPropagation()}
+              aria-label={t(
+                index === 0 && entry.removalNotRecorded > 0 ? "equipment.inUse.linkNotRemoved" : "equipment.inUse.link",
+                { what: part, code: eq.code, count: entry.removalNotRecorded }
+              )}
+              sx={{ display: "inline-block", minHeight: 24 }}
+            >
+              {part}
+            </Link>
+          </Box>
+        ))}
+      </Box>
+    );
+  };
+
+  // Last on the desktop table; on a phone card it is the first labelled line.
+  const inUseColumn = { align: "left" as const, label: t("equipment.page.columns.inUse"), render: renderInUse };
+  const inUseCell = isPhone ? { leadingCell: inUseColumn } : { trailingCell: inUseColumn };
 
   const registerButton = (
     <Button
       variant="contained"
       color="primary"
       startIcon={<AddIcon />}
+      aria-label={t("equipment.page.registerButton")}
       disabled={!scopeReady || Boolean(scopeRefused)}
       onClick={() => {
         setEditingItem(null);
@@ -417,15 +516,33 @@ export function EquipmentInventoryPage() {
       }}
       sx={{ whiteSpace: "nowrap" }}
     >
-      {t("equipment.page.registerButton")}
+      {t(isPhone ? "equipment.page.registerShort" : "equipment.page.registerButton")}
     </Button>
   );
 
   const isFiltered = kpiFilter !== "all" || Object.values(filters).some((v) => v !== "");
 
+  // Each tab keeps its own search text: both use ?q=, and neither shows the other's.
+  const searches = useRef({ register: "", find: "" });
+  const q = searchParams.get("q") ?? "";
+  useEffect(() => {
+    searches.current[tab] = q;
+  }, [tab, q]);
+  const selectTab = (next: "register" | "find") => {
+    if (next === tab) return;
+    setSearchParams((prev) => {
+      const copy = new URLSearchParams(prev);
+      if (next === "find") copy.set("tab", "find");
+      else copy.delete("tab");
+      if (searches.current[next]) copy.set("q", searches.current[next]);
+      else copy.delete("q");
+      return copy;
+    });
+  };
+
   if (showScopeNotice) {
     return (
-      <LabPage title={t("equipment.page.title")} subtitle={t("equipment.page.subtitle")}>
+      <LabPage title={t("equipment.page.title")}>
         {scopeError && <LabScopeNotice kind="error" onRetry={retryScope} />}
         {scopeUnavailable && requestedLab && (
           <LabScopeNotice kind="unavailable" requestedCode={requestedLab} options={scopeOptions} onSelect={(code) => selectScope(code, true)} />
@@ -435,134 +552,141 @@ export function EquipmentInventoryPage() {
     );
   }
 
+  // A list that could not be read is never counted as zero.
+  const strip = !(loadFailed && !items) && (
+    <EquipmentStatusStrip items={scopeItems} activeFilter={kpiFilter} onFilterSelect={handleStripSelect} loading={loading || !items} />
+  );
+  const labSelect = (
+    <LabScopeSelect
+      value={labParam}
+      options={scopeOptions}
+      allLabel={t(viewsEverySection ? "scope.allLabs" : "scope.allAssigned", { ns: "common" })}
+      onChange={(code) => selectScope(code)}
+    />
+  );
+  const scopeControl = scopeOptions.length > 1 ? labSelect : <LabScopeIndicator laboratoryName={activeScopeName} code={labParam ?? undefined} />;
+
   return (
     <>
       <Box className="no-print">
         <LabPage
           title={t("equipment.page.title")}
-          subtitle={t("equipment.page.subtitle")}
+          // Phones keep one row for the title: the star moves into the menu.
+          hideStar={isPhone}
+          oneRowHeader={isPhone}
+          // Find searches all the user's laboratories, so there is no laboratory to choose there.
+          titleAside={!isPhone && scopeReady
+            ? tab === "find" ? <Typography component="span" variant="body2" color="text.secondary">{t("equipment.find.allLabs")}</Typography> : scopeControl
+            : undefined}
           actions={
-            activeTab === 0 ? (
+            isPhone ? (
+              <>
+                {registerButton}
+                <PhoneMenu onPrint={() => window.print()} />
+              </>
+            ) : (
               <>
                 <PrintButton label={t("equipment.page.printLabel")} />
                 {registerButton}
               </>
-            ) : undefined
+            )
           }
           kpis={
             <>
-              {scopeReady && (
-                <Box sx={{ mb: 1, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5 }}>
-                  <LabScopeIndicator laboratoryName={activeScopeName} code={labParam ?? undefined} />
-                  <LabScopeSelect
-                    value={labParam}
-                    options={scopeOptions}
-                    allLabel={t(viewsEverySection ? "scope.allLabs" : "scope.allAssigned", { ns: "common" })}
-                    onChange={(code) => selectScope(code)}
-                  />
-                </Box>
-              )}
-              {/* Tabs Navigation: Equipment Register vs Active Equipment */}
-              <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
-                <Tabs value={activeTab} onChange={(_, val) => setActiveTab(val)}>
-                  <Tab label={t("equipment.page.tabs.register")} sx={{ fontWeight: 700, textTransform: "none", fontSize: 15 }} />
-                  <Tab label={t("equipment.page.tabs.active")} sx={{ fontWeight: 700, textTransform: "none", fontSize: 15 }} />
+              <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 1.5 }}>
+                <Tabs value={tab} onChange={(_, value: "register" | "find") => selectTab(value)} aria-label={t("equipment.page.title")}>
+                  <Tab value="register" id="equip-tab-register" aria-controls="equip-panel" label={t("equipment.page.tabs.register")} sx={{ fontWeight: 700, textTransform: "none", fontSize: 15 }} />
+                  <Tab value="find" id="equip-tab-find" aria-controls="equip-panel" label={t("equipment.find.tab")} sx={{ fontWeight: 700, textTransform: "none", fontSize: 15 }} />
                 </Tabs>
               </Box>
-              {activeTab === 0 && (
-                <EquipmentKpiCards
-                  items={scopeItems}
-                  activeFilter={kpiFilter}
-                  onFilterSelect={handleKpiSelect}
-                  loading={loading || !items}
-                />
-              )}
+              {/* On a phone the strip follows the search, inside the table card. */}
+              {tab === "register" && !isPhone && strip}
             </>
           }
-          filters={
-            activeTab === 0 ? (
-              <EquipmentFilterBar
-                items={scopeItems}
-                filters={filters}
-                onFilterChange={handleFilterChange}
-                onReset={handleReset}
-                extraActive={kpiFilter !== "all"}
-                resultCount={filteredItems.length}
-                onRefresh={handleRefresh}
-                refreshing={loading}
-              />
-            ) : undefined
-          }
         >
-          {scopeRefreshError && !scopeRefused && (
-            <Alert severity="error">
-              {t("scope.refreshError", { ns: "common" })}
-            </Alert>
-          )}
-          {scopeRefused && (
-            <Alert severity="error">
-              <AlertTitle>{t("scope.refusedTitle", { ns: "common" })}</AlertTitle>
-              {scopeRefused}
-            </Alert>
-          )}
-          {message && (
-            <Alert severity={message.ok ? "success" : "error"} onClose={() => setMessage(null)}>
-              {message.text}
-            </Alert>
-          )}
+          <Box role="tabpanel" id="equip-panel" aria-labelledby={`equip-tab-${tab}`} sx={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+            {scopeRefreshError && !scopeRefused && (
+              <Alert severity="error">
+                {t("scope.refreshError", { ns: "common" })}
+              </Alert>
+            )}
+            {scopeRefused && (
+              <Alert severity="error">
+                <AlertTitle>{t("scope.refusedTitle", { ns: "common" })}</AlertTitle>
+                {scopeRefused}
+              </Alert>
+            )}
+            {message && (
+              <Alert severity={message.ok ? "success" : "error"} onClose={() => setMessage(null)}>
+                {message.text}
+              </Alert>
+            )}
 
-          {activeTab === 0 ? (
-            <Box sx={{ "& .MuiTableCell-root": { px: 1.25 } }}>
-              <RegisterTable
-                columns={columns}
-                rows={filteredItems}
-                getRowId={(eq) => eq.id}
-                tableKey={TABLE_KEY}
-                tableState={tableState}
-                toolbar={<TableToolbar tableKey={TABLE_KEY} tableState={tableState} showSearch={false} />}
-                loading={loading || !items}
-                pageSize={25}
-                onRowClick={(eq) => setDetailsItem(eq)}
-                rowTone={(eq) => (isEquipmentCalibrationOverdue(eq) ? "detected" : isEquipmentCalibrationDueSoon(eq, 30) ? "inconclusive" : undefined)}
-                rowActions={(eq) => [
-                  { label: t("equipment.page.actions.detailsAndDocs"), onClick: () => setDetailsItem(eq) },
-                  { label: t("equipment.page.actions.edit"), onClick: () => openEdit(eq) },
-                  ...(canSeeHistory ? [{ label: t("equipment.page.actions.auditHistory"), onClick: () => setHistoryFor(eq.id) }] : [])
-                ]}
-                empty={
-                  isFiltered
-                    ? { title: t("equipment.page.emptyFiltered.title"), description: t("equipment.page.emptyFiltered.description") }
-                    : { title: t("equipment.page.empty.title"), description: t("equipment.page.empty.description"), action: registerButton }
-                }
-              />
-            </Box>
-          ) : scopeRefused ? null : loading || !items ? (
-            <TableSkeleton rows={8} cols={7} hasContainer={false} />
-          ) : (
-            /* Active Equipment View (Tab 1) */
-            <ActiveEquipmentView
-              labSectionId={labParam ? sections.find((s) => s.sectionCode === labParam)?.sectionId ?? -1 : null}
-              onOpenDetails={(eqId) => {
-                const eq = items.find((e) => e.id === eqId);
-                if (eq) setDetailsItem(eq);
-              }}
-            />
-          )}
+            {tab === "find" ? (
+              <FindItemPanel />
+            ) : (
+              <>
+                {loadFailed && <LoadErrorAlert message={t("equipment.page.loadError")} onRetry={handleRefresh} />}
+                {inUseFailed && <LoadErrorAlert message={t("equipment.inUse.loadError")} onRetry={handleRefresh} />}
+                {!(loadFailed && !items) && (
+                  <Box sx={{ "& .MuiTableCell-root": { px: 1.25 } }}>
+                    <RegisterTable
+                      columns={columns}
+                      rows={filteredItems}
+                      getRowId={(eq) => eq.id}
+                      tableKey={TABLE_KEY}
+                      tableState={tableState}
+                      phoneSortContainer={isPhone ? sortSlot : undefined}
+                      toolbar={
+                        <TableToolbar tableKey={TABLE_KEY} tableState={tableState} showSearch={false} defaultColumns={DEFAULT_COLUMNS} actionsContainer={isPhone ? actionsSlot : undefined}>
+                          <EquipmentFilterBar
+                            items={scopeItems}
+                            filters={filters}
+                            onFilterChange={handleFilterChange}
+                            onReset={handleReset}
+                            extraActive={kpiFilter !== "all"}
+                            resultCount={filteredItems.length}
+                            onRefresh={handleRefresh}
+                            refreshing={loading}
+                            inUseUnavailable={!inUse}
+                            phone={isPhone ? {
+                              lab: scopeControl,
+                              strip,
+                              detailsSlot,
+                              slots: (
+                                <>
+                                  <Box ref={setDetailsSlot} sx={{ flexBasis: "100%" }} />
+                                  <Box ref={setActionsSlot} sx={{ flexBasis: "100%" }} />
+                                  <Box ref={setSortSlot} sx={{ flexBasis: "100%", "&:empty": { display: "none" } }} />
+                                </>
+                              )
+                            } : undefined}
+                          />
+                        </TableToolbar>
+                      }
+                      loading={loading || !items}
+                      pageSize={25}
+                      {...inUseCell}
+                      onRowClick={openRecord}
+                      rowTone={(eq) => (eq.isCalibrationOverdue && eq.useStatus !== "Retired" ? "detected" : eq.calibrationDueSoon ? "inconclusive" : undefined)}
+                      rowActions={(eq) => [
+                        { label: t("equipment.page.actions.open"), onClick: () => openRecord(eq) },
+                        { label: t("equipment.page.actions.edit"), onClick: () => openEdit(eq) },
+                        ...(canSeeHistory ? [{ label: t("equipment.page.actions.auditHistory"), onClick: () => setHistoryFor(eq.id) }] : [])
+                      ]}
+                      empty={
+                        isFiltered
+                          ? { title: t("equipment.page.emptyFiltered.title"), description: t("equipment.page.emptyFiltered.description") }
+                          : { title: t("equipment.page.empty.title"), description: t("equipment.page.empty.description"), action: registerButton }
+                      }
+                    />
+                  </Box>
+                )}
+              </>
+            )}
+          </Box>
         </LabPage>
       </Box>
-
-      {/* Equipment Details & Controlled Documents Dialog */}
-      <EquipmentDetailsDialog
-        open={detailsItem != null}
-        equipment={detailsItem}
-        onClose={closeDetailsDialog}
-        onDirtyChange={setDetailsDirty}
-        onEditEquipment={(eq) => {
-          setEditingItem(eq);
-          setIsRegisterOpen(true);
-        }}
-        onEquipmentUpdated={loadData}
-      />
 
       {/* Register / Edit Modal Dialog */}
       <RegisterEquipmentDialog
@@ -610,6 +734,7 @@ export function EquipmentInventoryPage() {
         onClose={() => setHistoryFor(null)}
         entityName="EquipmentInventory"
         entityId={historyFor}
+        recordName={items?.find((e) => e.id === historyFor)?.code}
       />
     </>
   );

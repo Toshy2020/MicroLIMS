@@ -15,7 +15,7 @@ import {
 import { createDocumentsStep } from "./DocumentsStep";
 import { createIdentityStep } from "./IdentityStep";
 import { createTypeSettingsStep } from "./TypeSettingsStep";
-import type { EquipmentWizardLookup } from "./equipmentLookup";
+import { equipmentDueDate, type EquipmentWizardLookup } from "./equipmentLookup";
 import {
   createEmptyEquipmentFormModel,
   fromEquipment,
@@ -34,6 +34,12 @@ export interface EquipmentWizardProps {
   prefill?: Partial<EquipmentFormModel> | null;
   mySections: LaboratorySection[];
   inventory: EquipmentItem[];
+  // Register rows already linked to another configured item.
+  linkedElsewhere?: number[];
+  // Server-supplied types requiring a data system.
+  dataSystemRequiredTypes?: readonly string[];
+  onDirtyChange?: (dirty: boolean) => void;
+  onExited?: () => void;
   onSaved: (createdId: number | null) => void | Promise<void>;
   onClose: () => void;
 }
@@ -74,7 +80,15 @@ export function copyFromEquipment(
  * adding, copying ("New from existing") and editing equipment.
  */
 export function EquipmentWizard(props: EquipmentWizardProps) {
-  if (!props.open) return null;
+  const { open, onExited } = props;
+  // The wizard is removed as soon as it closes, so its window never reports the end of its closing.
+  // This runs after the window has given the focus back.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) onExited?.();
+    wasOpen.current = open;
+  }, [open, onExited]);
+  if (!open) return null;
   return <OpenEquipmentWizard {...props} />;
 }
 
@@ -85,16 +99,29 @@ function OpenEquipmentWizard({
   prefill = null,
   mySections,
   inventory,
+  linkedElsewhere,
+  dataSystemRequiredTypes,
+  onDirtyChange,
   onSaved,
   onClose
 }: EquipmentWizardProps) {
   const { t } = useTranslation("masterData");
   const isEditing = editing !== null;
   const ctx = useMemo<EquipmentModelContext>(
-    () => ({ isEditing, sectionCount: mySections.length }),
-    [isEditing, mySections.length]
+    () => ({ isEditing, sectionCount: mySections.length, dataSystemRequiredTypes }),
+    [isEditing, mySections.length, dataSystemRequiredTypes]
   );
-  const lookup = useMemo<EquipmentWizardLookup>(() => ({ mySections, inventory }), [mySections, inventory]);
+  const lookup = useMemo<EquipmentWizardLookup>(
+    () => ({
+      mySections,
+      inventory,
+      linkedElsewhere,
+      linkedBefore: editing?.equipmentInventoryId != null
+        ? { calibrationDueDate: editing.calibrationDueDate?.slice(0, 10) ?? "" }
+        : undefined
+    }),
+    [mySections, inventory, linkedElsewhere, editing]
+  );
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
   const ctxRef = useRef(ctx);
@@ -145,6 +172,9 @@ function OpenEquipmentWizard({
   const handleSave = useCallback(
     async (model: EquipmentFormModel, reason: string | null, saveCtx: WizardSaveContext<EquipmentFormModel>) => {
       const payload = toEquipmentPayload(model, ctxRef.current);
+      // The server refuses another due date for an instrument of the register.
+      const due = equipmentDueDate(model, lookupRef.current);
+      if (due.fromRegister) payload.calibrationDueDate = due.value || null;
       if (editing) {
         const version = saveCtx.recordVersion ?? editing.version;
         if (reason) {
@@ -197,6 +227,7 @@ function OpenEquipmentWizard({
       draftFields={[...EQUIPMENT_DRAFT_FIELDS]}
       usage={usageFn}
       reasonRequired={(u) => (u?.openWorkCount ?? 0) > 0}
+      onDirtyChange={onDirtyChange}
       onSave={handleSave}
       onClose={onClose}
     />

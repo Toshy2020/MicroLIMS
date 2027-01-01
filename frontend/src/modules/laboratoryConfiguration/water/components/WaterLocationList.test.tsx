@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../../theme/PinnedLightTheme";
 import { WaterLocationList } from "./WaterLocationList";
 import type { SamplingPoint, PointHealth, SamplingConfig } from "../waterConfigTypes";
@@ -83,18 +84,27 @@ describe("WaterLocationList", () => {
     102: { noTests: false, missingLimitCodes: [] }
   };
 
-  it("disables delete location when the point has locked codes from another lab", () => {
+  const getEntry = (pointId: number) => ({
+    status: "loaded" as const,
+    data: configsByPoint[pointId] ?? [],
+    hasLoaded: true,
+    error: null
+  });
+
+  it("disables delete location when the point has locked codes from another lab", async () => {
+    const user = userEvent.setup();
     const onDelete = vi.fn();
     render(
       <PinnedLightTheme>
         <WaterLocationList
           points={points}
-          configsByPoint={configsByPoint}
+          getEntry={getEntry}
           healthByPoint={healthByPoint}
           isCountTest={() => true}
           testName={(c) => c}
           onEdit={vi.fn()}
           onDelete={onDelete}
+          onRetry={vi.fn()}
           onAdd={vi.fn()}
           addLabel="Add location"
           editableCodes={new Set(["TAMC-Water"])}
@@ -102,27 +112,29 @@ describe("WaterLocationList", () => {
       </PinnedLightTheme>
     );
 
-    // PW-01 has WATER_CHEM which is outside editableCodes -> delete button disabled
+    // PW-01 has WATER_CHEM which is outside editableCodes -> delete button disabled (first card is expanded)
     const deletePw01 = screen.getByLabelText("Delete PW-01");
     expect((deletePw01 as HTMLButtonElement).disabled).toBe(true);
 
-    // PW-02 has only TAMC-Water which is in editableCodes -> delete button enabled
+    // Expand PW-02 and verify delete button enabled (only editable TAMC-Water)
+    await user.click(screen.getAllByRole("button", { name: "Show tests" })[0]);
     const deletePw02 = screen.getByLabelText("Delete PW-02");
     expect((deletePw02 as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it("renders locked count-test limit rows as read-only with owning lab caption", () => {
+  it("renders locked count-test limit rows as read-only with owning lab caption", async () => {
     const onEdit = vi.fn();
     render(
       <PinnedLightTheme>
         <WaterLocationList
           points={[points[0]]}
-          configsByPoint={configsByPoint}
+          getEntry={getEntry}
           healthByPoint={healthByPoint}
           isCountTest={() => true}
           testName={(c) => c}
           onEdit={onEdit}
           onDelete={vi.fn()}
+          onRetry={vi.fn()}
           onAdd={vi.fn()}
           addLabel="Add location"
           editableCodes={new Set(["TAMC-Water"])}
@@ -130,14 +142,20 @@ describe("WaterLocationList", () => {
       </PinnedLightTheme>
     );
 
-    // Expand limits for PW-01
-    const expandBtn = screen.getByLabelText("Show limits for PW-01");
-    fireEvent.click(expandBtn);
+    // First card is expanded by default -> own test TAMC-Water is editable (not read-only),
+    // locked test WATER_CHEM shows owning lab caption "Physicochemical" and "Read-only".
+    const tamcRow = screen.getByText("TAMC-Water").closest("tr")!;
+    expect(tamcRow.textContent).not.toMatch(/Read-only/);
+    expect(tamcRow.textContent).not.toMatch(/Physicochemical/);
 
-    // TAMC-Water is editable -> has "Edit limits" link
-    expect(screen.getByText("Edit limits")).toBeDefined();
+    const chemRow = screen.getByText("WATER_CHEM").closest("tr")!;
+    expect(chemRow.textContent).toMatch(/Physicochemical/);
+    expect(chemRow.textContent).toMatch(/Read-only/);
 
-    // WATER_CHEM is locked -> shows owning lab caption "Physicochemical", no edit link for it
-    expect(screen.getByText("Physicochemical")).toBeDefined();
+    // Edit point action is enabled and invokes onEdit for the point.
+    const editBtn = screen.getByRole("button", { name: "Edit PW-01" });
+    expect((editBtn as HTMLButtonElement).disabled).toBe(false);
+    await userEvent.setup().click(editBtn);
+    expect(onEdit).toHaveBeenCalledWith(points[0], expect.anything());
   });
 });

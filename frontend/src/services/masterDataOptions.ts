@@ -113,6 +113,8 @@ export type UvCalculationMode =
   | "SpecificAbsorbanceValue"
   | "AbsorbanceLimit";
 
+export type CleaningGroup = "UvScan" | "OtherTest";
+
 export interface CreateTestDefinitionPayload extends TitrationDefinitionFields {
   code: string;
   displayName: string;
@@ -157,6 +159,7 @@ export interface CreateTestDefinitionPayload extends TitrationDefinitionFields {
   icpSpecificGravity?: number | null;
   icpElements?: { id: number | null; symbol: string; targetPpm: number | null }[] | null;
   physchemArea?: PhyschemArea | null;
+  cleaningGroup?: CleaningGroup | null;
   perContainer?: boolean;
   moistureRole?: MoistureRole;
   coaDisplayOrder?: number | null;
@@ -212,6 +215,7 @@ export interface UpdateTestDefinitionPayload extends TitrationDefinitionFields {
   icpSpecificGravity?: number | null;
   icpElements?: { id: number | null; symbol: string; targetPpm: number | null }[] | null;
   physchemArea?: PhyschemArea | null;
+  cleaningGroup?: CleaningGroup | null;
   perContainer?: boolean;
   moistureRole?: MoistureRole;
   coaDisplayOrder?: number | null;
@@ -259,12 +263,12 @@ export const masterDataOptions = {
     apiClient.put(`/masterdata/production-stages/${id}`, payload, ifMatch(version)).then((r) => r.data.data),
   deleteProductionStage: (id: number) => apiClient.delete(`/masterdata/production-stages/${id}`),
   getNeutralizers: () => apiClient.get("/masterdata/neutralizers").then((r) => r.data.data),
-  getEquipment: (type?: string) =>
-    apiClient.get("/masterdata/equipment", { params: type ? { type } : {} }).then((r) => r.data.data),
-  getReleasedMedia: (materialId?: number, opts?: { includeExpired?: boolean; excludeId?: number }) =>
-    apiClient.get("/media/released", { params: { ...(materialId ? { materialId } : {}), ...opts } }).then((r) => r.data.data),
-  getMediaProducts: () =>
-    apiClient.get("/masterdata/media-products").then((r) => r.data.data),
+  getEquipment: (type?: string, signal?: AbortSignal) =>
+    apiClient.get("/masterdata/equipment", { params: type ? { type } : {}, signal }).then((r) => r.data.data),
+  getReleasedMedia: (materialId?: number, opts?: { includeExpired?: boolean; excludeId?: number }, signal?: AbortSignal) =>
+    apiClient.get("/media/released", { params: { ...(materialId ? { materialId } : {}), ...opts }, signal }).then((r) => r.data.data),
+  getMediaProducts: (signal?: AbortSignal) =>
+    apiClient.get("/masterdata/media-products", signal ? { signal } : undefined).then((r) => r.data.data),
   createMediaProduct: (name: string, code: string) =>
     apiClient.post("/masterdata/media-products", { name, code }).then((r) => r.data.data),
   renameMediaProduct: (id: number, name: string, version?: number) =>
@@ -274,15 +278,15 @@ export const masterDataOptions = {
   setMediaProductActive: (id: number, value: boolean) =>
     apiClient.put(`/masterdata/media-products/${id}/active`, null, { params: { value } }).then((r) => r.data.data),
   deleteMediaProduct: (id: number) => apiClient.delete(`/masterdata/media-products/${id}`),
-  getMediaIncubationConditions: (mediaProductId?: number): Promise<MediaIncubationConditionOption[]> =>
-    apiClient.get("/masterdata/media-incubation-conditions", { params: mediaProductId ? { mediaProductId } : {} }).then((r) => r.data.data),
+  getMediaIncubationConditions: (mediaProductId?: number, signal?: AbortSignal): Promise<MediaIncubationConditionOption[]> =>
+    apiClient.get("/masterdata/media-incubation-conditions", { params: mediaProductId ? { mediaProductId } : {}, signal }).then((r) => r.data.data),
   createMediaIncubationCondition: (payload: IncubationConditionValues & { mediaProductId: number }) =>
     apiClient.post("/masterdata/media-incubation-conditions", payload).then((r) => r.data.data),
   updateMediaIncubationCondition: (id: number, payload: IncubationConditionValues, version?: number) =>
     apiClient.put(`/masterdata/media-incubation-conditions/${id}`, payload, ifMatch(version)).then((r) => r.data.data),
   deleteMediaIncubationCondition: (id: number) => apiClient.delete(`/masterdata/media-incubation-conditions/${id}`),
-  getMediaConfigurations: () =>
-    apiClient.get("/masterdata/media-configurations").then((r) => r.data.data),
+  getMediaConfigurations: (signal?: AbortSignal) =>
+    apiClient.get("/masterdata/media-configurations", signal ? { signal } : undefined).then((r) => r.data.data),
   createMediaConfiguration: (payload: MediaConfigurationPayload) =>
     apiClient.post("/masterdata/media-configurations", payload).then((r) => r.data.data),
   updateMediaConfiguration: (id: number, payload: MediaConfigurationPayload, version?: number) =>
@@ -294,8 +298,8 @@ export const masterDataOptions = {
   updateOrganism: (id: number, scientificName: string, atccNumber?: string | null, commonName?: string | null, description?: string | null, version?: number, genus?: string | null) =>
     apiClient.put(`/masterdata/organisms/${id}`, { scientificName, atccNumber: atccNumber || null, commonName: commonName || null, description: description || null, genus: genus || null }, ifMatch(version)).then((r) => r.data.data),
   deleteOrganism: (id: number) => apiClient.delete(`/masterdata/organisms/${id}`),
-  getEquationTypes: (): Promise<EquationTypeDto[]> =>
-    apiClient.get("/masterdata/equation-types").then((r) => r.data.data || []),
+  getEquationTypes: (signal?: AbortSignal): Promise<EquationTypeDto[]> =>
+    apiClient.get("/masterdata/equation-types", signal ? { signal } : undefined).then((r) => r.data.data || []),
   getTestDefinitions: () => apiClient.get("/masterdata/test-definitions").then((r) => r.data.data),
   getEditableTestCodes: (): Promise<string[]> =>
     apiClient.get("/masterdata/test-definitions/editable-codes").then((r) => r.data.data || []),

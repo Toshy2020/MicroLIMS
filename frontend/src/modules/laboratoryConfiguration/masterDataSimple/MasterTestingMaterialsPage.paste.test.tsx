@@ -198,6 +198,14 @@ async function pasteRows(user: ReturnType<typeof userEvent.setup>, tsv: string) 
 const previewTable = () => screen.findByRole("table", { name: /paste preview/i });
 const acceptButton = () => screen.getByRole("button", { name: "Accept" }) as HTMLButtonElement;
 
+// Dropping pasted rows asks first.
+async function confirmDiscard(user: ReturnType<typeof userEvent.setup>) {
+  const question = await screen.findByRole("alertdialog", { name: "Discard entries?" });
+  await user.click(within(question).getByRole("button", { name: "Discard" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+}
+
 describe("MasterTestingMaterialsPage paste", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -257,6 +265,7 @@ describe("MasterTestingMaterialsPage paste", () => {
     expect(within(reagentsTable).getByText(/unknown base unit 'BogusUnit'/i)).toBeTruthy();
     expect(acceptButton().disabled).toBe(true);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await confirmDiscard(user);
 
     await user.click(screen.getByRole("tab", { name: "Other Materials" }));
     await pasteRows(
@@ -309,6 +318,7 @@ describe("MasterTestingMaterialsPage paste", () => {
     expect(within(badTable).getByText(/Transition Range \(From\):.*number/i)).toBeTruthy();
     expect(acceptButton().disabled).toBe(true);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await confirmDiscard(user);
 
     const pasteBox = screen.getByLabelText("Paste material master rows");
     await user.click(pasteBox);
@@ -424,6 +434,7 @@ describe("MasterTestingMaterialsPage paste", () => {
     await pasteRows(user, "RG-401\tReagent\tTest Acid\tMilliliter\t\t\n");
     await previewTable();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await confirmDiscard(user);
 
     await waitFor(() => expect(screen.queryByRole("table", { name: /paste preview/i })).toBeNull());
     expect(screen.queryByRole("table", { name: /pending material master entries/i })).toBeNull();
@@ -437,6 +448,7 @@ describe("MasterTestingMaterialsPage paste", () => {
     expect(screen.getByRole("table", { name: /pending material master entries/i })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Discard" }));
+    await confirmDiscard(user);
     expect(screen.queryByRole("table", { name: /pending material master entries/i })).toBeNull();
     expect(MaterialMasterService.createBatch).not.toHaveBeenCalled();
   });

@@ -1,384 +1,236 @@
-import { useEffect, useMemo, useState } from "react";
-import { Button, Alert, Tabs, Tab } from "@mui/material";
+import { useCallback, useMemo, useState } from "react";
+import { Alert, Box, Button, Tab, Tabs, useMediaQuery, useTheme } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
 import { useTranslation } from "../../../i18n";
 import { usePersistedTab } from "../../../hooks/usePersistedTab";
-import AddIcon from "@mui/icons-material/Add";
-import { useSignatureMeaning } from "../../../hooks/useSignatureMeaning";
-import { SignatureDialog } from "../../../components/SignatureDialog";
 import { LabPage } from "../../../components/lab";
 import { useTableState } from "../../../components/lab/table/useTableState";
-import { CryovialService } from "./services/CryovialService";
-import { CryovialItem, CryovialFilterState } from "./types/cryovialTypes";
-import { CryovialKpiCards } from "./components/CryovialKpiCards";
-import { CryovialFilterBar } from "./components/CryovialFilterBar";
-import { CryovialReviewTable } from "./components/CryovialReviewTable";
-import { PrepareCryovialBatchDialog } from "./components/PrepareCryovialBatchDialog";
-import { ThawVialReasonDialog } from "./components/ThawVialReasonDialog";
-import { DestroyCryovialDialog } from "./components/DestroyCryovialDialog";
-import { MoveCryovialStorageDialog } from "./components/MoveCryovialStorageDialog";
-import { ApprovedCryovialListPage } from "../../inventory/approvedLists/ApprovedCryovialListPage";
-import { useAuth } from "../../../contexts/AuthContext";
-import { PERMISSIONS } from "../../../routes/routes";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { DraftGuard } from "../../../components/DraftGuard";
 import { PrintLabelsDialog } from "../../../components/labels/PrintLabelsDialog";
 import { usePostCreateLabelPrint } from "../../../components/labels/usePostCreateLabelPrint";
-import { formatLabCalendarDate } from "../../../utils/formatDate";
+import { useAuth } from "../../../contexts/AuthContext";
+import { PERMISSIONS } from "../../../routes/routes";
+import { ApprovedCryovialListPage } from "../../inventory/approvedLists/ApprovedCryovialListPage";
+import { MediaStatusTabs, type StatusTabOption } from "../media/components/MediaStatusTabs";
+import { RegisterFilterBar } from "../shared/RegisterFilterBar";
+import { useCryovialList } from "./useCryovialList";
+import { useCryovialWindows } from "./useCryovialWindows";
+import { CRYOVIAL_STATUSES, cryovialStatus, isExpiringSoon, organismName, type CryovialStatus } from "./cryovialStatus";
+import type { CryovialItem } from "./types/cryovialTypes";
+import { CryovialReviewTable } from "./components/CryovialReviewTable";
+import { CryovialWindows } from "./components/CryovialWindows";
+import { PrepareCryovialBatchDialog } from "./components/PrepareCryovialBatchDialog";
 
 const TABLE_KEY = "labConfig.cryovials";
-const DROPDOWN_FILTERS = ["organism", "status", "expiryRange"] as const;
-
-function textFilter(filters: Record<string, string | string[]>, name: string): string {
-  const value = filters[name];
-  return typeof value === "string" ? value : "";
-}
-
+const TABLE_OPTIONS = { ignoreParams: ["tab"] };
+// While "Approved stock" is open its own table owns the address: no default view of Batches is written there.
+const HELD_TABLE_OPTIONS = { ...TABLE_OPTIONS, holdDefaultView: true };
 const PAGE_TABS = ["register", "approved"] as const;
 type PageTab = (typeof PAGE_TABS)[number];
+type StatusTabKey = "" | CryovialStatus;
+
+const textFilter = (filters: Record<string, string | string[]>, name: string) => {
+  const value = filters[name];
+  return typeof value === "string" ? value : "";
+};
+
+function matches(c: CryovialItem, search: string) {
+  const q = search.toLowerCase().trim();
+  return !q || [c.code, organismName(c), c.material?.materialName, c.material?.batchNumber, c.manufacturerName]
+    .some((value) => value?.toLowerCase().includes(q));
+}
 
 export function CryovialsPage() {
   const { t } = useTranslation("labConfig");
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"));
   const [tab, setTab] = usePersistedTab("cryovials", PAGE_TABS, "tab");
-  const [cryovials, setCryovials] = useState<CryovialItem[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
-
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const data = await CryovialService.getAll();
-      setCryovials(data || []);
-    } catch {
-      setMessage({ text: t("cryovials.page.loadError"), ok: false });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const tabs = (
-    <Tabs
-      value={tab}
-      onChange={(_, v: PageTab) => setTab(v)}
-      sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}
-    >
-      <Tab value="register" label={t("cryovials.page.tabRegister")} />
-      <Tab value="approved" label={t("cryovials.page.tabApproved")} />
-    </Tabs>
-  );
-
-  if (tab === "approved") {
-    return (
-      <>
-        {tabs}
-        <ApprovedCryovialListPage embedded />
-      </>
-    );
-  }
-
-  return (
-    <>
-      {tabs}
-      <CryovialsRegisterContent
-        cryovials={cryovials}
-        loading={loading}
-        message={message}
-        onDismissMessage={() => setMessage(null)}
-        onMessage={setMessage}
-        onReload={loadData}
-      />
-    </>
-  );
-}
-
-interface CryovialsRegisterContentProps {
-  cryovials: CryovialItem[] | null;
-  loading: boolean;
-  message: { text: string; ok: boolean } | null;
-  onDismissMessage: () => void;
-  onMessage: (msg: { text: string; ok: boolean } | null) => void;
-  onReload: () => Promise<void>;
-}
-
-function CryovialsRegisterContent({
-  cryovials,
-  loading,
-  message,
-  onDismissMessage,
-  onMessage,
-  onReload
-}: CryovialsRegisterContentProps) {
-  const { t } = useTranslation("labConfig");
-  const { permissions } = useAuth();
-
-  // Search, dropdowns, sort and page live in the address and in saved views; columns in the column chooser.
-  const tableState = useTableState(TABLE_KEY);
-  const { setFilter, setSearch, applyState } = tableState;
-  const stateFilters = tableState.state.filters;
-  const stateSearch = tableState.state.search;
-  const filters = useMemo<CryovialFilterState>(
-    () => ({
-      search: stateSearch,
-      status: textFilter(stateFilters, "status"),
-      organism: textFilter(stateFilters, "organism"),
-      expiryRange: textFilter(stateFilters, "expiryRange")
-    }),
-    [stateFilters, stateSearch]
-  );
-
-  // Dialog states
-  const [isPrepareOpen, setIsPrepareOpen] = useState(false);
-  const [thawItem, setThawItem] = useState<CryovialItem | null>(null);
-  const [destroyItem, setDestroyItem] = useState<CryovialItem | null>(null);
-  const [moveItem, setMoveItem] = useState<CryovialItem | null>(null);
-  const [pendingDecision, setPendingDecision] = useState<{ cryovial: CryovialItem; approved: boolean } | null>(null);
-  const meaning = useSignatureMeaning(pendingDecision ? (pendingDecision.approved ? "Approved" : "Rejected:Cryovial") : null);
-  const [decisionComment, setDecisionComment] = useState("");
+  const { permissions, userId } = useAuth();
+  // One list for both tabs, so that what was done in one is shown, with its version, in the other.
+  const list = useCryovialList();
+  const { rows, serverNow, timeFailed, loading, error, reload } = list;
+  const windows = useCryovialWindows(reload);
+  const [message, setMessage] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [windowDirty, setWindowDirty] = useState(false);
+  const [prepareDirty, setPrepareDirty] = useState(false);
   const postCreatePrint = usePostCreateLabelPrint();
 
-  const handleReset = () => {
+  // Search, status tab, lists, sort and page live in the address and in saved views.
+  const tableState = useTableState(TABLE_KEY, undefined, tab === "register" ? TABLE_OPTIONS : HELD_TABLE_OPTIONS);
+  const { setFilter, setSearch, applyState } = tableState;
+  const search = tableState.state.search;
+  const status = textFilter(tableState.state.filters, "status") as StatusTabKey;
+  const organism = textFilter(tableState.state.filters, "organism");
+  const expiry = textFilter(tableState.state.filters, "expiryRange");
+
+  const reset = () =>
     applyState(
       { filters: {}, search: "", sort: tableState.state.sort, pageSize: tableState.state.pageSize },
       tableState.viewId
     );
-  };
 
-  // The filter bar reports one changed field at a time.
-  const handleFilterChange = (newFilters: CryovialFilterState) => {
-    if (newFilters.search !== filters.search) {
-      setSearch(newFilters.search);
-      return;
-    }
-    const changed = DROPDOWN_FILTERS.find((name) => newFilters[name] !== filters[name]);
-    if (changed) setFilter(changed, newFilters[changed]);
-  };
+  // Status first, then code, then organism name.
+  const sorted = useMemo(
+    () =>
+      [...(rows ?? [])].sort(
+        (a, b) =>
+          CRYOVIAL_STATUSES.indexOf(cryovialStatus(a)) - CRYOVIAL_STATUSES.indexOf(cryovialStatus(b)) ||
+          a.code.localeCompare(b.code) ||
+          (organismName(a) ?? "").localeCompare(organismName(b) ?? "")
+      ),
+    [rows]
+  );
 
-  // Filtered dataset driven by form filters
-  const filteredCryovials = useMemo(() => {
-    if (!cryovials) return [];
-
-    return cryovials.filter((c) => {
-      // 1. Text search
-      if (filters.search.trim()) {
-        const q = filters.search.toLowerCase().trim();
-        const codeMatch = c.code?.toLowerCase().includes(q);
-        const orgName = (c.organism?.scientificName ?? c.organismNameSnapshot ?? "").toLowerCase();
-        const orgMatch = orgName.includes(q);
-        const matName = (c.material?.materialName ?? "").toLowerCase();
-        const batchMatch = (c.material?.batchNumber ?? "").toLowerCase().includes(q);
-        const mfgMatch = (c.manufacturerName ?? "").toLowerCase().includes(q);
-        if (!codeMatch && !orgMatch && !matName.includes(q) && !batchMatch && !mfgMatch) {
-          return false;
-        }
-      }
-
-      // 2. Status filter
-      if (filters.status) {
-        if (filters.status === "Approved") {
-          if (c.approvalStatus !== "Approved" || c.isDestroyed) return false;
-        } else if (filters.status === "PendingReview") {
-          if (c.approvalStatus !== "PendingReview" || c.isDestroyed) return false;
-        } else if (filters.status === "Rejected") {
-          if (c.approvalStatus !== "Rejected") return false;
-        } else if (filters.status === "Destroyed") {
-          if (!c.isDestroyed) return false;
-        } else if (filters.status === "Depleted") {
-          if (c.vialsRemaining > 0 || c.isDestroyed) return false;
-        }
-      }
-
-      // 3. Organism filter
-      if (filters.organism) {
-        const orgName = c.organism?.scientificName ?? c.organismNameSnapshot;
-        if (orgName !== filters.organism) return false;
-      }
-
-      // 4. Expiry filter
-      if (filters.expiryRange) {
-        const now = new Date();
-        const expiry = new Date(c.expiryDate);
-        if (filters.expiryRange === "expired") {
-          if (expiry > now) return false;
-        } else if (filters.expiryRange === "valid") {
-          if (expiry <= now) return false;
-        } else if (filters.expiryRange === "expiring_30") {
-          const diffDays = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-          if (diffDays <= 0 || diffDays > 30) return false;
-        }
-      }
-
-      return true;
-    });
-  }, [cryovials, filters]);
-
-  // Actions
-  const handleApproveClick = (cryovial: CryovialItem, approved: boolean) => {
-    setDecisionComment("");
-    setPendingDecision({ cryovial, approved });
-  };
-
-  const confirmDecision = async (password: string) => {
-    if (!pendingDecision) return;
-    await CryovialService.approve(pendingDecision.cryovial.id, pendingDecision.approved, password, decisionComment);
-    onMessage({
-      text: t(pendingDecision.approved ? "cryovials.page.approved" : "cryovials.page.rejected", {
-        code: pendingDecision.cryovial.code
+  const beforeStatus = useMemo(
+    () =>
+      sorted.filter((c) => {
+        if (!matches(c, search)) return false;
+        if (organism && organismName(c) !== organism) return false;
+        if (expiry === "expired") return Boolean(c.isExpired);
+        if (expiry === "valid") return !c.isExpired;
+        // Without the server's time nobody knows what is expiring: nothing is filtered.
+        if (expiry === "expiring_30") return serverNow === null || isExpiringSoon(c, serverNow);
+        return true;
       }),
-      ok: true
-    });
-    setPendingDecision(null);
-    setDecisionComment("");
-    onReload();
-  };
+    [sorted, search, organism, expiry, serverNow]
+  );
+  const shown = status ? beforeStatus.filter((c) => cryovialStatus(c) === status) : beforeStatus;
 
-  const handleThawConfirm = async (reason: string) => {
-    if (!thawItem) return;
-    await CryovialService.thawVial(thawItem.id, reason);
-    onMessage({ text: t("cryovials.page.thawed", { code: thawItem.code }), ok: true });
-    setThawItem(null);
-    onReload();
-  };
+  const count = (key: StatusTabKey) =>
+    rows === null ? null : key ? beforeStatus.filter((c) => cryovialStatus(c) === key).length : beforeStatus.length;
+  const statusOptions: StatusTabOption<StatusTabKey>[] = [
+    { key: "", label: t("cryovials.statuses.all"), count: count("") },
+    ...CRYOVIAL_STATUSES.map((key) => ({ key, label: t(`cryovials.statuses.${key}`), count: count(key) }))
+  ];
 
-  const handleDestroyConfirm = async () => {
-    if (!destroyItem) return;
-    await CryovialService.destroy(destroyItem.id);
-    onMessage({
-      text: t("cryovials.page.destroyed", { code: destroyItem.code }),
-      ok: true
-    });
-    setDestroyItem(null);
-    onReload();
-  };
+  const organisms = useMemo(
+    () => [...new Set(sorted.map(organismName).filter((name): name is string => Boolean(name)))].sort((a, b) => a.localeCompare(b)),
+    [sorted]
+  );
 
-  const isFiltered = Object.values(filters).some((v) => v !== "");
+  const done = useCallback(
+    (text: string) => {
+      setMessage(text);
+      void reload();
+    },
+    [reload]
+  );
+
+  const prepareButton = (
+    <Button variant="contained" startIcon={<AddIcon />} onClick={() => setPreparing(true)} fullWidth={isPhone}
+      sx={{ whiteSpace: "nowrap", minHeight: { xs: 44, sm: undefined } }}>
+      {t("cryovials.page.prepareBatch")}
+    </Button>
+  );
+
+  const header = (
+    <Box sx={{ width: "100%" }}>
+      <Tabs value={tab} onChange={(_, value: PageTab) => setTab(value)} sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}>
+        <Tab value="register" label={t("cryovials.page.tabBatches")} />
+        <Tab value="approved" label={t("cryovials.page.tabStock")} />
+      </Tabs>
+      {tab === "register" && (
+        <MediaStatusTabs
+          options={statusOptions}
+          value={status}
+          onChange={(value) => setFilter("status", value)}
+          ariaLabel={t("cryovials.statuses.ariaLabel")}
+          selectAriaLabel={t("cryovials.statuses.ariaLabel")}
+        />
+      )}
+    </Box>
+  );
+
+  const filtered = Boolean(search || status || organism || expiry);
+  const toolbar = (
+    <Box sx={{ p: 1.5, borderBottom: 1, borderColor: "divider", bgcolor: "background.paper" }}>
+      <RegisterFilterBar
+        search={search}
+        onSearch={setSearch}
+        searchLabel={t("cryovials.filters.searchCodeOrganismBatch")}
+        selects={[
+          {
+            label: t("cryovials.filters.organism"),
+            value: organism,
+            allLabel: t("register.all"),
+            options: organisms.map((name) => ({ value: name, label: name })),
+            onChange: (value) => setFilter("organism", value)
+          },
+          {
+            label: t("cryovials.filters.expiry"),
+            value: expiry,
+            allLabel: t("register.all"),
+            options: [
+              { value: "expiring_30", label: t("cryovials.filters.expiryOptions.expiring_30"), disabled: serverNow === null },
+              { value: "expired", label: t("cryovials.filters.expiryOptions.expired") },
+              { value: "valid", label: t("cryovials.filters.expiryOptions.valid") }
+            ],
+            onChange: (value) => setFilter("expiryRange", value)
+          }
+        ]}
+        resultCount={rows === null ? null : shown.length}
+        onRefresh={() => void reload()}
+        refreshing={loading}
+        onReset={filtered ? reset : undefined}
+        table={{ tableKey: TABLE_KEY, tableState }}
+      />
+    </Box>
+  );
 
   return (
-    <>
-      <LabPage
-        title={t("cryovials.page.title")}
-        subtitle={t("cryovials.page.subtitle")}
-        actions={
-          <Button variant="contained" color="primary" startIcon={<AddIcon />} onClick={() => setIsPrepareOpen(true)} sx={{ whiteSpace: "nowrap" }}>
-            {t("cryovials.page.prepare")}
-          </Button>
-        }
-        kpis={<CryovialKpiCards items={cryovials || []} loading={loading} />}
-        filters={
-          <CryovialFilterBar
-            items={cryovials || []}
-            filters={filters}
-            onFilterChange={handleFilterChange}
-            onReset={handleReset}
-            resultCount={filteredCryovials.length}
-            onRefresh={onReload}
-            refreshing={loading}
-          />
-        }
-      >
-        {message && (
-          <Alert severity={message.ok ? "success" : "error"} onClose={onDismissMessage}>
-            {message.text}
-          </Alert>
-        )}
+    <LabPage title={t("cryovials.page.title")} titlePrintHidden={tab === "approved"} actions={tab === "register" ? prepareButton : undefined} kpis={header}>
+      <DraftGuard dirty={windowDirty || prepareDirty} guardSearch={false} />
+      {message && (
+        <Alert severity="success" onClose={() => setMessage(null)}>{message}</Alert>
+      )}
 
-        <CryovialReviewTable
-          items={filteredCryovials}
-          loading={loading}
-          isFiltered={isFiltered}
-          tableKey={TABLE_KEY}
-          tableState={tableState}
-          onApproveClick={handleApproveClick}
-          onThawClick={(item) => setThawItem(item)}
-          onDestroyClick={(item) => setDestroyItem(item)}
-          onMoveStorageClick={(item) => setMoveItem(item)}
-          canMoveStorage={permissions.includes(PERMISSIONS.CRYOVIALS_APPROVE)}
-        />
-      </LabPage>
+      {tab === "approved" ? (
+        <ApprovedCryovialListPage embedded list={list} onDirtyChange={setWindowDirty} />
+      ) : (
+        <>
+          {error && <LoadErrorAlert message={error} onRetry={() => void reload()} />}
+          {!error && timeFailed && (
+            <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => void reload()}>{t("common:actions.retry")}</Button>}>
+              {t("cryovials.page.serverTimeFailed")}
+            </Alert>
+          )}
+          {!(error && rows === null) && (
+            <CryovialReviewTable
+              items={shown}
+              loading={loading && rows === null}
+              isFiltered={filtered}
+              tableKey={TABLE_KEY}
+              tableState={tableState}
+              toolbar={toolbar}
+              serverNow={serverNow}
+              userId={userId}
+              canApprove={permissions.includes(PERMISSIONS.CRYOVIALS_APPROVE)}
+              onAction={windows.openWindow}
+            />
+          )}
+        </>
+      )}
 
-      {/* Preparation Dialog */}
+      <CryovialWindows windows={windows} onDone={done} onDirtyChange={setWindowDirty} />
+
       <PrepareCryovialBatchDialog
-        open={isPrepareOpen}
-        onClose={() => setIsPrepareOpen(false)}
-        onSuccess={(_msg, created) => {
-          setIsPrepareOpen(false);
-          onMessage({ text: t("cryovials.page.prepared"), ok: true });
-          onReload();
+        open={preparing}
+        onClose={() => setPreparing(false)}
+        onDirtyChange={setPrepareDirty}
+        onSuccess={(_text, created) => {
+          setPreparing(false);
+          done(t("cryovials.page.prepared"));
           if (created) {
             postCreatePrint.offerPrint([
-              {
-                entityType: "Cryovial",
-                entityId: created.id,
-                code: created.code,
-                displayName: created.organismName || created.code
-              }
+              { entityType: "Cryovial", entityId: created.id, code: created.code, displayName: created.organismName || created.code }
             ]);
           }
         }}
       />
 
-      <PrintLabelsDialog
-        open={postCreatePrint.dialogOpen}
-        targets={postCreatePrint.targets}
-        onClose={postCreatePrint.closeDialog}
-      />
-
-      {/* Thaw Confirmation Dialog */}
-      <ThawVialReasonDialog
-        open={thawItem != null}
-        cryovial={thawItem}
-        onCancel={() => setThawItem(null)}
-        onConfirm={handleThawConfirm}
-      />
-
-      <MoveCryovialStorageDialog
-        cryovial={moveItem}
-        onClose={() => setMoveItem(null)}
-        onMoved={(text) => {
-          setMoveItem(null);
-          onMessage({ text, ok: true });
-          onReload();
-        }}
-      />
-
-      {/* Destroy Confirmation Dialog */}
-      <DestroyCryovialDialog
-        open={destroyItem != null}
-        cryovial={destroyItem}
-        onCancel={() => setDestroyItem(null)}
-        onConfirm={handleDestroyConfirm}
-      />
-
-      {/* 21 CFR Part 11 Electronic Signature Dialog */}
-      {pendingDecision && (
-        <SignatureDialog
-          open={true}
-          stepName={pendingDecision.approved ? t("signature.approveCryovialStep") : t("signature.rejectCryovialStep")}
-          confirmLabel={pendingDecision.approved ? t("signature.signAndApprove") : t("signature.signAndReject")}
-          confirmColor={pendingDecision.approved ? "primary" : "error"}
-          details={{
-            facts: (() => {
-              const c = pendingDecision.cryovial;
-              const organism = c.organism?.scientificName ?? c.organismNameSnapshot;
-              return [
-                { label: t("signature.batchCode"), value: c.code },
-                ...(organism ? [{ label: t("signature.organism"), value: organism }] : []),
-                ...(c.material?.batchNumber ? [{ label: t("signature.sourceBatch"), value: c.material.batchNumber }] : []),
-                { label: t("signature.vialsPrepared"), value: String(c.numberOfVialsPrepared) },
-                ...(c.expiryDate ? [{ label: t("signature.expiryDate"), value: formatLabCalendarDate(c.expiryDate) }] : []),
-                { label: t("signature.decision"), value: pendingDecision.approved ? t("signature.approve") : t("signature.reject") }
-              ];
-            })(),
-            ...(pendingDecision.approved ? {} : { warning: t("signature.cryovialRejectWarning") })
-          }}
-          meaningStatement={meaning.text ?? ""}
-          showComment={true}
-          comment={decisionComment}
-          onCommentChange={setDecisionComment}
-          onConfirm={confirmDecision}
-          onCancel={() => setPendingDecision(null)}
-        />
-      )}
-    </>
+      <PrintLabelsDialog open={postCreatePrint.dialogOpen} targets={postCreatePrint.targets} onClose={postCreatePrint.closeDialog} />
+    </LabPage>
   );
 }

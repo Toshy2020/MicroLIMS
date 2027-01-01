@@ -44,7 +44,8 @@ export function FavouriteStar({ favourite, name, size = "medium" }: FavouriteSta
             aria-pressed={active}
             disabled={!loaded}
             onClick={() => void onClick()}
-            sx={{ color: active ? "warning.main" : "text.secondary" }}
+            // A touch target of 44 px on a phone; the small star of menu rows keeps its size.
+            sx={{ color: active ? "warning.main" : "text.secondary", ...(size !== "small" && { minWidth: { xs: 44, sm: 0 }, minHeight: { xs: 44, sm: 0 } }) }}
           >
             {active ? <StarIcon fontSize="inherit" /> : <StarBorderIcon fontSize="inherit" />}
           </IconButton>

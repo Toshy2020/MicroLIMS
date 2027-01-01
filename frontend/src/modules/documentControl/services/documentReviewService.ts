@@ -1,4 +1,4 @@
-import { apiClient } from "../../../services/apiClient";
+import { apiClient, ifMatch } from "../../../services/apiClient";
 import type {
   DocumentReviewTaskDto,
   DocumentReviewFindingDto,
@@ -12,11 +12,13 @@ import type {
 export const documentReviewService = {
   submitForReview: async (
     revisionId: number,
-    request: SubmitForReviewRequest
+    request: SubmitForReviewRequest,
+    version?: number
   ): Promise<DocumentReviewTaskDto> => {
     const res = await apiClient.post(
       `/document-control/revisions/${revisionId}/submit-review`,
-      request
+      request,
+      ifMatch(version)
     );
     return res.data.data;
   },
@@ -80,13 +82,20 @@ export const documentReviewService = {
     return res.data.data;
   },
 
+  reopenFinding: async (findingId: number, note: string): Promise<DocumentReviewFindingDto> => {
+    const res = await apiClient.post(`/document-control/findings/${findingId}/reopen`, { note });
+    return res.data.data;
+  },
+
   decideReview: async (
     taskId: number,
-    request: ReviewDecisionRequest
+    request: ReviewDecisionRequest,
+    version?: number
   ): Promise<DocumentReviewTaskDto> => {
     const res = await apiClient.post(
       `/document-control/reviews/${taskId}/decide`,
-      request
+      request,
+      ifMatch(version)
     );
     return res.data.data;
   }

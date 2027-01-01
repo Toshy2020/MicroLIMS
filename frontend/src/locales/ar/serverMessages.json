@@ -1820,7 +1820,6 @@
   "Sample.DuplicateBatchAndControl": "توجد عينة مسجلة بالفعل بنفس رقم الدفعة ورقم الضبط.",
   "Sample.DuplicateInBulkAssign": "لا يمكن إدراج كل عينة إلا مرة واحدة.",
   "Sample.DuplicateTestInAssignment": "لا يمكن إدراج كل اختبار إلا مرة واحدة.",
-  "Sample.ExpiryBeforeMfg": "لا يمكن أن يكون تاريخ انتهاء الصلاحية قبل تاريخ التصنيع.",
   "Sample.FieldRequired": "حقل {{field}} مطلوب.",
   "Sample.GradeCorrectionRequiresPendingTests": "لا يمكن تصحيح الدرجة إلا عندما يكون كل اختبار لا يزال معلقًا. قم بإبطال العينة واستلمها مرة أخرى.",
   "Sample.GradeLeavesLabWithNoTests": "تترك هذه الدرجة {{labName}} بدون اختبارات؛ قم بإبطال العينة واستلمها مرة أخرى.",

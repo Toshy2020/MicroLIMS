@@ -329,6 +329,9 @@ public record CreateTestDefinitionRequest(
 
     // Certificate of Analysis position inside the test's group (1-9999); null = none.
     public int? CoaDisplayOrder { get; init; }
+
+    // Group in after cleaning; see CleaningTechniques. Null keeps the stored group.
+    public CleaningGroup? CleaningGroup { get; init; }
 }
 
 public sealed record SaveTestWithStepsRequest(
@@ -433,6 +436,9 @@ public record UpdateTestDefinitionRequest(
     // Certificate of Analysis position inside the test's group: null keeps the
     // current value, 0 clears it, 1-9999 sets it.
     public int? CoaDisplayOrder { get; init; }
+
+    // Group in after cleaning; see CleaningTechniques. Null keeps the stored group.
+    public CleaningGroup? CleaningGroup { get; init; }
 }
 public record SpecificationDeleteOutcome(string Outcome, int Id);
 
@@ -544,6 +550,9 @@ public record ValidateTestDefinitionRequest
     public List<MicroLIMS.Application.Services.MasterData.IcpTestElementInput>? IcpElements { get; init; }
     public int? CoaDisplayOrder { get; init; }
 
+    // Group in after cleaning; see CleaningTechniques. Null keeps the stored group.
+    public CleaningGroup? CleaningGroup { get; init; }
+
     public CreateTestDefinitionRequest ToCreateRequest() => new(
         Code, DisplayName, SectionId, WorkflowType ?? Domain.Enums.WorkflowType.CountTest,
         EquationType ?? Domain.Enums.EquationType.None, RequiresSystemSuitability ?? false,
@@ -566,7 +575,8 @@ public record ValidateTestDefinitionRequest
         IcpTheoreticalAmount = IcpTheoreticalAmount,
         IcpSpecificGravity = IcpSpecificGravity,
         IcpElements = IcpElements,
-        CoaDisplayOrder = CoaDisplayOrder
+        CoaDisplayOrder = CoaDisplayOrder,
+        CleaningGroup = CleaningGroup
     };
 
     public UpdateTestDefinitionRequest ToUpdateRequest() => new(
@@ -590,7 +600,8 @@ public record ValidateTestDefinitionRequest
         IcpTheoreticalAmount = IcpTheoreticalAmount,
         IcpSpecificGravity = IcpSpecificGravity,
         IcpElements = IcpElements,
-        CoaDisplayOrder = CoaDisplayOrder
+        CoaDisplayOrder = CoaDisplayOrder,
+        CleaningGroup = CleaningGroup
     };
 }
 

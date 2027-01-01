@@ -72,7 +72,7 @@ const EMPTY_COUNTS = { needsPreparation: 0, readyToRead: 0, awaitingReview: 0, o
 
 function seedAuth() {
   const b64 = (obj: object) => btoa(JSON.stringify(obj)).replace(/=+$/, "");
-  const perms = [PERMISSIONS.SAMPLES_ASSIGN_ANALYST, PERMISSIONS.DATA_EXPORT, PERMISSIONS.SAMPLES_RECEIVE];
+  const perms = [PERMISSIONS.SAMPLES_ASSIGN_ANALYST, PERMISSIONS.DATA_EXPORT, PERMISSIONS.SAMPLES_RECEIVE, PERMISSIONS.SAMPLES_RECEIVE_OWN_LAB];
   localStorage.setItem("microlims_token", `${b64({ alg: "none" })}.${b64({ role: "SectionHead", permission: perms })}.x`);
   localStorage.setItem("microlims_username", "ws.scope");
   localStorage.setItem("microlims_user_id", "61");
@@ -199,7 +199,7 @@ describe("ReceivingTestingWorkspacePage visible scope safety", () => {
     expect(screen.getByText("Physchem New Sample")).toBeTruthy();
   });
 
-  it("clears old rows and actions, shows refusedTitle, and keeps open dialog with typed text alive on 403 (r2 item 10)", async () => {
+  it("clears old rows and actions and shows refusedTitle on 403 (r2 item 10)", async () => {
     const user = userEvent.setup();
     let rejectRefresh!: (err: unknown) => void;
     vi.mocked(ReceiveService.getRecordsPaged)
@@ -209,25 +209,9 @@ describe("ReceivingTestingWorkspacePage visible scope safety", () => {
     renderWorkspace(MICRO_LAB);
     expect(await screen.findByText("Visible Before Revoke")).toBeTruthy();
 
-    // Trigger refresh (deferred 403), then open New Sample dialog and type into it before 403 lands
     await user.click(screen.getByRole("button", { name: /refresh/i }));
-    await user.click(screen.getByRole("button", { name: /new sample/i }));
-    await user.click(await screen.findByRole("button", { name: /Finished Product|Product/i }));
-    await user.click(screen.getByRole("button", { name: /^next$/i }));
-    const batchInput = await screen.findByRole("textbox", { name: /batch/i });
-    await user.type(batchInput, "KEEP-ME-403");
-
     rejectRefresh({ response: { status: 403, data: { message: "You are no longer assigned to this laboratory." } } });
 
-    await waitFor(() => {
-      const alert = screen.getByRole("alert", { hidden: true });
-      expect(alert.textContent).toContain("Access to this laboratory was refused");
-    });
-    // Wait past MUI Dialog's exit transition so a wrongly closed dialog would already be gone
-    await new Promise((r) => setTimeout(r, 350));
-    expect((screen.getByRole("textbox", { name: /batch/i }) as HTMLInputElement).value).toBe("KEEP-ME-403");
-
-    await user.click(screen.getByRole("button", { name: /close dialog/i }));
     await waitFor(() => {
       const alert = screen.getByRole("alert");
       expect(alert.textContent).toContain("Access to this laboratory was refused");

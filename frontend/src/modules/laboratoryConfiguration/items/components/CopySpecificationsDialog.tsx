@@ -14,6 +14,7 @@ import {
 import { FormDialog } from "../../../../components/lab/FormDialog";
 import { LoadErrorAlert } from "../../../../components/LoadErrorAlert";
 import { ToneBadge } from "../../../../components/StatusBadge";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import type { TFunction } from "i18next";
 import { useTranslation } from "../../../../i18n";
 import { ChangeControlPromptCancelled, useChangeControlGate } from "../../../../hooks/useChangeControlGate";
@@ -36,6 +37,7 @@ interface CopySpecificationsDialogProps {
   onSpecsCreated: () => void;
   // Called once copying completes, before the dialog closes.
   onCompleted: (createdCount: number) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const errorMessage = (err: unknown, fallback: string): string => {
@@ -59,7 +61,8 @@ export const CopySpecificationsDialog: React.FC<CopySpecificationsDialogProps> =
   testDefinitionByCode,
   onClose,
   onSpecsCreated,
-  onCompleted
+  onCompleted,
+  onDirtyChange
 }) => {
   const { t } = useTranslation("labConfig");
   const [items, setItems] = useState<Item[] | null>(null);
@@ -76,6 +79,11 @@ export const CopySpecificationsDialog: React.FC<CopySpecificationsDialogProps> =
   const [tickedIds, setTickedIds] = useState<ReadonlySet<number>>(new Set());
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    onDirtyChange?.(source !== null);
+  }, [source, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   // Copying creates specifications, a gated write (CONF-227). The target item's laboratory is not known
   // here, so the prompt lists the approved change controls of every laboratory.
@@ -226,12 +234,14 @@ export const CopySpecificationsDialog: React.FC<CopySpecificationsDialogProps> =
     onClose();
   };
 
+  const guard = useDiscardGuard(source !== null && !saving, handleClose);
+
   return (
     <>
     <FormDialog
       open
       title={t("items.copySpecs.title", { name: item.name, code: item.code })}
-      onClose={handleClose}
+      onClose={guard.requestClose}
       onSubmit={handleSave}
       submitLabel={t("items.copySpecs.save")}
       submitting={saving}
@@ -358,6 +368,7 @@ export const CopySpecificationsDialog: React.FC<CopySpecificationsDialogProps> =
         </Box>
       )}
     </FormDialog>
+    {guard.confirmation}
     {gate.prompt}
     </>
   );

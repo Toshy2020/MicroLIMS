@@ -1,58 +1,18 @@
 import { apiClient, ifMatch } from "../../../../services/apiClient";
 import type {
+  CalibrationRecord,
+  ChangeEquipmentStatusRequest,
+  EquipmentActivity,
+  EquipmentActivityHistory,
   EquipmentDocument,
   EquipmentDocumentType,
+  EquipmentInUse,
   EquipmentItem,
-  EquipmentStatusHistoryItem
+  EquipmentStatusHistoryItem,
+  RegisterEquipmentRecordRequest,
+  UpdateEquipmentRecordRequest,
+  WhereIsItResult
 } from "../types/equipmentTypes";
-
-export interface ActiveEquipmentDto {
-  id: number;
-  code: string;
-  instrumentType: string;
-  manufacturerName: string;
-  location: string;
-  status: string;
-  calibrationDueDate: string | null;
-  setPointTemperature: number | null;
-  primaryActivityCategory: string;
-  activeItemCount: number;
-  sectionId: number | null;
-}
-
-export interface EquipmentActivityDto {
-  activityId: number;
-  itemName: string;
-  itemCode: string;
-  activityType: string;
-  mediaDescription: string;
-  startedOn: string;
-  startedBy: string;
-  expectedCompletion: string | null;
-  completedOn: string | null;
-  isActive: boolean;
-  entityId: number | null;
-  entityType: string | null;
-  completedBy: string | null;
-}
-
-export interface HistoricalLocationDto {
-  equipmentCode: string;
-  equipmentName: string;
-  activityType: string;
-  startedOn: string;
-  completedOn: string | null;
-  performedBy: string;
-  completedBy: string | null;
-}
-
-export interface WhereIsItResultDto {
-  searchTerm: string;
-  currentActivity: EquipmentActivityDto | null;
-  currentEquipmentCode: string | null;
-  currentEquipmentName: string | null;
-  history: HistoricalLocationDto[];
-}
 
 export const EquipmentInventoryService = {
   getAll: (signal?: AbortSignal): Promise<EquipmentItem[]> =>
@@ -61,21 +21,33 @@ export const EquipmentInventoryService = {
     apiClient.get(`/inventory/equipment/${id}`, { signal }).then((r) => r.data.data),
   getForPrint: (signal?: AbortSignal): Promise<EquipmentItem[]> =>
     apiClient.get("/inventory/equipment/print", { signal }).then((r) => r.data.data),
-  getActiveEquipment: (): Promise<ActiveEquipmentDto[]> => apiClient.get("/inventory/equipment/active").then((r) => r.data.data),
-  getActiveActivities: (equipmentId: number): Promise<EquipmentActivityDto[]> =>
-    apiClient.get(`/inventory/equipment/${equipmentId}/activities`).then((r) => r.data.data),
-  getHistory: (equipmentId: number, params?: { itemCode?: string; fromDate?: string; toDate?: string }): Promise<EquipmentActivityDto[]> =>
-    apiClient.get(`/inventory/equipment/${equipmentId}/history`, { params }).then((r) => r.data.data),
-  whereIsIt: (query: string): Promise<WhereIsItResultDto> =>
-    apiClient.get("/inventory/equipment/where-is-it", { params: { query } }).then((r) => r.data.data),
-  create: (payload: any) => apiClient.post("/inventory/equipment", payload).then((r) => r.data.data),
-  update: (id: number, payload: any, version?: number) => apiClient.put(`/inventory/equipment/${id}`, payload, ifMatch(version)).then((r) => r.data.data),
+  // Only instruments with something in use are listed.
+  getInUse: (signal?: AbortSignal): Promise<EquipmentInUse[]> =>
+    apiClient.get("/inventory/equipment/active", { signal }).then((r) => r.data.data),
+  getActivities: (equipmentId: number, signal?: AbortSignal): Promise<EquipmentActivity[]> =>
+    apiClient.get(`/inventory/equipment/${equipmentId}/activities`, { signal }).then((r) => r.data.data),
+  getHistory: (
+    equipmentId: number,
+    params: { itemCode?: string; fromDate?: string; toDate?: string },
+    signal?: AbortSignal
+  ): Promise<EquipmentActivityHistory> =>
+    apiClient.get(`/inventory/equipment/${equipmentId}/history`, { params, signal }).then((r) => r.data.data),
+  whereIsIt: (query: string, signal?: AbortSignal): Promise<WhereIsItResult> =>
+    apiClient.get("/inventory/equipment/where-is-it", { params: { query }, signal }).then((r) => r.data.data),
+  create: (payload: RegisterEquipmentRecordRequest): Promise<EquipmentItem> =>
+    apiClient.post("/inventory/equipment", payload).then((r) => r.data.data),
+  update: (id: number, payload: UpdateEquipmentRecordRequest, version?: number): Promise<void> =>
+    apiClient.put(`/inventory/equipment/${id}`, payload, ifMatch(version)).then(() => undefined),
+  changeStatus: (id: number, payload: ChangeEquipmentStatusRequest, version?: number): Promise<EquipmentItem> =>
+    apiClient.post(`/inventory/equipment/${id}/status`, payload, ifMatch(version)).then((r) => r.data.data),
+  getCalibrations: (equipmentId: number, signal?: AbortSignal): Promise<CalibrationRecord[]> =>
+    apiClient.get(`/inventory/equipment/${equipmentId}/calibrations`, { signal }).then((r) => r.data.data),
 
-  getStatusHistory: (equipmentId: number): Promise<EquipmentStatusHistoryItem[]> =>
-    apiClient.get(`/inventory/equipment/${equipmentId}/status-history`).then((r) => r.data.data),
+  getStatusHistory: (equipmentId: number, signal?: AbortSignal): Promise<EquipmentStatusHistoryItem[]> =>
+    apiClient.get(`/inventory/equipment/${equipmentId}/status-history`, { signal }).then((r) => r.data.data),
 
-  getDocuments: (equipmentId: number): Promise<EquipmentDocument[]> =>
-    apiClient.get(`/inventory/equipment/${equipmentId}/documents`).then((r) => r.data.data),
+  getDocuments: (equipmentId: number, signal?: AbortSignal): Promise<EquipmentDocument[]> =>
+    apiClient.get(`/inventory/equipment/${equipmentId}/documents`, { signal }).then((r) => r.data.data),
 
   getDocumentContent: (documentId: number, equipmentId: number): Promise<Blob> =>
     apiClient

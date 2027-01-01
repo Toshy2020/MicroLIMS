@@ -1,165 +1,155 @@
+import type { ReactNode } from "react";
 import type { TFunction } from "i18next";
 import { Box, Typography } from "@mui/material";
 import { useTranslation } from "../../../../i18n";
 import { RegisterTable } from "../../../../components/lab";
 import type { RegisterColumn, RegisterRowAction } from "../../../../components/lab";
-import { TableToolbar } from "../../../../components/lab/table/TableToolbar";
 import type { UseTableState } from "../../../../components/lab/table/useTableState";
-import { StatusBadge } from "../../../../components/StatusBadge";
+import { StatusBadge, ToneBadge } from "../../../../components/StatusBadge";
+import { Ltr } from "../../../../components/Ltr";
 import { formatLabDate, formatLabCalendarDate } from "../../../../utils/formatDate";
-import { CryovialItem } from "../types/cryovialTypes";
-import { isMaterialExpiringSoon } from "../../../inventory/materials/components/MaterialKpiCards";
 import { monospaceFontFamily } from "../../../../theme/palette";
+import type { CryovialItem } from "../types/cryovialTypes";
+import { cryovialStatus, isExpiringSoon, organismName, stillAllows, CRYOVIAL_STATUSES, type CryovialAction } from "../cryovialStatus";
 
 interface CryovialReviewTableProps {
   items: CryovialItem[];
   loading?: boolean;
   isFiltered?: boolean;
-  tableKey?: string;
-  tableState?: UseTableState;
-  onApproveClick: (cryovial: CryovialItem, approved: boolean) => void;
-  onThawClick: (cryovial: CryovialItem) => void;
-  onDestroyClick: (cryovial: CryovialItem) => void;
-  onMoveStorageClick: (cryovial: CryovialItem) => void;
-  // Moving a batch is limited to System Administrators and Section Heads
-  // (the server enforces it; this only hides the action from others).
-  canMoveStorage?: boolean;
+  tableKey: string;
+  tableState: UseTableState;
+  toolbar?: ReactNode;
+  serverNow: Date | null;
+  userId: number | null;
+  // Approving, rejecting and moving need the approval permission; the server repeats the check.
+  canApprove: boolean;
+  onAction: (action: CryovialAction, cryovial: CryovialItem) => void;
 }
 
-const isExpired = (expiryDateStr: string) => {
-  if (!expiryDateStr) return false;
-  return new Date(expiryDateStr) <= new Date();
+const BADGE: Record<Exclude<ReturnType<typeof cryovialStatus>, "Depleted">, string> = {
+  PendingReview: "PendingReview",
+  Approved: "Approved",
+  Rejected: "Rejected",
+  Destroyed: "Destroyed"
 };
 
-const organismOf = (c: CryovialItem) => c.organism?.scientificName ?? c.organismNameSnapshot;
+const secondary = { fontSize: 12, color: "text.secondary" } as const;
 
-function getColumns(t: TFunction<"labConfig">): RegisterColumn<CryovialItem>[] {
+function getColumns(t: TFunction<"labConfig">, serverNow: Date | null): RegisterColumn<CryovialItem>[] {
   return [
-  {
-    key: "code", label: t("cryovials.table.columns.code"), sortable: true,
-    render: (c) => (
-      <>
-        <Typography sx={{ fontSize: 13, fontWeight: 700, fontFamily: monospaceFontFamily, color: "primary.main" }}>{c.code}</Typography>
-        {c.storageCondition && (
-          <Typography sx={{ fontSize: 12, color: "text.secondary" }} noWrap>{c.storageCondition}</Typography>
-        )}
-      </>
-    )
-  },
-  {
-    key: "organism", label: t("cryovials.table.columns.organismSource"), sortable: true, sortValue: organismOf,
-    render: (c) => {
-      const atcc = c.organism?.atccNumber ? t("cryovials.table.atcc", { number: c.organism.atccNumber }) : "";
-      return (
+    {
+      key: "approvalStatus", label: t("cryovials.table.columns.status"), sortable: true,
+      sortValue: (c) => CRYOVIAL_STATUSES.indexOf(cryovialStatus(c)),
+      render: (c) => {
+        const status = cryovialStatus(c);
+        const label = t(`cryovials.statuses.${status}`);
+        // Depleted is red here and in "Approved stock": nothing is left to use.
+        if (status === "Depleted") return <ToneBadge tone="detected" shape="attention" label={label} />;
+        return <StatusBadge status={BADGE[status]} label={label} />;
+      }
+    },
+    {
+      key: "code", label: t("cryovials.table.columns.code"), sortable: true,
+      render: (c) => (
         <>
-          <Typography sx={{ fontSize: 13, fontWeight: 600, color: "text.primary" }}>
-            {organismOf(c)}
-            {atcc && (
-              <Typography component="span" sx={{ fontSize: 12, color: "text.secondary", ml: 0.5 }}>{atcc}</Typography>
+          <Typography sx={{ fontSize: 13, fontWeight: 700, fontFamily: monospaceFontFamily }}><Ltr>{c.code}</Ltr></Typography>
+          {c.storageCondition && <Typography sx={secondary}>{c.storageCondition}</Typography>}
+        </>
+      )
+    },
+    {
+      key: "organism", label: t("cryovials.table.columns.organismAndSource"), sortable: true, sortValue: organismName,
+      render: (c) => {
+        const atccNumber = c.organism?.atccNumber;
+        const atcc = atccNumber ? t("cryovials.table.atcc", { number: atccNumber.replace(/^ATCC[\s-]*/i, "") }) : "";
+        return (
+          <>
+            <Typography sx={{ fontSize: 13, fontWeight: 700, fontStyle: "italic" }}>
+              {organismName(c)}
+              {atcc && <Typography component="span" sx={{ ...secondary, fontStyle: "normal", marginInlineStart: 0.5 }}>{atcc}</Typography>}
+            </Typography>
+            {c.referenceOrganismCode && (
+              <Typography sx={secondary}>
+                {t("cryovials.table.strain", {
+                  code: c.referenceOrganismCode,
+                  collection: c.cultureCollection,
+                  number: c.strainNumber ? ` ${c.strainNumber}` : ""
+                })}
+              </Typography>
             )}
-          </Typography>
-          {c.referenceOrganismCode && (
-            <Typography sx={{ fontSize: 12, color: "text.secondary" }} noWrap>
-              {t("cryovials.table.strain", {
-                code: c.referenceOrganismCode,
-                collection: c.cultureCollection,
-                number: c.strainNumber ? ` ${c.strainNumber}` : ""
-              })}
+            {c.material && (
+              <Typography sx={secondary}>
+                {t("cryovials.table.materialBatch", { name: c.material.materialName, batch: c.material.batchNumber })}
+              </Typography>
+            )}
+          </>
+        );
+      }
+    },
+    {
+      key: "vialsRemaining", label: t("cryovials.table.columns.vialsLeft"), sortable: true,
+      render: (c) => {
+        const none = c.vialsRemaining <= 0;
+        return (
+          <Box sx={{ color: none ? "error.main" : "text.primary", fontVariantNumeric: "tabular-nums" }}>
+            <Typography sx={{ fontSize: 13, fontWeight: 700 }}>
+              {t("cryovials.table.vialsLeft", { remaining: c.vialsRemaining, prepared: c.numberOfVialsPrepared })}
             </Typography>
-          )}
-          {c.material && (
-            <Typography sx={{ fontSize: 12, color: "text.secondary" }} noWrap>
-              {t("cryovials.table.materialBatch", { name: c.material.materialName, batch: c.material.batchNumber })}
+            {none && <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{t("cryovials.table.depleted")}</Typography>}
+          </Box>
+        );
+      }
+    },
+    {
+      key: "preparedAt", label: t("cryovials.table.columns.prepared"), sortable: true,
+      render: (c) => (
+        <>
+          <Typography sx={{ fontSize: 13 }}>{formatLabDate(c.preparedAt)}</Typography>
+          {c.preparedByName && <Typography sx={secondary}>{c.preparedByName}</Typography>}
+        </>
+      )
+    },
+    {
+      key: "expiryDate", label: t("cryovials.table.columns.expiry"), sortable: true,
+      render: (c) => {
+        const soon = isExpiringSoon(c, serverNow);
+        return (
+          <>
+            <Typography sx={{ fontSize: 13, fontWeight: c.isExpired ? 700 : 400, color: c.isExpired ? "error.main" : "text.primary", whiteSpace: "nowrap" }}>
+              {formatLabCalendarDate(c.expiryDate)}
             </Typography>
-          )}
-        </>
-      );
+            {c.isExpired && <Typography sx={{ fontSize: 12, fontWeight: 700, color: "error.main" }}>{t("cryovials.table.expired")}</Typography>}
+            {soon && <Box sx={{ mt: 0.25 }}><StatusBadge status="ExpiringSoon" label={t("cryovials.table.expiringSoon")} /></Box>}
+          </>
+        );
+      }
     }
-  },
-  {
-    key: "approvalStatus", label: t("cryovials.table.columns.status"), sortable: true,
-    sortValue: (c) => (c.isDestroyed ? "Destroyed" : c.approvalStatus),
-    render: (c) => (c.isDestroyed ? <StatusBadge status="Destroyed" label={t("cryovials.table.destroyed")} /> : <StatusBadge status={c.approvalStatus} />)
-  },
-  {
-    key: "vialsRemaining", label: t("cryovials.table.columns.vialsStock"), sortable: true,
-    render: (c) => {
-      const depleted = c.vialsRemaining === 0;
-      return (
-        <>
-          <Typography sx={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: depleted ? "error.main" : "text.primary" }}>
-            {t("cryovials.table.vialsOf", { remaining: c.vialsRemaining, prepared: c.numberOfVialsPrepared })}
-          </Typography>
-          {depleted && !c.isDestroyed && (
-            <Box sx={{ mt: 0.25 }}>
-              <StatusBadge status="Depleted" label={t("cryovials.table.depleted")} />
-            </Box>
-          )}
-        </>
-      );
-    }
-  },
-  {
-    key: "preparedAt", label: t("cryovials.table.columns.prepared"), sortable: true,
-    render: (c) => (
-      <>
-        <Typography sx={{ fontSize: 12, fontWeight: 600, color: "text.primary" }}>{formatLabDate(c.preparedAt)}</Typography>
-        {c.preparedByName && (
-          <Typography sx={{ fontSize: 12, color: "text.secondary" }} noWrap>{c.preparedByName}</Typography>
-        )}
-      </>
-    )
-  },
-  {
-    key: "expiryDate", label: t("cryovials.table.columns.expiry"), sortable: true,
-    render: (c) => {
-      const expired = isExpired(c.expiryDate);
-      const expiringSoon = !expired && isMaterialExpiringSoon(c.expiryDate, 30);
-      return (
-        <>
-          <Typography sx={{ fontSize: 12, fontWeight: expired || expiringSoon ? 700 : 500, whiteSpace: "nowrap" }}>
-            {formatLabCalendarDate(c.expiryDate)}
-          </Typography>
-          {expired && <Typography sx={{ fontSize: 12, color: "error.main", fontWeight: 700 }}>{t("cryovials.table.expired")}</Typography>}
-          {expiringSoon && <Typography sx={{ fontSize: 12, color: "warning.main", fontWeight: 600 }}>{t("cryovials.table.expiringSoon")}</Typography>}
-        </>
-      );
-    }
-  }
   ];
 }
 
 export function CryovialReviewTable({
-  items,
-  loading,
-  isFiltered,
-  tableKey,
-  tableState,
-  onApproveClick,
-  onThawClick,
-  onDestroyClick,
-  onMoveStorageClick,
-  canMoveStorage = false
+  items, loading, isFiltered, tableKey, tableState, toolbar, serverNow, userId, canApprove, onAction
 }: CryovialReviewTableProps) {
   const { t } = useTranslation("labConfig");
-  const columns = getColumns(t);
-  // Same availability rules as the former inline buttons.
+  const columns = getColumns(t, serverNow);
+
   const rowActions = (c: CryovialItem): RegisterRowAction[] => {
     const actions: RegisterRowAction[] = [];
-    const pending = c.approvalStatus === "PendingReview" && !c.isDestroyed;
-    if (pending) {
-      actions.push({ label: t("cryovials.table.actions.approve"), onClick: () => onApproveClick(c, true) });
-      actions.push({ label: t("cryovials.table.actions.reject"), danger: true, onClick: () => onApproveClick(c, false) });
+    const add = (action: CryovialAction, label: string, extra: Partial<RegisterRowAction> = {}) =>
+      actions.push({ label, onClick: () => onAction(action, c), ...extra });
+    if (stillAllows("approve", c)) {
+      const reason = !canApprove
+        ? t("cryovials.table.needsApprovalPermission")
+        : userId !== null && c.preparedByUserId === userId
+          ? t("cryovials.table.ownBatch")
+          : undefined;
+      const refused = reason ? { disabled: true, reason } : {};
+      add("approve", t("cryovials.table.actions.approve"), refused);
+      add("reject", t("cryovials.table.actions.reject"), { danger: true, ...refused });
     } else {
-      if (c.approvalStatus === "Approved" && !c.isDestroyed && !isExpired(c.expiryDate) && c.vialsRemaining > 0) {
-        actions.push({ label: t("cryovials.table.actions.thaw"), onClick: () => onThawClick(c) });
-      }
-      if (canMoveStorage && c.approvalStatus === "Approved" && !c.isDestroyed) {
-        actions.push({ label: t("cryovials.table.actions.moveStorage"), onClick: () => onMoveStorageClick(c) });
-      }
-      if (!c.isDestroyed) {
-        actions.push({ label: t("cryovials.table.actions.destroy"), danger: true, onClick: () => onDestroyClick(c) });
-      }
+      if (stillAllows("thaw", c)) add("thaw", t("cryovials.table.actions.thaw"));
+      if (canApprove && stillAllows("move", c)) add("move", t("cryovials.table.actions.moveStorage"));
+      if (stillAllows("destroy", c)) add("destroy", t("cryovials.table.actions.destroy"), { danger: true });
     }
     actions.push({ label: t("cryovials.table.actions.viewReport"), onClick: () => window.open(`/cryovials/${c.id}/report`, "_blank", "noopener") });
     return actions;
@@ -170,21 +160,12 @@ export function CryovialReviewTable({
       columns={columns}
       rows={items}
       getRowId={(c) => c.id}
+      rowActionsLabel={(c) => c.code}
       tableKey={tableKey}
       tableState={tableState}
-      toolbar={
-        tableKey && tableState ? (
-          <TableToolbar tableKey={tableKey} tableState={tableState} showSearch={false} />
-        ) : undefined
-      }
+      toolbar={toolbar}
       loading={loading}
       rowActions={rowActions}
-      rowTone={(c) => {
-        if (c.isDestroyed) return undefined;
-        if (isExpired(c.expiryDate)) return "detected";
-        if (isMaterialExpiringSoon(c.expiryDate, 30)) return "action";
-        return undefined;
-      }}
       empty={
         isFiltered
           ? { title: t("cryovials.table.emptyFilteredTitle"), description: t("cryovials.table.emptyFilteredDesc") }

@@ -544,6 +544,7 @@ public partial class TestDefinitionMasterDataService
         await TitrationDefinitionRules.NormalizeAndValidateAsync(_db, entity);
         await NormalizeUvStandardEntryAsync(entity);
         await ApplyPhyschemAreaAsync(entity, request.PhyschemArea);
+        await ApplyCleaningGroupAsync(entity, request.CleaningGroup, ct);
         await IcpTestDefinitionRules.ApplyAsync(_db, entity, request.WorkflowType == WorkflowType.IcpMethodAssay,
             request.IcpMode, request.IcpSampleForm, request.IcpTheoreticalAmount, request.IcpSpecificGravity, request.IcpElements, dryRun: dryRun);
         return entity;
@@ -565,7 +566,7 @@ public partial class TestDefinitionMasterDataService
         string? changeReason,
         CancellationToken cancellationToken)
     {
-        var entity = await _db.TestDefinitions.Include(t => t.IcpElements).FirstOrDefaultAsync(t => t.Id == id, cancellationToken)
+        var entity = await _db.TestDefinitions.Include(t => t.IcpElements).Include(t => t.Section).FirstOrDefaultAsync(t => t.Id == id, cancellationToken)
             ?? throw new NotFoundException(
                 MessageCodes.TestDefinitionRecordNotFound,
                 $"Test {id} not found.",
@@ -1084,6 +1085,7 @@ public partial class TestDefinitionMasterDataService
         }
         if (request.CoaDisplayOrder.HasValue) entity.CoaDisplayOrder = CoaDisplayOrderRule.ForUpdate(request.CoaDisplayOrder.Value);
         if (request.HplcMethodId.HasValue) entity.HplcMethodId = request.HplcMethodId;
+        await ApplyCleaningGroupAsync(entity, request.CleaningGroup, cancellationToken); // after section and workflow type are set
         if (request.TitrationType.HasValue) entity.TitrationType = request.TitrationType;
         if (request.TitrationNonAqueous.HasValue) entity.TitrationNonAqueous = request.TitrationNonAqueous;
         if (request.TitrationMode.HasValue) entity.TitrationMode = request.TitrationMode;
@@ -1172,6 +1174,7 @@ public partial class TestDefinitionMasterDataService
         IsActive = src.IsActive,
         WorkflowType = src.WorkflowType,
         PerContainer = src.PerContainer,
+        CleaningGroup = src.CleaningGroup,
         MoistureRole = src.MoistureRole,
         CoaDisplayOrder = src.CoaDisplayOrder,
         EquationType = src.EquationType,
@@ -1245,6 +1248,7 @@ public partial class TestDefinitionMasterDataService
 
     private static string MapTestValidationField(string message)
     {
+        if (message.Contains("after cleaning", StringComparison.OrdinalIgnoreCase)) return "cleaningGroup";
         if (message.Contains("code", StringComparison.OrdinalIgnoreCase)) return "code";
         if (message.Contains("Display name", StringComparison.OrdinalIgnoreCase)) return "displayName";
         if (message.Contains("section", StringComparison.OrdinalIgnoreCase) || message.Contains("laboratory", StringComparison.OrdinalIgnoreCase)) return "sectionId";
@@ -1257,6 +1261,29 @@ public partial class TestDefinitionMasterDataService
         if (message.Contains("Titration", StringComparison.OrdinalIgnoreCase) || message.Contains("Titrant", StringComparison.OrdinalIgnoreCase)) return "titrationType";
         if (message.Contains("area", StringComparison.OrdinalIgnoreCase)) return "physchemArea";
         return "workflowType";
+    }
+
+    // The Section Head chooses the group of an eligible test whose area includes finished product; a UV
+    // spectrophotometry test is always a UV scan, and a test that is not eligible carries none.
+    private async Task ApplyCleaningGroupAsync(TestDefinition entity, CleaningGroup? requested, CancellationToken cancellationToken)
+    {
+        // Loaded as an entity so the answer built from this test knows its section.
+        var section = await _db.DocumentSections.FirstAsync(s => s.Id == entity.SectionId, cancellationToken);
+        if (!CleaningTechniques.HasGroup(section.Code, entity.WorkflowType)) { entity.CleaningGroup = null; return; }
+        // A raw and packaging material test never reaches after cleaning: no group is asked or taken,
+        // and one stored while the test included finished product stays, unused.
+        if (entity.PhyschemArea == PhyschemArea.RawPackaging) return;
+        if (requested.HasValue && !Enum.IsDefined(requested.Value))
+            throw new BusinessRuleException(MessageCodes.TestDefinitionCleaningGroupRequired, "Choose the group of this test in after cleaning (UV scan or Other test).");
+        if (entity.WorkflowType == WorkflowType.UvSpectrophotometry)
+        {
+            if (requested == CleaningGroup.OtherTest)
+                throw new BusinessRuleException(MessageCodes.TestDefinitionCleaningGroupUvLocked, "A UV spectrophotometry test is always a UV scan in after cleaning.");
+            entity.CleaningGroup = CleaningGroup.UvScan;
+            return;
+        }
+        entity.CleaningGroup = requested ?? entity.CleaningGroup
+            ?? throw new BusinessRuleException(MessageCodes.TestDefinitionCleaningGroupRequired, "Choose the group of this test in after cleaning (UV scan or Other test).");
     }
 
     // StandardComparison names its standard material (a master entry of the test's own section);
@@ -1412,7 +1439,7 @@ public partial class TestDefinitionMasterDataService
         string? changeReason = null) =>
         UnitOfWork.RunAsync(_db, async () =>
     {
-        var entity = await _db.TestDefinitions.Include(t => t.IcpElements).FirstOrDefaultAsync(t => t.Id == id, cancellationToken)
+        var entity = await _db.TestDefinitions.Include(t => t.IcpElements).Include(t => t.Section).FirstOrDefaultAsync(t => t.Id == id, cancellationToken)
             ?? throw new NotFoundException(
                 MessageCodes.TestDefinitionRecordNotFound,
                 $"Test {id} not found.",
@@ -1437,7 +1464,7 @@ public partial class TestDefinitionMasterDataService
         string? changeReason = null) =>
         UnitOfWork.RunAsync(_db, async () =>
     {
-        var entity = await _db.TestDefinitions.Include(t => t.IcpElements).FirstOrDefaultAsync(t => t.Id == id, cancellationToken)
+        var entity = await _db.TestDefinitions.Include(t => t.IcpElements).Include(t => t.Section).FirstOrDefaultAsync(t => t.Id == id, cancellationToken)
             ?? throw new NotFoundException(
                 MessageCodes.TestDefinitionRecordNotFound,
                 $"Test {id} not found.",

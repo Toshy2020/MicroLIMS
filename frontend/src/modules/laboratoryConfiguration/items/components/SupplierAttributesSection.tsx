@@ -23,6 +23,8 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
+import { ConfirmationDialog } from "../../../../components/ConfirmationDialog";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
 import { useTranslation } from "../../../../i18n";
 import {
   SupplierAttributeService,
@@ -34,9 +36,10 @@ import { PERMISSIONS } from "../../../../routes/routes";
 export interface SupplierAttributesSectionProps {
   itemId: number;
   grades: string[];
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function SupplierAttributesSection({ itemId, grades }: SupplierAttributesSectionProps) {
+export function SupplierAttributesSection({ itemId, grades, onDirtyChange }: SupplierAttributesSectionProps) {
   const { t } = useTranslation("labConfig");
   const [attributes, setAttributes] = useState<SupplierStatedAttributeDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -53,6 +56,23 @@ export function SupplierAttributesSection({ itemId, grades }: SupplierAttributes
   const [name, setName] = useState("");
   const [statedValue, setStatedValue] = useState("");
   const [grade, setGrade] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<SupplierStatedAttributeDto | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const isDirty =
+    dialogOpen &&
+    (editingAttr
+      ? name !== editingAttr.name || statedValue !== editingAttr.statedValue || grade !== (editingAttr.grade || "")
+      : Boolean(name.trim() || statedValue.trim() || grade.trim()));
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+
+  const discardGuard = useDiscardGuard(isDirty && !submitting, () => {
+    setDialogOpen(false);
+    setEditingAttr(null);
+  });
 
   const loadAttributes = useCallback(async () => {
     setLoading(true);
@@ -91,8 +111,7 @@ export function SupplierAttributesSection({ itemId, grades }: SupplierAttributes
 
   const handleCloseDialog = () => {
     if (submitting) return;
-    setDialogOpen(false);
-    setEditingAttr(null);
+    discardGuard.requestClose();
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -127,26 +146,37 @@ export function SupplierAttributesSection({ itemId, grades }: SupplierAttributes
       setDialogOpen(false);
       setEditingAttr(null);
       await loadAttributes();
-    } catch (err: any) {
-      setFormError(err?.response?.data?.message ?? t("items.supplierAttributes.errors.saveFailed"));
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } } | null | undefined;
+      setFormError(apiErr?.response?.data?.message ?? t("items.supplierAttributes.errors.saveFailed"));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm(t("items.supplierAttributes.deleteConfirm"))) return;
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
     try {
-      await SupplierAttributeService.delete(id);
+      await SupplierAttributeService.delete(pendingDelete.id);
+      setPendingDelete(null);
       await loadAttributes();
-    } catch (err: any) {
-      setError(err?.response?.data?.message ?? t("items.supplierAttributes.deleteError"));
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { message?: string } } } | null | undefined;
+      setError(apiErr?.response?.data?.message ?? t("items.supplierAttributes.deleteError"));
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
   return (
     <Box>
-      <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={{ xs: 1.5, sm: 2 }}
+        sx={{ justifyContent: "space-between", alignItems: { xs: "stretch", sm: "center" }, mb: 2 }}
+      >
         <Box>
           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
             {t("items.supplierAttributes.title")}
@@ -161,7 +191,14 @@ export function SupplierAttributesSection({ itemId, grades }: SupplierAttributes
             size="small"
             startIcon={<AddIcon />}
             onClick={handleOpenAdd}
-            sx={{ textTransform: "none", fontWeight: 600 }}
+            sx={{
+              textTransform: "none",
+              fontWeight: 600,
+              minHeight: { xs: 44, sm: "auto" },
+              width: { xs: "100%", sm: "auto" },
+              whiteSpace: "nowrap",
+              flexShrink: 0,
+            }}
           >
             {t("items.supplierAttributes.addButton")}
           </Button>
@@ -211,7 +248,7 @@ export function SupplierAttributesSection({ itemId, grades }: SupplierAttributes
                       <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
                         <IconButton
                           size="small"
-                          aria-label={t("items.supplierAttributes.actions.edit")}
+                          aria-label={t("items.supplierAttributes.actions.editFor", { name: a.name })}
                           onClick={() => handleOpenEdit(a)}
                           title={t("items.supplierAttributes.actions.edit")}
                         >
@@ -220,8 +257,8 @@ export function SupplierAttributesSection({ itemId, grades }: SupplierAttributes
                         <IconButton
                           size="small"
                           color="error"
-                          aria-label={t("items.supplierAttributes.actions.delete")}
-                          onClick={() => handleDelete(a.id)}
+                          aria-label={t("items.supplierAttributes.actions.deleteFor", { name: a.name })}
+                          onClick={() => setPendingDelete(a)}
                           title={t("items.supplierAttributes.actions.delete")}
                         >
                           <DeleteIcon fontSize="small" />
@@ -295,6 +332,17 @@ export function SupplierAttributesSection({ itemId, grades }: SupplierAttributes
           </DialogActions>
         </form>
       </Dialog>
+      {discardGuard.confirmation}
+      <ConfirmationDialog
+        open={pendingDelete !== null}
+        destructive
+        title={t("items.supplierAttributes.actions.delete")}
+        message={t("items.supplierAttributes.deleteConfirm")}
+        confirmText={t("items.supplierAttributes.actions.delete")}
+        loading={deleting}
+        onCancel={() => { if (!deleting) setPendingDelete(null); }}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </Box>
   );
 }

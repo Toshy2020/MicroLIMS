@@ -52,11 +52,22 @@ export async function translateServerErrorBody(body: unknown): Promise<string | 
   const english = data.message;
   const translated = details.map(translateServerDetail);
 
+  // A row refusal names its own coded sentence on the field it belongs to.
+  let hasRowSentences = false;
+  if (Array.isArray(data.fieldErrors)) {
+    data.fieldErrors = data.fieldErrors.map((f) => {
+      const index = details.findIndex((detail) => detail.message === f.message);
+      if (index < 0 || f.message === english) return f;
+      hasRowSentences = true;
+      return { ...f, message: translated[index] };
+    });
+  }
+
   // A response can use one coded sentence or join several in validation order.
-  // Only replace a multi-message summary when it matches those sentences.
-  const primary = details.length === 1 || english === details.map((detail) => detail.message).join(" ")
-    ? translated.join(" ")
-    : null;
+  // Only replace a multi-message summary when it matches those sentences, and
+  // never replace a summary of row refusals ("Some rows need correction.") with one of them.
+  const joined = english === details.map((detail) => detail.message).join(" ");
+  const primary = joined || (details.length === 1 && !hasRowSentences) ? translated.join(" ") : null;
   if (primary !== null) {
     data.message = primary;
     if (Array.isArray(data.errors)) data.errors = data.errors.map((e) => (e === english ? primary : e));

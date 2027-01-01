@@ -92,7 +92,7 @@ export function routeForTarget(t: MyWorkTarget, lab?: string): string | null {
     case "training-assignment":
       return "/document-control/my-reading-list";
     case "equipment-task":
-      return "/inventory/equipment";
+      return t.equipmentId != null ? `/inventory/equipment/${t.equipmentId}` : "/inventory/equipment";
     case "competency-qualification":
       return "/competency/my";
     default:

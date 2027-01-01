@@ -23,6 +23,8 @@ export interface TableToolbarProps {
   // Opt-in (phones): where Views, density and Columns are drawn instead of the toolbar row.
   // null draws them nowhere.
   actionsContainer?: HTMLElement | null;
+  // Opt-in: inside a filter bar, without its own border, background and padding.
+  bare?: boolean;
 }
 
 export function TableToolbar({
@@ -35,6 +37,7 @@ export function TableToolbar({
   children,
   actions,
   actionsContainer,
+  bare = false,
 }: TableToolbarProps) {
   const def = getTable(tableKey);
   const hasSkipped = tableState.skipped.length > 0;
@@ -71,7 +74,7 @@ export function TableToolbar({
 
   return (
     <Box
-      sx={{
+      sx={bare ? undefined : {
         borderBottom: "1px solid",
         borderColor: "divider",
         bgcolor: "background.paper",
@@ -86,7 +89,7 @@ export function TableToolbar({
           alignItems: "center",
           justifyContent: "space-between",
           gap: 1.5,
-          p: 1.5,
+          p: bare ? 0 : 1.5,
         }}
       >
         <Box
@@ -125,7 +128,7 @@ export function TableToolbar({
         {actionsContainer === undefined ? actionBar : actionsContainer && createPortal(actionBar, actionsContainer)}
       </Box>
       {hasNotices && (
-        <Stack spacing={1} sx={{ px: 1.5, pb: 1.5 }}>
+        <Stack spacing={1} sx={bare ? { pt: 1 } : { px: 1.5, pb: 1.5 }}>
           {tableState.viewsNotice && (
             <Alert
               severity="warning"

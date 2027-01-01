@@ -96,6 +96,7 @@ public class AppendOnlyTriggerCatalogPostgresTests
         ["ReviewExceptionLists"] = Update | Delete,
         ["ReviewExceptionRecords"] = Update | Delete,
         ["SignatureRequests"] = Update | Delete,
+        ["EquipmentStatusHistories"] = Update | Delete,
         ["SignatureRequestTargets"] = Update | Delete,
         ["SignatureRequestOutboxHolds"] = Update | Delete,
     };

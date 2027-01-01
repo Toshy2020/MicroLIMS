@@ -33,10 +33,14 @@ import { TableToolbar } from "../../../components/lab/table/TableToolbar";
 import { useTableState } from "../../../components/lab/table/useTableState";
 import { formatLabDate, formatLabCalendarDate } from "../../../utils/formatDate";
 import { useTranslation } from "../../../i18n";
+import { LoadErrorAlert } from "../../../components/LoadErrorAlert";
+import { useHasPermission } from "../../../contexts/AuthContext";
+import { PERMISSIONS } from "../../../routes/routes";
 import { masterDataOptions, mediaClassLabel } from "../../../services/masterDataOptions";
 import { UserService, UserRecord } from "../../users/services/UserService";
 import type { MediaLot } from "../../laboratoryConfiguration/mediaEvaluation/types/mediaEvaluationTypes";
 import { StatusTone } from "../../../theme/statusTokens";
+import { isLotExpired } from "../../laboratoryConfiguration/media/mediaLifecycle";
 
 // GET /media/released returns MediaResponse. The three extra fields are read by
 // this page but the backend does not send them (they are always undefined).
@@ -55,6 +59,8 @@ interface ApprovedMediaFilterState {
 }
 
 const TABLE_KEY = "inventory.approvedMedia";
+// ?tab= belongs to the page that embeds this list.
+const TABLE_OPTIONS = { ignoreParams: ["tab"] };
 
 function textFilter(filters: Record<string, string | string[]>, name: string): string {
   const value = filters[name];
@@ -70,6 +76,17 @@ function isExpiringSoon(expiryDateStr: string | null, daysThreshold: number = 30
   return diffDays <= daysThreshold;
 }
 
+// What "In Stock" and the "Released / Active" filter both count. Expired is the server's word.
+function isUsable(m: ReleasedMediaRow): boolean {
+  return m.isReleasedForUse && m.status === "Active" && !isLotExpired(m);
+}
+
+// Out of Stock comes before Expired, as on the media lots page.
+function statusOf(m: ReleasedMediaRow): "OutOfStock" | "Expired" | "Released" {
+  if (m.status === "OutOfStock") return "OutOfStock";
+  return isLotExpired(m) ? "Expired" : "Released";
+}
+
 export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation("inventory");
   const theme = useTheme();
@@ -78,11 +95,14 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
   // Data states
   const [media, setMedia] = useState<ReleasedMediaRow[]>([]);
   const [userMap, setUserMap] = useState<Record<number, string>>({});
+  const [namesFailed, setNamesFailed] = useState(false);
+  // The server gives the user list only to those who manage users; without it the list shows "User #id".
+  const canReadUsers = useHasPermission(PERMISSIONS.USERS_MANAGE);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   // The search, dropdowns and page live in the address and in saved views; the columns in the column chooser.
-  const tableState = useTableState(TABLE_KEY);
+  const tableState = useTableState(TABLE_KEY, undefined, TABLE_OPTIONS);
   const { setFilter, setSearch, applyState } = tableState;
   const stateFilters = tableState.state.filters;
   const stateSearch = tableState.state.search;
@@ -90,7 +110,8 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
     search: stateSearch,
     mediaType: textFilter(stateFilters, "mediaType"),
     manufacturer: textFilter(stateFilters, "manufacturer"),
-    status: textFilter(stateFilters, "status"),
+    // A saved view or link may still hold a choice that is no longer offered; it filters nothing.
+    status: textFilter(stateFilters, "status") === "Released" ? "Released" : "",
     expiryRange: textFilter(stateFilters, "expiryRange")
   }), [stateFilters, stateSearch]);
 
@@ -98,10 +119,16 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
     try {
       setLoading(true);
       setError(null);
+      setNamesFailed(false);
       const [releasedMedia, users] = await Promise.all([
         masterDataOptions.getReleasedMedia(),
         // "all": only resolves stored preparer ids to names (historical attribution), never a picker.
-        UserService.getAll("all").catch(() => [] as UserRecord[])
+        canReadUsers
+          ? UserService.getAll("all").catch(() => {
+              setNamesFailed(true);
+              return [] as UserRecord[];
+            })
+          : Promise.resolve([] as UserRecord[])
       ]);
 
       const map: Record<number, string> = {};
@@ -190,10 +217,7 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
       }
 
       // 4. Status filter
-      if (filters.status) {
-        if (filters.status === "Released" && (!m.isReleasedForUse || m.status !== "Active")) return false;
-        if (filters.status === "OutOfStock" && m.status !== "OutOfStock") return false;
-      }
+      if (filters.status && !isUsable(m)) return false;
 
       // 5. Expiry filter
       if (filters.expiryRange) {
@@ -225,7 +249,7 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
   // Real KPI calculations from loaded released media dataset
   const kpiData = useMemo<SummaryTile[]>(() => {
     const totalCount = media.length;
-    const inStockCount = media.filter((m) => m.status === "Active" || m.isReleasedForUse).length;
+    const inStockCount = media.filter(isUsable).length;
     const expiringSoonCount = media.filter((m) => isExpiringSoon(m.expiryDate, 30)).length;
     const uniqueTypesCount = new Set(
       media.map((m) => m.materialId || m.material?.materialName).filter(Boolean)
@@ -367,7 +391,7 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
       key: "expiry",
       label: t("media.columns.expiry"),
       render: (m) => {
-        const expiring = isExpiringSoon(m.expiryDate, 30);
+        const expiring = !isLotExpired(m) && isExpiringSoon(m.expiryDate, 30);
         return (
           <>
             <Typography
@@ -385,12 +409,12 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
     {
       key: "status",
       label: t("media.columns.status"),
-      render: (m) => (
-        <StatusBadge
-          status={m.status === "OutOfStock" ? "OutOfStock" : "Released"}
-          label={m.status === "OutOfStock" ? t("media.status.outOfStock") : t("media.status.released")}
-        />
-      )
+      render: (m) => {
+        const status = statusOf(m);
+        // "Expired" takes the shared status label.
+        const labels = { OutOfStock: t("media.status.outOfStock"), Expired: undefined, Released: t("media.status.released") };
+        return <StatusBadge status={status} label={labels[status]} />;
+      }
     }
   ];
 
@@ -432,6 +456,12 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
           <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>
             {error}
           </Alert>
+        )}
+
+        {namesFailed && (
+          <Box sx={{ mb: 2 }}>
+            <LoadErrorAlert message={t("media.preparerNamesLoadFailed")} onRetry={() => void loadData()} />
+          </Box>
         )}
 
         {/* KPI Row */}
@@ -540,7 +570,6 @@ export function ApprovedMediaListPage({ embedded = false }: { embedded?: boolean
                     <em>{t("media.filters.allStatuses")}</em>
                   </MenuItem>
                   <MenuItem value="Released">{t("media.filters.releasedActive")}</MenuItem>
-                  <MenuItem value="OutOfStock">{t("media.filters.outOfStock")}</MenuItem>
                 </Select>
               </FormControl>
 

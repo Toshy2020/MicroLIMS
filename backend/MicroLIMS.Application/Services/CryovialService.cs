@@ -173,6 +173,8 @@ public class CryovialService
                 $"Cryovial {cryovialId} not found.",
                 new Dictionary<string, string> { ["cryovialId"] = cryovialId.ToString(CultureInfo.InvariantCulture) });
 
+        RecordVersion.EnsureCurrent(_db, cryovial);
+
         if (cryovial.ApprovalStatus != ApprovalGateStatus.PendingReview)
             throw new BusinessRuleException(
                 MessageCodes.CryovialAlreadyDecided,
@@ -225,9 +227,12 @@ public class CryovialService
                 $"Cryovial {cryovialId} not found.",
                 new Dictionary<string, string> { ["cryovialId"] = cryovialId.ToString(CultureInfo.InvariantCulture) });
 
-        var thaw = CryovialThaw.Record(_db, cryovial, userId, notes, _time.GetUtcNow().UtcDateTime);
+        RecordVersion.EnsureCurrent(_db, cryovial);
+
+        var now = _time.GetUtcNow().UtcDateTime;
+        var thaw = CryovialThaw.Record(_db, cryovial, userId, notes, now);
         await _db.SaveChangesAsync();
-        return ThawEventResponse.From(thaw);
+        return ThawEventResponse.From(thaw, now);
     }
 
     // Withdraws the whole batch: nothing more can be thawed from it, its
@@ -236,14 +241,53 @@ public class CryovialService
     // never thawed - becomes eligible for biological waste destruction
     // (BiologicalWasteDestructionService), which is where the physical
     // destruction is recorded and signed.
-    public async Task DestroyAsync(int cryovialId)
+    //
+    // It asks for a reason, kept on the audit row and on a timeline event.
+    // Only a decided batch can be destroyed: a waiting one is rejected.
+    public const int DestroyReasonMinLength = 5;
+    public const int DestroyReasonMaxLength = 500;
+
+    public Task DestroyAsync(int cryovialId, int userId, string password, string? reason, string? ipAddress) =>
+        UnitOfWork.RunAsync(_db, () => DestroyCoreAsync(cryovialId, userId, password, reason, ipAddress));
+
+    private async Task DestroyCoreAsync(int cryovialId, int userId, string password, string? reason, string? ipAddress)
     {
         var cryovial = await _db.Cryovials.FirstOrDefaultAsync(c => c.Id == cryovialId)
             ?? throw new NotFoundException(
                 MessageCodes.CryovialNotFound,
                 $"Cryovial {cryovialId} not found.",
                 new Dictionary<string, string> { ["cryovialId"] = cryovialId.ToString(CultureInfo.InvariantCulture) });
+        RecordVersion.EnsureCurrent(_db, cryovial);
+
+        var codeParameter = new Dictionary<string, string> { ["code"] = cryovial.Code };
+        if (cryovial.IsDestroyed)
+            throw new BusinessRuleException(
+                MessageCodes.CryovialAlreadyDestroyed,
+                $"Cryovial batch {cryovial.Code} has already been destroyed.",
+                codeParameter);
+        if (cryovial.ApprovalStatus == ApprovalGateStatus.PendingReview)
+            throw new BusinessRuleException(
+                MessageCodes.CryovialPendingCannotDestroy,
+                $"Cryovial batch {cryovial.Code} is waiting for approval. Reject it instead of destroying it.",
+                codeParameter);
+
+        var trimmed = reason?.Trim() ?? string.Empty;
+        if (trimmed.Length is < DestroyReasonMinLength or > DestroyReasonMaxLength)
+            throw new BusinessRuleException(
+                MessageCodes.CryovialDestroyReasonRequired,
+                "A reason of 5 to 500 characters is required to destroy a cryovial batch.");
+
+        // Signs after every refusal and before any change, so a wrong password writes nothing.
+        await _reviewGate.SignAndLogAsync(
+            ReviewEntityTypes.Cryovial, cryovialId, userId, password,
+            SignatureMeaning.CryovialBatchWithdrawn,
+            ReviewWorkflowEventType.BatchDestroyed, trimmed, ipAddress,
+            timestamp: _time.GetUtcNow().UtcDateTime);
+
         cryovial.IsDestroyed = true;
+        _db.SetNextAuditReason(cryovial, trimmed);
+
+        _db.CurrentUserId = userId;
         await _db.SaveChangesAsync();
     }
 
@@ -279,6 +323,8 @@ public class CryovialService
                 MessageCodes.CryovialNotFound,
                 $"Cryovial {cryovialId} not found.",
                 new Dictionary<string, string> { ["cryovialId"] = cryovialId.ToString(CultureInfo.InvariantCulture) });
+
+        RecordVersion.EnsureCurrent(_db, cryovial);
 
         if (cryovial.ApprovalStatus != ApprovalGateStatus.Approved)
             throw new BusinessRuleException(

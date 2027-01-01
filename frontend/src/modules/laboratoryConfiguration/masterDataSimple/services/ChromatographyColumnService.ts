@@ -58,16 +58,16 @@ export interface UpdateChromatographyColumnRequest {
 }
 
 export const ChromatographyColumnService = {
-  getAll: async (activeOnly?: boolean): Promise<ChromatographyColumnDto[]> => {
+  getAll: async (activeOnly?: boolean, signal?: AbortSignal): Promise<ChromatographyColumnDto[]> => {
     const params: Record<string, boolean | string | number> = {};
     if (activeOnly !== undefined) params.activeOnly = activeOnly;
-    const res = await apiClient.get<ApiResponse<ChromatographyColumnDto[]>>("/masterdata/columns", { params });
+    const res = await apiClient.get<ApiResponse<ChromatographyColumnDto[]>>("/masterdata/columns", { params, signal });
     const data = res.data?.data;
     return Array.isArray(data) ? data : [];
   },
 
-  getById: async (id: number): Promise<ChromatographyColumnDto> => {
-    const res = await apiClient.get<ApiResponse<ChromatographyColumnDto>>(`/masterdata/columns/${id}`);
+  getById: async (id: number, signal?: AbortSignal): Promise<ChromatographyColumnDto> => {
+    const res = await apiClient.get<ApiResponse<ChromatographyColumnDto>>(`/masterdata/columns/${id}`, { signal });
     return res.data?.data;
   },
 
@@ -81,8 +81,8 @@ export const ChromatographyColumnService = {
     return res.data?.data;
   },
 
-  deactivate: async (id: number): Promise<ChromatographyColumnDto> => {
-    const res = await apiClient.put<ApiResponse<ChromatographyColumnDto>>(`/masterdata/columns/${id}/deactivate`);
+  deactivate: async (id: number, version?: number): Promise<ChromatographyColumnDto> => {
+    const res = await apiClient.put<ApiResponse<ChromatographyColumnDto>>(`/masterdata/columns/${id}/deactivate`, undefined, ifMatch(version));
     return res.data?.data;
   }
 };

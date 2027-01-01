@@ -2,9 +2,10 @@ using MicroLIMS.Domain.Enums;
 
 namespace MicroLIMS.Domain.Entities;
 
-public class DocumentReviewTask
+public class DocumentReviewTask : IVersionedEntity
 {
     public int Id { get; set; }
+    public uint Version { get; set; }
 
     public int DocumentRevisionId { get; set; }
     public DocumentRevision DocumentRevision { get; set; } = null!;

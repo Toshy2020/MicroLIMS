@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box,
   Button,
@@ -8,8 +8,14 @@ import {
   MenuItem,
   Typography,
   Alert,
+  AlertTitle,
+  Link,
   Stack
 } from "@mui/material";
+import { toast } from "sonner";
+import { useDiscardGuard } from "../../../../hooks/useDiscardGuard";
+import { Ltr } from "../../../../components/Ltr";
+import { monospaceFontFamily } from "../../../../theme/palette";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import { FloatingDialog } from "../../../../components/FloatingDialog";
 import { useSignatureMeaning } from "../../../../hooks/useSignatureMeaning";
@@ -21,7 +27,8 @@ import { formatLabCalendarDate, formatLabDate } from "../../../../utils/formatDa
 import type {
   EquipmentDocument,
   EquipmentTaskResponse,
-  RecordCalibrationRequest
+  RecordCalibrationRequest,
+  IntervalUnit
 } from "../types/equipmentTypes";
 import { DateField } from "../../../../components/DateField";
 import { useTranslation } from "../../../../i18n";
@@ -30,6 +37,14 @@ interface Props {
   open: boolean;
   equipmentId: number;
   equipmentCode?: string;
+  instrumentType?: string;
+  // The calibration plan, for the "after you sign" sentence.
+  intervalValue?: number | null;
+  intervalUnit?: IntervalUnit | null;
+  // The server's answer: only an overdue instrument returns to service by signing.
+  returnsToService?: boolean;
+  // The instrument's current calibration due date, if it has one.
+  dueDate?: string | null;
   onClose: () => void;
   onSuccess: (task: EquipmentTaskResponse) => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -39,6 +54,11 @@ export function RecordCalibrationDialog({
   open,
   equipmentId,
   equipmentCode = "",
+  instrumentType,
+  intervalValue,
+  intervalUnit,
+  returnsToService = false,
+  dueDate,
   onClose,
   onSuccess,
   onDirtyChange
@@ -61,10 +81,15 @@ export function RecordCalibrationDialog({
   }, [isDirty, onDirtyChange]);
   useEffect(() => () => { onDirtyChange?.(false); }, [onDirtyChange]);
 
+  const loadRef = useRef<AbortController | null>(null);
   const loadDocuments = async (autoSelectNewest = false) => {
+    loadRef.current?.abort();
+    const controller = new AbortController();
+    loadRef.current = controller;
     try {
       setLoadingDocs(true);
-      const docs = await EquipmentInventoryService.getDocuments(equipmentId);
+      const docs = await EquipmentInventoryService.getDocuments(equipmentId, controller.signal);
+      if (controller.signal.aborted) return;
       const currentCerts = docs.filter(
         (d) => d.status === "Current" && d.documentType === "CalibrationCertificate"
       );
@@ -77,9 +102,9 @@ export function RecordCalibrationDialog({
         setSelectedDocId(sorted[0].id.toString());
       }
     } catch {
-      setError(t("equipment.recordCalibrationDialog.errors.loadError"));
+      if (!controller.signal.aborted) setError(t("equipment.recordCalibrationDialog.errors.loadError"));
     } finally {
-      setLoadingDocs(false);
+      if (!controller.signal.aborted) setLoadingDocs(false);
     }
   };
 
@@ -92,9 +117,12 @@ export function RecordCalibrationDialog({
       setSigning(false);
       setError(null);
     }
+    return () => loadRef.current?.abort();
   }, [open, equipmentId]);
 
-  const canContinue = Boolean(selectedDocId && calibratedOn);
+  // Without an interval the system cannot work out the next due date, and a due date is not dropped.
+  const nextDueRequired = Boolean(dueDate) && !(intervalValue && intervalUnit);
+  const canContinue = Boolean(selectedDocId && calibratedOn && (!nextDueRequired || certificateNextDue));
 
   const handleContinueToSign = () => {
     setError(null);
@@ -108,13 +136,18 @@ export function RecordCalibrationDialog({
       return;
     }
 
-    const today = new Date().toISOString().slice(0, 10);
-    if (calibratedOn > today) {
-      setError(t("equipment.recordCalibrationDialog.errors.dateFuture"));
-      return;
-    }
-
     setSigning(true);
+  };
+
+  const guard = useDiscardGuard(isDirty, onClose);
+
+  const openCertificate = async () => {
+    try {
+      const blob = await EquipmentInventoryService.getDocumentContent(Number(selectedDocId), equipmentId);
+      window.open(URL.createObjectURL(blob), "_blank", "noopener,noreferrer");
+    } catch {
+      toast.error(t("equipment.documents.retrieveError"), { duration: Infinity });
+    }
   };
 
   const selectedDoc = documents.find((d) => d.id.toString() === selectedDocId);
@@ -138,11 +171,11 @@ export function RecordCalibrationDialog({
       <FloatingDialog
         open={open && !signing}
         title={t("equipment.recordCalibrationDialog.title")}
-        onClose={onClose}
+        onClose={guard.requestClose}
         maxWidth="sm"
         actions={
           <>
-            <Button onClick={onClose} color="inherit">
+            <Button onClick={guard.requestClose} color="inherit">
               {t("common.cancel")}
             </Button>
             <Button
@@ -156,8 +189,12 @@ export function RecordCalibrationDialog({
           </>
         }
       >
-        <Typography sx={{ fontSize: 13, color: "text.secondary", mb: 2 }}>
-          {t("equipment.recordCalibrationDialog.subtitle")}
+        <Typography variant="body2" sx={{ mb: 0.5 }}>
+          <Box component="span" sx={{ fontFamily: monospaceFontFamily, fontWeight: 700 }}><Ltr>{equipmentCode}</Ltr></Box>{" "}
+          <Box component="span" sx={{ color: "text.secondary" }}>{instrumentType}</Box>
+        </Typography>
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 2 }}>
+          {t("equipment.recordCalibrationDialog.step")}
         </Typography>
 
         {error && (
@@ -203,8 +240,16 @@ export function RecordCalibrationDialog({
                 {t("equipment.recordCalibrationDialog.uploadNew")}
               </Button>
             </Box>
+            {selectedDocId && (
+              <Typography variant="body2" sx={{ mt: 0.5 }}>
+                <Link component="button" type="button" onClick={() => void openCertificate()} sx={{ verticalAlign: "baseline", minHeight: 24 }}>
+                  {t("equipment.recordCalibrationDialog.openCertificate")}
+                </Link>{" "}
+                <Box component="span" sx={{ color: "text.secondary" }}>{t("equipment.recordCalibrationDialog.compare")}</Box>
+              </Typography>
+            )}
             {documents.length === 0 && !loadingDocs && (
-              <Typography sx={{ fontSize: 12, color: "warning.main", mt: 0.5 }}>
+              <Typography sx={(theme) => ({ fontSize: 12, color: theme.custom.status.inconclusive.text, mt: 0.5 })}>
                 {t("equipment.recordCalibrationDialog.certificateRequiredHint")}
               </Typography>
             )}
@@ -222,12 +267,27 @@ export function RecordCalibrationDialog({
 
           {/* Certificate Next-Due Date (Optional) */}
           <DateField
-            label={t("equipment.recordCalibrationDialog.nextDueLabel")}
+            label={t(nextDueRequired ? "equipment.recordCalibrationDialog.nextDueRequiredLabel" : "equipment.recordCalibrationDialog.nextDueLabel")}
             fullWidth
+            required={nextDueRequired}
             value={certificateNextDue}
             onChange={(v) => setCertificateNextDue(v)}
-            helperText={t("equipment.recordCalibrationDialog.nextDueHelper")}
+            helperText={t(nextDueRequired ? "equipment.recordCalibrationDialog.nextDueRequiredHelper" : "equipment.recordCalibrationDialog.nextDueHelper")}
           />
+
+          <Alert severity="info">
+            <AlertTitle>{t("equipment.recordCalibrationDialog.afterTitle")}</AlertTitle>
+            <Box component="ul" sx={{ m: 0, paddingInlineStart: 2.5 }}>
+              <li>
+                {intervalValue && intervalUnit
+                  ? t("equipment.recordCalibrationDialog.afterNextDue", {
+                      interval: t(`equipment.record.interval.${intervalUnit}`, { count: intervalValue })
+                    })
+                  : t("equipment.recordCalibrationDialog.afterNextDueNoPlan")}
+              </li>
+              {returnsToService && <li>{t("equipment.recordCalibrationDialog.afterReturns", { code: equipmentCode })}</li>}
+            </Box>
+          </Alert>
         </Stack>
       </FloatingDialog>
 
@@ -249,6 +309,8 @@ export function RecordCalibrationDialog({
         onCancel={() => setSigning(false)}
         onConfirm={handleSignConfirm}
       />
+
+      {guard.confirmation}
 
       <UploadEquipmentDocumentDialog
         open={uploadOpen}

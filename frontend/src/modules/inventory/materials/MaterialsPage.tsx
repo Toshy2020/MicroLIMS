@@ -865,6 +865,7 @@ function MaterialsRegister() {
         onClose={() => setHistoryFor(null)}
         entityName="Material"
         entityId={historyFor}
+        recordName={items?.find((m) => m.id === historyFor)?.stockId}
       />
     </>
   );

@@ -55,7 +55,6 @@ export const HELP_MAP: Record<string, HelpTarget> = {
   "/laboratory-configuration/fp-test-master": { chapterId: "31-items-test-master-specifications" },
   "/laboratory-configuration/rm-pm-test-master": { chapterId: "31-items-test-master-specifications" },
   "/laboratory-configuration/equation-types": { chapterId: "27-physicochemical-testing" },
-  "/laboratory-configuration/fp-instruments": { chapterId: "27-physicochemical-testing" },
   "/laboratory-configuration/columns": { chapterId: "27-physicochemical-testing" },
   "/laboratory-configuration/solution-master": { chapterId: "28-solution-standard-preparation" },
   "/laboratory-configuration/hplc-methods": { chapterId: "27-physicochemical-testing" },

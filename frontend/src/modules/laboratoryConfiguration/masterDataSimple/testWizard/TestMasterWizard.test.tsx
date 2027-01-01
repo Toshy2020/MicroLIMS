@@ -288,6 +288,7 @@ describe("TestMasterWizard", () => {
       displayName: "pH",
       sectionId: 1,
       workflowType: "Measurement",
+      cleaningGroup: "UvScan",
       equationType: "Measurement",
       replicateCount: 2,
       evaluationBasis: "Mean",
@@ -353,7 +354,7 @@ describe("TestMasterWizard", () => {
     await user.click(within(dialog).getByRole("button", { name: /^Next$/i }));
     await user.type(await within(dialog).findByLabelText("Step Name"), "Oxidase Screen");
     await user.click(within(dialog).getByLabelText("Step type"));
-    await user.click(await screen.findByRole("option", { name: "BiochemicalTest" }));
+    await user.click(await screen.findByRole("option", { name: "Biochemical test" }));
     await user.click(within(dialog).getByLabelText("Phenotypic Test Type"));
     await user.click(await screen.findByRole("option", { name: "Oxidase" }));
     await user.click(within(dialog).getByRole("button", { name: /^Add$/i }));
@@ -397,6 +398,7 @@ describe("TestMasterWizard", () => {
       displayName: "pH",
       sectionId: 1,
       workflowType: "Measurement",
+      cleaningGroup: "UvScan",
       equationType: "Measurement",
       replicateCount: 2,
       evaluationBasis: "Mean",
@@ -462,6 +464,7 @@ describe("TestMasterWizard", () => {
       displayName: "pH",
       sectionId: 1,
       workflowType: "Measurement",
+      cleaningGroup: "UvScan",
       equationType: "Measurement",
       replicateCount: 2,
       evaluationBasis: "Mean",

@@ -45,6 +45,7 @@ const INVENTORY: EquipmentItem[] = [
     calibrationDueDate: null,
     status: "InService",
     isCalibrationOverdue: false,
+    useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
     sectionId: 1
   },
   {
@@ -59,6 +60,7 @@ const INVENTORY: EquipmentItem[] = [
     calibrationDueDate: null,
     status: "InService",
     isCalibrationOverdue: false,
+    useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
     sectionId: 1
   },
   {
@@ -73,6 +75,7 @@ const INVENTORY: EquipmentItem[] = [
     calibrationDueDate: null,
     status: "InService",
     isCalibrationOverdue: false,
+    useStatus: "ReadyToUse", daysToCalibrationDue: 100, calibrationDueSoon: false, setPointTemperature: null,
     sectionId: 1
   }
 ];
@@ -86,8 +89,8 @@ describe("equipmentPaste resolvers", () => {
     expect(resolveEquipmentType("Other").option?.value).toBe("Other");
 
     expect(resolveEquipmentType("").error).toMatch(/required/i);
-    expect(resolveEquipmentType("HPLC").error).toMatch(/not supported by paste/i);
-    expect(resolveEquipmentType("IcpOes").error).toMatch(/not supported by paste/i);
+    expect(resolveEquipmentType("HPLC", undefined, ["Hplc", "IcpOes"]).error).toMatch(/not supported by paste/i);
+    expect(resolveEquipmentType("IcpOes", undefined, ["Hplc", "IcpOes"]).error).toMatch(/not supported by paste/i);
     expect(resolveEquipmentType("pH Meter").error).toMatch(/not supported by paste/i);
     expect(resolveEquipmentType("Balance").error).toMatch(/not supported by paste/i);
     expect(resolveEquipmentType("Mass Spec").error).toMatch(/unknown equipment type/i);
@@ -140,7 +143,8 @@ describe("buildEquipmentPastePlan", () => {
     const plan = buildEquipmentPastePlan({
       existingEquipment: [{ code: "INC-01" }],
       mySections: SECTIONS,
-      inventoryList: INVENTORY
+      inventoryList: INVENTORY,
+      dataSystemRequiredTypes: ["Hplc", "IcpOes"]
     });
     expect(plan.maxRows).toBe(MAX_EQUIPMENT_BATCH_ROWS);
     expect(plan.columns.map((c) => c.label)).toEqual([

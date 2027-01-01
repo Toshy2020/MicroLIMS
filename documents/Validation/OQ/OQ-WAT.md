@@ -88,3 +88,31 @@ Record any failed step on the deviation form and retain the original result.
 **Reviewed by / date:**
 
 Record any failed step on the deviation form and retain the original result.
+
+### OQ-WAT-04
+
+**ID:** OQ-WAT-04
+
+**Requirements:** URS-WAT-009
+
+**Objective:** Verify that a retest is judged against the limit of the first result.
+
+**Preconditions and test data:** A water sampling point with a chemistry test limit of "not more than 5", a user who may change that limit, and the roles needed to reject the result and order a retest.
+
+| Step | Action | Expected result | Actual result | Pass / Fail | Evidence reference |
+|---|---|---|---|---|---|
+| 1 | Enter the result 7 for the location and have a retest ordered. Change the limit of the sampling point to "not more than 10". Open the result window of the retest. | The first result is out of specification. The window of the retest shows "not more than 5" with the line "Limit of the first result". | | | |
+| 2 | Enter the result 7 for the retest, order a further retest, change the limit again and enter the result 8. | Both retests are out of specification against "not more than 5". The first result and its recorded limit are unchanged, and the audit trail shows the limit kept with each result. | | | |
+| 3 | Enter a result for a new first test of the same sampling point. | It is judged against the limit in force. | | | |
+
+**Actual result:**
+
+**Pass / Fail:**
+
+**Evidence reference:**
+
+**Executed by / date:**
+
+**Reviewed by / date:**
+
+Record any failed step on the deviation form and retain the original result.

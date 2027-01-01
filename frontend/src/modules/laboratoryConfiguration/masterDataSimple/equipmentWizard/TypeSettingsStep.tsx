@@ -14,22 +14,27 @@ import type { WizardStep } from "../../../../components/config/useWizard";
 import { i18n, useTranslation } from "../../../../i18n";
 import {
   CDS_SOFTWARE_OPTIONS,
-  CDS_TYPES,
   CONNECTION_TYPES,
   SET_POINT_TYPES,
   equipmentTypeLabel
 } from "./equipmentOptions";
-import { EquipmentFormModel, EquipmentModelContext, validateStep } from "./equipmentFormModel";
+import {
+  EquipmentFormModel,
+  EquipmentModelContext,
+  requiresDataSystemForType,
+  validateStep
+} from "./equipmentFormModel";
 
 interface TypeSettingsViewProps {
   model: EquipmentFormModel;
   set: (patch: Partial<EquipmentFormModel>) => void;
   errors: Record<string, string>;
+  context: EquipmentModelContext;
 }
 
-function TypeSettingsStepView({ model, set, errors }: TypeSettingsViewProps) {
+function TypeSettingsStepView({ model, set, errors, context }: TypeSettingsViewProps) {
   const { t } = useTranslation("masterData");
-  const hasCds = CDS_TYPES.includes(model.type);
+  const hasCds = requiresDataSystemForType(model.type, context);
   const hasConnection = CONNECTION_TYPES.includes(model.type);
   const hasSetPoint = SET_POINT_TYPES.includes(model.type);
   const typeName = t(`equipmentTypes.${model.type}`, { defaultValue: equipmentTypeLabel(model.type) });
@@ -102,11 +107,13 @@ export function createTypeSettingsStep(
     key: "typeSettings",
     title: getT()("equipmentWizard.typeSettings.stepTitle"),
     validate: (model) => validateStep("typeSettings", model, getContext(), getT()),
-    render: ({ model, set, errors }) => <TypeSettingsStepView model={model} set={set} errors={errors} />,
+    render: ({ model, set, errors }) => (
+      <TypeSettingsStepView model={model} set={set} errors={errors} context={getContext()} />
+    ),
     summary: (model) => {
       const t = getT();
       const rows: { label: string; value: string; field: string }[] = [];
-      if (CDS_TYPES.includes(model.type)) {
+      if (requiresDataSystemForType(model.type, getContext())) {
         rows.push({
           label: t("equipmentWizard.typeSettings.summary.cdsSoftware"),
           value: CDS_SOFTWARE_OPTIONS.find((o) => o.value === model.cdsSoftware)?.label ?? t("common.dash"),

@@ -95,9 +95,9 @@ export function AuditFilterBar({
             onChange={(e) => handleChange("action", e.target.value)}
           >
             <MenuItem value="">{t("filter.allActions")}</MenuItem>
-            <MenuItem value="Create">Create</MenuItem>
-            <MenuItem value="Update">Update</MenuItem>
-            <MenuItem value="Delete">Delete</MenuItem>
+            <MenuItem value="Create">{t("actions.created")}</MenuItem>
+            <MenuItem value="Update">{t("actions.changed")}</MenuItem>
+            <MenuItem value="Delete">{t("actions.deleted")}</MenuItem>
           </Select>
         </FormControl>
 

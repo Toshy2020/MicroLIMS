@@ -135,7 +135,7 @@ public class BiologicalWasteDestructionTests
     {
         var w = await SeedAsync();
         var thaw = await ThawAsync(w); // 4 vials left, thawed only minutes ago
-        await TestServiceFactory.Cryovial(w.Db).DestroyAsync(w.Batch.Id);
+        await TestServiceFactory.Cryovial(w.Db).DestroyAsync(w.Batch.Id, w.User.Id, Password, "Batch contaminated", null);
 
         var eligible = await Service(w).GetEligibleAsync(null);
         var vial = Assert.Single(eligible.ThawedVials);
@@ -165,7 +165,7 @@ public class BiologicalWasteDestructionTests
     public async Task WrongPassword_RecordsNothing()
     {
         var w = await SeedAsync();
-        await TestServiceFactory.Cryovial(w.Db).DestroyAsync(w.Batch.Id);
+        await TestServiceFactory.Cryovial(w.Db).DestroyAsync(w.Batch.Id, w.User.Id, Password, "Batch contaminated", null);
 
         await Assert.ThrowsAsync<SignatureVerificationException>(() =>
             Service(w).RecordAsync(Request(w, batches: new() { w.Batch.Id }, password: "wrong"), w.User.Id, null));

@@ -29,6 +29,9 @@ const TABLE_ROUTES: Record<string, string> = {
   "documentControl.library": "/document-control/library",
   "inventory.materials": "/inventory/materials",
   "inventory.equipment": "/inventory/equipment",
+  "labConfig.equipmentSettings": "/laboratory-configuration/equipment",
+  "labConfig.items": "/laboratory-configuration/items",
+  "labConfig.testMaster": "/laboratory-configuration/test-master",
   "labConfig.cryovials": "/laboratory-configuration/cryovials",
   "labConfig.mediaLots": "/laboratory-configuration/media"
 };
@@ -116,8 +119,18 @@ export const LAB_FAVOURITE_PATHS = new Set([
   "/inventory/materials",
   "/inventory/equipment",
   "/preparation",
-  "/laboratory-configuration/solution-master"
+  "/laboratory-configuration/solution-master",
+  "/laboratory-configuration/equipment",
+  "/laboratory-configuration/test-master"
 ]);
+
+// Old saved favourites that point at retired routes open their replacement with
+// the original laboratory preselected.
+const LEGACY_FAVOURITE_ROUTES: Record<string, string> = {
+  "/laboratory-configuration/fp-instruments": "/laboratory-configuration/equipment?lab=FP",
+  "/laboratory-configuration/fp-test-master": "/laboratory-configuration/test-master?lab=FP&area=fp",
+  "/laboratory-configuration/rm-pm-test-master": "/laboratory-configuration/test-master?lab=FP&area=rmpm"
+};
 
 export function isLabFavouriteAllowed(labCode: string, labAccess?: LabAccess): boolean {
   if (!labAccess) return true;
@@ -146,18 +159,19 @@ export function resolveFavourite(
   labAccess?: LabAccess
 ): ResolvedFavourite {
   if (fav.t === "p") {
-    const direct = pages.get(fav.path);
+    const mappedPath = LEGACY_FAVOURITE_ROUTES[fav.path] ?? fav.path;
+    const direct = pages.get(mappedPath);
     if (direct) {
       return { fav, label: direct.label, to: direct.path, available: true };
     }
-    const landing = landingSections.find((s) => s.path === fav.path);
+    const landing = landingSections.find((s) => s.path === mappedPath);
     if (landing) {
       return { fav, label: landing.label, to: landing.path, available: true };
     }
-    const qIndex = fav.path.indexOf("?");
+    const qIndex = mappedPath.indexOf("?");
     if (qIndex !== -1) {
-      const base = fav.path.slice(0, qIndex);
-      const query = new URLSearchParams(fav.path.slice(qIndex + 1));
+      const base = mappedPath.slice(0, qIndex);
+      const query = new URLSearchParams(mappedPath.slice(qIndex + 1));
       const basePage = pages.get(base);
       if (basePage) {
         const lab = query.get("lab")?.trim().toUpperCase();
@@ -175,7 +189,7 @@ export function resolveFavourite(
           fav,
           label: `${basePage.label}${suffix}`,
           ...(suffix ? { labelSuffix: suffix } : {}),
-          to: fav.path,
+          to: mappedPath,
           available: true
         };
       }

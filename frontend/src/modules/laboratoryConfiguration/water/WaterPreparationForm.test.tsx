@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { PinnedLightTheme } from "../../../theme/PinnedLightTheme";
 import { WaterPreparationForm, isTestCodeInLab } from "./WaterPreparationForm";
 import { getAllowedCategories } from "../../receivingTesting/ReceivingTestingWorkspacePage";
@@ -41,11 +42,17 @@ vi.mock("./services/WaterPreparationService", () => ({
   WaterPreparationService: prepServiceMock
 }));
 
+const testDefsMock = vi.hoisted(() => ({
+  error: null as Error | null,
+  reload: vi.fn().mockResolvedValue(undefined)
+}));
+
 vi.mock("../../../hooks/useTestDefinitions", () => ({
   useTestDefinitions: () => ({
-    options: mockTestDefs,
+    options: testDefsMock.error ? [] : mockTestDefs,
     loading: false,
-    reload: vi.fn(),
+    error: testDefsMock.error,
+    reload: testDefsMock.reload,
     addNew: vi.fn()
   })
 }));
@@ -55,6 +62,8 @@ vi.mock("../../monitoringPlan/components/MonitoringChecklist", () => ({
 }));
 
 beforeEach(() => {
+  testDefsMock.error = null;
+  testDefsMock.reload.mockReset().mockResolvedValue(undefined);
   prepServiceMock.getSamplingPointsForDepartment.mockReset().mockResolvedValue(mockPoints);
   prepServiceMock.prepare.mockReset().mockResolvedValue({});
 });
@@ -197,5 +206,19 @@ describe("WaterPreparationForm filtering", () => {
       );
       expect(onComplete).toHaveBeenCalled();
     });
+  });
+
+  it("shows LoadErrorAlert with Retry when test definitions fail to load", async () => {
+    const user = userEvent.setup();
+    testDefsMock.error = new Error("network down");
+    render(
+      <PinnedLightTheme>
+        <WaterPreparationForm sampleId={124} waterDepartmentId={10} labSectionId={2} onComplete={vi.fn()} />
+      </PinnedLightTheme>
+    );
+    expect(await screen.findByText("Could not load test definitions.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Start Testing/i })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Retry/i }));
+    expect(testDefsMock.reload).toHaveBeenCalledTimes(1);
   });
 });

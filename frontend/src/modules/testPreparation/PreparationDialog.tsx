@@ -30,7 +30,7 @@ interface Props {
     // Every analyst on the sample's tests - any of them may prepare it.
     assignedAnalystIds?: number[];
     assignedAnalystNames?: string[];
-    cleaningTechniques?: string[] | null;
+    cleaningTechniques: string[] | null;
   } | null;
   onClose: () => void;
 }

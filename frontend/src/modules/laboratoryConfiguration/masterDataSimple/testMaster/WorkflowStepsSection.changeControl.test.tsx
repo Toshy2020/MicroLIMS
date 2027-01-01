@@ -63,7 +63,7 @@ describe("WorkflowStepsSection change-control gate", () => {
     api.moveTestWorkflowStep
       .mockRejectedValueOnce(gateRefusal("ChangeControl.GateRequired", "This laboratory requires an approved change control for this change."))
       .mockResolvedValueOnce({});
-    await user.click((await screen.findAllByRole("button", { name: "Move down" }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: /^Move down: / }))[0]);
 
     const prompt = await screen.findByRole("dialog", { name: "Change control needed" });
     expect(within(prompt).getByRole("alert").textContent).toContain("requires an approved change control");
@@ -84,14 +84,14 @@ describe("WorkflowStepsSection change-control gate", () => {
     api.deleteTestWorkflowStep
       .mockRejectedValueOnce(gateRefusal("ChangeControl.GateRequired", "This laboratory requires an approved change control for this change."))
       .mockResolvedValue({});
-    await user.click((await screen.findAllByRole("button", { name: "Delete step" }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: /^Delete step: / }))[0]);
     await user.click(await screen.findByRole("button", { name: "Delete Step" }));
     const prompt = await screen.findByRole("dialog", { name: "Change control needed" });
     await user.type(within(prompt).getByRole("combobox", { name: "Approved change control" }), "CC-31");
     await user.click(within(prompt).getByRole("button", { name: "Retry with this change control" }));
     await waitFor(() => expect(api.deleteTestWorkflowStep).toHaveBeenCalledTimes(2));
 
-    await user.click((await screen.findAllByRole("button", { name: "Move down" }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: /^Move down: / }))[0]);
 
     await waitFor(() => expect(api.moveTestWorkflowStep).toHaveBeenCalledTimes(1));
     expect(api.moveTestWorkflowStep.mock.calls[0]).toEqual([5, "down", 3, "CC-31"]);
@@ -102,7 +102,7 @@ describe("WorkflowStepsSection change-control gate", () => {
     const user = userEvent.setup();
     setup();
     api.moveTestWorkflowStep.mockRejectedValueOnce(gateRefusal("ChangeControl.GateRequired", "This laboratory requires an approved change control for this change."));
-    await user.click((await screen.findAllByRole("button", { name: "Move down" }))[0]);
+    await user.click((await screen.findAllByRole("button", { name: /^Move down: / }))[0]);
     const prompt = await screen.findByRole("dialog", { name: "Change control needed" });
 
     await user.click(within(prompt).getByRole("button", { name: "Cancel" }));

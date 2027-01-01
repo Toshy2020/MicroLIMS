@@ -95,7 +95,7 @@ it.each(["up-front", "retry succeeds", "retry refused", "cancel", "unrelated ref
       expect(isInaccessible(prompt().getByText(message))).toBe(false);
     };
     const pending = () => {
-      expect(screen.getByText("Active").textContent).toBe("Active");
+      expect(within(screen.getByRole("table", { hidden: true })).getByText("Active").textContent).toBe("Active");
       expect(screen.queryByText('Test "PH" frozen.')).toBeNull();
       expect(screen.getByRole("textbox", { name: reasonLabel })).toHaveProperty("value", " Method replaced & verified ");
       expect(screen.getByRole("button", { name: initialAction })).toHaveProperty("disabled", true);

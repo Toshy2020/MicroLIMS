@@ -17,9 +17,9 @@ public interface IDocumentReassignmentService
 
     // Active members of the item's department whose role holds the permission the role needs (and who pass the
     // segregation-of-duties rules), i.e. exactly who ReassignAsync would accept.
-    Task<IReadOnlyList<ReassignmentCandidateDto>> GetCandidatesAsync(string itemType, int itemId, int userId);
+    Task<IReadOnlyList<ReassignmentCandidateDto>> GetCandidatesAsync(string itemType, int itemId, int userId, CancellationToken cancellationToken = default);
 
-    Task<ReassignmentResultDto> ReassignAsync(ReassignRequest request, int userId);
+    Task<ReassignmentResultDto> ReassignAsync(ReassignRequest request, int userId, CancellationToken cancellationToken = default);
 
     // Notifies each department's Section Heads about items that have waited longer than
     // DocumentControl.ReassignmentEscalationDays. Never reassigns. Returns the notifications created.

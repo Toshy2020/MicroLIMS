@@ -66,6 +66,9 @@ public static class CryovialThaw
         return thaw;
     }
 
+    public static bool IsThawedVialExpired(DateTime thawedAt, DateTime utcNow) =>
+        thawedAt.Add(UsableFor) <= utcNow;
+
     // Within its 24-hour window and not yet destroyed.
     public static void EnsureThawedVialUsable(ThawEvent thaw, DateTime utcNow)
     {
@@ -78,7 +81,7 @@ public static class CryovialThaw
                     ["code"] = thaw.Cryovial?.Code ?? string.Empty,
                     ["thawedAt"] = thaw.ThawedAt.ToString("dd-MMM-yyyy HH:mm", CultureInfo.InvariantCulture)
                 });
-        if (thaw.ThawedAt.Add(UsableFor) <= utcNow)
+        if (IsThawedVialExpired(thaw.ThawedAt, utcNow))
             throw new BusinessRuleException(
                 MessageCodes.CryovialThawedVialExpired,
                 $"The vial of {thaw.Cryovial?.Code} thawed {thaw.ThawedAt:dd-MMM-yyyy HH:mm} is more than {UsableFor.TotalHours:0} hours old and can no longer be used - it is due for destruction.",

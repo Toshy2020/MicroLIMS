@@ -33,6 +33,13 @@ public interface IWaterWorkflowEngine : IStatefulWorkflowEngine
     // sample is actually prepared.
     Task<Sample> PrepareAsync(int sampleId, List<int> waterSamplingPointIds, int userId, string? storageCondition = null, int? storageTimeHours = null, IReadOnlyList<int>? monitoringOccurrenceIds = null, CancellationToken ct = default);
 
+    // Receipt with chosen locations: the same preparation as "Prepare", but the tests start unassigned, so the
+    // receiver's competency is not checked (it is checked on taking or assigning a test and at every recording).
+    Task<Sample> PrepareAtReceiptAsync(int sampleId, List<int> waterSamplingPointIds, int userId, string? storageCondition, int? storageTimeHours, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct = default);
+
+    // Every refusal PrepareAtReceiptAsync would give for this sample, on an unsaved draft of it: nothing is written.
+    Task CheckPreparationAsync(Sample draft, List<int> waterSamplingPointIds, int userId, string? storageCondition, int? storageTimeHours, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct = default);
+
     // Calculation engine: averages the entered raw readings and compares
     // against Alert -> Action -> Specification limits, in that order of
     // severity (gap analysis #5). Legacy per-point samples only - see the
@@ -152,10 +159,16 @@ public class WaterWorkflowEngine : IWaterWorkflowEngine
 
     public Task<Sample> PrepareAsync(int sampleId, List<int> waterSamplingPointIds, int userId, string? storageCondition = null, int? storageTimeHours = null, IReadOnlyList<int>? monitoringOccurrenceIds = null, CancellationToken ct = default) =>
         monitoringOccurrenceIds is { Count: > 0 }
-            ? UnitOfWork.RunAsync(_db, () => PrepareCoreAsync(sampleId, waterSamplingPointIds, userId, storageCondition, storageTimeHours, monitoringOccurrenceIds, ct), ct)
-            : PrepareCoreAsync(sampleId, waterSamplingPointIds, userId, storageCondition, storageTimeHours, null, ct);
+            ? UnitOfWork.RunAsync(_db, () => PrepareCoreAsync(sampleId, waterSamplingPointIds, userId, storageCondition, storageTimeHours, monitoringOccurrenceIds, false, ct), ct)
+            : PrepareCoreAsync(sampleId, waterSamplingPointIds, userId, storageCondition, storageTimeHours, null, false, ct);
 
-    private async Task<Sample> PrepareCoreAsync(int sampleId, List<int> waterSamplingPointIds, int userId, string? storageCondition, int? storageTimeHours, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct)
+    public Task<Sample> PrepareAtReceiptAsync(int sampleId, List<int> waterSamplingPointIds, int userId, string? storageCondition, int? storageTimeHours, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct = default) =>
+        UnitOfWork.RunAsync(_db, () => PrepareCoreAsync(sampleId, waterSamplingPointIds, userId, storageCondition, storageTimeHours, monitoringOccurrenceIds, true, ct), ct);
+
+    public Task CheckPreparationAsync(Sample draft, List<int> waterSamplingPointIds, int userId, string? storageCondition, int? storageTimeHours, IReadOnlyList<int>? monitoringOccurrenceIds, CancellationToken ct = default) =>
+        ApplyPreparationAsync(draft, waterSamplingPointIds, userId, storageCondition, storageTimeHours, monitoringOccurrenceIds, atReceipt: true, record: false, ct);
+
+    private async Task<Sample> PrepareCoreAsync(int sampleId, List<int> waterSamplingPointIds, int userId, string? storageCondition, int? storageTimeHours, IReadOnlyList<int>? monitoringOccurrenceIds, bool atReceipt, CancellationToken ct)
     {
         var sample = await _db.Samples.Include(s => s.TestOrders).Include(s => s.Locations).FirstOrDefaultAsync(s => s.Id == sampleId, ct)
             ?? throw new NotFoundException(
@@ -168,6 +181,17 @@ public class WaterWorkflowEngine : IWaterWorkflowEngine
                 MessageCodes.SampleAlreadyPrepared,
                 "This sample has already been prepared.");
 
+        await ApplyPreparationAsync(sample, waterSamplingPointIds, userId, storageCondition, storageTimeHours, monitoringOccurrenceIds, atReceipt, record: true, ct);
+
+        sample.PreparationStatus = SamplePreparationStatus.Ready;
+        await _db.SaveChangesAsync(ct);
+        return sample;
+    }
+
+    // What preparing a water sample does, on the sample in memory: checks, one test order per test, one location
+    // row per point and test, storage and the plan links. Shared by "Prepare", receipt and the check before receipt.
+    private async Task ApplyPreparationAsync(Sample sample, List<int> waterSamplingPointIds, int userId, string? storageCondition, int? storageTimeHours, IReadOnlyList<int>? monitoringOccurrenceIds, bool atReceipt, bool record, CancellationToken ct)
+    {
         if (waterSamplingPointIds.Count == 0)
             throw new BusinessRuleException(
                 MessageCodes.MonitoringWaterPointRequired,
@@ -183,6 +207,10 @@ public class WaterWorkflowEngine : IWaterWorkflowEngine
             throw new BusinessRuleException(
                 MessageCodes.SampleStorageTimeRequired,
                 "Storage time is required when a water sample was refrigerated.");
+        if (storageTimeHours < 0)
+            throw new BusinessRuleException(
+                MessageCodes.SampleStorageTimeNegative,
+                "Storage time cannot be negative.");
 
         var points = await _db.WaterSamplingPoints
             .Where(p => waterSamplingPointIds.Contains(p.Id))
@@ -255,7 +283,7 @@ public class WaterWorkflowEngine : IWaterWorkflowEngine
         if (_scope is not null)
             await _scope.EnsureSectionsAccessAsync(userId, new[] { labId }, ct: ct);
 
-        if (_competency is not null)
+        if (_competency is not null && !atReceipt)
             await _competency.EnsureSubjectsAllowedAsync(userId, allowedCodes.Select(code => new CompetencySubject(code, labId, sample.ItemId)).ToArray(), ct);
 
         var testOrdersByCode = new Dictionary<string, TestOrder>();
@@ -274,7 +302,7 @@ public class WaterWorkflowEngine : IWaterWorkflowEngine
                         SectionId = labId,
                         Status = ApprovalStatus.Pending,
                         CurrentStep = WorkflowStep.Waiting,
-                        AssignedAnalystId = userId
+                        AssignedAnalystId = atReceipt ? null : userId
                     };
                     sample.TestOrders.Add(order);
                     testOrdersByCode[testCode] = order;
@@ -306,12 +334,8 @@ public class WaterWorkflowEngine : IWaterWorkflowEngine
                 throw new BusinessRuleException(
                     MessageCodes.MonitoringPlanLinkingNotAvailable,
                     "Monitoring plan linking is not available.");
-            await _monitoring.LinkAsync(sample, monitoringOccurrenceIds, userId);
+            await _monitoring.LinkAsync(sample, monitoringOccurrenceIds, userId, record);
         }
-
-        sample.PreparationStatus = SamplePreparationStatus.Ready;
-        await _db.SaveChangesAsync(ct);
-        return sample;
     }
 
     // Alert -> Action -> Specification, in ascending order of severity -

@@ -27,6 +27,9 @@ public class SampleLocationConfiguration : IEntityTypeConfiguration<SampleLocati
         builder.HasOne(l => l.WaterSamplingPoint).WithMany().HasForeignKey(l => l.WaterSamplingPointId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(l => l.SamplingConfiguration).WithMany().HasForeignKey(l => l.SamplingConfigurationId).OnDelete(DeleteBehavior.Restrict);
 
+        // A first result that a retest is judged against cannot be removed from under it.
+        builder.HasOne<SampleLocation>().WithMany().HasForeignKey(l => l.OriginLocationId).OnDelete(DeleteBehavior.Restrict);
+
         builder.HasIndex(l => new { l.SampleId, l.TestOrderId });
 
         // One result row per location per test type - no duplicates.
